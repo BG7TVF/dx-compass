@@ -1457,15 +1457,16 @@ export function createOpPage(ctx) {
         renderBottom();
     }
 
-    /* Antenna control auto-picks the rotator that steers the antenna this seat
-     * is actually routed to. The server's ownership projection links every
-     * antenna to its rotator (`antennas[].rotator_id`, found by walking the
-     * mechanical parent chain) and records which antennas this seat currently
-     * has switched in (`by_seat[seat].ant_switch.routed`). Follow that routed
-     * set FIRST: it is exactly what the 「切换天线」 button just changed, so the
-     * rotor panel tracks the antenna the operator selected instead of staying
-     * on the band-reachable `assigned` / `candidates` guess. */
-    function rotatorDevice() {
+    /* Returns the {antenna, rotator} pair this seat is actually routed to, or
+     * null. The server's ownership projection links every antenna to its rotator
+     * (`antennas[].rotator_id`, found by walking the mechanical parent chain) and
+     * records which antennas this seat currently has switched in
+     * (`by_seat[seat].ant_switch.routed`). Follow that routed set FIRST: it is
+     * exactly what the 「切换天线」 button just changed, so the panel tracks the
+     * antenna the operator selected instead of the band-reachable
+     * `assigned` / `candidates` guess. Shared by rotatorDevice() (needs the
+     * rotator) and the coverage heading (needs the antenna + its install offset). */
+    function pickAntenna() {
         const snap = deviceSnapshot();
         if (!snap) return null;
         const rotators = controlDevices().filter(device => device.type === 'rotator');
@@ -1474,12 +1475,12 @@ export function createOpPage(ctx) {
         const own = snap.ownership || {};
         const antennas = Array.isArray(own.antennas) ? own.antennas : [];
         const antById = new Map(antennas.map(item => [String(item.id), item]));
-        const rotatorForAntennas = ids => {
+        const hitFor = ids => {
             for (const id of ids) {
                 const antenna = antById.get(String(id));
                 if (!antenna || !antenna.rotator_id) continue;
-                const hit = byId.get(String(antenna.rotator_id));
-                if (hit) return hit;
+                const rotator = byId.get(String(antenna.rotator_id));
+                if (rotator) return {antenna, rotator};
             }
             return null;
         };
@@ -1494,30 +1495,55 @@ export function createOpPage(ctx) {
                 keys.map(key => bySeat[key]).find(item => item && item.online) || null;
         }
         if (view) {
-            // 「切换天线」写入的是 ant_switch.routed（含尚未回读证实的命令意图），
-            // 它与波段无关：切到哪副天线就该控制那副天线底下的旋转器。
             const routed = (view.ant_switch || {}).routed;
-            const chosen = rotatorForAntennas(Array.isArray(routed) ? routed : []) ||
-                rotatorForAntennas(view.assigned || []) ||
-                rotatorForAntennas(view.candidates || []);
-            if (chosen) return chosen;
+            const picked = hitFor(Array.isArray(routed) ? routed : []) ||
+                hitFor(view.assigned || []) ||
+                hitFor(view.candidates || []);
+            if (picked) return picked;
         }
-        if (rotators.length === 1) return rotators[0];
-        return rotatorForAntennas(antennas.map(item => item.id)) || rotators[0];
+        return null;
     }
 
-    /** Live heading of the auto-selected rotator, or null when it has no fix. */
+    function rotatorDevice() {
+        const picked = pickAntenna();
+        if (picked) return picked.rotator;
+        const snap = deviceSnapshot();
+        if (!snap) return null;
+        const rotators = controlDevices().filter(device => device.type === 'rotator');
+        if (!rotators.length) return null;
+        if (rotators.length === 1) return rotators[0];
+        /* No routed antenna resolves to a rotator: fall back to the first rotator
+         * any antenna references, else the only/first rotator. */
+        const byId = new Map(rotators.map(device => [String(device.id), device]));
+        const antennas = (((snap.ownership || {}).antennas) || []);
+        for (const antenna of antennas) {
+            const hit = antenna && antenna.rotator_id ? byId.get(String(antenna.rotator_id)) : null;
+            if (hit) return hit;
+        }
+        return rotators[0];
+    }
+
+    /* Map coverage heading = the ANTENNA's pointing (rotator physical + the
+     * routed antenna's install offset, via the server-precomputed actual_azimuth),
+     * kept distinct from the compass needle which shows the rotator's own physical
+     * azimuth (req: 罗盘=旋转器方位角, 扇区=天线指向). When the operator has just
+     * aimed (map click / preset / jog) the wedge jumps straight to the commanded
+     * rotator target offset the same way, so it tracks the live command. With a
+     * zero install offset this is identical to the old physical-only heading. */
     function activeAzimuth() {
         const snap = deviceSnapshot();
         const rotator = rotatorDevice();
         if (!snap || !rotator) return null;
+        const pick = pickAntenna();
+        const offset = pick ? (Number(pick.antenna.install_offset_deg) || 0) : 0;
+        if (Number.isFinite(state.rotorTarget)) return normDeg(state.rotorTarget + offset);
+        if (pick) {
+            const actual = Number(pick.antenna.actual_azimuth);
+            if (Number.isFinite(actual)) return actual;
+        }
         const view = (snap.rotators || {})[rotator.id] || {};
-        /* 覆盖扇区优先画到「已下达的目标方位」：点击地图/预设/微调一旦设定目标，
-         * 扇区就指向目标；没有目标时才回退到天线当前的物理方位。物理实时指向仍由
-         * 底部罗盘（updateAntenna）单独呈现。 */
-        if (Number.isFinite(state.rotorTarget)) return normDeg(state.rotorTarget);
-        const value = Number(view.physical_azimuth);
-        return Number.isFinite(value) ? value : null;
+        const physical = Number(view.physical_azimuth);
+        return Number.isFinite(physical) ? normDeg(physical + offset) : null;
     }
 
     async function loadDevices() {

@@ -416,12 +416,14 @@ test('OP 天线切换容器：按钮来自拓扑投影，配色沿用波段占�
 test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该天线所属的旋转器', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const pick = (/    function rotatorDevice\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const route = (/    function pickAntenna\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(pick, '旋转器必须由 OP 页按投影自动派生');
+    assert.ok(route, '天线→旋转器配对必须由 OP 页自动派生，供罗盘与覆盖扇区共用');
     // 取数口径与摄像头卡片同一套：本席位「已接通」的天线优先，而不是按波段猜。
-    assert.match(pick, /const routed = \(view\.ant_switch \|\| \{\}\)\.routed;/);
-    assert.match(pick, /rotatorForAntennas\(Array\.isArray\(routed\) \? routed : \[\]\)[\s\S]{0,220}view\.assigned[\s\S]{0,120}view\.candidates/);
+    assert.match(route, /const routed = \(view\.ant_switch \|\| \{\}\)\.routed;/);
+    assert.match(route, /hitFor\(Array\.isArray\(routed\) \? routed : \[\]\)[\s\S]{0,240}hitFor\(view\.assigned \|\| \[\]\)[\s\S]{0,160}hitFor\(view\.candidates \|\| \[\]\)/);
     // 天线→旋转器只查服务端父链投影，前端不重算机械关系。
-    assert.match(pick, /antenna\.rotator_id/);
+    assert.match(route, /antenna\.rotator_id/);
     // 派生结果变了就要重建面板（重建键含旋转器 id），否则旧天线的罗盘一直留着。
     assert.match(op, /String\(rotator\.id\) \+ '\|' \+ String\(currentSeat\(\)\)/);
     // 换到另一台旋转器时作废旧目标角：activeAzimuth/jogBaseValue 都优先读它。

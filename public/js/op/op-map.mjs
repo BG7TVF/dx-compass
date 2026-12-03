@@ -44,7 +44,7 @@ function pointOf(lat, lon) {
  * beam reads as a direction, not a full lune. Longitudes are kept continuous
  * relative to home and drawn on three world copies so the beam never splits at
  * the antimeridian. */
-const COVERAGE_HALF_DEG = 15;
+const COVERAGE_HALF_DEG = 30;
 const COVERAGE_RADIUS_DEG = 55;
 /* 有点击目标时，扇区改为沿本台→目标大圆航线的渐宽光束：顶点半宽小、目标端半宽受控，
  * 经度跟随航线连续不折回，因此既能伸到目标又不会像大半径球面扇形那样自相交糊满半球。 */
