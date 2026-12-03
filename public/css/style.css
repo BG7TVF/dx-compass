@@ -632,6 +632,21 @@ html, body {
 .rec-op-wrap { flex: 1; }
 .rec-op-empty { color: var(--text-dim); font-size: 11px; }
 
+/* 黑匣子视图：历史留痕表，控件行 + 动态列表格，明确标注为非实时值 */
+.bb-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+}
+.bb-bar select { max-width: 40%; }
+.bb-bar input { width: 90px; }
+.bb-hint { font-size: 10px; color: var(--text-dim); }
+.bb-cell { white-space: nowrap; }
+.bb-num { text-align: right; font-variant-numeric: tabular-nums; }
+
 .table-wrap {
     flex: 1;
     min-height: 0;          /* allow shrinking inside the dock panel */
@@ -1960,6 +1975,8 @@ body[data-theme="amber"] {
  * type so the whole right arm reads at one scale; the band arm follows. */
 .prop-side .prop-sec-title { font-size: 13px; }
 .prop-side .prop-upd { font-size: 11px; }
+/* 数据库回灌的旧快照：用醒目的橙色标出，避免与刚采集的实时值混淆 */
+.prop-upd.stale { color: var(--warn, #e8963c); font-weight: 600; }
 .prop-arm .prop-sec-title { font-size: 13px; }
 
 .prop-foot {

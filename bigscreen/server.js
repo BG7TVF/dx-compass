@@ -232,7 +232,9 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    if (READ_API.has(url.pathname)) {
+    /* /api/history/<table> 是只读黑匣子查询，表名由上游按 QUERYABLE 白名单校验，
+     * 这里只放行 GET/HEAD（上面已拒绝其它方法），允许前缀匹配以带 ?limit 等查询串。 */
+    if (READ_API.has(url.pathname) || url.pathname.startsWith('/api/history/')) {
         proxy(req, res, url);
         return;
     }

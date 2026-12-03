@@ -366,6 +366,12 @@ function spaceAvailable() {
     return spaceData ? SPACE_METRICS.filter(metric => metric.values(spaceData).length >= 2) : [];
 }
 
+/** UTC 的 HH:MMZ：大屏只用世界时，避免浏览器时区把「何时采的」讲错。 */
+function utcHM(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value).slice(11, 16) : date.toISOString().slice(11, 16) + 'Z';
+}
+
 function renderSpaceDots(active) {
     const dots = $('#swDots');
     if (!dots) return;
@@ -399,7 +405,10 @@ function paintSpace(animate) {
     const metric = metrics[spaceIndex];
     const values = metric.values(spaceData);
     const draw = () => {
-        label.textContent = t('wall.chart.subtitle.' + metric.key);
+        /* 回灌快照：曲线标题带上「旧快照 + 当时 UTC 时刻」，不冒充刚采集的实时值。 */
+        const stale = spaceData && spaceData.stale ?
+            ' · ' + t('wall.chart.stale') + ' ' + utcHM(spaceData.stale) : '';
+        label.textContent = t('wall.chart.subtitle.' + metric.key) + stale;
         const latest = values[values.length - 1];
         now.textContent = metric.display ? metric.display(latest) :
             metric.digits ? latest.toFixed(metric.digits) : String(Math.round(latest));

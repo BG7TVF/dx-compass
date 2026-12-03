@@ -8,10 +8,10 @@ test('spot SQL retains column order, escaping and numeric NULL handling', () => 
     const sql = storage.spots.insert({spot_id: 7, timestamp: '2026-01-01', monitored_call: "O'CALL",
         de: 'DE1', freq: 14074, spot_call: "O'CALL", comment: "5'9", spot_time: '', mode: 'CW',
         signal: null, snr: null, lat: 1, lon: 2, distance_km: 3, distance_miles: 2,
-        band: '20m', dx_lat: null, dx_lon: null});
+        band: '20m', dx_lat: null, dx_lon: null, source: "psk'r"});
     assert.match(sql, /^INSERT OR IGNORE INTO spots \(spot_id, timestamp, monitored_call,/);
     assert.match(sql, /'O''CALL'/);
-    assert.match(sql, /NULL, NULL, 1, 2, 3, 2, '20m', NULL, NULL, NULL, NULL, NULL, NULL\);$/);
+    assert.match(sql, /NULL, NULL, 1, 2, 3, 2, '20m', NULL, NULL, NULL, NULL, NULL, NULL, 'psk''r'\);$/);
     assert.equal(storage.spots.query("k'1", '25'),
         "SELECT * FROM spots WHERE monitored_call = 'K''1' OR spot_call = 'K''1' ORDER BY id DESC LIMIT 25");
     /* 对手语义取数：名单 + TTL 都在 SQL 里收敛，区域邻台行不会混入。 */
@@ -32,14 +32,15 @@ test('schema migration emits only missing columns in original order', () => {
         'ALTER TABLE spots ADD COLUMN sender_grid TEXT',
         'ALTER TABLE spots ADD COLUMN receiver_grid TEXT',
         'ALTER TABLE spots ADD COLUMN dxcc_sender INTEGER',
-        'ALTER TABLE spots ADD COLUMN dxcc_receiver INTEGER'
+        'ALTER TABLE spots ADD COLUMN dxcc_receiver INTEGER',
+        'ALTER TABLE spots ADD COLUMN source TEXT'
     ]);
 });
 
 test('spot column migration is idempotent across sqlite row shapes', () => {
     const all = 'id,spot_id,timestamp,monitored_call,de,freq,spot_call,comment,spot_time,mode,' +
         'signal,snr,lat,lon,distance_km,distance_miles,band,dx_lat,dx_lon,' +
-        'sender_grid,receiver_grid,dxcc_sender,dxcc_receiver';
+        'sender_grid,receiver_grid,dxcc_sender,dxcc_receiver,source';
     assert.deepEqual(storage.schema.addMissingColumns([{cols: all}]), []);
     assert.deepEqual(storage.schema.addMissingColumns(all), []);
     assert.deepEqual(storage.schema.addMissingColumns([
@@ -49,7 +50,8 @@ test('spot column migration is idempotent across sqlite row shapes', () => {
         'ALTER TABLE spots ADD COLUMN dx_lon REAL',
         'ALTER TABLE spots ADD COLUMN receiver_grid TEXT',
         'ALTER TABLE spots ADD COLUMN dxcc_sender INTEGER',
-        'ALTER TABLE spots ADD COLUMN dxcc_receiver INTEGER'
+        'ALTER TABLE spots ADD COLUMN dxcc_receiver INTEGER',
+        'ALTER TABLE spots ADD COLUMN source TEXT'
     ]);
     // 值数组形态：[cid, name, type, notnull, dflt_value, pk]
     assert.deepEqual(storage.schema.addMissingColumns([
@@ -61,7 +63,8 @@ test('spot column migration is idempotent across sqlite row shapes', () => {
         'ALTER TABLE spots ADD COLUMN dx_lat REAL',
         'ALTER TABLE spots ADD COLUMN dx_lon REAL',
         'ALTER TABLE spots ADD COLUMN sender_grid TEXT',
-        'ALTER TABLE spots ADD COLUMN receiver_grid TEXT'
+        'ALTER TABLE spots ADD COLUMN receiver_grid TEXT',
+        'ALTER TABLE spots ADD COLUMN source TEXT'
     ]);
 });
 

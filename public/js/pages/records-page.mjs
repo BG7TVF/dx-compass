@@ -30,6 +30,109 @@ export function createRecordsPage(ctx) {
     const state = {view: 'all', status: null};
     let sequence = 0, refreshTimer = null;
 
+    /* ---------- 黑匣子视图：只读历史留痕，绝不冒充实时值 ---------- */
+
+    /** 与 lib/storage/history-sql.js 的 QUERYABLE 白名单一致（表名直接展示，便于对账）。 */
+    const BB_TABLES = [
+        'device_telemetry', 'prop_metric_history', 'region_corrections',
+        'operator_events', 'radio_state_history', 'score_history', 'n1mm_packets',
+        'raw_payloads', 'scp_batches', 'scp_entries', 'callsign_positions',
+        'alert_hits', 'advice_events', 'system_events', 'contest_rules'
+    ];
+    /** 长文本列排到最后，避免把关键列挤出可视区。 */
+    const BB_TAIL_COLS = ['detail', 'raw', 'payload', 'parsed', 'rules_json', 'changes', 'value_text', 'prev_value_text'];
+    const bb = {table: BB_TABLES[0], cols: []};
+
+    function timeKey(row) {
+        if ('ts' in row) return 'ts';
+        if ('updated_ts' in row) return 'updated_ts';
+        if ('batch_ts' in row) return 'batch_ts';
+        return null;
+    }
+
+    function syncBbCols() {
+        const select = $('#bbCol');
+        if (!select) return;
+        const cols = bb.cols.filter(col => BB_TAIL_COLS.indexOf(col) === -1);
+        const current = select.value;
+        select.innerHTML = `<option value="">${escapeHtml(ctx.t('records.hist.noFilter'))}</option>` +
+            cols.map(col => `<option value="${escapeHtml(col)}">${escapeHtml(col)}</option>`).join('');
+        select.value = cols.indexOf(current) !== -1 ? current : '';
+        /* 输入框直接用选中的列名当占位符：列名是库里的真实字段，比翻成 11 种语言更好懂。 */
+        const valueBox = $('#bbVal');
+        if (valueBox) valueBox.placeholder = select.value || '';
+    }
+
+    function populateBbTables() {
+        const select = $('#bbTable');
+        if (!select) return;
+        const current = bb.table;
+        select.innerHTML = BB_TABLES.map(name => `<option value="${name}">${name}</option>`).join('');
+        select.value = BB_TABLES.indexOf(current) !== -1 ? current : BB_TABLES[0];
+        bb.table = select.value;
+        syncBbCols();
+    }
+
+    function renderHistory(rows) {
+        const head = $('#bbHead'), body = $('#bbBody');
+        if (!head || !body) return;
+        if (!rows.length) {
+            bb.cols = [];
+            head.innerHTML = '';
+            body.innerHTML = `<tr><td class="rec-op-empty">${escapeHtml(ctx.t('records.hist.none'))}</td></tr>`;
+            $('#recordsFooter').textContent = ctx.t('records.hist.rows')(0);
+            return;
+        }
+        const stamp = timeKey(rows[0]);
+        const keys = Object.keys(rows[0]);
+        const ordered = keys.filter(key => key === stamp)
+            .concat(keys.filter(key => key !== stamp && BB_TAIL_COLS.indexOf(key) === -1))
+            .concat(BB_TAIL_COLS.filter(name => keys.indexOf(name) !== -1));
+        head.innerHTML = ordered.map(key => `<th>${escapeHtml(key)}</th>`).join('');
+        body.innerHTML = rows.map(row => '<tr>' + ordered.map(key => {
+            const value = row[key];
+            if (value === null || value === undefined) return '<td class="bb-cell"></td>';
+            const text = key === stamp ? formatTime(value, ctx.settings) : String(value);
+            const clipped = key !== stamp && text.length > 48;
+            const cls = 'bb-cell' + (typeof value === 'number' ? ' bb-num' : '');
+            return `<td class="${cls}"${clipped ? ` title="${escapeHtml(text)}"` : ''}>` +
+                `${escapeHtml(clipped ? `${text.slice(0, 48)}…` : text)}</td>`;
+        }).join('') + '</tr>').join('');
+        $('#recordsFooter').textContent = ctx.t('records.hist.rows')(rows.length);
+    }
+
+    async function refreshHistory() {
+        const hint = $('#bbHint');
+        if (hint) hint.textContent = ctx.t('records.hist.hint');
+        const query = new URLSearchParams({limit: '300'});
+        const col = $('#bbCol') ? $('#bbCol').value : '';
+        const value = $('#bbVal') ? $('#bbVal').value.trim() : '';
+        if (col && value) {
+            query.set('col', col);
+            query.set('val', value);
+        }
+        try {
+            const data = await getJson(`/api/history/${bb.table}?${query}`);
+            const rows = Array.isArray(data && data.rows) ? data.rows : [];
+            bb.cols = rows.length ? Object.keys(rows[0]) : [];
+            renderHistory(rows);
+        } catch {
+            renderHistory([]);
+            showToast(ctx.t('records.hist.fail'));
+        }
+        syncBbCols();
+    }
+
+    /** 切换视图时只让一组容器可见，历史视图不参与 SPOT 轮询刷新。 */
+    function applyView() {
+        const hist = state.view === 'hist';
+        const spots = $('#spotsTableWrap'), bar = $('#bbBar'), wrap = $('#bbWrap'), op = $('#opRecSection');
+        if (spots) spots.classList.toggle('hidden', hist);
+        if (bar) bar.classList.toggle('hidden', !hist);
+        if (wrap) wrap.classList.toggle('hidden', !hist);
+        if (op) op.classList.toggle('hidden', hist);
+    }
+
     async function rowsForCurrentView(limit) {
         const call = $('#recordCallSelect').value;
         if (state.view === 'rec') return getJson(recordingSpotUrl(call, limit));
@@ -62,6 +165,10 @@ export function createRecordsPage(ctx) {
     }
 
     async function refresh() {
+        if (state.view === 'hist') {
+            await refreshHistory();
+            return;
+        }
         const current = ++sequence, recorded = state.view === 'rec';
         const head = [...ctx.t(recorded ? 'headRec' : 'headAll')];
         if (!recorded && ctx.settings.timeZone === 'local' && head.length) {
@@ -287,12 +394,27 @@ export function createRecordsPage(ctx) {
         $$('.rec-tab').forEach(tab => tab.addEventListener('click', () => {
             state.view = tab.dataset.view;
             $$('.rec-tab').forEach(item => item.classList.toggle('active', item === tab));
+            applyView();
             void refresh();
         }));
+        populateBbTables();
+        const bbTable = $('#bbTable'), bbCol = $('#bbCol'), bbVal = $('#bbVal'), bbLoad = $('#bbLoad');
+        if (bbTable) bbTable.addEventListener('change', () => {
+            bb.table = bbTable.value || BB_TABLES[0];
+            bb.cols = [];
+            syncBbCols();
+            void refresh();
+        });
+        if (bbCol) bbCol.addEventListener('change', () => void refresh());
+        if (bbLoad) bbLoad.addEventListener('click', () => void refresh());
+        if (bbVal) bbVal.addEventListener('keydown', event => {
+            if (event.key === 'Enter') void refresh();
+        });
     }
 
     function init() {
         bind();
+        applyView();
         void refreshRecordingStatus(true);
         void refresh();
         void refreshOperatorHistory();
@@ -301,6 +423,7 @@ export function createRecordsPage(ctx) {
 
     function applyLang() {
         populateCallSelect();
+        populateBbTables();
         void refreshRecordingStatus();
         void refresh();
         opRec.seatMapAt = 0;

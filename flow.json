@@ -62,8 +62,8 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Create spots table",
-        "func": "const dx = global.get('dx');\nmsg.topic = dx.storage.schema.createSpotsTable();\nreturn msg;",
-        "outputs": 1,
+        "func": "const dx = global.get('dx');\n// 输出1：spots 建表（原链路）；输出2：黑匣子历史表批量建表（幂等 CREATE IF NOT EXISTS）。\nconst m1 = Object.assign({}, msg);\nm1.topic = dx.storage.schema.createSpotsTable();\nconst m2 = {topic: dx.storage.history.create().join('\\n')};\nreturn [[m1], [m2]];",
+        "outputs": 2,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
@@ -73,6 +73,9 @@
         "wires": [
             [
                 "dxc0000000000065"
+            ],
+            [
+                "dxhis0000000002"
             ]
         ]
     },
@@ -1546,7 +1549,8 @@
         "y": 140,
         "wires": [
             [
-                "dxc0000000000093"
+                "dxc0000000000093",
+                "dxhis0000000010"
             ]
         ]
     },
@@ -1593,8 +1597,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Parse RadioInfo",
-        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst radio = dx.qso.saveRadio(global, msg.payload, new Date(), {ip: msg.ip});\nif (!radio) return null;\nmsg.payload = radio;\nconst session = dx.storage.n1mm.sessionInsert(radio);\nreturn [[msg], [{topic: dx.storage.n1mm.radioUpsert(radio)}], session ? [{topic: session}] : null];",
-        "outputs": 3,
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\n// 变化才写：saveRadio 前抓席位前值（浅拷贝 map，保留旧对象引用），diff 后只有真变化才落历史。\nconst statesBefore = Object.assign({}, global.get('radioStates') || {});\nconst radio = dx.qso.saveRadio(global, msg.payload, new Date(), {ip: msg.ip});\nif (!radio) return null;\nmsg.payload = radio;\nconst session = dx.storage.n1mm.sessionInsert(radio);\nconst hist = [];\ntry {\n    const changes = dx.storage.history.radioChanges(statesBefore[radio.seat], radio);\n    if (changes.length) hist.push(dx.storage.history.radioHistoryInsert(radio, changes));\n    if (radio.operatorChangedAt) {\n        hist.push(dx.storage.history.operatorEventInsert({ts: radio.ts, seat: radio.seat,\n            event: radio.opCall ? 'change' : 'offline', operator: radio.opCall || '',\n            detail: {radioNr: radio.radioNr, stationName: radio.stationName,\n                computerName: radio.computerName, auto: true}}));\n    }\n} catch (e) { node.warn('radio history: ' + e.message); }\nreturn [[msg], [{topic: dx.storage.n1mm.radioUpsert(radio)}],\n    session ? [{topic: session}] : null, hist.length ? [{topic: hist.join('\\n')}] : null];",
+        "outputs": 4,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -1611,6 +1615,9 @@
             ],
             [
                 "dxn1mm00000000b7"
+            ],
+            [
+                "dxhis0000000012"
             ]
         ]
     },
@@ -1649,7 +1656,8 @@
         "y": 280,
         "wires": [
             [
-                "dxc0000000000098"
+                "dxc0000000000098",
+                "dxhis0000000010"
             ]
         ]
     },
@@ -1864,7 +1872,8 @@
         "y": 440,
         "wires": [
             [
-                "dxc00000000000a8"
+                "dxc00000000000a8",
+                "dxhis0000000010"
             ]
         ]
     },
@@ -1911,8 +1920,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Parse Score",
-        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst score = dx.qso.saveScore(global, msg.payload, new Date());\nif (!score) return null;\nmsg.payload = score;\nreturn [[msg], [{topic: dx.storage.n1mm.scoreUpsert(score)}]];",
-        "outputs": 2,
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst scoreBefore = global.get('scoreState');\nconst score = dx.qso.saveScore(global, msg.payload, new Date());\nif (!score) return null;\nmsg.payload = score;\nlet sql = null;\ntry {\n    const changes = dx.storage.history.scoreChanges(scoreBefore, score);\n    if (changes.length) sql = dx.storage.history.scoreHistoryInsert(score);\n} catch (e) { node.warn('score history: ' + e.message); }\nreturn [[msg], [{topic: dx.storage.n1mm.scoreUpsert(score)}], sql ? [{topic: sql}] : null];",
+        "outputs": 3,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -1926,6 +1935,9 @@
             ],
             [
                 "dxn1mm00000000b6"
+            ],
+            [
+                "dxhis0000000012"
             ]
         ]
     },
@@ -2015,8 +2027,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Station state",
-        "func": "const dx = global.get('dx');\nconst pruned = dx.qso.pruneStaleSeats(global, new Date());\nmsg.payload = dx.qso.stationState(global);\nmsg.payload.prunedSeats = pruned.removed;\nmsg.headers = {'Content-Type': 'application/json'};\nreturn msg;",
-        "outputs": 1,
+        "func": "const dx = global.get('dx');\nconst pruned = dx.qso.pruneStaleSeats(global, new Date());\nmsg.payload = dx.qso.stationState(global);\nmsg.payload.prunedSeats = pruned.removed;\nmsg.headers = {'Content-Type': 'application/json'};\nlet sql = null;\ntry {\n    const at = new Date().toISOString();\n    const stmts = (pruned.removedDetails || []).map(d => dx.storage.history.operatorEventInsert({\n        ts: at, seat: d.seat, event: 'offline', operator: d.operator || '',\n        detail: {lastTs: d.lastTs, staleMs: pruned.staleMs, via: 'seat-prune'}}));\n    if (stmts.length) sql = stmts.join('\\n');\n} catch (e) { node.warn('seat offline history: ' + e.message); }\nreturn [[msg], sql ? [{topic: sql}] : null];",
+        "outputs": 2,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -2027,6 +2039,9 @@
         "wires": [
             [
                 "dxc00000000000b1"
+            ],
+            [
+                "dxhis0000000012"
             ]
         ]
     },
@@ -2166,8 +2181,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "QRZ result",
-        "func": "const dx = global.get('dx');\nconst parsed = dx.qso.parseResult(msg.payload, msg.qso);\nif (!parsed) return null;\n// 结论入库，同一呼号换波段或重启后都不必再查。\nconst sql = dx.qso.upsertSql(msg.qso && msg.qso.call, parsed.result);\nconst store = sql ? {topic: sql} : null;\nif (parsed.kind === 'coords') {\n    msg.topic = parsed.topic;\n    msg.payload = parsed.qso;\n    return [msg, null, null, store];\n}\nif (parsed.kind === 'sessionError') {\n    flow.set('qrzkey', null);\n    node.status({fill: 'red', shape: 'ring', text: parsed.error});\n    return [null, msg, msg, null];\n}\nreturn [null, msg, null, store];",
-        "outputs": 4,
+        "func": "const dx = global.get('dx');\nconst parsed = dx.qso.parseResult(msg.payload, msg.qso);\nif (!parsed) return null;\n// 结论入库，同一呼号换波段或重启后都不必再查。\nconst sql = dx.qso.upsertSql(msg.qso && msg.qso.call, parsed.result);\nconst store = sql ? {topic: sql} : null;\n// 黑匣子：坐标快照 + QRZ 查无此人（疑似错误呼号）。\nlet extra = null;\ntry {\n    const call = msg.qso && msg.qso.call;\n    const r = parsed.result || {};\n    const stmts = [];\n    if (call && r.lat !== undefined && r.lat !== null && r.lon !== undefined && r.lon !== null) {\n        stmts.push(dx.storage.history.positionInsert({callsign: call, lat: r.lat, lon: r.lon,\n            grid: r.grid || r.gridsquare || '', source: 'qrz', ts: new Date().toISOString(),\n            qsoId: msg.qso && msg.qso.n1mmId ? msg.qso.n1mmId : null}));\n    }\n    if (call && r.status === 'not-found') {\n        stmts.push(dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n            kind: 'callsign-suspect', key: call, detail: {source: 'qrz-not-found',\n                band: msg.qso && msg.qso.band, mode: msg.qso && msg.qso.mode}}));\n    }\n    if (stmts.length) extra = {topic: stmts.join('\\n')};\n} catch (e) { node.warn('qrz history: ' + e.message); }\nif (parsed.kind === 'coords') {\n    msg.topic = parsed.topic;\n    msg.payload = parsed.qso;\n    return [msg, null, null, store, extra];\n}\nif (parsed.kind === 'sessionError') {\n    flow.set('qrzkey', null);\n    node.status({fill: 'red', shape: 'ring', text: parsed.error});\n    return [null, msg, msg, null, extra];\n}\nreturn [null, msg, null, store, extra];",
+        "outputs": 5,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -2187,6 +2202,9 @@
             ],
             [
                 "dxqz0000000002"
+            ],
+            [
+                "dxhis0000000012"
             ]
         ]
     },
@@ -2558,7 +2576,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Reset: state/devices",
-        "func": "const dx = global.get('dx');\nmsg.topic = dx.storage.n1mm.clearState() + dx.storage.devices.clearAll() + dx.storage.activity.clearSql() + dx.storage.neighbors.clear();\nreturn msg;",
+        "func": "const dx = global.get('dx');\n// 恢复出厂：硬件与业务全清 + 黑匣子历史全清 + qrz_calls + alert_rules；contest_rules 保留。\nconst sql = dx.storage.n1mm.clearState() + dx.storage.devices.clearAll()\n    + dx.storage.activity.clearSql() + dx.storage.neighbors.clear()\n    + dx.storage.history.clearAll().join('\\n') + dx.storage.qrz.clear() + dx.storage.alerts.clear();\nconst resetSql = dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n    kind: 'reset', key: 'factory-reset', detail: {cleared: dx.storage.history.ROLLING_TABLES\n        .concat(['qrz_calls', 'alert_rules']), kept: ['contest_rules']}});\nmsg.topic = sql + resetSql;\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -2805,8 +2823,8 @@
         "type": "function",
         "z": "dxc0000000000100",
         "name": "Collect propagation data",
-        "func": "try {\n    const dx = await global.get('dx');\n    if (!dx || !dx.propagation || !dx.propagation.collect) {\n        throw new Error('dx.propagation module missing from functionGlobalContext');\n    }\n    const data = await dx.propagation.collect(global);\n    const errs = (data && data.errors) || [];\n    node.status({fill: errs.length ? 'yellow' : 'green', shape: 'dot',\n        text: 'ok ' + new Date().toISOString().slice(11, 16) +\n        (errs.length ? ' (' + errs.length + ' err)' : '')});\n} catch (e) {\n    node.status({fill: 'red', shape: 'ring', text: e.message});\n    node.warn('prop collect failed: ' + e.message);\n}\nreturn null;",
-        "outputs": 0,
+        "func": "let hist = null;\ntry {\n    const dx = await global.get('dx');\n    if (!dx || !dx.propagation || !dx.propagation.collect) {\n        throw new Error('dx.propagation module missing from functionGlobalContext');\n    }\n    const data = await dx.propagation.collect(global);\n    const errs = (data && data.errors) || [];\n    node.status({fill: errs.length ? 'yellow' : 'green', shape: 'dot',\n        text: 'ok ' + new Date().toISOString().slice(11, 16) +\n        (errs.length ? ' (' + errs.length + ' err)' : '')});\n    try {\n        const ts = new Date().toISOString();\n        const stmts = [];\n        // 指标历史：扁平化后与上一轮 diff，变化才写。\n        const prev = global.get('propFlatPrev') || {};\n        const changes = dx.storage.history.propDiff(prev, dx.storage.history.propFlatten('propData', data), ts);\n        for (const row of changes) { const one = dx.storage.history.propMetricInsert(row); if (one) stmts.push(one); }\n        global.set('propFlatPrev', dx.storage.history.propFlatten('propData', data));\n        // 完整 payload：原文按内容哈希去重，14 天滚动也不会把库撑爆。\n        const audit = dx.storage.history.payloadStatements(global.get('propPayloadPrev'), data.rawAudit || []);\n        for (const one of audit.stmts) stmts.push(one);\n        global.set('propPayloadPrev', audit.prev);\n        // 页面兜底快照：propData 本体（去掉原文审计），变化或超过 10 分钟才写。\n        const snapText = JSON.stringify(Object.assign({}, data, {rawAudit: undefined}));\n        const snap = dx.storage.history.payloadStatements(global.get('propSnapPrev'),\n            [{source: 'propData', kind: 'snapshot', ts: ts, text: snapText, bytes: snapText.length}]);\n        for (const one of snap.stmts) stmts.push(one);\n        global.set('propSnapPrev', snap.prev);\n        // 区域派生：各大洲 MUF/校正系数 + USGS 地磁系数。\n        for (const r of dx.propagation.deriveRegions(global, ts)\n                .concat(dx.propagation.deriveGeomag(global, ts))) {\n            stmts.push(dx.storage.history.regionCorrectionInsert(r));\n        }\n        // 旧数据标记随 propData 本体流转：这里写进去的就是刚采的，无需额外清理。\n        if (stmts.length) hist = {topic: stmts.join('\\n')};\n    } catch (e) { node.warn('prop history: ' + e.message); }\n} catch (e) {\n    node.status({fill: 'red', shape: 'ring', text: e.message});\n    node.warn('prop collect failed: ' + e.message);\n}\nreturn hist ? [hist] : null;",
+        "outputs": 1,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
@@ -2814,7 +2832,11 @@
         "libs": [],
         "x": 400,
         "y": 120,
-        "wires": []
+        "wires": [
+            [
+                "dxhis0000000022"
+            ]
+        ]
     },
     {
         "id": "dxc0000000000103",
@@ -3355,7 +3377,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Check DB self-check result",
-        "func": "const dx = global.get('dx');\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\nconst missing = dx.ready.missing(rows);\nif (!missing.length) {\n    node.retryStart = 0;\n    dx.ready.markReady();\n    node.log('Schema ready: ' + JSON.stringify(dx.ready.summary(rows)));\n    node.status({fill: 'green', shape: 'dot', text: 'schema ready'});\n    return null;\n}\nconst started = node.retryStart || Date.now();\nnode.retryStart = started;\nconst elapsed = Date.now() - started;\nnode.status({fill: 'yellow', shape: 'ring', text: missing.length + ' pending'});\nnode.warn('Schema not ready (' + elapsed + 'ms): ' + missing.join(', '));\nif (elapsed > dx.ready.PROBE_TIMEOUT_MS) {\n    dx.ready.markFailed(new Error('schema init timeout: ' + missing.join(', ')));\n    node.status({fill: 'red', shape: 'ring', text: 'schema failed'});\n    return null;\n}\nreturn msg;",
+        "func": "const dx = global.get('dx');\nconst rows = Array.isArray(msg.payload) ? msg.payload : [];\nconst missing = dx.ready.missing(rows);\nif (!missing.length) {\n    flow.set('schemaProbeStart', 0);\n    dx.ready.markReady();\n    node.log('Schema ready: ' + JSON.stringify(dx.ready.summary(rows)));\n    node.status({fill: 'green', shape: 'dot', text: 'schema ready'});\n    return null;\n}\nconst started = flow.get('schemaProbeStart') || Date.now();\nflow.set('schemaProbeStart', started);\nconst elapsed = Date.now() - started;\nnode.status({fill: 'yellow', shape: 'ring', text: missing.length + ' pending'});\nnode.warn('Schema not ready (' + elapsed + 'ms): ' + missing.join(', '));\nif (elapsed > dx.ready.PROBE_TIMEOUT_MS) {\n    dx.ready.markFailed(new Error('schema init timeout: ' + missing.join(', ')));\n    node.status({fill: 'red', shape: 'ring', text: 'schema failed'});\n    return null;\n}\nreturn msg;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -3656,8 +3678,8 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Evaluate alert rules",
-        "func": "const dx = global.get('dx');\nconst spot = msg.alertSpot;\nif (!spot) return null;\nconst cfg = dx.settings.runtime(global);\nif (!cfg.alertsEnabled) return null;\nconst rules = flow.get('alertRules') || [];\nconst index = flow.get('alertWorkedIndex');\nconst resolve = await dx.alerts.service.resolver();\nconst now = Math.floor(Date.now() / 1000);\nconst outcome = dx.alerts.service.evaluate(spot, {\n    settings: cfg,\n    rules: rules,\n    index: index || null,\n    resolve: resolve,\n    monitored: global.get('monitoredCalls') || [],\n    state: {\n        now: now,\n        dedupe: flow.get('alertDedupe') || {},\n        lastAlertAt: flow.get('alertLastAt') || 0\n    }\n});\nflow.set('alertDedupe', outcome.dedupe);\nflow.set('alertLastAt', outcome.lastAlertAt);\nconst hit = outcome.alert || outcome.hit;\nif (hit) {\n    const ttl = Math.max(60, (Number(cfg.alertDedupeMin) || 10) * 60);\n    flow.set('alertHits', dx.alerts.rank.recordHit(flow.get('alertHits') || [], hit, 200, ttl, now));\n}\nif (!outcome.alert) return null;\nnode.status({fill: 'green', shape: 'dot', text: outcome.alert.call + ' ' + outcome.alert.kind});\nreturn {payload: outcome.alert};",
-        "outputs": 1,
+        "func": "const dx = global.get('dx');\nconst spot = msg.alertSpot;\nif (!spot) return null;\nconst cfg = dx.settings.runtime(global);\nif (!cfg.alertsEnabled) return null;\nconst rules = flow.get('alertRules') || [];\nconst index = flow.get('alertWorkedIndex');\nconst resolve = await dx.alerts.service.resolver();\nconst now = Math.floor(Date.now() / 1000);\nconst outcome = dx.alerts.service.evaluate(spot, {\n    settings: cfg,\n    rules: rules,\n    index: index || null,\n    resolve: resolve,\n    monitored: global.get('monitoredCalls') || [],\n    state: {\n        now: now,\n        dedupe: flow.get('alertDedupe') || {},\n        lastAlertAt: flow.get('alertLastAt') || 0\n    }\n});\nflow.set('alertDedupe', outcome.dedupe);\nflow.set('alertLastAt', outcome.lastAlertAt);\nconst hit = outcome.alert || outcome.hit;\nlet hist = null;\nif (hit) {\n    const ttl = Math.max(60, (Number(cfg.alertDedupeMin) || 10) * 60);\n    flow.set('alertHits', dx.alerts.rank.recordHit(flow.get('alertHits') || [], hit, 200, ttl, now));\n    try {\n        hist = {topic: dx.storage.history.alertHitInsert({\n            ts: new Date().toISOString(),\n            ruleId: hit.rule_id || hit.ruleId || hit.rule || hit.kind || '',\n            ruleName: hit.rule_name || hit.name || hit.kind || '',\n            condition: hit.condition || hit.kind || '',\n            spotId: hit.spot_id || hit.spotId || spot.spot_id || spot.id || null,\n            call: hit.call || spot.call || '',\n            band: hit.band || spot.band || '',\n            mode: hit.mode || spot.mode || '',\n            notified: !!outcome.alert, detail: hit})};\n    } catch (e) { node.warn('alert history: ' + e.message); }\n}\nif (!outcome.alert) return hist ? [null, hist] : null;\nnode.status({fill: 'green', shape: 'dot', text: outcome.alert.call + ' ' + outcome.alert.kind});\nreturn hist ? [[{payload: outcome.alert}], [hist]] : [[{payload: outcome.alert}], null];",
+        "outputs": 2,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
@@ -3667,6 +3689,9 @@
         "wires": [
             [
                 "dxl0000000000012"
+            ],
+            [
+                "dxhis0000000018"
             ]
         ]
     },
@@ -4147,8 +4172,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Prepare call check",
-        "func": "const dx = global.get('dx');\nconst q = (msg.req && msg.req.query) || {};\nconst body = (msg.payload && typeof msg.payload === 'object') ? msg.payload : {};\nconst call = String(q.call || body.call || '').trim().toUpperCase();\nconst exclude = String(q.exclude || body.exclude || '').trim();\nconst qrzRaw = String(q.qrz !== undefined ? q.qrz : (body.qrz !== undefined ? body.qrz : '')).trim();\nmsg._qrz = !(qrzRaw === '0' || qrzRaw === 'false');\nif (!/^[A-Z0-9/]{3,20}$/.test(call)) {\n    msg.statusCode = 400;\n    msg.headers = {'Content-Type':'application/json'};\n    msg.payload = {ok:false, status:'error', error:'invalid-call'};\n    return [null, msg];\n}\nconst scpRaw = String(q.scp !== undefined ? q.scp : (body.scp !== undefined ? body.scp : '')).trim();\nconst scpRequested = !(scpRaw === '0' || scpRaw === 'false');\nlet scpEnabled = true;\ntry { scpEnabled = dx.settings.runtime(global).opScpCheck !== false; } catch (e) { scpEnabled = true; }\nmsg._scp = scpEnabled && scpRequested ? dx.scp.lookup(call) : {status:'disabled'};\nconst sql = dx.storage.qso.checkCall(call, exclude);\nif (!sql) {\n    msg.statusCode = 400;\n    msg.headers = {'Content-Type':'application/json'};\n    msg.payload = {ok:false, status:'error', error:'invalid-call'};\n    return [null, msg];\n}\nmsg._call = call;\nmsg._exclude = exclude;\nmsg.topic = sql;\nreturn [msg, null];",
-        "outputs": 2,
+        "func": "const dx = global.get('dx');\nconst q = (msg.req && msg.req.query) || {};\nconst body = (msg.payload && typeof msg.payload === 'object') ? msg.payload : {};\nconst call = String(q.call || body.call || '').trim().toUpperCase();\nconst exclude = String(q.exclude || body.exclude || '').trim();\nconst qrzRaw = String(q.qrz !== undefined ? q.qrz : (body.qrz !== undefined ? body.qrz : '')).trim();\nmsg._qrz = !(qrzRaw === '0' || qrzRaw === 'false');\nif (!/^[A-Z0-9/]{3,20}$/.test(call)) {\n    msg.statusCode = 400;\n    msg.headers = {'Content-Type':'application/json'};\n    msg.payload = {ok:false, status:'error', error:'invalid-call'};\n    return [null, msg, null];\n}\nconst scpRaw = String(q.scp !== undefined ? q.scp : (body.scp !== undefined ? body.scp : '')).trim();\nconst scpRequested = !(scpRaw === '0' || scpRaw === 'false');\nlet scpEnabled = true;\ntry { scpEnabled = dx.settings.runtime(global).opScpCheck !== false; } catch (e) { scpEnabled = true; }\nmsg._scp = scpEnabled && scpRequested ? dx.scp.lookup(call) : {status:'disabled'};\nlet sus = null;\ntry {\n    if (msg._scp && msg._scp.status === 'miss') {\n        sus = {topic: dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n            kind: 'callsign-suspect', key: call, detail: {source: 'scp-lookup-miss', exclude: exclude}})};\n    }\n} catch (e) { node.warn('scp suspect: ' + e.message); }\nconst sql = dx.storage.qso.checkCall(call, exclude);\nif (!sql) {\n    msg.statusCode = 400;\n    msg.headers = {'Content-Type':'application/json'};\n    msg.payload = {ok:false, status:'error', error:'invalid-call'};\n    return [null, msg, sus];\n}\nmsg._call = call;\nmsg._exclude = exclude;\nmsg.topic = sql;\nreturn [msg, null, sus];",
+        "outputs": 3,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -4162,6 +4187,9 @@
             ],
             [
                 "dxo0000000000008"
+            ],
+            [
+                "dxhis0000000012"
             ]
         ]
     },
@@ -4348,8 +4376,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "SCP refresh",
-        "func": "const dx = global.get('dx');\nlet enabled = true;\ntry { enabled = dx.settings.runtime(global).opScpCheck !== false; } catch (e) { enabled = true; }\nif (!enabled) {\n    node.status({text:'SCP disabled'});\n    return null;\n}\nconst result = await dx.scp.refresh();\nconst st = result.status || {};\nnode.status({text: st.loaded ? 'SCP ' + st.release + ' (' + st.count + ')' : 'SCP unavailable'});\nif (!result.ok) node.warn('SCP refresh failed: ' + (result.error || result.reason));\nreturn null;",
-        "outputs": 0,
+        "func": "const dx = global.get('dx');\nlet enabled = true;\ntry { enabled = dx.settings.runtime(global).opScpCheck !== false; } catch (e) { enabled = true; }\nif (!enabled) {\n    node.status({text:'SCP disabled'});\n    return null;\n}\nconst result = await dx.scp.refresh();\nconst st = result.status || {};\nnode.status({text: st.loaded ? 'SCP ' + st.release + ' (' + st.count + ')' : 'SCP unavailable'});\nif (!result.ok) { node.warn('SCP refresh failed: ' + (result.error || result.reason)); return null; }\n// 黑匣子：原文哈希变化才整批入库（函数节点无 require，用内联 FNV-1a）。\ntry {\n    if (!st.loaded) return null;\n    const text = dx.scp.rawText() || '';\n    if (!text) return null;\n    let h = 0x811c9dc5;\n    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }\n    const hash = h.toString(16);\n    if (flow.get('scpHash') === hash) return null;\n    flow.set('scpHash', hash);\n    const ts = new Date().toISOString();\n    const entries = dx.scp.entries();\n    const stmts = dx.storage.history.scpInserts({batch_ts: ts, release: st.release || '',\n        count: st.count || entries.length, source: String(st.source || 'MASTER.SCP'),\n        bytes: text.length, hash: hash, error: null}, entries);\n    stmts.push(dx.storage.history.rawPayloadInsert({ts: ts, source: 'scp',\n        url: String(st.source || 'MASTER.SCP'), kind: 'scp-master', payload: text, bytes: text.length}));\n    msg.topic = stmts.join('\\n');\n    return msg;\n} catch (e) { node.warn('scp history: ' + e.message); return null; }",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -4358,7 +4386,9 @@
         "x": 380,
         "y": 1640,
         "wires": [
-            []
+            [
+                "dxhis0000000012"
+            ]
         ]
     },
     {
@@ -4419,8 +4449,8 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Build advice",
-        "func": "const dx = global.get('dx');\nconst prepared = {ok: true, error: null, request: msg.adviceRequest};\nconst state = dx.qso.stationState(global);\nconst result = dx.advice.complete(prepared, msg.payload, {\n    prop: global.get('propData') || {},\n    radio: state.radio || {},\n    radios: state.radios || {},\n    seat: (msg.adviceRequest && msg.adviceRequest.seat) || null,\n    score: state.score || null,\n    cooldown: global.get('adviceCooldown') || {}\n});\nglobal.set('adviceCooldown', result.cooldown || {});\ndelete msg.adviceRequest;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.statusCode = result.ok ? 200 : 400;\nmsg.payload = result;\nreturn msg;",
-        "outputs": 1,
+        "func": "const dx = global.get('dx');\nconst prepared = {ok: true, error: null, request: msg.adviceRequest};\nconst state = dx.qso.stationState(global);\nconst result = dx.advice.complete(prepared, msg.payload, {\n    prop: global.get('propData') || {},\n    radio: state.radio || {},\n    radios: state.radios || {},\n    seat: (msg.adviceRequest && msg.adviceRequest.seat) || null,\n    score: state.score || null,\n    cooldown: global.get('adviceCooldown') || {}\n});\nglobal.set('adviceCooldown', result.cooldown || {});\n// 黑匣子：每次建议输出（含失败）都落一条。\nconst histMsg = (() => {\n    try {\n        return {topic: dx.storage.history.adviceEventInsert({\n            ts: new Date().toISOString(),\n            seat: (msg.adviceRequest && msg.adviceRequest.seat) || result.seat || '',\n            kind: result.ok ? 'advice' : 'error',\n            payload: {suggest: result.suggest, completion: result.completion,\n                notes: result.notes, counts: result.counts, error: result.error || null}})};\n    } catch (e) { node.warn('advice history: ' + e.message); return null; }\n})();\ndelete msg.adviceRequest;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.statusCode = result.ok ? 200 : 400;\nmsg.payload = result;\nreturn [[msg], histMsg ? [histMsg] : null];",
+        "outputs": 2,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -4431,6 +4461,9 @@
         "wires": [
             [
                 "dxadv00000000a5"
+            ],
+            [
+                "dxhis0000000018"
             ]
         ]
     },
@@ -5684,7 +5717,7 @@
         "type": "function",
         "z": "dxdev0000000000",
         "name": "Run device polls",
-        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst at = new Date();\nconst result = await dx.devices.pollRotators(global, msg.payload, at);\nif (result.errors.length) {\n    node.warn('rotator poll: ' + result.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\nconst amps = dx.devices.pollAmps(global, msg.payload, at);\nif (amps.errors.length) {\n    node.warn('amp mqtt: ' + amps.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\nconst switches = dx.devices.pollSwitches(global, msg.payload, at);\nif (switches.errors.length) {\n    node.warn('switch poll: ' + switches.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\nreturn null;",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst at = new Date();\nconst result = await dx.devices.pollRotators(global, msg.payload, at);\nif (result.errors.length) {\n    node.warn('rotator poll: ' + result.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\nconst amps = dx.devices.pollAmps(global, msg.payload, at);\nif (amps.errors.length) {\n    node.warn('amp mqtt: ' + amps.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\nconst switches = dx.devices.pollSwitches(global, msg.payload, at);\nif (switches.errors.length) {\n    node.warn('switch poll: ' + switches.errors.map(item => item.device_id + '=' + item.error).join(', '));\n}\n// 黑匣子：设备运行态逐项 diff，60 秒无变化也记一次心跳。\ntry {\n    const atIso = at.toISOString();\n    const runtime = dx.devices.runtime.read(global);\n    const prev = flow.get('telemPrev') || {};\n    let heartbeat = false;\n    const lastBeat = flow.get('telemBeat') || 0;\n    if (at.getTime() - lastBeat >= 60000) { heartbeat = true; flow.set('telemBeat', at.getTime()); }\n    const stmts = [];\n    const rows = Array.isArray(msg.payload) ? msg.payload : [];\n    for (const r of rows) {\n        const id = r.device_id || r.id;\n        const entry = runtime[id];\n        if (!id || !entry) continue;\n        const map = {azimuth: entry.azimuth, target_azimuth: entry.target_azimuth,\n            port: entry.port, moving: entry.moving, tx_active: entry.tx_active,\n            fwd_power_w: entry.fwd_power_w, online: entry.online, last_report: entry.last_report,\n            tower_top: entry.tower ? entry.tower.limit_top : null,\n            tower_bottom: entry.tower ? entry.tower.limit_bottom : null,\n            tower_moving: entry.tower ? entry.tower.moving : null};\n        const changes = dx.storage.history.telemetryDiff(id, r.type, prev[id], map, atIso, 'poll', heartbeat);\n        for (const row of changes) { const one = dx.storage.history.telemetryInsert(row); if (one) stmts.push(one); }\n        prev[id] = map;\n    }\n    flow.set('telemPrev', prev);\n    if (stmts.length) return [{topic: stmts.join('\\n')}];\n} catch (e) { node.warn('device telemetry: ' + e.message); }\nreturn null;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -5693,7 +5726,9 @@
         "x": 1030,
         "y": 780,
         "wires": [
-            []
+            [
+                "dxhis0000000020"
+            ]
         ]
     },
     {
@@ -6162,6 +6197,341 @@
         "libs": [],
         "x": 1830,
         "y": 480,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000002",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Create history tables",
+        "func": "const dx = global.get(\"dx\");\nmsg.topic = dx.storage.history.create().join('\\n');\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 1140,
+        "wires": [
+            [
+                "dxhis0000000001"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000001",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Init history schema",
+        "x": 560,
+        "y": 1140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000004",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build baseline SQL",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\n// 幂等基线：把现有快照表的第一条补写进历史（不清库、可重复执行）。\nconst stmts = dx.storage.history.baselineStatements();\ntry {\n    const rules = dx.contest.rules.load();\n    const contests = (rules && rules.contests) || {};\n    for (const key of Object.keys(contests)) {\n        stmts.push(dx.storage.history.rulesUpsert({contest: key, rules: contests[key], source: 'lib/contest/rules.json'}));\n    }\n} catch (e) { node.warn('contest rules baseline: ' + e.message); }\nif (!stmts.length) return null;\nmsg.topic = stmts.join('\\n');\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 1220,
+        "wires": [
+            [
+                "dxhis0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000003",
+        "type": "inject",
+        "z": "dxc0000000000001",
+        "name": "History baseline (once)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "12",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 1220,
+        "wires": [
+            [
+                "dxhis0000000004"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000005",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Apply baseline",
+        "x": 560,
+        "y": 1220,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000012",
+        "type": "sqlite",
+        "z": "dxc0000000000090",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Write N1MM history",
+        "x": 1400,
+        "y": 700,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000010",
+        "type": "function",
+        "z": "dxc0000000000090",
+        "name": "Raw packet to DB",
+        "func": "// 黑匣子：同 kind 的连续相同报文不重复入库（N1MM 每 10s 重发 RadioInfo）。\nconst dx = global.get('dx');\nconst xml = typeof msg.payload === 'string' ? msg.payload : String(msg.payload || '');\nif (!xml) return null;\nlet kind = 'other';\nif (/<RadioInfo[ >]/i.test(xml)) kind = 'radio';\nelse if (/<Contact[ >]/i.test(xml)) kind = 'contact';\nelse if (/<Score[ >]/i.test(xml)) kind = 'score';\nconst prev = flow.get('rawPrev') || {};\nif (prev[kind] === xml) return null;\nprev[kind] = xml;\nflow.set('rawPrev', prev);\nmsg.topic = dx.storage.history.packetInsert({ts: new Date().toISOString(), kind: kind,\n    source_ip: msg.ip, channel: msg.port, payload: xml});\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1200,
+        "y": 760,
+        "wires": [
+            [
+                "dxhis0000000012"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000018",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Write main history",
+        "x": 1700,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000020",
+        "type": "sqlite",
+        "z": "dxdev0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Write device telemetry",
+        "x": 1300,
+        "y": 860,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxhis0000000022",
+        "type": "sqlite",
+        "z": "dxc0000000000100",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Write prop history",
+        "x": 400,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxapi00000000e0",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/history/:table",
+        "url": "/api/history/:table",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 2100,
+        "wires": [
+            [
+                "dxapi00000000e1"
+            ]
+        ]
+    },
+    {
+        "id": "dxapi00000000e1",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Prepare history query",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst q = (msg.req && msg.req.query) || {};\nconst p = (msg.req && msg.req.params) || {};\nconst table = String(p.table || '').trim();\nif (dx.storage.history.QUERYABLE.indexOf(table) === -1) {\n    msg.statusCode = 404;\n    msg.headers = {'Content-Type': 'application/json'};\n    msg.payload = {ok: false, error: 'unknown-table', tables: dx.storage.history.QUERYABLE};\n    return [null, msg];\n}\nmsg._histTable = table;\nmsg.topic = dx.storage.history.recentQuery(table, q.limit, q.col, q.val);\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 2100,
+        "wires": [
+            [
+                "dxapi00000000e2"
+            ],
+            [
+                "dxapi00000000e4"
+            ]
+        ]
+    },
+    {
+        "id": "dxapi00000000e2",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Read history rows",
+        "x": 540,
+        "y": 2100,
+        "wires": [
+            [
+                "dxapi00000000e3"
+            ]
+        ]
+    },
+    {
+        "id": "dxapi00000000e3",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Reply history rows",
+        "func": "const rows = Array.isArray(msg.payload) ? msg.payload : [];\nmsg.payload = {ok: true, table: msg._histTable || '', count: rows.length, rows: rows};\nmsg.headers = {'Content-Type': 'application/json'};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 2100,
+        "wires": [
+            [
+                "dxapi00000000e4"
+            ]
+        ]
+    },
+    {
+        "id": "dxapi00000000e4",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 940,
+        "y": 2100,
+        "wires": []
+    },
+    {
+        "id": "dxhis0000000031",
+        "type": "inject",
+        "z": "dxc0000000000100",
+        "name": "prop restore tick (60s)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 3,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 320,
+        "wires": [
+            [
+                "dxhis0000000032"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000032",
+        "type": "function",
+        "z": "dxc0000000000100",
+        "name": "Need prop snapshot?",
+        "func": "// propData 已有（内存或上一轮回灌）就不必查库；否则取最近一条快照。\nconst dx = await global.get('dx');\nconst live = global.get('propData');\nconst age = live && live.ts ? Date.now() - new Date(live.ts).getTime() : Infinity;\nif (live && age < 15 * 60 * 1000) {\n    node.status({fill: 'green', shape: 'dot', text: 'live ' + Math.round(age / 1000) + 's'});\n    return null;\n}\nmsg.topic = dx.storage.history.latestSnapshotQuery('propData', 'snapshot');\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 320,
+        "wires": [
+            [
+                "dxhis0000000033"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000033",
+        "type": "sqlite",
+        "z": "dxc0000000000100",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Read prop snapshot",
+        "x": 640,
+        "y": 320,
+        "wires": [
+            [
+                "dxhis0000000034"
+            ]
+        ]
+    },
+    {
+        "id": "dxhis0000000034",
+        "type": "function",
+        "z": "dxc0000000000100",
+        "name": "Restore propData",
+        "func": "const rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length || !rows[0].payload) {\n    node.status({fill: 'grey', shape: 'ring', text: 'no snapshot'});\n    return null;\n}\nconst tsOf = rows[0].ts;\n// 采集链可能刚好在这条查询期间写入了新数据，再判一次。\nconst live = global.get('propData');\nif (live && live.ts && (!tsOf || new Date(live.ts).getTime() >= new Date(tsOf).getTime())) {\n    node.status({fill: 'green', shape: 'dot', text: 'skip, live'});\n    return null;\n}\nlet data = null;\ntry { data = JSON.parse(rows[0].payload); } catch (e) { node.warn('prop restore: ' + e.message); }\nif (!data) return null;\n// 回灌只为让页面立刻有内容：清掉抓取时刻，让采集链把每个源都重新抓一遍。\ndelete data.rawAudit;\ndata.fetched = {};\ndata.stale = tsOf || data.ts || null;\nglobal.set('propData', data);\nnode.status({fill: 'yellow', shape: 'ring', text: 'restored ' + (tsOf || '').slice(11, 19)});\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 890,
+        "y": 320,
         "wires": [
             []
         ]

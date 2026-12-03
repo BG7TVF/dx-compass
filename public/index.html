@@ -364,8 +364,23 @@
                 <div class="rec-tabs">
                     <button class="rec-tab active" data-view="all">All Spots</button>
                     <button class="rec-tab" data-view="rec">Recorded</button>
+                    <button class="rec-tab" data-view="hist">Black box</button>
                 </div>
-                <div class="table-wrap">
+                <!-- 黑匣子：从历史表读取的留痕，表格列由返回行的键动态生成 -->
+                <div class="bb-bar hidden" id="bbBar">
+                    <select id="bbTable"></select>
+                    <select id="bbCol"></select>
+                    <input type="text" id="bbVal" spellcheck="false" />
+                    <button class="mini-btn" id="bbLoad">Load</button>
+                    <span class="bb-hint" id="bbHint"></span>
+                </div>
+                <div class="table-wrap hidden" id="bbWrap">
+                    <table id="bbTableEl">
+                        <thead><tr id="bbHead"></tr></thead>
+                        <tbody id="bbBody"></tbody>
+                    </table>
+                </div>
+                <div class="table-wrap" id="spotsTableWrap">
                     <table id="recordsTable">
                         <thead>
                             <tr id="recordsHead">

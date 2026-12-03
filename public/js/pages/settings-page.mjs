@@ -61,7 +61,7 @@ const FIELD_FUNC = {
     mufOpacity: 'prop', nightOpacity: 'prop',
     // 系统与备份
     retentionSpotsDays: 'retention', retentionRecordingMonths: 'retention', retentionQsoDays: 'retention',
-    retentionActivityDays: 'retention', autoPurge: 'retention', recordsRefreshSec: 'retention',
+    retentionActivityDays: 'retention', retentionHistoryDays: 'retention', autoPurge: 'retention', recordsRefreshSec: 'retention',
     recordingRepeat: 'retention',
     logLevel: 'diag', diskWarnPct: 'diag', diskCheckSec: 'diag',
     rateBucketMin: 'diag', minBuckets: 'diag', qsoHistoryLimit: 'diag'
@@ -749,6 +749,7 @@ export function createSettingsPage(ctx) {
             '#btnRefreshRecords': 'refresh', '#btnExportCsv': 'exportCsv', '#btnClearDb': 'clearDb',
             '#btnRecSched': 'schedule', '#btnRecSchedSet': 'set', '#btnRecSchedClear': 'clear',
             '.rec-tz': 'recTz', '.rec-tab[data-view="all"]': 'tabAll', '.rec-tab[data-view="rec"]': 'tabRec',
+            '.rec-tab[data-view="hist"]': 'tabHist', '#bbLoad': 'records.hist.load',
             '#configPanel .panel-title': 'settings', '#cfgSectionTitle': 'cfgSection',
             '#langLabel': 'langLabel', '#themeLabel': 'theme', '#tilesLabel': 'mapTiles',
             '#myCallLabel': 'myCall', '#mySpotSectionTitle': 'mySpotSection',

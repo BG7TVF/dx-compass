@@ -459,6 +459,11 @@
             label: 'Band activity retention (days, 0 = keep)', zh: '波段活跃度保留（天，0 永久）',
             desc: 'Hourly purge of the 5-minute band_activity buckets; 0 keeps everything.'
         }),
+        field('retentionHistoryDays', 'data', 'int', 14, {
+            min: 0, max: 3650, scope: 'server', wired: true,
+            label: 'Black-box history (days, 0 = keep)', zh: '黑匣子历史保留（天，0 永久）',
+            desc: 'Rolling retention for the fine-grained black-box history tables; 0 keeps everything.'
+        }),
         field('autoPurge', 'data', 'bool', true, {
             scope: 'server', wired: true, label: 'Automatic purge', zh: '自动清理',
             desc: 'Enable the hourly retention job.'

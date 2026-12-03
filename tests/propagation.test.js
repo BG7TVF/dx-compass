@@ -258,3 +258,18 @@ test('band condition thresholds come from settings with safe fallbacks', () => {
     const env = environment({grid: 'PM95', condClosed: 'bad', condGood: 0.6, condFair: 0.2}, NOW);
     assert.deepEqual(env.cond, {closed: 0.97, good: 0.6, fair: 0.2});
 });
+
+/* 黑匣子原文留痕用的指纹条目：必须用 Node 的 crypto（Web Crypto 没有 createHash，
+ * 早先漏了 require 导致每条源的留痕都变成错误），且 bytes 记真实长度、text 截断。 */
+test('auditEntry 用 Node crypto 生成指纹并截断原文', () => {
+    const raw = 'x'.repeat(70000);
+    const entry = collector.auditEntry('kp', 'https://example.test/kp', raw);
+    assert.match(entry.hash, /^[0-9a-f]{16}$/);
+    assert.equal(entry.bytes, 70000);
+    assert.equal(entry.text.length, 65536);
+    assert.equal(entry.source, 'kp');
+    assert.ok(!Number.isNaN(Date.parse(entry.ts)));
+    // 同一份原文哈希稳定，不同原文必须可区分（供“变化才落库”判定）
+    assert.equal(collector.auditEntry('kp', 'u', raw).hash, entry.hash);
+    assert.notEqual(collector.auditEntry('kp', 'u', raw.slice(0, -1)).hash, entry.hash);
+});

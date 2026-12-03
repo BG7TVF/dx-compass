@@ -872,7 +872,12 @@ export function createPropagationPage(ctx) {
             else note = ctx.t('propScNone');
             return `<div class="prop-scale s${level}" title="${ctx.t(scaleNames[key])} · ${note}"><b>${ctx.t(scaleNames[key])}</b><span>${note}</span><i>${key}${level}</i></div>`;
         };
-        html.push(`<div class="prop-sec sec-wx"><div class="prop-sec-title">${ctx.t('propSpaceWx')}<span class="prop-upd">${ctx.t('propUpdated')} ${shortTime(data.ts)}</span></div>`);
+        /* 重启后 propData 由数据库快照回灌：明确标注“旧数据 + 当时的时间”，
+         * 免得把回灌值当成刚采集的实时值。正常采集时 data.stale 为 null。 */
+        const updLabel = data.stale
+            ? `${ctx.t('prop.stale')} ${shortTime(data.stale)}`
+            : `${ctx.t('propUpdated')} ${shortTime(data.ts)}`;
+        html.push(`<div class="prop-sec sec-wx"><div class="prop-sec-title">${ctx.t('propSpaceWx')}<span class="prop-upd${data.stale ? ' stale' : ''}">${escapeHtml(updLabel)}</span></div>`);
         html.push(`<div class="prop-scales">${scaleBox('R', scales.r)}${scaleBox('S', scales.s)}${scaleBox('G', scales.g)}</div>`);
         const advisories = data.icao && data.icao.list || [];
         if (advisories.length) {
