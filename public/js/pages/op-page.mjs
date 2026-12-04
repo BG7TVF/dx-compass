@@ -433,11 +433,15 @@ export function createOpPage(ctx) {
         return bits.join(' · ');
     }
 
-    /** QSO total and contest score: the score comes from the station snapshot,
-     *  the total from the shared QSO repository the rest of the page uses. */
+    /** QSO total and contest score both come from the same N1MM Score report the
+     *  QSO view uses. /api/qsos 只是本机落库的明细：12061 ContactInfo 没广播时
+     *  它是空的，不能拿它当「实际通联数」。没有 Score 报文才退回明细行数。 */
     function renderScore() {
         const total = $('#opQsoTotal');
-        if (total) total.textContent = state.qsos.size;
+        if (total) {
+            const reported = state.stationScore && Number(state.stationScore.qsos);
+            total.textContent = Number.isFinite(reported) ? reported : state.qsos.size;
+        }
         const value = state.stationScore && Number(state.stationScore.score);
         const score = $('#opScore');
         if (score) score.textContent = Number.isFinite(value) ? value : '—';
@@ -2786,7 +2790,12 @@ export function createOpPage(ctx) {
 
     function handleStation() {
         if (!state.active) return;
+        /* Score 报文先写进 QSO 页的站态；OP 视图取同一份，数字与 QSO 页同步刷新，
+         * 不必等 30 秒一轮的 loadScore。 */
+        const station = ctx.qso && ctx.qso.state && ctx.qso.state.station;
+        if (station && station.score) state.stationScore = station.score;
         renderSeatOptions();
+        renderScore();
         renderBottom();
         renderMultipliers();
         renderBandOccupancy();
