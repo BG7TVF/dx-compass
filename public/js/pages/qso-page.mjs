@@ -677,7 +677,7 @@ export function createQsoPage(ctx) {
         const placeholders = Number(count.placeholders) || 0;
         if (placeholders > 0) {
             node.innerHTML = String(total) + '<sup class="qso-placeholder-mark" title="' +
-                escapeHtml(placeholderTitle(placeholders)) + '">*' + placeholders + '</sup>';
+                escapeHtml(placeholderTitle(placeholders)) + '">*</sup>';
         } else {
             node.textContent = String(total);
         }

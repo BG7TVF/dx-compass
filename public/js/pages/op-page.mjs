@@ -446,7 +446,7 @@ export function createOpPage(ctx) {
             if (placeholders > 0) {
                 total.innerHTML = String(value) + '<sup class="op-placeholder-mark" title="' +
                     esc(`含 ${placeholders} 条占位记录（无通联明细） / ${placeholders} placeholder record(s) without contact details`) +
-                    '">*' + placeholders + '</sup>';
+                    '">*</sup>';
             } else {
                 total.textContent = String(value);
             }
