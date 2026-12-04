@@ -639,16 +639,20 @@ export function createQsoPage(ctx) {
             const classes = ['qso-radio-card'];
             if (radio.isTransmitting) classes.push('is-tx');
             if (!online) classes.push('is-offline');
+            // 发射标识放在第二行：它只挤占可省略的席位文字，不进频率行，
+            // 所以无论是否发射，卡片宽度和高度都不变，也不会顶开同排/相邻卡片。
             return '<div class="' + classes.join(' ') + '">' +
                 '<div class="qso-freq-row">' +
                 '<span class="qr-badge">R' + escapeHtml(radio.radioNr || '?') + '</span>' +
                 '<span class="qso-freq">' + frequency + '</span>' +
                 '<span class="qso-unit">kHz</span>' +
                 '<span class="st-mode">' + escapeHtml(radio.mode || '---') + '</span>' +
+                '</div>' +
+                '<div class="qso-opcall">' +
+                '<span class="qso-opcall-text">' + escapeHtml(identity) + '</span>' +
                 (radio.isTransmitting
                     ? '<span class="st-tx">' + escapeHtml(ctx.t('stTx')) + '</span>' : '') +
                 '</div>' +
-                '<div class="qso-opcall">' + escapeHtml(identity) + '</div>' +
                 (online ? '' : '<div class="qso-radio-offline">' +
                     escapeHtml(ctx.t('dev.status.offline')) + '</div>') +
                 '</div>';
