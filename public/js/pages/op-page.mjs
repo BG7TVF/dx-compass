@@ -11,7 +11,7 @@
  */
 import {$, cssVar, escapeHtml as esc} from '../ui.mjs';
 import {CONTEST_CATEGORIES, bandLabel, dbRowToQso} from '../settings-model.mjs';
-import {fetchQsos} from '../../shared/data/qsos.mjs';
+import {fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {getPropSnapshot, selectForecast} from '../../shared/data/propagation.mjs';
 import {fetchPaths} from '../../shared/data/analysis.mjs';
@@ -63,6 +63,7 @@ export function createOpPage(ctx) {
         spotKeys: new Set(),
         monitoredCalls: null,
         stationScore: null,
+        qsoCount: null,
         prop: null,
         paths: null,
         multipliers: null,
@@ -84,6 +85,7 @@ export function createOpPage(ctx) {
         towerTimer: null,
         timers: []
     };
+    let countTimer = null;
 
     function t(key, params) {
         const value = ctx.t(key, params);
@@ -298,7 +300,7 @@ export function createOpPage(ctx) {
 
     function addQso(raw) {
         const source = raw && raw.qso ? raw.qso : raw;
-        if (!source || !source.call) return;
+        if (!source || !source.call || isPlaceholderQso(source)) return;
         const qso = source.n1mm_id !== undefined || source.radionr !== undefined
             ? dbRowToQso(source) : source;
         if (qso.radioNr === null || qso.radioNr === undefined) {
@@ -433,18 +435,43 @@ export function createOpPage(ctx) {
         return bits.join(' · ');
     }
 
-    /** QSO total and contest score both come from the same N1MM Score report the
-     *  QSO view uses. /api/qsos 只是本机落库的明细：12061 ContactInfo 没广播时
-     *  它是空的，不能拿它当「实际通联数」。没有 Score 报文才退回明细行数。 */
+    /** QSO 总数一律读库（含占位行）；Score 只用于比分/倍率，不再作为总数口径。
+     *  占位行带 *N 提示，图表仍只吃真实 QSO。 */
     function renderScore() {
         const total = $('#opQsoTotal');
         if (total) {
-            const reported = state.stationScore && Number(state.stationScore.qsos);
-            total.textContent = Number.isFinite(reported) ? reported : state.qsos.size;
+            const count = state.qsoCount;
+            const value = count && Number.isFinite(count.total) ? count.total : state.qsos.size;
+            const placeholders = count ? Number(count.placeholders) || 0 : 0;
+            if (placeholders > 0) {
+                total.innerHTML = String(value) + '<sup class="op-placeholder-mark" title="' +
+                    esc(`含 ${placeholders} 条占位记录（无通联明细） / ${placeholders} placeholder record(s) without contact details`) +
+                    '">*' + placeholders + '</sup>';
+            } else {
+                total.textContent = String(value);
+            }
         }
         const value = state.stationScore && Number(state.stationScore.score);
         const score = $('#opScore');
         if (score) score.textContent = Number.isFinite(value) ? value : '—';
+    }
+
+    /** 从数据库取总数：Score 报文只负责同步占位行，写库是异步的，这里短暂延迟重试。 */
+    async function loadQsoCount(delay = 0) {
+        if (delay > 0) {
+            clearTimeout(countTimer);
+            countTimer = setTimeout(() => {
+                countTimer = null;
+                void loadQsoCount(0);
+            }, delay);
+            return;
+        }
+        try {
+            state.qsoCount = await fetchQsoCount();
+        } catch {
+            // 接口失败时保留上一次计数，不清零。
+        }
+        renderScore();
     }
 
     /** Bottom data cells: last-hour rate bars and per-band QSO bars, both drawn
@@ -2376,8 +2403,8 @@ export function createOpPage(ctx) {
         renderAdvice();
     }
 
-    /* Contest score comes from the station snapshot; the QSO total is counted
-     * from the same repository rows the rest of the page uses. */
+    /* Contest score comes from the station snapshot; the QSO total is read from
+     * the database count endpoint (placeholders included) on every refresh. */
     async function loadScore() {
         try {
             const snapshot = await getStationState();
@@ -2386,6 +2413,7 @@ export function createOpPage(ctx) {
             state.stationScore = null;
         }
         renderScore();
+        void loadQsoCount();
     }
 
     async function loadMultipliers() {
@@ -2740,6 +2768,7 @@ export function createOpPage(ctx) {
         refreshAll();
         void loadDevices();
         loadQsos();
+        void loadQsoCount();
         loadScore();
         loadPropagation();
         loadPaths();
@@ -2799,6 +2828,8 @@ export function createOpPage(ctx) {
     function handleStation() {
         if (!state.active) return;
         syncStationScore();
+        // Score 落库会同步占位行；等异步写入完成后再读库计数。
+        void loadQsoCount(300);
         renderSeatOptions();
         renderScore();
         renderBottom();
@@ -2829,6 +2860,7 @@ export function createOpPage(ctx) {
         scheduleSuspects();
         scheduleMultiplierRefresh();
         scheduleAdviceRefresh();
+        void loadQsoCount(300);
     }
 
     function handleDelete(message) {
@@ -2850,6 +2882,7 @@ export function createOpPage(ctx) {
         renderCharts();
         scheduleMultiplierRefresh();
         scheduleAdviceRefresh();
+        void loadQsoCount(300);
     }
 
     function handleSpot(message) {

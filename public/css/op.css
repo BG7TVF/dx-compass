@@ -1412,6 +1412,13 @@ body[data-theme="light"] {
     line-height: 1;
     color: var(--text-strong);
 }
+.op-total b .op-placeholder-mark {
+    margin-left: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-dim);
+    cursor: help;
+}
 .op-total-score b { color: var(--green); }
 .op-suspect-card > h3,
 .op-mult-card > h3 { min-height: 26px; }

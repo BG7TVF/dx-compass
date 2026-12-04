@@ -94,12 +94,13 @@ test('wall serves every local browser module with JavaScript MIME', async t => {
     }
 });
 
-test('wall keeps only the seven read API routes', () => {
+test('wall keeps only the eight read API routes', () => {
     assert.deepEqual([...READ_API].sort(), [
         '/api/callsigns',
         '/api/devices',
         '/api/prop',
         '/api/qsos',
+        '/api/qsos/count',
         '/api/settings',
         '/api/spots',
         '/api/station/state'

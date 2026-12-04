@@ -1549,6 +1549,13 @@ body.qso-mode .status-group .sep { display: none; }
 }
 .qso-score-card label { color: var(--text-dim); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
 .qso-score-card b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+.qso-score-card b .qso-placeholder-mark {
+    margin-left: 2px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-dim);
+    cursor: help;
+}
 .qso-score-total b { color: var(--green); font-size: 22px; }
 
 .qso-last-box, .qso-rate-box {

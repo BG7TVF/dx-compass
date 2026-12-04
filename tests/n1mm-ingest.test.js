@@ -80,6 +80,22 @@ test('分数包写入 score_state', () => {
     assert.equal(result.kind, 'score');
     assert.match(result.sql, /^INSERT OR REPLACE INTO score_state/);
     assert.equal(ctx.get('scoreState').qsos, 10);
+    // Score 有数、ContactInfo 未到时，同一批 SQL 负责把占位行补到相同数量。
+    assert.match(result.sql, /WITH RECURSIVE seq\(n\) AS/);
+    assert.match(result.sql, /__PLACEHOLDER__\|/);
+    assert.match(result.sql, /DELETE FROM qsos WHERE n1mm_id LIKE '__PLACEHOLDER__\|%'/);
+});
+
+test('真实 QSO 落库后按当前 Score 回收占位行', () => {
+    const ctx = new Context();
+    ctx.set('scoreState', {qsos: 4, contest: 'CQWW', ts: NOW.toISOString()});
+    const result = ingestApi.ingest(ctx, {contactinfo: {
+        ID: '{1}', call: 'k1abc', band: '20', mode: 'CW', rxfreq: '14025000',
+        timestamp: '2026-11-08 12:30:00', mycall: 'N0CALL', points: '3',
+        ismultiplier1: '1'
+    }}, NOW);
+    assert.match(result.sql, /^INSERT OR REPLACE INTO qsos/);
+    assert.match(result.sql, /DELETE FROM qsos WHERE n1mm_id LIKE '__PLACEHOLDER__\|%'/);
 });
 
 test('删除包按 n1mm_id 删除', () => {

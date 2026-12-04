@@ -40,6 +40,7 @@ const READ_API = new Set([
     '/api/prop',
     '/api/spots',
     '/api/qsos',
+    '/api/qsos/count',
     '/api/station/state',
     '/api/settings',
     '/api/callsigns',

@@ -573,11 +573,11 @@ export function renderQsoLog(box, rows, model) {
     trimRows(box, {rowClass: 'qso-row', extra: Math.max(0, source.length - entries.length)});
 }
 
-/* 头部 KPI 条：总分/QSO/乘数只读服务端 station.score，与 5758 完全同源。
- * 大屏不再用 QSO 行自行累加分数或乘数——QSO 点数之和不是申报总分，
- * 逐行 is_mult 之和也不是总乘数，两套算法只会让两块屏对不上。
+/* 头部 KPI 条：总分/乘数读服务端 station.score，与 5758 完全同源。
+ * QSO 总数改读数据库计数（qsoCount），Score 只负责同步占位行，不再作为总数口径；
+ * 计数接口不可用时才退回到已加载的真实 QSO 行数。
  * 「已通国家」与「速率」是大屏特有的观众指标，仍从共享 QSO 数据派生。 */
-export function renderKpi(station, rows) {
+export function renderKpi(station, rows, qsoCount) {
     const box = $('#kpiStrip');
     if (!box) return;
     const score = station && station.score || {};
@@ -588,7 +588,8 @@ export function renderKpi(station, rows) {
     };
     const show = value => value === null ? '—' : value;
     const totalScore = numberOrNull(score.score);
-    const totalQso = numberOrNull(score.qsos);
+    const dbTotal = numberOrNull(qsoCount && qsoCount.total);
+    const totalQso = dbTotal === null ? rows.length : dbTotal;
     const totalMult = numberOrNull(score.mults);
     const entities = new Set();
     rows.forEach(qso => {
@@ -606,7 +607,7 @@ export function renderKpi(station, rows) {
      * 用 --text，左侧强调条与内阴影统一 --accent（见 bigscreen.css .kpi）。 */
     const cells = [
         {key: 'score', label: t('wall.kpi.score'), value: show(totalScore)},
-        {key: 'qsos', label: t('wall.kpi.qsos'), value: show(totalQso === null ? rows.length : totalQso)},
+        {key: 'qsos', label: t('wall.kpi.qsos'), value: show(totalQso)},
         {key: 'mults', label: t('wall.kpi.mults'), value: show(totalMult)},
         {key: 'countries', label: tr('wall.kpi.countries', 'Entities'),
             value: entities.size, extra: 'countries'},

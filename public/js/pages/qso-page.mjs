@@ -7,7 +7,7 @@ import {
 } from '../../shared/map/marker-life.mjs';
 import {greatCirclePaths} from '../../shared/geo/great-circle.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createQsoStore, fetchQsos} from '../../shared/data/qsos.mjs';
+import {createQsoStore, fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {applyStationMessage, getStationState} from '../../shared/data/station.mjs';
 import {bandColorOf, bandLabel, dbRowToQso} from '../settings-model.mjs';
@@ -33,9 +33,11 @@ export function createQsoPage(ctx) {
         view: 'spots', map: null, base: null, terminator: null, homeLayer: null,
         qsos: [], byId: new Map(), latestId: null, mySpots: new Map(),
         allTs: new Map(), all: new Map(), radio: null, score: null, lastQso: null,
+        qsoCount: {total: 0, placeholders: 0, real: 0},
         radios: {}, seats: [], station: {radio: null, radios: {}, seats: [], score: null}
     };
     let alertTimer = null;
+    let countTimer = null;
     /* 「我的 SPOT」在 30 秒窗口内合并为一次告警。 */
     const mySpotBatcher = new MySpotBatcher(MY_SPOT_WINDOW_MS);
     let mySpotTimer = null;
@@ -362,6 +364,7 @@ export function createQsoPage(ctx) {
     }
 
     function handleQso(qso) {
+        if (isPlaceholderQso(qso)) return;
         store.ingest(qso);
         state.lastQso = qso;
         rememberQso(qso);
@@ -369,6 +372,7 @@ export function createQsoPage(ctx) {
         addQsoMarker(qso);
         if (qso.n1mmId) markLatestQso(qso.n1mmId);
         renderQsoPanel();
+        void refreshQsoCount(300);
     }
 
     function handleQsoDelete(message) {
@@ -388,6 +392,7 @@ export function createQsoPage(ctx) {
             state.lastQso = newest;
         }
         renderQsoPanel();
+        void refreshQsoCount(300);
     }
 
     function renderLastQso() {
@@ -659,12 +664,48 @@ export function createQsoPage(ctx) {
         }).join('');
     }
 
+    /* QSO 总数一律读库：Score 只负责同步占位行，不能再当展示口径。
+     * 占位行没有通联明细，数字后加 *N 并用 title 说明，避免被当成真实 QSO。 */
+    const placeholderTitle = count =>
+        `含 ${count} 条占位记录（无通联明细） / ${count} placeholder record(s) without contact details`;
+
+    function renderQsoCount() {
+        const node = $('#qQsos');
+        if (!node) return;
+        const count = state.qsoCount || {};
+        const total = Number.isFinite(count.total) ? count.total : store.size;
+        const placeholders = Number(count.placeholders) || 0;
+        if (placeholders > 0) {
+            node.innerHTML = String(total) + '<sup class="qso-placeholder-mark" title="' +
+                escapeHtml(placeholderTitle(placeholders)) + '">*' + placeholders + '</sup>';
+        } else {
+            node.textContent = String(total);
+        }
+    }
+
+    async function refreshQsoCount(delay = 0) {
+        if (delay > 0) {
+            clearTimeout(countTimer);
+            countTimer = setTimeout(() => {
+                countTimer = null;
+                void refreshQsoCount(0);
+            }, delay);
+            return;
+        }
+        try {
+            state.qsoCount = await fetchQsoCount();
+            renderQsoCount();
+        } catch {
+            // 计数接口失败时保留上一次结果，不清零。
+        }
+    }
+
     function renderQsoPanel() {
         renderQsoTopbar();
         renderQsoHero();
         const score = state.score, qso = state.lastQso;
+        renderQsoCount();
         if (score) {
-            $('#qQsos').textContent = score.qsos || 0;
             $('#qMults').textContent = score.mults || 0;
             $('#qPoints').textContent = score.points || 0;
             $('#qScore').textContent = score.score || 0;
@@ -683,7 +724,11 @@ export function createQsoPage(ctx) {
 
     function handleStationMessage(message) {
         state.station = applyStationMessage(state.station, message);
-        if (message.type === 'score') state.score = state.station.score;
+        if (message.type === 'score') {
+            state.score = state.station.score;
+            // Score 落库会补齐占位行，等写入完成后再刷新数据库总数。
+            void refreshQsoCount(300);
+        }
         if (message.type === 'radio') {
             state.radio = state.station.radio;
             state.radios = state.station.radios;
@@ -702,6 +747,7 @@ export function createQsoPage(ctx) {
     }
 
     async function loadStation() {
+        void refreshQsoCount();
         try {
             const station = await getStationState();
             if (station && station.radios) state.radios = station.radios;

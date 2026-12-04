@@ -8,13 +8,38 @@ import {createEmitter} from '../core/events.mjs';
 
 const defaultTransport = {getJson};
 
-export async function fetchQsos({transport = defaultTransport, limit = 200, ...options} = {}) {
+/* Score 报文先到时，服务端用这个前缀在 qsos 里补占位行凑总数。
+ * 占位行没有通联明细，前端统计/地图必须把它们排除，只有总数算进去。 */
+const PLACEHOLDER_PREFIX = '__PLACEHOLDER__|';
+
+export function isPlaceholderQso(qso) {
+    if (!qso || typeof qso !== 'object') return false;
+    if (qso.placeholder === 1 || qso.placeholder === true || qso.placeholder === '1') return true;
+    const id = qso.n1mm_id !== undefined ? qso.n1mm_id : qso.n1mmId;
+    return typeof id === 'string' && id.startsWith(PLACEHOLDER_PREFIX);
+}
+
+export async function fetchQsos({transport = defaultTransport, limit = 200, includePlaceholders = false, ...options} = {}) {
     const query = new URLSearchParams();
     if (limit !== undefined) query.set('limit', String(limit));
     const suffix = query.toString();
     const rows = await transport.getJson(`/api/qsos${suffix ? `?${suffix}` : ''}`, options);
     if (!Array.isArray(rows)) throw new TypeError('/api/qsos returned a non-array DTO');
-    return rows;
+    if (includePlaceholders) return rows;
+    const real = rows.filter(row => !isPlaceholderQso(row));
+    /* 没有占位行时保留原数组引用，避免无谓复制。 */
+    return real.length === rows.length ? rows : real;
+}
+
+/** 数据库口径的 QSO 总数：total 含占位行，placeholders 是其中无明细的数量。 */
+export async function fetchQsoCount({transport = defaultTransport, ...options} = {}) {
+    const data = await transport.getJson('/api/qsos/count', options);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new TypeError('/api/qsos/count returned an invalid DTO');
+    }
+    const total = Math.max(0, Number(data.total) || 0);
+    const placeholders = Math.min(total, Math.max(0, Number(data.placeholders) || 0));
+    return {total, placeholders, real: total - placeholders};
 }
 
 export function qsoKey(qso) {

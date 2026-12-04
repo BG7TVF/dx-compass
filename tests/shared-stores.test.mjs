@@ -9,6 +9,8 @@ import {
 import {
     createQsoStore,
     fetchQsos,
+    fetchQsoCount,
+    isPlaceholderQso,
     qsoKey
 } from '../public/shared/data/qsos.mjs';
 
@@ -103,5 +105,30 @@ test('QSO repository only adds the existing limit query', async () => {
     const result = await fetchQsos({transport, limit: 500, signal: undefined});
     assert.strictEqual(result, raw);
     assert.equal(requested.url, '/api/qsos?limit=500');
+    assert.deepEqual(Object.keys(requested.options), ['signal']);
+});
+
+test('QSO repository hides placeholder rows unless explicitly requested', async () => {
+    const placeholder = {n1mm_id: '__PLACEHOLDER__|1'};
+    const real = {n1mm_id: 'DXI|REMOTE|{ABC-1}', placeholder: 0};
+    const transport = {async getJson() { return [placeholder, real]; }};
+    assert.deepEqual(await fetchQsos({transport}), [real]);
+    assert.deepEqual(await fetchQsos({transport, includePlaceholders: true}), [placeholder, real]);
+    assert.equal(isPlaceholderQso(placeholder), true);
+    assert.equal(isPlaceholderQso({placeholder: 1}), true);
+    assert.equal(isPlaceholderQso(real), false);
+});
+
+test('QSO count repository exposes the placeholder breakdown', async () => {
+    let requested;
+    const transport = {
+        async getJson(url, options) {
+            requested = {url, options};
+            return {total: 6, placeholders: 4};
+        }
+    };
+    const result = await fetchQsoCount({transport, signal: undefined});
+    assert.deepEqual(result, {total: 6, placeholders: 4, real: 2});
+    assert.equal(requested.url, '/api/qsos/count');
     assert.deepEqual(Object.keys(requested.options), ['signal']);
 });

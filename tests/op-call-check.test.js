@@ -38,9 +38,9 @@ test('QRZ lookup keeps "not found" separate from a failed request', () => {
 test('local call log check excludes the QSO under review and escapes input', () => {
     assert.equal(checkCall('', null), null);
     assert.equal(checkCall("dl1'abc", null),
-        "SELECT COUNT(*) AS n FROM qsos WHERE UPPER(call) = 'DL1''ABC';");
+        "SELECT COUNT(*) AS n FROM qsos WHERE UPPER(call) = 'DL1''ABC' AND n1mm_id NOT LIKE '__PLACEHOLDER__|%';");
     assert.equal(checkCall('DL1ABC', 'abc-1'),
-        "SELECT COUNT(*) AS n FROM qsos WHERE UPPER(call) = 'DL1ABC' AND n1mm_id <> 'abc-1';");
+        "SELECT COUNT(*) AS n FROM qsos WHERE UPPER(call) = 'DL1ABC' AND n1mm_id NOT LIKE '__PLACEHOLDER__|%' AND n1mm_id <> 'abc-1';");
 });
 
 test('OP 点「无误」记的是呼号，存在服务端设置里，全部席位共享', () => {

@@ -100,7 +100,11 @@ test('neighbor schema rebuilds triggers idempotently', () => {
 
 test('recording and QSO SQL constructors remain centralized', () => {
     assert.equal(storage.recording.purge(), "DELETE FROM recording_spots WHERE date < date('now', '-2 months');");
-    assert.equal(storage.qso.query('10'), 'SELECT * FROM qsos ORDER BY id DESC LIMIT 10;');
+    assert.equal(storage.qso.query('10'),
+        "SELECT *, CASE WHEN n1mm_id LIKE '__PLACEHOLDER__|%' THEN 1 ELSE 0 END AS placeholder " +
+        "FROM qsos ORDER BY (n1mm_id LIKE '__PLACEHOLDER__|%'), id DESC LIMIT 10;");
+    assert.equal(storage.qso.countQuery(),
+        "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN n1mm_id LIKE '__PLACEHOLDER__|%' THEN 1 ELSE 0 END), 0) AS placeholders FROM qsos;");
     assert.equal(storage.qso.remove('abc', '', ''), "DELETE FROM qsos WHERE n1mm_id = 'abc';");
     assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
         band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',

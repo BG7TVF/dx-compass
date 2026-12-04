@@ -2,7 +2,7 @@ import {getSettings} from '../shared/data/settings.mjs';
 import {getPropSnapshot} from '../shared/data/propagation.mjs';
 import {fetchSpots} from '../shared/data/spots.mjs';
 import {fetchCallsigns} from '../shared/data/callsigns.mjs';
-import {fetchQsos} from '../shared/data/qsos.mjs';
+import {fetchQsos, fetchQsoCount} from '../shared/data/qsos.mjs';
 import {getStationState} from '../shared/data/station.mjs';
 import {getDevicesSnapshot} from '../shared/data/devices.mjs';
 import {bearing} from '../shared/geo/coordinates.mjs';
@@ -65,6 +65,7 @@ export async function startWallPage() {
         watched: [],
         watchedRows: [],
         qsoRows: [],
+        qsoCount: null,
         station: null,
         devices: null,
         model: null,
@@ -252,7 +253,7 @@ export async function startWallPage() {
             if (langChanged) {
                 tickClock(state.settings);
                 renderRig();
-                renderKpi(state.station, state.qsoRows);
+                renderKpi(state.station, state.qsoRows, state.qsoCount);
                 renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
                 renderSpaceTrend(state.prop || {});
                 renderOpponents();
@@ -346,12 +347,17 @@ export async function startWallPage() {
         } catch (error) {
             /* Keep the previous QSOs. */
         }
+        try {
+            state.qsoCount = await fetchQsoCount();
+        } catch (error) {
+            /* Keep the previous count; the KPI falls back to loaded rows. */
+        }
         rebuildModel();
         wallMap.drawQso(state.qsoRows, state.settings.grid, state.model, {settings: state.settings});
         renderQsoStats(state.qsoRows);
         renderMinuteTrend(state.qsoRows, state.spotRows);
         renderPointsCurve(state.qsoRows);
-        renderKpi(state.station, state.qsoRows);
+        renderKpi(state.station, state.qsoRows, state.qsoCount);
         renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
     }
 
@@ -363,7 +369,7 @@ export async function startWallPage() {
         }
         rebuildModel();
         renderRig();
-        renderKpi(state.station, state.qsoRows);
+        renderKpi(state.station, state.qsoRows, state.qsoCount);
     }
 
     /* A wall tab stays open for days; when the deployed modules change this
