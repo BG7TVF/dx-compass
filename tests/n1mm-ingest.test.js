@@ -81,7 +81,7 @@ test('分数包写入 score_state', () => {
     assert.match(result.sql, /^INSERT OR REPLACE INTO score_state/);
     assert.equal(ctx.get('scoreState').qsos, 10);
     // Score 有数、ContactInfo 未到时，同一批 SQL 负责把占位行补到相同数量。
-    assert.match(result.sql, /WITH RECURSIVE seq\(n\) AS/);
+    assert.match(result.sql, /WITH RECURSIVE start\(n\) AS/);
     assert.match(result.sql, /__PLACEHOLDER__\|/);
     assert.match(result.sql, /DELETE FROM qsos WHERE n1mm_id LIKE '__PLACEHOLDER__\|%'/);
 });
