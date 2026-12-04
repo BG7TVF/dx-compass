@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const sqlite3 = require('sqlite3');
 const storage = require('../lib/storage');
+const ingest = require('../lib/qsos/ingest.js');
 
 const TS = '2026-12-04T12:00:00.000Z';
 
@@ -69,6 +70,28 @@ test('占位同步在 Score 增长、真实明细补全和真实超额三种情�
         // 真实明细超过 Score：保留真实行，不再造占位。
         await exec(db, storage.qso.syncPlaceholders(2, 'CQWW', TS));
         assert.deepEqual(await stats(db), {total: 6, placeholders: 0, real: 6});
+    } finally {
+        await close(db);
+    }
+});
+
+test('Score 报文整批 SQL 在 ContactInfo 为空时补出等量占位行', async () => {
+    const db = await openDb();
+    try {
+        await exec(db, storage.schema.CREATE_QSOS);
+        await exec(db, storage.n1mm.CREATE_SCORE_STATE);
+        const ctx = {
+            values: {},
+            get(key) { return this.values[key]; },
+            set(key, value) { this.values[key] = value; }
+        };
+        const result = ingest.ingest(ctx, {dynamicresults: {contest: ['CQWW'], score: ['1234'],
+            breakdown: [{$: {band: 'total'},
+                qso: [{$: {band: 'total', mode: 'ALL'}, _: '10'}],
+                mult: [{$: {band: 'total', mode: 'ALL'}, _: '4'}]}]}}, new Date(TS));
+        assert.equal(result.kind, 'score');
+        await exec(db, result.sql);
+        assert.deepEqual(await stats(db), {total: 10, placeholders: 10, real: 0});
     } finally {
         await close(db);
     }
