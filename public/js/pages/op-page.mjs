@@ -2734,6 +2734,7 @@ export function createOpPage(ctx) {
         state.active = true;
         document.querySelector('.main')?.classList.add('op-active');
         $('#opView').classList.remove('hidden');
+        syncStationScore();
         ensureMap();
         requestAnimationFrame(() => state.map && state.map.resize());
         refreshAll();
@@ -2788,12 +2789,16 @@ export function createOpPage(ctx) {
         clearTimeout(state.adviceTimer);
     }
 
-    function handleStation() {
-        if (!state.active) return;
-        /* Score 报文先写进 QSO 页的站态；OP 视图取同一份，数字与 QSO 页同步刷新，
-         * 不必等 30 秒一轮的 loadScore。 */
+    /* Score 报文先写进 QSO 页的站态；OP 视图取同一份，打开视图和实时报文到达时
+     * 数字都与 QSO 页一致，不必等 30 秒一轮的 loadScore。 */
+    function syncStationScore() {
         const station = ctx.qso && ctx.qso.state && ctx.qso.state.station;
         if (station && station.score) state.stationScore = station.score;
+    }
+
+    function handleStation() {
+        if (!state.active) return;
+        syncStationScore();
         renderSeatOptions();
         renderScore();
         renderBottom();
