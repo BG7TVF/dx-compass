@@ -426,8 +426,38 @@ test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该�
     assert.match(route, /antenna\.rotator_id/);
     // 派生结果变了就要重建面板（重建键含旋转器 id），否则旧天线的罗盘一直留着。
     assert.match(op, /String\(rotator\.id\) \+ '\|' \+ String\(currentSeat\(\)\)/);
-    // 换到另一台旋转器时作废旧目标角：activeAzimuth/jogBaseValue 都优先读它。
-    assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?state\.rotorTarget = null;/);
+    // 换到另一台旋转器时旧目标角、目标光束与超时计时器一起作废。
+    assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?clearRotorTarget\(\);/);
+});
+
+test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标光束', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const map = read('public', 'js', 'op', 'op-map.mjs');
+    const drawCoverage = (/    function drawCoverage\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
+    const drawRotator = (/    function drawRotatorLine\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
+    const bearing = (/    function handleMapBearing\(deg, info\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const clear = (/    function clearRotorTarget\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const active = (/    function activeAzimuth\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    assert.ok(drawCoverage && drawRotator && bearing && clear && active);
+    // 扇区只按 coverageHeading 画，不再被点击目标劫持。
+    assert.match(drawCoverage, /coverageOutline\(home/);
+    assert.doesNotMatch(drawCoverage, /target\s*\?/);
+    // 目标光束单独画在 rotatorLayer 上，可被 clearTarget 清除。
+    assert.match(drawRotator, /beamOutline\(home, target\)/);
+    assert.match(map, /function clearTarget\(\) \{[\s\S]*?target = null;/);
+    assert.match(map, /clearTarget,/);
+    // 扇区朝向不读 rotorTarget：点击/预设之后仍跟旋转器实时方位。
+    assert.doesNotMatch(active, /state\.rotorTarget/);
+    // 命令失败要回滚乐观目标并提示。
+    assert.match(bearing, /if \(!ok\) \{[\s\S]*?clearRotorTarget\(\);[\s\S]*?showMapFlag\(t\('op\.device\.commandFailed'\)/);
+    // 到位（3°）或超时都自动收回目标光束。
+    assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
+    assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
+    assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
+    // 撤销时三样一起清：方位、光束、计时器。
+    assert.match(clear, /state\.rotorTarget = null/);
+    assert.match(clear, /state\.map\.clearTarget\(\)/);
+    assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
 });
 
 test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', () => {

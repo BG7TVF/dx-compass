@@ -79,6 +79,7 @@ export function createOpPage(ctx) {
         multTimer: null,
         adviceTimer: null,
         rotorTarget: null,
+        rotorTimer: null,
         claimFeedback: null,
         devices: null,
         towerHold: null,
@@ -1189,25 +1190,71 @@ export function createOpPage(ctx) {
         flag._timer = setTimeout(() => flag.classList.remove('show'), 2600);
     }
 
+    /* 撤掉点击目标的乐观状态：方位角、目标光束、超时计时器一起清掉，
+     * 下一次轮询扇区就会回到旋转器实时方位。 */
+    function clearRotorTarget() {
+        state.rotorTarget = null;
+        if (state.rotorTimer) {
+            clearTimeout(state.rotorTimer);
+            state.rotorTimer = null;
+        }
+        if (state.map) state.map.clearTarget();
+    }
+
+    /* 点击后等待旋转器到位：最多等设备配置的 travel_timeout_sec（缺省 30s，
+     * 夹在 5–180s），超时就撤掉目标光束，不留一条永远挂着的线。 */
+    function armRotorTimeout(rotator) {
+        if (state.rotorTimer) clearTimeout(state.rotorTimer);
+        const secs = Math.max(5, Math.min(180, Number(rotator && rotator.travel_timeout_sec) || 30));
+        state.rotorTimer = setTimeout(() => {
+            state.rotorTimer = null;
+            if (Number.isFinite(state.rotorTarget)) clearRotorTarget();
+        }, secs * 1000);
+    }
+
+    /* 旋转器到位判定：物理方位与目标方位差在 3° 内即视为到位，
+     * 立即撤掉目标光束；±30° 扇区始终读物理方位，不受这里影响。 */
+    function checkRotorArrival() {
+        if (!Number.isFinite(state.rotorTarget)) return;
+        const snap = deviceSnapshot();
+        const rotator = rotatorDevice();
+        if (!snap || !rotator) return;
+        const view = (snap.rotators || {})[rotator.id] || {};
+        const physical = Number(view.physical_azimuth);
+        if (!Number.isFinite(physical)) return;
+        if (Math.abs(shortestDelta(physical, state.rotorTarget)) <= 3) clearRotorTarget();
+    }
+
     function handleMapBearing(deg, info) {
         const rotator = rotatorDevice();
         if (!rotator || info && info.blocked) {
             showMapFlag(t('op.map.rotatorOff'));
+            if (state.map) state.map.clearTarget();
             return;
         }
         state.rotorTarget = Math.round(deg);
-        /* 点击立即把覆盖扇区画到目标方位，不等命令往返；随后 loadDevices 轮询会
-         * 用 activeAzimuth()（同样优先 rotorTarget）保持这个朝向不被刷回物理方位。 */
-        if (state.map) state.map.setCoverage(state.rotorTarget);
+        /* 点击只叠加目标光束；±30° 扇区继续由 activeAzimuth() 的实时方位驱动，
+         * 绝不因为点击而转向目标。 */
         void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: state.rotorTarget}, {seat: commandSeat()})
             .then(result => {
                 const ok = !!result && result.ok !== false;
-                showMapFlag(t('op.device.rotator.target', {deg: state.rotorTarget}) +
-                    (ok ? '' : ' · ' + t('op.device.commandFailed') + errorNote(result)));
-                if (ok) void loadDevices();
+                if (!ok) {
+                    /* 命令没被接受：撤回乐观目标，光束与扇区都回到实时状态。 */
+                    clearRotorTarget();
+                    showMapFlag(t('op.device.commandFailed') + errorNote(result));
+                    renderBottom();
+                    return;
+                }
+                showMapFlag(t('op.device.rotator.target', {deg: state.rotorTarget}));
+                armRotorTimeout(rotator);
+                void loadDevices();
                 renderBottom();
             })
-            .catch(error => showMapFlag(t('op.device.commandFailed') + errorNote(null, error)));
+            .catch(error => {
+                clearRotorTarget();
+                showMapFlag(t('op.device.commandFailed') + errorNote(null, error));
+                renderBottom();
+            });
     }
 
     function claimControls(key, radio) {
@@ -1554,20 +1601,18 @@ export function createOpPage(ctx) {
         return rotators[0];
     }
 
-    /* Map coverage heading = the ANTENNA's pointing (rotator physical + the
+    /* Map coverage heading = the ANTENNA's LIVE pointing (rotator physical + the
      * routed antenna's install offset, via the server-precomputed actual_azimuth),
      * kept distinct from the compass needle which shows the rotator's own physical
-     * azimuth (req: 罗盘=旋转器方位角, 扇区=天线指向). When the operator has just
-     * aimed (map click / preset / jog) the wedge jumps straight to the commanded
-     * rotator target offset the same way, so it tracks the live command. With a
-     * zero install offset this is identical to the old physical-only heading. */
+     * azimuth. 它刻意不读 state.rotorTarget：点击地图/预设/微调只是叠加一条
+     * 目标光束（op-map.clearTarget 收尾），±30° 扇区必须始终跟着真实方位转。
+     * install offset 为 0 时就是旋转器物理方位。 */
     function activeAzimuth() {
         const snap = deviceSnapshot();
         const rotator = rotatorDevice();
         if (!snap || !rotator) return null;
         const pick = pickAntenna();
         const offset = pick ? (Number(pick.antenna.install_offset_deg) || 0) : 0;
-        if (Number.isFinite(state.rotorTarget)) return normDeg(state.rotorTarget + offset);
         if (pick) {
             const actual = Number(pick.antenna.actual_azimuth);
             if (Number.isFinite(actual)) return actual;
@@ -1584,6 +1629,8 @@ export function createOpPage(ctx) {
         } catch (error) {
             state.devices = null;
         }
+        /* 先把「已到位」的目标清掉，再按实时方位重画扇区。 */
+        checkRotorArrival();
         renderBottom();
         renderAmps();
         renderBandOccupancy();
@@ -1605,9 +1652,9 @@ export function createOpPage(ctx) {
         const focusId = rotator ? String(rotator.id) : '';
         if (focusId !== rotorFocusId) {
             rotorFocusId = focusId;
-            /* 焦点换到另一台旋转器：上一台的目标方位角必须作废，否则 activeAzimuth()
-             * 与 jogBaseValue() 都优先读 rotorTarget，会把旧天线的指向带到新天线上。 */
-            state.rotorTarget = null;
+            /* 焦点换到另一台旋转器：上一台的目标方位、目标光束和超时计时器
+             * 都要一起作废，否则旧天线的目标会带到新天线上。 */
+            clearRotorTarget();
         }
         if (rotator) {
             if (note) note.textContent = rotator.name || '';

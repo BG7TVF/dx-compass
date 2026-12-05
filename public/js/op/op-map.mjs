@@ -165,12 +165,11 @@ export function createOpMap(container, {onBearing, canRotate} = {}) {
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
-        /* 有点击目标：光束沿航线伸到目标；否则回退为指向 coverageHeading 的固定扇形。 */
-        const outline = target
-            ? beamOutline(home, target)
-            : (coverageHeading !== null && isFinite(coverageHeading)
-                ? coverageOutline(home, (coverageHeading + 360) % 360)
-                : []);
+        /* ±30° 扇区永远跟着旋转器/天线的实时方位（setCoverage 每轮轮询喂进来），
+         * 点击目标不再改变扇区朝向：点击只在 rotatorLayer 上叠加一条光束，
+         * 由 clearTarget() 单独收尾。 */
+        if (coverageHeading === null || !isFinite(coverageHeading)) return;
+        const outline = coverageOutline(home, (coverageHeading + 360) % 360);
         if (!outline.length) return;
         const coverage = cssVar('--op-r2', COVERAGE_COLOR);
         [-360, 0, 360].forEach(shift => {
@@ -199,6 +198,25 @@ export function createOpMap(container, {onBearing, canRotate} = {}) {
         rotatorLayer.clear();
         if (!home || !target) return;
         const heading = cssVar('--op-r2', COVERAGE_COLOR);
+        /* 点击目标只额外叠加一条指向目标方位的半透明光束；±30° 扇区在
+         * coverageLayer 上独立实时刷新，两者互不影响。 */
+        const beam = beamOutline(home, target);
+        if (beam.length) {
+            [-360, 0, 360].forEach(shift => {
+                L.polygon(
+                    beam.map(([lat, lon]) => [lat, lon + shift]),
+                    {
+                        className: 'op-coverage',
+                        color: heading,
+                        weight: 1,
+                        opacity: 0.55,
+                        fillColor: heading,
+                        fillOpacity: 0.12,
+                        interactive: false
+                    }
+                ).addTo(rotatorLayer.group);
+            });
+        }
         /* 点击目标与本台之间画大圆线，和 QSO/SPOT 弧线同一套算法：墨卡托直线在
          * 远方位时会明显偏离真实传播方向，跨 180° 经线还会横穿整幅图。trackPaths
          * 负责采样并按世界副本切段，addTrackPaths 把每一段单独落到 pane 上，
@@ -214,6 +232,12 @@ export function createOpMap(container, {onBearing, canRotate} = {}) {
         L.circleMarker([target.lat, target.lon], {
             radius: 4, color: heading, fillColor: heading, fillOpacity: 1, weight: 1
         }).addTo(rotatorLayer.group);
+    }
+
+    /* 撤掉点击目标的光束与目标线：旋转器到位、超时或命令失败时由页面调用。 */
+    function clearTarget() {
+        target = null;
+        drawRotatorLine();
     }
 
     function setHome(next) {
@@ -320,6 +344,7 @@ export function createOpMap(container, {onBearing, canRotate} = {}) {
         setHome,
         setData,
         setCoverage,
+        clearTarget,
         tick: now => fade.tick(now),
         prune: now => fade.prune(now),
         resize() {
