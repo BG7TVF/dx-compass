@@ -430,6 +430,32 @@ test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该�
     assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?state\.rotorTarget = null;/);
 });
 
+test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const flags = (/    function opDeviceFlags\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const layout = (/    function applyOpLayout\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    assert.ok(flags, '设备卡片显隐必须由 ownership 投影派生');
+    assert.ok(layout, '显隐之后必须重排网格');
+    // 归属口径：功放/旋转器/摄像头/天线切换/电台各自按本席位投影判断，前端不重算连线。
+    assert.match(flags, /rotator: controlDevices\(\)\.some/);
+    assert.match(flags, /amp: ampDevices\(\)\.length > 0/);
+    assert.match(flags, /cameraForSeat\(snapshot, antennaIds\)/);
+    assert.match(flags, /antswitch: reachable \? reachable\.length > 0/);
+    assert.match(flags, /station: view \? \(Array\.isArray\(view\.radios\)/);
+    // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。
+    for (const selector of ['.op-device-card', '.op-amp-bay', '.op-camera-card',
+        '.op-antswitch-card', '.op-station-card']) {
+        assert.match(layout, new RegExp("show\\('" + selector.replace(/\./g, '\\.') + "'"));
+    }
+    assert.match(layout, /classList\.toggle\('hidden', !visible\)/);
+    assert.match(layout, /style\.gridColumn =/);
+    // 设备快照每轮轮询、席位切换都要重新套用布局，组合变化无需手动刷新。
+    assert.match(op, /renderCameraCard\(\);\s*\n\s*applyOpLayout\(\);/);
+    assert.match(op, /function applyOpLayout\(\)/);
+    // 投影给不出结论时退回“设备是否存在”，避免还没收到 N1MM 报文就整页清空。
+    assert.match(flags, /anyType\('radio'\)/);
+});
+
 test('QSO 顶栏只讲上一个 QSO：没 QSO 就隐藏，不回落实时 VFO，也不罗列电台当前频率', () => {
     const qso = read('public', 'js', 'pages', 'qso-page.mjs');
     const top = (/    function renderQsoTopbar\(\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];

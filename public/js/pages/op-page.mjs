@@ -1590,6 +1590,7 @@ export function createOpPage(ctx) {
         renderAntSwitch();
         renderStationCard();
         renderCameraCard();
+        applyOpLayout();
         if (state.map) state.map.setCoverage(activeAzimuth());
     }
 
@@ -1650,12 +1651,18 @@ export function createOpPage(ctx) {
      * 忽略切换器当前指向、也不按波段过滤。配色直接用 antennas[].switch_color_by_seat，
      * 与波段占用同一套语义：红=本席位接通、黄=他席占用、绿=空闲；
      * 前端不重算走线、不显示端口，也不显示占用者。 */
-    function antSwitchSeatHit() {
+    /* 当前席位在 ownership 投影里的那条记录。席位键可能带 station:nr 前缀，
+     * 依次按全等、后缀、冒号尾段匹配；找不到就是投影没有这个席位。 */
+    function seatOwnership() {
         const bySeat = ((deviceSnapshot() || {}).ownership || {}).by_seat || {};
         const seat = String(currentSeat() || '');
         const key = Object.keys(bySeat).find(item =>
             item === seat || item.endsWith(':' + seat) || item.split(':').pop() === seat);
         return key ? {key, view: bySeat[key]} : null;
+    }
+
+    function antSwitchSeatHit() {
+        return seatOwnership();
     }
 
     function renderAntSwitch() {
@@ -2100,6 +2107,83 @@ export function createOpPage(ctx) {
             .filter(device => device.type === 'amp')
             .filter(device => !allowed || allowed.has(String(device.id)))
             .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)));
+    }
+
+    /* ---- device-driven layout ------------------------------------------- */
+
+    /* 哪些设备卡片该出现，只看 ownership 投影里「属于本席位」的部分：
+     * 旋转器看本席位天线链、功放看本席位 RF 链（ampDevices 已按投影过滤）、
+     * 摄像头看接通天线绑定的摄像头、天线切换看本席位物理可达天线、
+     * 电台看本席位绑定的电台节点。投影给不出结论（还没收到 N1MM 报文）时
+     * 退回「设备是否存在」，避免把整页卡片误藏。 */
+    function opDeviceFlags() {
+        const snapshot = deviceSnapshot();
+        if (!snapshot) return null;
+        const hit = seatOwnership();
+        const view = hit ? hit.view : null;
+        const info = view ? view.ant_switch : null;
+        const routed = info && Array.isArray(info.routed) ? info.routed : [];
+        const reachable = info && Array.isArray(info.reachable) ? info.reachable : null;
+        const assigned = view && Array.isArray(view.assigned) ? view.assigned : [];
+        const devices = Array.isArray(snapshot.devices) ? snapshot.devices : [];
+        const anyType = type => devices.some(device => device.type === type);
+        const antennaIds = routed.length ? routed : assigned;
+        const camera = view ? !!cameraForSeat(snapshot, antennaIds) : anyType('camera');
+        return {
+            rotator: controlDevices().some(device => device.type === 'rotator'),
+            amp: ampDevices().length > 0,
+            camera,
+            antswitch: reachable ? reachable.length > 0 : anyType('antenna'),
+            station: view ? (Array.isArray(view.radios) && view.radios.length > 0) : anyType('radio')
+        };
+    }
+
+    /* 显示/隐藏设备卡片，并把可见卡片重新分配网格跨度：第 2 行（地图/视频/
+     * 天线控制）占第 2–4 轨，第 3 行（功放/电台/天线切换）占第 1–4 轨。
+     * 隐藏的卡片用 display:none 退出网格，可见卡片按数量均分，既不留空洞，
+     * 也保持原有从左到右的相对顺序。第 1、4 行与右侧栏始终不动。 */
+    function applyOpLayout() {
+        const flags = opDeviceFlags();
+        if (!flags) return;
+        const root = $('#opView');
+        if (!root) return;
+        /* 显隐按 selector 记到节点上；重排只统计「可见」的节点，
+         * 否则被隐藏的卡片仍会占一个网格跨度，留下空洞。 */
+        const show = (selector, visible) => {
+            const node = root.querySelector(selector);
+            if (node) node.classList.toggle('hidden', !visible);
+            return visible ? node : null;
+        };
+        const span = (node, start, end) => {
+            if (node) node.style.gridColumn = start + ' / ' + end;
+        };
+        const map = show('.op-center', true);
+        const camera = show('.op-camera-card', flags.camera);
+        const antenna = show('.op-device-card', flags.rotator);
+        const amp = show('.op-amp-bay', flags.amp);
+        const station = show('.op-station-card', flags.station);
+        const antswitch = show('.op-antswitch-card', flags.antswitch);
+        const mid = [map, camera, antenna].filter(Boolean);
+        mid.forEach((node, index) => {
+            span(node, 2 + Math.round(index * 3 / mid.length),
+                2 + Math.round((index + 1) * 3 / mid.length));
+        });
+        const rest = [station, antswitch].filter(Boolean);
+        if (!amp) {
+            rest.forEach((node, index) => {
+                span(node, 1 + Math.round(index * 4 / rest.length),
+                    1 + Math.round((index + 1) * 4 / rest.length));
+            });
+        } else if (!rest.length) {
+            span(amp, 1, 5);
+        } else {
+            span(amp, 1, 3);
+            rest.forEach((node, index) => {
+                span(node, 3 + Math.round(index * 2 / rest.length),
+                    3 + Math.round((index + 1) * 2 / rest.length));
+            });
+        }
+        if (state.map) state.map.resize();
     }
 
     function ampIdentity(device, manual) {
@@ -2754,6 +2838,7 @@ export function createOpPage(ctx) {
         renderAntSwitch();
         renderStationCard();
         renderCameraCard();
+        applyOpLayout();
         renderAdvice();
         renderMap();
     }
@@ -2841,6 +2926,7 @@ export function createOpPage(ctx) {
          * 而 QSO 地图的本台状态就是在同一条报文里立刻重绘的。 */
         renderStationCard();
         renderCameraCard();
+        applyOpLayout();
         renderAdvice();
     }
 
