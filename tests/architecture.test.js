@@ -430,6 +430,31 @@ test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该�
     assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?clearRotorTarget\(\);/);
 });
 
+test('未配置地址的摄像头只提示摄像头问题，不触发天线提示', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const cameraCard = (/    function renderCameraCard\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const configured = (/    function cameraConfigured\(camera\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    const seatCameras = (/    function seatCameras\(snapshot, view\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    assert.ok(cameraCard && configured && seatCameras);
+    // 地址判定覆盖设备页三个地址字段。
+    assert.match(configured, /cfg\.stream_url/);
+    assert.match(configured, /cfg\.snapshot_url/);
+    assert.match(configured, /cfg\.host/);
+    // 没有绑定摄像头的席位也能看到"未配置地址"，而不是被当成无摄像头隐藏。
+    assert.match(seatCameras, /item\.type === 'camera' && !claimed\.has/);
+    // 未配置分支必须先于"天线未接通"返回，二者不能互换。
+    const unconfigured = cameraCard.indexOf('op.camera.unconfigured');
+    const idle = cameraCard.indexOf('op.camera.idle');
+    assert.ok(unconfigured > 0 && idle > unconfigured,
+        'unconfigured camera message must short-circuit before the antenna idle message');
+    // 11 种语言键一致：zh/en 在 i18n.js，其余 9 种在 i18n-gap.js。
+    const dict = read('public', 'js', 'i18n.js');
+    const gap = read('public', 'js', 'i18n-gap.js');
+    const count = (source) => (source.match(/['"]op\.camera\.unconfigured['"]\s*:/g) || []).length;
+    assert.equal(count(dict) + count(gap), 11,
+        'op.camera.unconfigured must exist in all 11 locales');
+});
+
 test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标光束', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const map = read('public', 'js', 'op', 'op-map.mjs');
@@ -469,7 +494,7 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     // 归属口径：功放/旋转器/摄像头/天线切换/电台各自按本席位投影判断，前端不重算连线。
     assert.match(flags, /rotator: controlDevices\(\)\.some/);
     assert.match(flags, /amp: ampDevices\(\)\.length > 0/);
-    assert.match(flags, /cameraForSeat\(snapshot, antennaIds\)/);
+    assert.match(flags, /const camera = seatCameras\(snapshot, view\)\.length > 0/);
     assert.match(flags, /antswitch: reachable \? reachable\.length > 0/);
     assert.match(flags, /station: view \? \(Array\.isArray\(view\.radios\)/);
     // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。

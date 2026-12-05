@@ -439,6 +439,7 @@
             "op.camera.title": "Videoüberwachung",
             "op.camera.loading": "Bild wird geladen ...",
             "op.camera.idle": "Antenne nicht geschaltet",
+            "op.camera.unconfigured": "Kameraadresse nicht konfiguriert",
             "op.camera.unbound": "Für diese Antenne ist keine Kamera gebunden",
             "op.camera.lost": "Kein Signal"
         },
@@ -868,6 +869,7 @@
             "op.camera.title": "Vidéosurveillance",
             "op.camera.loading": "Chargement de l'image ...",
             "op.camera.idle": "Antenne non commutée",
+            "op.camera.unconfigured": "Adresse de la caméra non configurée",
             "op.camera.unbound": "Aucune caméra associée à cette antenne",
             "op.camera.lost": "Pas de signal"
         },
@@ -1297,6 +1299,7 @@
             "op.camera.title": "Vídeo de vigilancia",
             "op.camera.loading": "Cargando imagen ...",
             "op.camera.idle": "Antena no conectada",
+            "op.camera.unconfigured": "Dirección de la cámara no configurada",
             "op.camera.unbound": "Esta antena no tiene cámara vinculada",
             "op.camera.lost": "Sin señal"
         },
@@ -1726,6 +1729,7 @@
             "op.camera.title": "Monitoramento de vídeo",
             "op.camera.loading": "Carregando imagem ...",
             "op.camera.idle": "Antena não comutada",
+            "op.camera.unconfigured": "Endereço da câmera não configurado",
             "op.camera.unbound": "Esta antena não tem câmera vinculada",
             "op.camera.lost": "Sem sinal"
         },
@@ -2155,6 +2159,7 @@
             "op.camera.title": "Видеонаблюдение",
             "op.camera.loading": "Загрузка изображения ...",
             "op.camera.idle": "Антенна не подключена",
+            "op.camera.unconfigured": "Адрес камеры не задан",
             "op.camera.unbound": "К этой антенне не привязана камера",
             "op.camera.lost": "Нет сигнала"
         },
@@ -2584,6 +2589,7 @@
             "op.camera.title": "Monitoraggio video",
             "op.camera.loading": "Caricamento immagine ...",
             "op.camera.idle": "Antenna non commutata",
+            "op.camera.unconfigured": "Indirizzo della telecamera non configurato",
             "op.camera.unbound": "Nessuna fotocamera collegata a questa antenna",
             "op.camera.lost": "Nessun segnale"
         },
@@ -3013,6 +3019,7 @@
             "op.camera.title": "مراقبة الفيديو",
             "op.camera.loading": "جارٍ تحميل الصورة ...",
             "op.camera.idle": "الهوائي غير موصول",
+            "op.camera.unconfigured": "عنوان الكاميرا غير مُعد",
             "op.camera.unbound": "لا توجد كاميرا مرتبطة بهذا الهوائي",
             "op.camera.lost": "لا توجد إشارة"
         },
@@ -3442,6 +3449,7 @@
             "op.camera.title": "비디오 감시",
             "op.camera.loading": "영상 불러오는 중 ...",
             "op.camera.idle": "안테나 미연결",
+            "op.camera.unconfigured": "카메라 주소가 설정되지 않았습니다",
             "op.camera.unbound": "이 안테나에 연결된 카메라가 없습니다",
             "op.camera.lost": "신호 없음"
         },
@@ -3871,6 +3879,7 @@
             "op.camera.title": "映像監視",
             "op.camera.loading": "映像を読み込んでいます…",
             "op.camera.idle": "アンテナ未接続",
+            "op.camera.unconfigured": "カメラのアドレスが未設定です",
             "op.camera.unbound": "このアンテナにはカメラがバインドされていません",
             "op.camera.lost": "信号なし"
         }

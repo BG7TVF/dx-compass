@@ -1793,6 +1793,45 @@ export function createOpPage(ctx) {
         return null;
     }
 
+    /** 摄像头是否填了取流地址：清单里的 host / snapshot_url / stream_url 任一非空。 */
+    function cameraConfigured(camera) {
+        const cfg = (camera && camera.config) || {};
+        return [cfg.stream_url, cfg.snapshot_url, cfg.host]
+            .some(value => String(value || '').trim() !== '');
+    }
+
+    /** 本席位可涉及的摄像头：接通/可达/分配天线绑定的优先；都没绑时退回
+     * 未被任何天线认领的摄像头，让新加但还没填地址的那台能被说明清楚。 */
+    function seatCameras(snapshot, view) {
+        const devices = Array.isArray(snapshot.devices) ? snapshot.devices : [];
+        const byId = new Map(devices.map(item => [String(item.id), item]));
+        const info = (view && view.ant_switch) || {};
+        const antennaIds = new Set();
+        for (const id of [
+            ...(Array.isArray(info.routed) ? info.routed : []),
+            ...(Array.isArray(info.reachable) ? info.reachable : []),
+            ...(Array.isArray(view && view.assigned) ? view.assigned : [])
+        ]) antennaIds.add(String(id));
+        const claimed = new Set();
+        for (const antenna of devices) {
+            if (antenna.type !== 'antenna') continue;
+            const cameraId = String((antenna.config || {}).camera || '');
+            if (cameraId) claimed.add(cameraId);
+        }
+        const bound = [];
+        for (const id of antennaIds) {
+            const antenna = byId.get(id);
+            if (!antenna || antenna.type !== 'antenna') continue;
+            const cameraId = String((antenna.config || {}).camera || '');
+            const camera = cameraId ? byId.get(cameraId) : null;
+            if (camera && camera.type === 'camera' && !bound.some(item => String(item.id) === String(camera.id))) {
+                bound.push(camera);
+            }
+        }
+        if (bound.length) return bound;
+        return devices.filter(item => item.type === 'camera' && !claimed.has(String(item.id)));
+    }
+
     function renderCameraCard() {
         const host = $('#opCameraBody');
         if (!host) return;
@@ -1804,12 +1843,26 @@ export function createOpPage(ctx) {
         const hit = antSwitchSeatHit();
         const info = hit ? hit.view.ant_switch : null;
         const routed = info && Array.isArray(info.routed) ? info.routed : [];
-        if (!routed.length) {
-            cameraEmpty('', 'op.camera.idle');
+        const cameras = seatCameras(snapshot, hit ? hit.view : null);
+        /* 摄像头存在但取流地址是空的：这是摄像头自己的配置问题，只在本卡片说明，
+         * 绝不能落回"天线未接通"——那条提示属于天线链路，与本 BUG 无关。 */
+        if (cameras.length && !cameras.some(cameraConfigured)) {
+            const names = cameras.map(camera => camera.name).filter(Boolean).join('/');
+            cameraEmpty(names, 'op.camera.unconfigured');
             return;
         }
-        const found = cameraForSeat(snapshot, routed);
+        // 接通的天线优先；天线还没接通/没绑摄像头时，填好地址的摄像头可直接出画面，
+        // 不再把"天线未接通"当成摄像头卡片的默认结论。
+        const found = cameraForSeat(snapshot, routed) ||
+            (() => {
+                const camera = cameras.find(cameraConfigured);
+                return camera ? {antenna: null, camera} : null;
+            })();
         if (!found) {
+            if (!routed.length) {
+                cameraEmpty('', 'op.camera.idle');
+                return;
+            }
             // 接通了天线但没人绑摄像头：把天线名写在标题旁，指明该去哪儿补。
             const names = routed.map(id => {
                 const device = (snapshot.devices || []).find(item => String(item.id) === String(id));
@@ -1819,7 +1872,7 @@ export function createOpPage(ctx) {
             return;
         }
         const id = String(found.camera.id);
-        const note = [found.camera.name, found.antenna.name].filter(Boolean).join(' · ');
+        const note = [found.camera.name, found.antenna && found.antenna.name].filter(Boolean).join(' · ');
         // 同一路画面绝不重建 <img>：重建等于每次都重连 MJPEG。
         if (cameraShownId === id && host.querySelector('img')) {
             const noteEl = $('#opCameraNote');
@@ -2169,13 +2222,10 @@ export function createOpPage(ctx) {
         const hit = seatOwnership();
         const view = hit ? hit.view : null;
         const info = view ? view.ant_switch : null;
-        const routed = info && Array.isArray(info.routed) ? info.routed : [];
         const reachable = info && Array.isArray(info.reachable) ? info.reachable : null;
-        const assigned = view && Array.isArray(view.assigned) ? view.assigned : [];
         const devices = Array.isArray(snapshot.devices) ? snapshot.devices : [];
         const anyType = type => devices.some(device => device.type === type);
-        const antennaIds = routed.length ? routed : assigned;
-        const camera = view ? !!cameraForSeat(snapshot, antennaIds) : anyType('camera');
+        const camera = seatCameras(snapshot, view).length > 0;
         return {
             rotator: controlDevices().some(device => device.type === 'rotator'),
             amp: ampDevices().length > 0,
