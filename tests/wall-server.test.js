@@ -94,6 +94,22 @@ test('wall serves every local browser module with JavaScript MIME', async t => {
     }
 });
 
+test('wall serves brand assets with image MIME', async t => {
+    for (const [assetPath, mime] of [
+        ['/brand/dx-compass-mark.svg', /^image\/svg\+xml;\s*charset=utf-8$/],
+        ['/brand/dx-compass-favicon.svg', /^image\/svg\+xml;\s*charset=utf-8$/],
+        ['/brand/favicon-32.png', /^image\/png$/],
+        ['/brand/dx-compass-icon-256.png', /^image\/png$/]
+    ]) {
+        await t.test(assetPath, async () => {
+            const response = await request('GET', assetPath);
+            assert.equal(response.status, 200);
+            assert.match(response.headers['content-type'], mime);
+            assert.ok(response.body.length > 0);
+        });
+    }
+});
+
 test('wall keeps only the eight read API routes', () => {
     assert.deepEqual([...READ_API].sort(), [
         '/api/callsigns',
@@ -127,6 +143,10 @@ test('existing data and vendor whitelist entries remain exact', () => {
     for (const route of [
         '/shared/opponents/opponents.css',
         '/shared/map/data/land.js',
+        '/brand/dx-compass-mark.svg',
+        '/brand/dx-compass-favicon.svg',
+        '/brand/favicon-32.png',
+        '/brand/dx-compass-icon-256.png',
         '/vendor/leaflet/leaflet.css',
         '/vendor/leaflet/leaflet.js',
         '/vendor/leaflet/images/layers.png',

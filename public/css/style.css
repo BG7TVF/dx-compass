@@ -91,6 +91,12 @@ html, body {
     border-left: 3px solid var(--accent);
     padding-left: 10px;
 }
+.brand .brand-mark {
+    width: 26px;
+    height: 26px;
+    display: block;
+    flex: 0 0 auto;
+}
 .brand .title {
     font-size: 18px;
     font-weight: 700;
@@ -2505,6 +2511,7 @@ body.prop-mode .status-group .sep { display: none; }
     .toolbar { gap: 10px; padding: 0 10px; }
     .brand .subtitle { display: none; }
     .brand .title { font-size: 15px; }
+    .brand .brand-mark { width: 22px; height: 22px; }
     .toolbar-clock { font-size: 13px; padding: 3px 10px; letter-spacing: 1px; }
 
     /* Multi-cell spot layouts collapse into one swipeable column */

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512" role="img" aria-label="DX-Compass monochrome mark" color="#ffffff">
+  <g fill="none" stroke="currentColor">
+    <path d="M96.68 35.70 A44 44 0 1 1 84.28 23.31" stroke-width="2.6"/>
+    <g stroke-width="1.5" stroke-linecap="round" opacity=".75">
+      <path d="M60 21.5V17.5M79.25 26.66L81.25 23.2M93.34 40.75L96.8 38.75M98.5 60h4M93.34 79.25l3.46 2M79.25 93.34l2 3.46M60 98.5v4M40.75 93.34l-2 3.46M26.66 79.25l-3.46 2M21.5 60h-4M26.66 40.75l-3.46-2M40.75 26.66l-2-3.46"/>
+    </g>
+    <g stroke-width="1.8" stroke-linecap="round" opacity=".85">
+      <path d="M60 22.5V17.5M97.5 60h5M60 97.5v5M22.5 60h-5"/>
+    </g>
+  </g>
+  <circle cx="91.11" cy="28.89" r="5.6" fill="currentColor"/>
+  <path d="M84.04 35.96 L63.54 63.54 L56.46 56.46 Z" fill="currentColor"/>
+  <path d="M63.54 63.54 L50.10 69.90 L56.46 56.46 Z" fill="currentColor" opacity=".45"/>
+</svg>

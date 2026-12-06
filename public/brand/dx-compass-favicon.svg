@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="32" height="32" role="img" aria-label="DX-Compass">
+  <rect width="120" height="120" rx="26" fill="#0a0d10"/>
+  <path d="M97.42 40.93 A42 42 0 1 1 79.07 22.58" fill="none" stroke="#00e5ff" stroke-width="7"/>
+  <circle cx="89.70" cy="30.30" r="9" fill="#2ecc71" stroke="#0a0d10" stroke-width="4"/>
+  <path d="M81.92 38.08 L64.38 64.38 L55.62 55.62 Z" fill="#ffffff"/>
+  <path d="M64.38 64.38 L51.51 68.49 L55.62 55.62 Z" fill="#0b4650"/>
+</svg>

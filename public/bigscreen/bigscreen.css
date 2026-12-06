@@ -113,7 +113,9 @@ html, body {
     border: 1px solid var(--line);
     border-radius: var(--r);
 }
-.brand { display: flex; flex-direction: column; line-height: 1.15; margin-inline-end: auto; }
+.brand { display: flex; align-items: center; gap: 12px; line-height: 1.15; margin-inline-end: auto; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-mark { height: clamp(26px, 3.4vh, 56px); width: auto; display: block; flex: 0 0 auto; }
 .brand b {
     font-size: clamp(22px, 2.7vh, 52px);
     letter-spacing: 3px;

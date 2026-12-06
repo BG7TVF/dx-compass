@@ -63,6 +63,11 @@ const STATIC = {
     '/wall-rig.mjs': ['wall-rig.mjs', JS],
     '/wall-charts.mjs': ['wall-charts.mjs', JS],
     '/wall-i18n.mjs': ['wall-i18n.mjs', JS],
+    /* Brand assets used by the wall header and the browser tab. */
+    '/brand/dx-compass-mark.svg': ['brand/dx-compass-mark.svg', 'image/svg+xml; charset=utf-8', 'public'],
+    '/brand/dx-compass-favicon.svg': ['brand/dx-compass-favicon.svg', 'image/svg+xml; charset=utf-8', 'public'],
+    '/brand/favicon-32.png': ['brand/favicon-32.png', 'image/png', 'public'],
+    '/brand/dx-compass-icon-256.png': ['brand/dx-compass-icon-256.png', 'image/png', 'public'],
     '/js/i18n.js': ['js/i18n.js', JS, 'public'],
     '/shared/core/clock.mjs': ['core/clock.mjs', JS, 'shared'],
     '/shared/core/events.mjs': ['core/events.mjs', JS, 'shared'],
@@ -117,7 +122,7 @@ const BASES = {
  * files a wall page actually loads (size + mtime, five second cache); the page
  * compares it on a timer and reloads once it changes. No file contents are
  * read and nothing is written. */
-const BUILD_DIRS = [ROOT, BASES.shared];
+const BUILD_DIRS = [ROOT, BASES.shared, path.join(BASES.public, 'brand')];
 const BUILD_FILES = [path.join(BASES.public, 'js', 'i18n.js')];
 const BUILD_TTL = 5 * 1000;
 let buildCache = {id: '', at: 0};

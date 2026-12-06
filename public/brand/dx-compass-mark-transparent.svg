@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512" role="img" aria-labelledby="dxcMarkTitle dxcMarkDesc">
+  <title id="dxcMarkTitle">DX-Compass mark (transparent)</title>
+  <desc id="dxcMarkDesc">Bearing dial mark without the app-icon plate. Use on dark surfaces only.</desc>
+  <g fill="none">
+    <path d="M96.68 35.70 A44 44 0 1 1 84.28 23.31" stroke="#2c3b47" stroke-width="2.6"/>
+    <g stroke="#33424e" stroke-width="1.5" stroke-linecap="round">
+      <path d="M60 21.5V17.5M79.25 26.66L81.25 23.2M93.34 40.75L96.8 38.75M98.5 60h4M93.34 79.25l3.46 2M79.25 93.34l2 3.46M60 98.5v4M40.75 93.34l-2 3.46M26.66 79.25l-3.46 2M21.5 60h-4M26.66 40.75l-3.46-2M40.75 26.66l-2-3.46"/>
+    </g>
+    <g stroke="#41515f" stroke-width="1.8" stroke-linecap="round">
+      <path d="M60 22.5V17.5M97.5 60h5M60 97.5v5M22.5 60h-5"/>
+    </g>
+  </g>
+  <circle cx="91.11" cy="28.89" r="5.6" fill="#2ecc71" stroke="#0a0d10" stroke-width="2.6"/>
+  <path d="M84.04 35.96 L63.54 63.54 L56.46 56.46 Z" fill="#00e5ff"/>
+  <path d="M63.54 63.54 L50.10 69.90 L56.46 56.46 Z" fill="#0b4650"/>
+</svg>
