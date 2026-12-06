@@ -110,6 +110,13 @@ test('wall serves brand assets with image MIME', async t => {
     }
 });
 
+test('wall serves the shared brand stylesheet', async () => {
+    const response = await request('GET', '/css/brand-mark.css');
+    assert.equal(response.status, 200);
+    assert.match(response.headers['content-type'], /^text\/css; charset=utf-8$/);
+    assert.match(response.body.toString(), /--brand-ring/);
+});
+
 test('wall keeps only the eight read API routes', () => {
     assert.deepEqual([...READ_API].sort(), [
         '/api/callsigns',
@@ -143,6 +150,7 @@ test('existing data and vendor whitelist entries remain exact', () => {
     for (const route of [
         '/shared/opponents/opponents.css',
         '/shared/map/data/land.js',
+        '/css/brand-mark.css',
         '/brand/dx-compass-mark.svg',
         '/brand/dx-compass-favicon.svg',
         '/brand/favicon-32.png',

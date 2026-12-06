@@ -58,6 +58,12 @@
     --chip-bg-3: rgba(8,30,38,.95);
     --alert-bg: rgba(10,13,16,.97);
     --dot-ring: rgba(255,255,255,.75);
+    /* 标识配色：环与针随主题调整，信标保持“已通”绿 */
+    --brand-ring: #4f6b7c;
+    --brand-needle: #00e5ff;
+    --brand-needle-back: #0e5a68;
+    --brand-beacon: #2ecc71;
+    --brand-halo: #141a21;
 }
 
 html, body {
@@ -92,8 +98,8 @@ html, body {
     padding-left: 10px;
 }
 .brand .brand-mark {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     display: block;
     flex: 0 0 auto;
 }
@@ -1822,6 +1828,11 @@ body[data-theme="light"] {
     --chip-bg-3: rgba(222,238,250,.96);
     --alert-bg: rgba(255,255,255,.98);
     --dot-ring: rgba(0,0,0,.5);
+    --brand-ring: #7e93a4;
+    --brand-needle: #0077b6;
+    --brand-needle-back: #b7cfdf;
+    --brand-beacon: #128f4a;
+    --brand-halo: #ffffff;
 }
 
 /* 深海 (Ocean) */
@@ -1867,6 +1878,11 @@ body[data-theme="ocean"] {
     --chip-bg-3: rgba(6,40,52,.95);
     --alert-bg: rgba(4,18,28,.97);
     --dot-ring: rgba(255,255,255,.7);
+    --brand-ring: #3d7d93;
+    --brand-needle: #2fd3e0;
+    --brand-needle-back: #0f4f5e;
+    --brand-beacon: #34d399;
+    --brand-halo: #0a2334;
 }
 
 /* 琥珀 (Amber) */
@@ -1912,6 +1928,11 @@ body[data-theme="amber"] {
     --chip-bg-3: rgba(58,44,18,.95);
     --alert-bg: rgba(20,14,8,.97);
     --dot-ring: rgba(255,255,255,.7);
+    --brand-ring: #7a5f38;
+    --brand-needle: #ffb300;
+    --brand-needle-back: #6b4a00;
+    --brand-beacon: #7cb342;
+    --brand-halo: #241a11;
 }
 
 /* ---------- Propagation page ----------
@@ -2511,7 +2532,7 @@ body.prop-mode .status-group .sep { display: none; }
     .toolbar { gap: 10px; padding: 0 10px; }
     .brand .subtitle { display: none; }
     .brand .title { font-size: 15px; }
-    .brand .brand-mark { width: 22px; height: 22px; }
+    .brand .brand-mark { width: 24px; height: 24px; }
     .toolbar-clock { font-size: 13px; padding: 3px 10px; letter-spacing: 1px; }
 
     /* Multi-cell spot layouts collapse into one swipeable column */

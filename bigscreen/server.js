@@ -56,6 +56,7 @@ const STATIC = {
     '/': ['index.html', 'text/html; charset=utf-8'],
     '/index.html': ['index.html', 'text/html; charset=utf-8'],
     '/bigscreen.css': ['bigscreen.css', 'text/css; charset=utf-8'],
+    '/css/brand-mark.css': ['css/brand-mark.css', 'text/css; charset=utf-8', 'public'],
     '/main.mjs': ['main.mjs', JS],
     '/wall-page.mjs': ['wall-page.mjs', JS],
     '/wall-map.mjs': ['wall-map.mjs', JS],

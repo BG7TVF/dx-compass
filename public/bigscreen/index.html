@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="/shared/opponents/opponents.css">
 <link rel="stylesheet" href="bigscreen.css">
+<link rel="stylesheet" href="/css/brand-mark.css?v=1.0.0">
 </head>
 <body>
 <div class="wall">
@@ -19,7 +20,18 @@
          非本台人员站在远处也能一眼读到「现在多少分、打得快不快」。 -->
     <header class="wall-head">
         <div class="brand">
-            <img class="brand-mark" src="/brand/dx-compass-mark.svg" alt="" aria-hidden="true">
+            <svg class="brand-mark brand-mark-detail" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                <path class="dxc-ring" d="M96.68 35.7 A44 44 0 1 1 84.28 23.31"/>
+                <g class="dxc-ticks">
+                    <path d="M60 21.5V17.5M79.25 26.66L81.25 23.2M93.34 40.75L96.8 38.75M98.5 60h4M93.34 79.25l3.46 2M79.25 93.34l2 3.46M60 98.5v4M40.75 93.34l-2 3.46M26.66 79.25l-3.46 2M21.5 60h-4M26.66 40.75l-3.46-2M40.75 26.66l-2-3.46"/>
+                </g>
+                <g class="dxc-ticks-major">
+                    <path d="M60 22.5V17.5M97.5 60h5M60 97.5v5M22.5 60h-5"/>
+                </g>
+                <circle class="dxc-beacon" cx="91.11" cy="28.89" r="5.6"/>
+                <path class="dxc-needle" d="M84.04 35.96 L63.54 63.54 L56.46 56.46 Z"/>
+                <path class="dxc-needle-back" d="M63.54 63.54 L50.1 69.9 L56.46 56.46 Z"/>
+            </svg>
             <div class="brand-text">
                 <b id="wallName">DX-COMPASS</b>
                 <span data-i18n="wall.brand">GLOBAL OPERATIONS WALL</span>

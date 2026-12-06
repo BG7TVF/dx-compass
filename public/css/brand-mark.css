@@ -1,0 +1,39 @@
+/* ============================================================
+   DX-Compass brand mark
+   ------------------------------------------------------------
+   Shared skin for the inline mark. Geometry lives in the HTML
+   (small 26px toolbar variant / detailed wall variant); colour
+   comes from the --brand-* tokens defined per theme in style.css
+   and bigscreen.css. No hard-coded palette here.
+   ============================================================ */
+.brand-mark { display: block; flex: 0 0 auto; }
+
+.brand-mark .dxc-ring {
+    fill: none;
+    stroke: var(--brand-ring);
+    stroke-width: 7;
+}
+.brand-mark .dxc-needle { fill: var(--brand-needle); }
+.brand-mark .dxc-needle-back { fill: var(--brand-needle-back); }
+.brand-mark .dxc-beacon {
+    fill: var(--brand-beacon);
+    stroke: var(--brand-halo);
+    stroke-width: 4;
+}
+
+/* Detailed variant used in the 5859 wall header. */
+.brand-mark-detail .dxc-ring { stroke-width: 3.2; }
+.brand-mark-detail .dxc-ticks {
+    fill: none;
+    stroke: var(--brand-ring);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    opacity: .72;
+}
+.brand-mark-detail .dxc-ticks-major {
+    fill: none;
+    stroke: var(--brand-ring);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+}
+.brand-mark-detail .dxc-beacon { stroke-width: 2.6; }

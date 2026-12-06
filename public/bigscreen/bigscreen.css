@@ -63,6 +63,14 @@
     --red: #ff6b6b;
     --yellow: #e8c547;
 
+    /* Brand mark on the wall panel: the wall's own cyan/mint pair keeps the
+       mark in family with the mint headline instead of importing the app cyan. */
+    --brand-ring: #5a7f90;
+    --brand-needle: #4cc9f0;
+    --brand-needle-back: #14515f;
+    --brand-beacon: #35d6a4;
+    --brand-halo: #0a121d;
+
     /* Wall type scale. Every step is anchored to viewport height, so a 24/27
      * inch or 2K/4K wall screen grows the text instead of keeping the preview
      * pixel size; the maximums stop a 2160p panel from ballooning. Hierarchy:
@@ -115,7 +123,7 @@ html, body {
 }
 .brand { display: flex; align-items: center; gap: 12px; line-height: 1.15; margin-inline-end: auto; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-mark { height: clamp(26px, 3.4vh, 56px); width: auto; display: block; flex: 0 0 auto; }
+.brand-mark { height: clamp(30px, 4vh, 62px); width: auto; aspect-ratio: 1 / 1; display: block; flex: 0 0 auto; }
 .brand b {
     font-size: clamp(22px, 2.7vh, 52px);
     letter-spacing: 3px;
