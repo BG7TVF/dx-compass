@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const MODULE_PATHS = [
     '/main.mjs',
     '/wall-page.mjs',
-    '/wall-map.mjs',
+    '/wall-globe.mjs',
     '/wall-cards.mjs',
     '/wall-charts.mjs',
     '/wall-rig.mjs',
@@ -115,6 +115,58 @@ test('wall serves the shared brand stylesheet', async () => {
     assert.equal(response.status, 200);
     assert.match(response.headers['content-type'], /^text\/css; charset=utf-8$/);
     assert.match(response.body.toString(), /--brand-ring/);
+});
+
+test('wall serves the vendored 3D globe bundle and earth texture', async t => {
+    for (const [assetPath, mime] of [
+        ['/vendor/globe/globe.gl.min.js', /^application\/javascript;\s*charset=utf-8$/],
+        ['/vendor/globe/earth-blue-marble.jpg', /^image\/jpeg$/]
+    ]) {
+        await t.test(assetPath, async () => {
+            assert.ok(STATIC[assetPath], `${assetPath} must be individually whitelisted`);
+            const response = await request('GET', assetPath);
+            assert.equal(response.status, 200);
+            assert.match(response.headers['content-type'], mime);
+            assert.ok(response.body.length > 0);
+        });
+    }
+});
+
+/* Serving a module with HTTP 200 is not the same as the browser being able to
+ * link it: one import of a name the file never exports aborts the whole wall
+ * script before the globe is ever created, and every card stays blank. Node
+ * resolves the same ESM graph, so importing each wall module here reproduces
+ * that link-time failure and pins the exports the wall page relies on. */
+test('wall modules link and expose the names the page imports', async t => {
+    const wallModules = [
+        'wall-i18n.mjs', 'wall-cards.mjs', 'wall-charts.mjs', 'wall-rig.mjs',
+        'wall-globe.mjs', 'wall-page.mjs'
+    ];
+    const loaded = {};
+    for (const name of wallModules) {
+        await t.test(name, async () => {
+            loaded[name] = await import('../public/bigscreen/' + name);
+            assert.equal(typeof loaded[name], 'object');
+        });
+    }
+    const required = {
+        'wall-cards.mjs': ['renderBands', 'renderKpi', 'renderQsoLog', 'renderQsoStats',
+            'renderSpaceWeather', 'renderOpponentMatrix', 'SEAT_COLORS', 'tickClock', 'tr',
+            'bandOf', 'normalizeBand', 'seatColor', 'seatMark', 'trimRows', 'HF_BANDS'],
+        'wall-rig.mjs': ['buildSeats', 'renderBandOccupancy', 'renderSeatRoster'],
+        'wall-globe.mjs': ['createWallGlobe', 'SPIN_SPEED', 'GLOBE_COLORS', 'RING_LIFE_MS'],
+        'wall-page.mjs': ['startWallPage'],
+        'wall-charts.mjs': ['renderMinuteTrend', 'renderPointsCurve', 'renderSpaceTrend', 'setSpaceDwell'],
+        'wall-i18n.mjs': ['applyStatic', 'getLanguage', 'setLanguage', 't']
+    };
+    Object.keys(required).forEach(name => required[name].forEach(symbol => {
+        assert.ok(loaded[name][symbol] !== undefined, `${name} must export ${symbol}`);
+    }));
+
+    /* The wall band strip has to stay in step with the operator view. */
+    assert.deepEqual(loaded['wall-cards.mjs'].HF_BANDS, [
+        '160M', '80M', '60M', '40M', '30M', '20M', '17M', '15M', '12M', '10M'
+    ]);
 });
 
 test('wall keeps only the eight read API routes', () => {

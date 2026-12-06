@@ -259,6 +259,11 @@ const MHZ_RANGES = [
     [76, 148, '2M'], [148, 470, '70CM']
 ];
 
+/* 观众墙的 HF 波段顺序必须和 OP 视图 #opBandOcc 那一根横带完全一致，否则同一
+ * 份仲裁数据在两个页面上会排出不同的格子。VHF 及以上不参与占用带，与 OP 视图
+ * 的 draft 同口径。OP 页面自己留了一份常量，这里导出的是大屏侧的唯一来源。 */
+export const HF_BANDS = ['160M', '80M', '60M', '40M', '30M', '20M', '17M', '15M', '12M', '10M'];
+
 function bandFromKhz(freqKhz) {
     const freq = Number(freqKhz);
     if (!Number.isFinite(freq) || freq <= 0) return '';

@@ -49,8 +49,9 @@ const READ_API = new Set([
 
 /* Static whitelist: name -> [file, content type, base]. "data" points at the
  * shared land/border outlines the propagation page also draws from, "leaflet"
- * at the vendored Leaflet build (served locally so the wall never depends on
- * an external CDN). No directory walking anywhere. */
+ * at the vendored Leaflet build and "globe" at the vendored globe.gl bundle +
+ * earth texture (served locally so the wall never depends on an external CDN).
+ * No directory walking anywhere. */
 const JS = 'application/javascript; charset=utf-8';
 const STATIC = {
     '/': ['index.html', 'text/html; charset=utf-8'],
@@ -59,7 +60,7 @@ const STATIC = {
     '/css/brand-mark.css': ['css/brand-mark.css', 'text/css; charset=utf-8', 'public'],
     '/main.mjs': ['main.mjs', JS],
     '/wall-page.mjs': ['wall-page.mjs', JS],
-    '/wall-map.mjs': ['wall-map.mjs', JS],
+    '/wall-globe.mjs': ['wall-globe.mjs', JS],
     '/wall-cards.mjs': ['wall-cards.mjs', JS],
     '/wall-rig.mjs': ['wall-rig.mjs', JS],
     '/wall-charts.mjs': ['wall-charts.mjs', JS],
@@ -108,12 +109,17 @@ const STATIC = {
     '/vendor/leaflet/images/layers-2x.png': ['layers-2x.png', 'image/png', 'leaflet-img'],
     '/vendor/leaflet/images/marker-icon.png': ['marker-icon.png', 'image/png', 'leaflet-img'],
     '/vendor/leaflet/images/marker-icon-2x.png': ['marker-icon-2x.png', 'image/png', 'leaflet-img'],
-    '/vendor/leaflet/images/marker-shadow.png': ['marker-shadow.png', 'image/png', 'leaflet-img']
+    '/vendor/leaflet/images/marker-shadow.png': ['marker-shadow.png', 'image/png', 'leaflet-img'],
+    /* 3D 地球：globe.gl 的 UMD 包（自带 three.js + three-globe）与 NASA Blue
+     * Marble 贴图，全部本地 vendor，大屏不联网也能开球。 */
+    '/vendor/globe/globe.gl.min.js': ['globe.gl.min.js', 'application/javascript; charset=utf-8', 'globe'],
+    '/vendor/globe/earth-blue-marble.jpg': ['earth-blue-marble.jpg', 'image/jpeg', 'globe']
 };
 
 const BASES = {
     leaflet: path.join(ROOT, '..', 'vendor', 'leaflet'),
     'leaflet-img': path.join(ROOT, '..', 'vendor', 'leaflet', 'images'),
+    globe: path.join(ROOT, '..', 'vendor', 'globe'),
     shared: path.join(ROOT, '..', 'shared'),
     public: path.join(ROOT, '..')
 };
