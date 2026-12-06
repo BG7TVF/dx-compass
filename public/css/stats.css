@@ -303,3 +303,93 @@
 .st-band-chip b {
     color: var(--text);
 }
+
+/* ── 图表卡片（Band Stats / OP Competition 顶部） ───────────────────── */
+.st-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.st-charts-single {
+    grid-template-columns: 1fr;
+}
+
+.st-chart-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.st-chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.st-chart-window {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-dim);
+    letter-spacing: .04em;
+}
+
+.st-chart-canvas {
+    display: block;
+    width: 100%;
+    height: 120px;
+}
+
+.st-chart-bars {
+    height: 92px;
+}
+
+.st-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+}
+
+.st-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.st-legend-item i {
+    display: inline-block;
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+/* 电台卡片内的速率迷你线 */
+.st-card-trend {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+}
+
+.st-card-trend-label {
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.st-card-canvas {
+    width: 100%;
+    height: 40px;
+}

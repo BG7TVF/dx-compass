@@ -9,9 +9,15 @@
 import {$, escapeHtml as esc, modeBadge, timeAgo} from '../ui.mjs';
 import {getRadioStats} from '../../shared/data/stats.mjs';
 import {createPoller} from '../../shared/monitoring/poller.mjs';
+import {drawLine} from '../../bigscreen/wall-charts.mjs';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const STATUS = ['idle', 'tx', 'split', 'run'];
+const TREND_COLOR = '#35d6a4';
+
+function safeId(value) {
+    return String(value || 'radio').replace(/[^a-zA-Z0-9_-]/g, '');
+}
 
 function khz(mhz) {
     const value = Number(mhz);
@@ -53,6 +59,7 @@ export function createRadioInfoPage(ctx) {
     function card(r) {
         const split = r.isSplit && r.txFreqKhz
             ? `<span class="st-tx">${esc(ctx.t('radiostats.tx'))} ${khz(r.txFreqKhz)}</span>` : '';
+        const trendId = 'radtr_' + safeId(r.seat || r.radioNr);
         return `<div class="st-radio-card st-${esc(r.statusKey || 'idle')}">
             <div class="st-radio-head">
                 <span class="st-seat">${esc(r.seat || ('#' + r.radioNr))}</span>
@@ -66,6 +73,10 @@ export function createRadioInfoPage(ctx) {
                 ${modeBadge(r.mode)}
             </div>
             ${r.functionKeyCaption ? `<div class="st-fkey" title="${esc(r.functionKeyCaption)}">${esc(r.functionKeyCaption)}</div>` : ''}
+            <div class="st-card-trend">
+                <span class="st-card-trend-label">${esc(ctx.t('radiostats.trend'))}</span>
+                <canvas id="${trendId}" class="st-canvas st-card-canvas"></canvas>
+            </div>
             <div class="st-radio-foot">
                 <span class="st-rate">${esc(ctx.t('radiostats.rate1h'))} <b>${num(r.rate1h)}</b></span>
                 <span class="st-age">${esc(timeAgo(ctx, r.ts))}</span>
@@ -92,6 +103,10 @@ export function createRadioInfoPage(ctx) {
         wrap.innerHTML = radios.length
             ? `<div class="st-radio-grid">${radios.map(card).join('')}</div>`
             : `<div class="st-empty">${esc(ctx.t('radiostats.none'))}</div>`;
+        for (const r of radios) {
+            const trend = Array.isArray(r.trend) ? r.trend.map(num) : [];
+            drawLine('#radtr_' + safeId(r.seat || r.radioNr), trend, TREND_COLOR, {lineW: 1.2});
+        }
         syncUpdated();
     }
 

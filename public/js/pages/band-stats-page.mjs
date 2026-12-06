@@ -9,11 +9,12 @@
 import {$, escapeHtml as esc} from '../ui.mjs';
 import {getBandStats} from '../../shared/data/stats.mjs';
 import {createPoller} from '../../shared/monitoring/poller.mjs';
-import {drawLine} from '../../bigscreen/wall-charts.mjs';
+import {drawLine, drawMultiLine, drawBars} from '../../bigscreen/wall-charts.mjs';
 import {DEFAULT_BAND_COLORS, normalizeBand} from '../settings-model.mjs';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const FALLBACK = '#7aa8ff';
+const TOTAL_COLOR = '#35d6a4';
 
 /* 波段配色统一走 normalizeBand 归一化后再查表（与 bandColorOf 同一口径），
  * 兼容库里可能出现的「20」「20m」「14」等多种写法，避免未命中回落成蓝色。 */
@@ -65,6 +66,30 @@ export function createBandStatsPage(ctx) {
         }
         const bands = Array.isArray(d.bands) ? d.bands : [];
 
+        const charts = `<section class="st-charts">
+            <div class="st-chart-card">
+                <div class="st-chart-head">
+                    <span>${esc(ctx.t('bandstats.totalRate'))}</span>
+                    <span class="st-chart-window">${esc(ctx.t('bandstats.window6h'))}</span>
+                </div>
+                <canvas id="bsTotal" class="st-chart-canvas"></canvas>
+            </div>
+            <div class="st-chart-card">
+                <div class="st-chart-head">
+                    <span>${esc(ctx.t('bandstats.rateByBand'))}</span>
+                    <span class="st-chart-window">${esc(ctx.t('bandstats.window6h'))}</span>
+                </div>
+                <canvas id="bsBand" class="st-chart-canvas"></canvas>
+                <div class="st-legend" id="bsBandLegend"></div>
+            </div>
+            <div class="st-chart-card">
+                <div class="st-chart-head">
+                    <span>${esc(ctx.t('bandstats.qsoByBand'))}</span>
+                </div>
+                <canvas id="bsBars" class="st-chart-canvas st-chart-bars"></canvas>
+            </div>
+        </section>`;
+
         const rows = bands.map(b => {
             const color = DEFAULT_BAND_COLORS[bandKey(b.band)] || FALLBACK;
             const id = safeId(b.band);
@@ -82,7 +107,7 @@ export function createBandStatsPage(ctx) {
             </tr>`;
         }).join('');
 
-        wrap.innerHTML = `<table class="st-table">
+        wrap.innerHTML = charts + `<table class="st-table">
             <thead><tr>
                 <th>${esc(ctx.t('bandstats.band'))}</th>
                 <th>${esc(ctx.t('bandstats.qsos'))}</th>
@@ -97,8 +122,38 @@ export function createBandStatsPage(ctx) {
             <tbody>${rows || `<tr><td colspan="9" class="st-empty">${esc(ctx.t('bandstats.none'))}</td></tr>`}</tbody>
         </table>`;
 
+        drawCharts(bands, d);
         drawSparks(bands, d);
         syncUpdated();
+    }
+
+    // 顶部图表：总速率线 + 各波段速率多线（含图例）+ 各波段 QSO 分布柱。
+    // 序列直接来自服务端连续轴（已零填充），页面不重算聚合。
+    function drawCharts(bands, d) {
+        const totalCounts = (d.totalSeries && Array.isArray(d.totalSeries.points))
+            ? d.totalSeries.points.map(p => num(p && p.count)) : [];
+        drawLine('#bsTotal', totalCounts, TOTAL_COLOR);
+
+        const bandSeries = (d.qsoSeries && Array.isArray(d.qsoSeries.series)) ? d.qsoSeries.series : [];
+        const multi = bandSeries.map(s => ({
+            values: (Array.isArray(s.points) ? s.points : []).map(p => num(p && p.count)),
+            color: DEFAULT_BAND_COLORS[bandKey(s.band)] || FALLBACK,
+            label: normalizeBand(s.band) || '—'
+        }));
+        drawMultiLine('#bsBand', multi, {lineW: 1.5});
+        renderBandLegend(bandSeries);
+
+        const bins = bands.map(b => num(b.qsos));
+        drawBars('#bsBars', bins, TOTAL_COLOR);
+    }
+
+    function renderBandLegend(series) {
+        const legend = $('#bsBandLegend');
+        if (!legend) return;
+        legend.innerHTML = series.map(s => {
+            const color = DEFAULT_BAND_COLORS[bandKey(s.band)] || FALLBACK;
+            return `<span class="st-legend-item"><i style="background:${esc(color)}"></i>${esc(normalizeBand(s.band) || '—')}</span>`;
+        }).join('');
     }
 
     function drawSparks(bands, d) {

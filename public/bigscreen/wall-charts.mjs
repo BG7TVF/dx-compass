@@ -138,6 +138,62 @@ export function drawLine(selector, values, color, options) {
     ctx.globalAlpha = 1;
 }
 
+/* 多序列折线：与 drawLine 共用 canvasBox，但一次叠画多条线并共用一条纵轴量程，
+ * 用于「各波段 QSO 速率」「OP 速率趋势」这类要靠横向对比读图的图。单条 drawLine
+ * 每次开头 clearRect、只画一条，无法叠到同一画布，故另起此原语。全零窗口不留在
+ * 纯黑——沿用分组柱的空态约定，居中画破折号。
+ * seriesList: [{values:number[], color, alpha?, label?}]，各序列按索引对齐同一时间轴。 */
+export function drawMultiLine(selector, seriesList, options) {
+    const cv = $(selector);
+    if (!cv) return;
+    const {ctx, w, h} = canvasBox(cv);
+    ctx.clearRect(0, 0, w, h);
+    const usable = (seriesList || []).filter(entry => entry &&
+        Array.isArray(entry.values) && entry.values.length >= 2);
+    if (!usable.length) {
+        drawChartDash(ctx, w, h);
+        return;
+    }
+    const len = Math.max(...usable.map(entry => entry.values.length));
+    let lo = Infinity, hi = -Infinity, peak = 0;
+    for (const entry of usable) {
+        for (const value of entry.values) {
+            if (value < lo) lo = value;
+            if (value > hi) hi = value;
+            if (value > peak) peak = value;
+        }
+    }
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    const span = (hi - lo) || 1;
+    const padTop = options && options.padTop != null ? options.padTop : 5;
+    const padBottom = options && options.padBottom != null ? options.padBottom : 5;
+    const plotH = Math.max(6, h - padTop - padBottom);
+    const lineW = options && options.lineW ? options.lineW : 1.6;
+    const px = i => 1 + (i / (len - 1)) * (w - 2);
+    const py = value => padTop + (1 - (value - lo) / span) * plotH;
+    for (const entry of usable) {
+        ctx.beginPath();
+        entry.values.forEach((value, i) => {
+            if (i) ctx.lineTo(px(i), py(value));
+            else ctx.moveTo(px(i), py(value));
+        });
+        ctx.strokeStyle = entry.color || '#7aa8ff';
+        ctx.lineWidth = lineW;
+        ctx.globalAlpha = entry.alpha == null ? 1 : entry.alpha;
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (!peak) drawChartDash(ctx, w, h);
+}
+
+function drawChartDash(ctx, w, h) {
+    ctx.font = Math.max(16, Math.round(h * 0.4)) + 'px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#98a8bd';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('—', w / 2, h / 2);
+}
+
 /* 逐分钟节奏：把旧版的三张卡（QSO 速率 / QSO 趋势 / SPOT 趋势）合成一张。
  * 三张卡讲的是同一件事，而且 QSO/分 与 SPOT/分 单位相同（条/分钟），所以共用
  * 一条纵轴画成分组柱：同一分钟两组柱子并排，谁高谁低直接比完，不必在两张卡

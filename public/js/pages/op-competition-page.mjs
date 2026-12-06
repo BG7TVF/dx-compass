@@ -10,9 +10,13 @@
 import {$, escapeHtml as esc} from '../ui.mjs';
 import {getOpCompetition} from '../../shared/data/stats.mjs';
 import {createPoller} from '../../shared/monitoring/poller.mjs';
+import {drawMultiLine} from '../../bigscreen/wall-charts.mjs';
 
 const SORTS = ['qsos', 'mults', 'score'];
 const DEFAULTS = {rateLow1h: 30, rateHigh1h: 120, rateLow2h: 60, rateHigh2h: 240};
+// 趋势线配色：只给领跑的前若干名操作员上色，循环取用，避免多序列撞色难辨。
+const TREND_COLORS = ['#35d6a4', '#4cc9f0', '#ffb347', '#c792ea', '#f07178', '#7aa8ff'];
+const TREND_MAX = 6;
 
 export function createOpCompetitionPage(ctx) {
     const state = {active: false, data: null, sort: 'qsos', error: null};
@@ -133,8 +137,36 @@ export function createOpCompetitionPage(ctx) {
                 <td class="st-score"></td>
             </tr></tfoot>
         </table>`;
-        wrap.innerHTML = head;
+        wrap.innerHTML = `<section class="st-charts st-charts-single">
+            <div class="st-chart-card">
+                <div class="st-chart-head">
+                    <span>${esc(ctx.t('opcomp.trend'))}</span>
+                    <span class="st-chart-window">${esc(ctx.t('bandstats.window6h'))}</span>
+                </div>
+                <canvas id="opTrend" class="st-chart-canvas"></canvas>
+                <div class="st-legend" id="opTrendLegend"></div>
+            </div>
+        </section>` + head;
+        drawTrend(d);
         renderToolbar();
+    }
+
+    // 速率趋势多线图：画领跑的前若干名操作员（服务端已按总 QSO 降序排好）。
+    function drawTrend(d) {
+        const trend = d.trend && Array.isArray(d.trend.series) ? d.trend.series : [];
+        const top = trend.slice(0, TREND_MAX);
+        const multi = top.map((s, i) => ({
+            values: (Array.isArray(s.points) ? s.points : []).map(p => num(p && p.count)),
+            color: TREND_COLORS[i % TREND_COLORS.length],
+            label: s.operator || '—'
+        }));
+        drawMultiLine('#opTrend', multi, {lineW: 1.5});
+        const legend = $('#opTrendLegend');
+        if (legend) {
+            legend.innerHTML = top.map((s, i) =>
+                `<span class="st-legend-item"><i style="background:${TREND_COLORS[i % TREND_COLORS.length]}"></i>${esc(s.operator || '—')}</span>`
+            ).join('');
+        }
     }
 
     function bindSort() {
