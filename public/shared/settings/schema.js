@@ -635,6 +635,28 @@
             desc: 'D-level threshold overrides, e.g. {"stayRateRatio":0.75,"idleMin":10}. Invalid JSON falls back to defaults.'
         }),
 
+        // ---- contest / 统计视图速率上色阈值（OP Competition、Band Stats 共用）
+        field('rateLow1h', 'contest', 'int', 30, {
+            min: 0, max: 1000, scope: 'both',
+            label: 'Rate low (1h)', zh: '速率下限（1小时）',
+            desc: 'QSO/h below this is dimmed as low rate in the stats views.'
+        }),
+        field('rateHigh1h', 'contest', 'int', 120, {
+            min: 0, max: 1000, scope: 'both',
+            label: 'Rate high (1h)', zh: '速率上限（1小时）',
+            desc: 'QSO/h at or above this is highlighted as a strong rate.'
+        }),
+        field('rateLow2h', 'contest', 'int', 60, {
+            min: 0, max: 2000, scope: 'both',
+            label: 'Rate low (2h)', zh: '速率下限（2小时）',
+            desc: 'Two-hour rate below this is dimmed as low.'
+        }),
+        field('rateHigh2h', 'contest', 'int', 240, {
+            min: 0, max: 2000, scope: 'both',
+            label: 'Rate high (2h)', zh: '速率上限（2小时）',
+            desc: 'Two-hour rate at or above this is highlighted as strong.'
+        }),
+
         // ---- prop / Propagation
         field('propProj', 'prop', 'enum', 'robinson', {
             values: PROP_PROJECTIONS, label: 'Projection', zh: '投影',

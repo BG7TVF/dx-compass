@@ -772,6 +772,7 @@ export function createSettingsPage(ctx) {
             '#qtLMode': 'lblMode', '#qtLAge': 'lblAge', '#btnSpotView': 'spotView',
             '#btnQsoView': 'qsoView', '#btnPropView': 'propView', '#btnOpView': 'op.title',
             '#btnDevView': 'dev.title',
+            '#btnOpComp': 'opcomp.title', '#btnBandStats': 'bandstats.title', '#btnRadioInfo': 'radiostats.title',
             '#propProjLabel': 'propProjection',
             '#propLayerLabel': 'propLayer', '#qsoPanelTitle': 'stPanel', '#qLastTitle': 'stLastQso',
             '#qRateTitle': 'qsoRate', '#qMinTitle': 'qsoPerMin',
@@ -789,6 +790,7 @@ export function createSettingsPage(ctx) {
             '#btnPropView': 'nav.propMap',
             '#btnOpView': 'op.title',
             '#btnDevView': 'dev.title',
+            '#btnOpComp': 'opcomp.title', '#btnBandStats': 'bandstats.title', '#btnRadioInfo': 'radiostats.title',
             '#connDot': 'nav.conn',
             '#rotateGroup': 'nav.rotateHint', '#btnClearDb': 'nav.clearDbHint',
             '#saClose': 'nav.close'
@@ -857,6 +859,9 @@ export function createSettingsPage(ctx) {
         ctx.records.applyLang();
         ctx.prop.applyLang();
         ctx.op?.applyLang();
+        ctx.opComp?.applyLang();
+        ctx.bandStats?.applyLang();
+        ctx.radioInfo?.applyLang();
     }
 
     function setValue(selector, value) {
@@ -1183,6 +1188,9 @@ export function createSettingsPage(ctx) {
         $('#btnPropView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('prop'); });
         $('#btnOpView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('op'); });
         $('#btnDevView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('dev'); });
+        $('#btnOpComp').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('opcomp'); });
+        $('#btnBandStats').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('bandstats'); });
+        $('#btnRadioInfo').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('radiostats'); });
         $('#configForm').addEventListener('submit', saveConfig);
 
         $('#btnExportSettings').addEventListener('click', exportSettings);

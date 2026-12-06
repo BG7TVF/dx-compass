@@ -905,12 +905,16 @@ export function createQsoPage(ctx) {
         const leaving = state.view;
         state.view = mode;
         const isQso = mode === 'qso', isProp = mode === 'prop', isOp = mode === 'op', isDev = mode === 'dev';
-        const isFull = isQso || isProp || isOp || isDev;
+        const isOpComp = mode === 'opcomp', isBandStats = mode === 'bandstats', isRadioStats = mode === 'radiostats';
+        const isFull = isQso || isProp || isOp || isDev || isOpComp || isBandStats || isRadioStats;
         $('#grid').classList.toggle('hidden', isFull);
         $('#qsoView').classList.toggle('hidden', !isQso);
         $('#propView').classList.toggle('hidden', !isProp);
         $('#opView').classList.toggle('hidden', !isOp);
         $('#devView').classList.toggle('hidden', !isDev);
+        $('#opCompView').classList.toggle('hidden', !isOpComp);
+        $('#bandStatsView').classList.toggle('hidden', !isBandStats);
+        $('#radioInfoView').classList.toggle('hidden', !isRadioStats);
         $('#recordsPanel').classList.toggle('hidden', isFull);
         $('#qsoPanel').classList.toggle('hidden', !isQso);
         $('#btnSpotView').classList.toggle('active', mode === 'spots');
@@ -918,13 +922,21 @@ export function createQsoPage(ctx) {
         $('#btnPropView').classList.toggle('active', isProp);
         $('#btnOpView').classList.toggle('active', isOp);
         $('#btnDevView').classList.toggle('active', isDev);
+        $('#btnOpComp').classList.toggle('active', isOpComp);
+        $('#btnBandStats').classList.toggle('active', isBandStats);
+        $('#btnRadioInfo').classList.toggle('active', isRadioStats);
         document.body.classList.toggle('qso-mode', isQso);
         document.body.classList.toggle('prop-mode', isProp);
         document.body.classList.toggle('op-mode', isOp);
         document.body.classList.toggle('dev-mode', isDev);
+        // 三个统计视图共用一套 body 类，样式（隐藏工具条余量、铺满高度）只写一份。
+        document.body.classList.toggle('stats-mode', isOpComp || isBandStats || isRadioStats);
         if (leaving === 'prop' && !isProp) ctx.prop?.hide();
         if (leaving === 'op' && !isOp) ctx.op?.hide();
         if (leaving === 'dev' && !isDev) ctx.devices?.hide();
+        if (leaving === 'opcomp' && !isOpComp) ctx.opComp?.hide();
+        if (leaving === 'bandstats' && !isBandStats) ctx.bandStats?.hide();
+        if (leaving === 'radiostats' && !isRadioStats) ctx.radioInfo?.hide();
         if (isQso) {
             state.map.invalidateSize();
             fitQsoMap();
@@ -937,6 +949,15 @@ export function createQsoPage(ctx) {
         } else if (isDev) {
             hideSpotAlertAndVoice();
             ctx.devices?.show();
+        } else if (isOpComp) {
+            hideSpotAlertAndVoice();
+            ctx.opComp?.show();
+        } else if (isBandStats) {
+            hideSpotAlertAndVoice();
+            ctx.bandStats?.show();
+        } else if (isRadioStats) {
+            hideSpotAlertAndVoice();
+            ctx.radioInfo?.show();
         } else {
             hideSpotAlertAndVoice();
             ctx.spot.refreshMaps();

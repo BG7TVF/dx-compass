@@ -405,6 +405,99 @@
         ]
     },
     {
+        "id": "dxc00000000000m1",
+        "type": "inject",
+        "z": "dxc0000000000001",
+        "name": "Ensure stats columns on startup",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "4",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 200,
+        "y": 260,
+        "wires": [
+            [
+                "dxc00000000000m2"
+            ]
+        ]
+    },
+    {
+        "id": "dxc00000000000m2",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Check stats columns",
+        "func": "// 建表（含 n1mm，3s）之后才补列，延迟由 inject 控制；SQL 全在 lib/storage 里拼。\nconst dx = global.get('dx');\nmsg.topic = dx.storage.schema.checkStatsColumns();\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 260,
+        "wires": [
+            [
+                "dxc00000000000m3"
+            ]
+        ]
+    },
+    {
+        "id": "dxc00000000000m3",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Read stats columns",
+        "x": 640,
+        "y": 260,
+        "wires": [
+            [
+                "dxc00000000000m4"
+            ]
+        ]
+    },
+    {
+        "id": "dxc00000000000m4",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Add stats columns",
+        "func": "// 复刻统计列的幂等迁移：读不到列名或列已齐时不发 ALTER，绝不盲改。\nconst dx = global.get('dx');\nconst topics = dx.storage.schema.migrateStatsColumns(msg.payload);\nif (!topics.length) {\n    node.log('DB migration: stats columns already complete');\n    return null;\n}\nnode.log('DB migration: adding ' + topics.length + ' stats column(s)');\nreturn [topics.map(topic => ({topic: topic}))];",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 260,
+        "wires": [
+            [
+                "dxc00000000000m5"
+            ]
+        ]
+    },
+    {
+        "id": "dxc00000000000m5",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Apply stats migrations",
+        "x": 1080,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
         "id": "dxc0000000000036",
         "type": "inject",
         "z": "dxc0000000000001",
@@ -4644,6 +4737,258 @@
         "headers": {},
         "x": 1070,
         "y": 2100,
+        "wires": []
+    },
+    {
+        "id": "dxopc0000000a1",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/op-competition",
+        "url": "/api/op-competition",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 130,
+        "y": 2200,
+        "wires": [
+            [
+                "dxopc0000000a2"
+            ]
+        ]
+    },
+    {
+        "id": "dxopc0000000a2",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Prepare op competition",
+        "func": "const dx = global.get('dx');\nconst prepared = dx.stats.prepareOpCompetition(msg.req.query);\nmsg.topic = prepared.sql;\nmsg.statsSort = prepared.sort;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2200,
+        "wires": [
+            [
+                "dxopc0000000a3"
+            ]
+        ]
+    },
+    {
+        "id": "dxopc0000000a3",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Query op competition",
+        "x": 630,
+        "y": 2200,
+        "wires": [
+            [
+                "dxopc0000000a4"
+            ]
+        ]
+    },
+    {
+        "id": "dxopc0000000a4",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build op competition",
+        "func": "const dx = global.get('dx');\nconst result = dx.stats.completeOpCompetition({sort: msg.statsSort}, msg.payload);\ndelete msg.statsSort;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.statusCode = 200;\nmsg.payload = result;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 2200,
+        "wires": [
+            [
+                "dxopc0000000a5"
+            ]
+        ]
+    },
+    {
+        "id": "dxopc0000000a5",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1070,
+        "y": 2200,
+        "wires": []
+    },
+    {
+        "id": "dxbds0000000a1",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/band-stats",
+        "url": "/api/band-stats",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 130,
+        "y": 2300,
+        "wires": [
+            [
+                "dxbds0000000a2"
+            ]
+        ]
+    },
+    {
+        "id": "dxbds0000000a2",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Prepare band stats",
+        "func": "const dx = global.get('dx');\nmsg.topic = dx.stats.prepareBandStats().sql;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2300,
+        "wires": [
+            [
+                "dxbds0000000a3"
+            ]
+        ]
+    },
+    {
+        "id": "dxbds0000000a3",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Query band stats",
+        "x": 630,
+        "y": 2300,
+        "wires": [
+            [
+                "dxbds0000000a4"
+            ]
+        ]
+    },
+    {
+        "id": "dxbds0000000a4",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build band stats",
+        "func": "const dx = global.get('dx');\nconst result = dx.stats.completeBandStats({}, msg.payload);\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.statusCode = 200;\nmsg.payload = result;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 2300,
+        "wires": [
+            [
+                "dxbds0000000a5"
+            ]
+        ]
+    },
+    {
+        "id": "dxbds0000000a5",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1070,
+        "y": 2300,
+        "wires": []
+    },
+    {
+        "id": "dxrds0000000a1",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/radio-stats",
+        "url": "/api/radio-stats",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 130,
+        "y": 2400,
+        "wires": [
+            [
+                "dxrds0000000a2"
+            ]
+        ]
+    },
+    {
+        "id": "dxrds0000000a2",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Prepare radio stats",
+        "func": "const dx = global.get('dx');\nconst prepared = dx.stats.prepareRadioStats(global);\nmsg.topic = prepared.sql;\nmsg.radioStates = prepared.radioStates;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2400,
+        "wires": [
+            [
+                "dxrds0000000a3"
+            ]
+        ]
+    },
+    {
+        "id": "dxrds0000000a3",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Query radio stats",
+        "x": 630,
+        "y": 2400,
+        "wires": [
+            [
+                "dxrds0000000a4"
+            ]
+        ]
+    },
+    {
+        "id": "dxrds0000000a4",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build radio stats",
+        "func": "const dx = global.get('dx');\nconst result = dx.stats.completeRadioStats({radioStates: msg.radioStates}, msg.payload);\ndelete msg.radioStates;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.statusCode = 200;\nmsg.payload = result;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 2400,
+        "wires": [
+            [
+                "dxrds0000000a5"
+            ]
+        ]
+    },
+    {
+        "id": "dxrds0000000a5",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 1070,
+        "y": 2400,
         "wires": []
     },
     {

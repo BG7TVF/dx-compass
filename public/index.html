@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.0">
     <link rel="stylesheet" href="css/op.css?v=1.4.2">
     <link rel="stylesheet" href="css/devices.css?v=2.0.0">
+    <link rel="stylesheet" href="css/stats.css?v=1.0.0">
     <link rel="stylesheet" href="shared/opponents/opponents.css?v=2.4.1">
 </head>
 <body>
@@ -25,6 +26,9 @@
                 <button class="menu-item view-btn" id="btnPropView" title="Propagation map">Propagation</button>
                 <button class="menu-item view-btn" id="btnOpView" title="Operator position view">OP View</button>
                 <button class="menu-item view-btn" id="btnDevView" title="Devices" data-i18n="dev.title">Devices</button>
+                <button class="menu-item view-btn" id="btnOpComp" title="OP Competition">OP Competition</button>
+                <button class="menu-item view-btn" id="btnBandStats" title="Band Stats">Band Stats</button>
+                <button class="menu-item view-btn" id="btnRadioInfo" title="Radio Info">Radio Info</button>
                 <div class="menu-sep"></div>
                 <button class="menu-item" id="btnConfig" title="Settings">Settings</button>
             </div>
@@ -319,6 +323,42 @@
                 </div>
             </details>
             <footer class="dev-foot"><span id="devHint"></span></footer>
+        </div>
+
+        <!-- OP Competition view: 复刻上游，操作员竞赛排行（全屏只读表） -->
+        <div id="opCompView" class="st-view hidden">
+            <div class="st-head" id="opCompToolbar">
+                <h3 class="st-title" id="opCompTitle">OP Competition</h3>
+                <div class="st-actions">
+                    <button class="st-sort-btn" data-sort="qsos">QSOs</button>
+                    <button class="st-sort-btn" data-sort="mults">Mults</button>
+                    <button class="st-sort-btn" data-sort="score">Score</button>
+                    <span class="st-updated">UTC <b id="opCompUpdated">--:--:--</b></span>
+                </div>
+            </div>
+            <div class="st-body" id="opCompBody"></div>
+        </div>
+
+        <!-- Band Stats view: 复刻上游，逐波段小结 + 每波段 QSO/SPOT 趋势迷你线 -->
+        <div id="bandStatsView" class="st-view hidden">
+            <div class="st-head">
+                <h3 class="st-title" id="bandStatsTitle">Band Stats</h3>
+                <div class="st-actions">
+                    <span class="st-updated">UTC <b id="bandStatsUpdated">--:--:--</b></span>
+                </div>
+            </div>
+            <div class="st-body" id="bandStatsBody"></div>
+        </div>
+
+        <!-- Radio Info view: 复刻上游，逐席位电台运行态卡片 -->
+        <div id="radioInfoView" class="st-view hidden">
+            <div class="st-head">
+                <h3 class="st-title" id="radioInfoTitle">Radio Info</h3>
+                <div class="st-actions">
+                    <span class="st-updated">UTC <b id="radioInfoUpdated">--:--:--</b></span>
+                </div>
+            </div>
+            <div class="st-body" id="radioInfoBody"></div>
         </div>
 
         <!-- Records Panel: docked on the right, always visible -->

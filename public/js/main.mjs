@@ -13,6 +13,9 @@ import {createSettingsPage} from './pages/settings-page.mjs';
 import {createPropagationPage} from './pages/propagation-page.mjs';
 import {createOpPage} from './pages/op-page.mjs';
 import {createDevicesPage} from './pages/devices-page.mjs';
+import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
+import {createBandStatsPage} from './pages/band-stats-page.mjs';
+import {createRadioInfoPage} from './pages/radio-info-page.mjs';
 import {createVoiceAlert} from '../shared/alerts/voice.mjs';
 import {fadeTickMs, pruneTickMs} from '../shared/map/marker-life.mjs';
 
@@ -35,6 +38,9 @@ async function start() {
     ctx.prop = createPropagationPage(ctx);
     ctx.op = createOpPage(ctx);
     ctx.devices = createDevicesPage(ctx);
+    ctx.opComp = createOpCompetitionPage(ctx);
+    ctx.bandStats = createBandStatsPage(ctx);
+    ctx.radioInfo = createRadioInfoPage(ctx);
     ctx.settingsPage = createSettingsPage(ctx);
     // Pages that write ctx.settings directly pass the keys they changed, so a
     // save cannot flush someone else's half-finished edit.
@@ -47,12 +53,23 @@ async function start() {
     ctx.prop.init();
     ctx.op.init();
     ctx.devices.init();
+    ctx.opComp.init();
+    ctx.bandStats.init();
+    ctx.radioInfo.init();
     ctx.settingsPage.bind();
     ctx.settingsPage.applyLang();
     ctx.records.init();
     await ctx.settingsPage.loadConfig();
     void ctx.qso.loadStation();
     void ctx.monitoring.start(true);
+
+    // 三个统计视图各自只读端点，这里仅在有相关报文时催一次刷新，
+    // 让页面实时感与 devices 页一致；数据来源仍是那三个端点，不引入旁路。
+    function refreshStats(reason) {
+        if (ctx.qso.state.view === 'opcomp') ctx.opComp.refresh();
+        if (ctx.qso.state.view === 'bandstats') ctx.bandStats.refresh();
+        if (ctx.qso.state.view === 'radiostats') ctx.radioInfo.refresh();
+    }
 
     ctx.ws = subscribeWS({
         url: '/ws',
@@ -65,14 +82,17 @@ async function start() {
                 case 'frequencyClaims':
                     ctx.qso.handleStationMessage(message);
                     ctx.op.handleStation();
+                    refreshStats('station');
                     break;
                 case 'qso':
                     ctx.qso.handleQso(message);
                     ctx.op.handleQso(message);
+                    refreshStats('qso');
                     break;
                 case 'qsoDelete':
                     ctx.qso.handleQsoDelete(message);
                     ctx.op.handleDelete(message);
+                    refreshStats('qsoDelete');
                     break;
                 case 'settings':
                     ctx.settingsPage.applyRemote(message);
@@ -165,6 +185,7 @@ async function start() {
         else if (ctx.qso.state.view === 'qso') ctx.qso.refreshMap();
         else if (ctx.qso.state.view === 'op') ctx.op.resize();
         else if (ctx.qso.state.view === 'dev') ctx.devices.resize?.();
+        else if (ctx.qso.state.view === 'bandstats') ctx.bandStats.resize();
         else ctx.prop.resize();
     });
 }

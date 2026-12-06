@@ -109,5 +109,5 @@ test('recording and QSO SQL constructors remain centralized', () => {
     assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
         band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',
         country: '', continent: '', zone: '', points: 1, isMult: true, contest: '', radioNr: '2',
-        stationName: '', lat: null, lon: null}), /, 1, '', '2', '', NULL, NULL\);$/);
+        stationName: '', lat: null, lon: null}), /, 1, 0, '', '2', '', NULL, NULL\);$/);
 });
