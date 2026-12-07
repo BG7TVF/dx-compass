@@ -1,14 +1,13 @@
-/* 设备动态：席位铭牌与波段占用。
+/* 设备动态：波段占用。
  *
- * 这一栏回答观众两个问题——「此刻谁在打」和「谁占着哪个波段」。
- * 天线归属与天线指向随 Leaflet 平面地图一起下线：3D 地球只画通联本身，
- * 天线信息在观众眼里不如一张干净的占用带有用。
- * 所有涉及席位的颜色都来自 wall-cards 的 SEAT_COLORS：同一个席位在席位卡、
- * 波段占用格、QSO 流水和地球弧线上永远是同一个颜色。这里不存在
+ * 这一栏回答观众一个问题——「此刻谁占着哪个波段」。
+ * 席位铭牌卡与天线归属、天线指向一起下线：3D 地球只画通联本身，观众眼里
+ * 一张干净的占用带比一列铭牌有用。
+ * 所有涉及席位的颜色都来自 wall-cards 的 SEAT_COLORS：同一个席位在波段占用格、
+ * QSO 流水和地球弧线上永远是同一个颜色。这里不存在
  * 「本席 / 他席」的区分，观众墙没有“我”的视角。 */
 
-import {HF_BANDS, bandOf, normalizeBand, seatColor, seatMark, tr, trimRows} from './wall-cards.mjs';
-import {t} from './wall-i18n.mjs';
+import {HF_BANDS, bandOf, normalizeBand, seatColor, tr} from './wall-cards.mjs';
 
 const esc = value => String(value === null || value === undefined ? '' : value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -35,16 +34,6 @@ function seatNumber(seat) {
     return Number(String(seat === undefined || seat === null ? '' : seat).replace(/\D/g, '')) || 0;
 }
 
-/* 波段展示名：10M/20M… 是全世界 HAM 都认的写法，只有 VHF 需要本地化。 */
-function bandLabel(key) {
-    return key === 'VHF' ? t('wall.band.vhf') : key;
-}
-
-function mhz(freqKhz) {
-    const value = Number(freqKhz);
-    return isFinite(value) && value > 0 ? (value / 1000).toFixed(3) : '';
-}
-
 /**
  * 组装席位模型。
  *
@@ -68,7 +57,9 @@ export function buildSeats(station, devices, rows) {
                 radioName: '', computerName: '', band: '', online: false,
                 freqKhz: 0, txFreqKhz: 0, mode: '', isRunning: false,
                 /* lastHour 是该席位最近 60 分钟内的 QSO 条数，口径与头栏 KPI 的
-                 * 「速率」完全一致，席位行里直接读得出「这位现在打得快不快」。 */
+                 * 「速率」完全一致；qsos/points/mults 是这一席自己的累计战果。
+                 * 席位铭牌卡撤下后这些数字只留在模型里，占用带与流水表仍按 no
+                 * 取席位颜色和归属。 */
                 isTransmitting: false, qsos: 0, points: 0, mults: 0, lastHour: 0
             });
         }
@@ -156,56 +147,6 @@ export function buildSeats(station, devices, rows) {
 
     return {seats: list, seatOfRow, keyToNo, txKeys, byNo};
 }
-
-/**
- * 席位铭牌就是这一栏的主角：色条 + 形状 + 「席位 N」 + 当前操作员呼号 +
- * 频率/模式/波段，右侧再挂这一席自己的四个短读数（QSO 数 / 分数 / 倍率 /
- * 速率）。原先单独一张「各操作员」卡把呼号和条数重复了一遍，合并后删掉。
- * 没人打的席位仍然占一行（压暗），观众能看出这套台子有几台机器在闲着。
- *
- * 宽度只有换行和整行删除两种解法：中间文字列允许折行，右侧读数排成 2×2，
- * 纵向真放不下时交给 trimRows 整行删掉并在末尾标 +N。
- */
-export function renderSeatRoster(box, model) {
-    if (!box) return;
-    const seats = (model && model.seats) || [];
-    if (!seats.length) {
-        box.innerHTML = '<div class="opp-empty">' + esc(t('wall.empty.waitingStation')) + '</div>';
-        return;
-    }
-    /* 四个标签都压在两三个字，2×2 才站得稳。分数是这一席自己的累计分，
-     * 不能借头栏「总分」那个键，所以走 tr 的中文兜底。 */
-    const statLabels = [
-        ['qsos', t('wall.qso.col.qsos')],
-        ['points', tr('wall.rig.seatPoints', '分数')],
-        ['mults', t('wall.kpi.mults')],
-        ['rate', t('wall.kpi.rate')]
-    ];
-    box.innerHTML = seats.map(seat => {
-        const classes = ['seat'];
-        if (seat.isTransmitting) classes.push('tx');
-        else if (!seat.online || seat.isRunning === false) classes.push('idle');
-        const operator = seat.operator ||
-            '<em>' + esc(t('wall.rig.unattended')) + '</em>';
-        const frequency = mhz(seat.freqKhz);
-        const details = [
-            frequency ? frequency + ' MHz' : '—',
-            seat.mode || '—',
-            bandLabel(normalizeBand(seat.band, seat.freqKhz) || '')
-        ].join(' · ');
-        const stats = statLabels.map(([field, label]) =>
-            '<span class="ss s-' + field + '"><b>' + Number(seat[field] || 0) +
-            '</b><i>' + esc(label) + '</i></span>').join('');
-        return '<div class="' + classes.join(' ') + '" style="--seat:' + seat.color + '">' +
-            '<div class="seat-marks"><i class="seat-dot"></i>' + seatMark(seat.no) + '</div>' +
-            '<div class="seat-text"><b><i>' + esc(tr('wall.rig.seatNo', 'Seat {n}', {n: seat.no})) +
-            '</i>' + operator + '</b><span>' + esc(details) + '</span></div>' +
-            '<div class="seat-stats">' + stats + '</div>' +
-            '</div>';
-    }).join('') + '<div class="rows-more" hidden></div>';
-    trimRows(box, {rowClass: 'seat'});
-}
-
 
 /**
  * 波段占用：OP 视图 `#opBandOcc` 那一根横带的大屏版。

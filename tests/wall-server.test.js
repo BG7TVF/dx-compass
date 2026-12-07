@@ -153,7 +153,7 @@ test('wall modules link and expose the names the page imports', async t => {
         'wall-cards.mjs': ['renderBands', 'renderKpi', 'renderQsoLog', 'renderQsoStats',
             'renderSpaceWeather', 'renderOpponentMatrix', 'SEAT_COLORS', 'tickClock', 'tr',
             'bandOf', 'normalizeBand', 'seatColor', 'seatMark', 'trimRows', 'HF_BANDS'],
-        'wall-rig.mjs': ['buildSeats', 'renderBandOccupancy', 'renderSeatRoster'],
+        'wall-rig.mjs': ['buildSeats', 'renderBandOccupancy'],
         'wall-globe.mjs': ['createWallGlobe', 'SPIN_SPEED', 'GLOBE_COLORS', 'RING_LIFE_MS'],
         'wall-page.mjs': ['startWallPage'],
         'wall-charts.mjs': ['renderMinuteTrend', 'renderPointsCurve', 'drawCardSpark'],

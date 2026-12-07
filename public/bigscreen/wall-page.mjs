@@ -27,8 +27,7 @@ import {
 } from './wall-cards.mjs';
 import {
     buildSeats,
-    renderBandOccupancy,
-    renderSeatRoster
+    renderBandOccupancy
 } from './wall-rig.mjs';
 import {createWallGlobe, SPIN_SPEED} from './wall-globe.mjs';
 import {applyStatic, getLanguage, setLanguage, t} from './wall-i18n.mjs';
@@ -337,11 +336,11 @@ export async function startWallPage() {
         state.model = buildSeats(state.station, state.devices, state.qsoRows);
     }
 
-    /* 台站设备栏：席位铭牌 + OP 式波段占用带。天线归属与天线指向随平面地图
-     * 一起下线了。取不到快照时保留上一次的画面，大屏不应该因为一次超时就把
+    /* 台站设备栏：OP 式波段占用带。席位铭牌卡与天线归属、天线指向一起下线了——
+     * 席位身份仍由 buildSeats 发色，继续用在占用带、流水表与地球弧线上。
+     * 取不到快照时保留上一次的画面，大屏不应该因为一次超时就把
      * RF 链路信息清空。 */
     function renderRig() {
-        renderSeatRoster($('#seatCards'), state.model);
         renderBandOccupancy($('#bandOcc'), state.model, state.station, state.devices,
             $('#bandOccLegend'));
     }

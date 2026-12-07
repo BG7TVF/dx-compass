@@ -2,26 +2,24 @@
  * DX-Compass - wall display (port 5859, read-only)
  *
  * A read-only wall for people who are NOT operating the station: support
- * volunteers, helpers and visiting spectators. The wall answers six questions
- * at a glance — who is on which microphone (seats), what the rig is doing
- * (band occupancy), what propagation is doing (3D globe, space weather, band
- * conditions), what the score is doing (curve, rate, trends), what every single
- * QSO was (the ledger) and what the rivals are doing (opponent monitor).
+ * volunteers, helpers and visiting spectators. The wall answers five questions
+ * at a glance — what the rig is doing (band occupancy), what propagation is
+ * doing (3D globe, space weather, band conditions), what the score is doing
+ * (curve, rate, trends), what every single QSO was (the ledger) and what the
+ * rivals are doing (opponent monitor).
  *
- * 版面：整墙是三行五列。五栏从左到右依次回答
- * 「谁在打 / 空间天气 / 电波到了哪里 / 频段条件 / 战况与对手」：
- *   第一栏 = 席位铭牌；
- *   第二栏 = 空间天气（传播地图 .sec-wx 那套读数卡）；
- *   第三栏 = 3D 地球（globe.gl），实时把每条 QSO 画成大圆虚线弧并让地球自转；
- *   第四栏 = 波段传播条件；
- *   第五栏 = 对手监视。
- * 第一行的第 4-5 格给了波段占用带——OP 视图 `#opBandOcc` 那根带子的大屏版，十个
- * HF 波段一格、绿/红/黄三态、格子里写谁占着。位置与体量都跟着 OP：OP 里它就压在
- * 最后两列的头顶（`.op-view > .op-bandocc { grid-column: 4 / 6 }`），大屏照搬；左边
- * 三栏跨过带行一路长到底，带子不再横贯全宽所省下的整行高度全部落到地球那一排。
- * 第三行左边两栏是实时 QSO 流水表，右边三栏是分数/速率/分钟级趋势带。
- * 地球刻意放在五列的正中间，而且左右两侧的列宽比例相加相等（2 = 2），所以球心
- * 天然落在页面水平中线上，不需要任何额外的位移补偿。
+ * 版面：整墙三行，横向三组两列，从左到右依次回答
+ * 「空间天气 / 电波到了哪里 / 谁占着哪个波段、频段条件、战况与对手」：
+ *   左组 = 空间天气（传播地图 .sec-wx 那套读数卡，跨过带行长到底）；
+ *   中组 = 3D 地球（globe.gl），实时把每条 QSO 画成大圆虚线弧并让地球自转；
+ *   右组 = 头顶的波段占用带 + 下面的波段传播条件与对手监视。
+ * 占用带是 OP 视图 `#opBandOcc` 那根带子的大屏版，十个 HF 波段一格、绿/红/黄三态、
+ * 格子里写谁占着，位置与体量都跟着 OP 摆在右侧栏组的头顶。
+ * 第三行左边三列是实时 QSO 流水表，右边三列是分数/速率/分钟级趋势带。
+ * 「席位与操作员」一栏已撤下：席位身份在占用带、流水表与地球弧线上都还有颜色和
+ * 形状可读，那一栏换来的宽度与高度全部给了地球。地球放在三组的正中间，而且左右
+ * 两组的列宽比例相加相等（2 = 2），所以球心天然落在页面水平中线上，不需要任何
+ * 额外的位移补偿。
  *
  * House rules for this wall:
  *   - no station jargon: a seat is "席位 N" with a fixed colour that repeats
@@ -215,52 +213,50 @@ html, body {
 /* 装饰性 KPI 配色（.kpi.amber/.mint/.cyan/.violet/.pink）已删除：
  * 全页只保留「席位身份」与「--good/--fair/--poor 状态三档」两套颜色语义。 */
 
-/* ---------- 主体：五列三行，正中央是 3D 地球 ----------
- * 给不在打字的人看的：辅助志愿者或参观观众从左往右读——谁在话筒前（席位）、
- * 电离层怎么样（空间天气）、球上正画出什么（地球）、此刻哪些段开着（频段条件）、
- * 对手在干什么，最底一行是流水表与两条趋势曲线。
+/* ---------- 主体：三行六列（三组两列），正中央是 3D 地球 ----------
+ * 给不在打字的人看的：辅助志愿者或参观观众从左往右读——电离层怎么样（空间天气）、
+ * 球上正画出什么（地球）、此刻哪些段开着、谁占着、对手在干什么，最底一行是流水表
+ * 与两条趋势曲线。
  *
- * 列轨 1fr / 1fr / 1.75fr / 1fr / 1fr：左右两侧各自的 fr 之和相等（2 = 2），
- * 所以第 3 列（地球列）的几何中心正好压在页面水平中线上——「球在画面正中」这条
- * 由栅格本身保证，不需要 margin、绝对定位或任何 JS 测宽。1920px 下实测地球列
- * 约 570px，球体直径由 wall-globe 按容器短边取（这里给的是 1.3fr 那一行的高度，
- * 约 476px，短边是高度，球不会被压扁）。
+ * 「席位与操作员」那一栏已经撤下。它原先占掉地球左边一整列，把地球挤成
+ * 570×483（球径取短边 = 483）。撤掉之后横向分成三组、每组两列：
+ *   左组 1fr + 1fr      = 空间天气（跨第 1-2 行）
+ *   中组 1.2fr + 1.2fr  = 3D 地球（跨第 1-2 行）
+ *   右组 1fr + 1fr      = 第 1 行波段占用带（跨两列）+ 第 2 行频段条件、对手监视
+ * 左右两组各自的 fr 之和相等（2 = 2），中组的几何中心因此正好压在页面水平中线上
+ * ——「球在画面正中」这条仍由栅格本身保证，不需要 margin、绝对定位或任何 JS 测宽。
+ * 1920px 下实测地球那一格约 708 宽（三组 590 / 708 / 590）。
  *
- * 第 1 行的右侧两格给了波段占用带：它是 OP 视图 <section class="op-card op-bandocc"
- * id="opBandOcc"> 那根带子的大屏版，十个 HF 波段一格，位置与体量都照 OP 摆在最后
- * 两列的头顶。比原先横贯全宽窄了近一半，1920px 下带子 659px、每格约 61px，七个字符
- * 以上的呼号会被省略号截断——远看靠色块与波段名判读，呼号完整值挂在 title 上供近看
- * 与录像回放。
+ * 球径 = 容器短边，光加宽没用，所以行轨同时改了算法：第 3 行不再按 1fr 参与瓜分，
+ * 而是钉成一条上下有界的显式轨 clamp(180px,21vh,300px)，剩下的垂直空间全部让给
+ * 地球所在的第 1-2 行。1920×911 下地球约 708×573（球径 573），1920×1080 下约
+ * 708×713（短边换成宽度 708）——比原先的 483 明显大一圈，再高的窗口也不会把球撑出
+ * 横向溢出。第 1 行仍是有界的带行（跨行栏位会把自己的 min-content 灌进 auto 轨）：
+ * 带题一行 ~29 + 栅格间距 8 + 十格 ~48 ≈ 85，上限 140 留足余量。
  *
- * 行轨 显式 / 1.3fr / 1fr：左侧三栏跨住带行，带行只按带子本身取高，省下来的整行
- * 高度全部落到「地球那一排」，地球与席位、空间天气因此比原先更高。
+ * 波段占用带继续照 OP 视图 <section class="op-card op-bandocc" id="opBandOcc">
+ * 摆在自己的头顶：OP 里它压在最后两列上方（`.op-view > .op-bandocc { grid-column:
+ * 4 / 6 }`，588px），大屏右组同宽（590px），十个 HF 波段一格、绿/红/黄三态。八个
+ * 字符以上的呼号会被省略号截断——远看靠色块与波段名判读，完整呼号挂在 title 上。
  *
- * 各列仍用 fr 配硬下限。1920px 下实测 326 / 326 / 570 / 326 / 326：流水表占前
- * 两列约 654px（表体 #qsoLog 的 clientWidth ≈ 640），基准字号下十二列——含与席位
- * 卡重复的「操作员」——不用一个省略号；再窄就按丢弃顺序整列丢掉可选列，而不是把
- * 字裁掉（见 renderQsoLog）。
+ * 底行给流水表三列、趋势带三列（各约 948px）：表体 #qsoLog 在这个宽度下十二列不用
+ * 一个省略号，再窄就按丢弃顺序整列丢掉可选列而不是把字裁掉（见 renderQsoLog）；两张
+ * 趋势图各占约 470px。栏宽下限合计 4×224 + 2×300 + 5×8 + 16 ≈ 1552，低于 1740px
+ * 那档纵向堆叠的断点，栅格永远不会被撑出横向滚动。
  *
- * 注意：这里不给任何一栏写死高度，栅格轨道本身把每一行钉成可用高度的一份，窗口
- * 再矮也只是各行按比例缩短——以前那条 calc(20vh) 兜底实测会把地球推出屏幕。 */
+ * 注意：除第 3 行那条显式轨以外不给任何一栏写死高度，窗口再矮也只是各行按比例
+ * 缩短——以前那条 calc(20vh) 兜底实测会把地球推出屏幕。 */
 .wall-body {
     display: grid;
     grid-template-columns:
-        minmax(236px, 1fr) minmax(236px, 1fr) minmax(420px, 1.75fr)
-        minmax(236px, 1fr) minmax(236px, 1fr);
-    /* 波段占用带占第 1 行的右侧两格，位置对齐 OP 视图的
-       `.op-view > .op-bandocc { grid-column: 4 / 6 }`：OP 里那条带就压在设备栏与
-       传播栏的头顶、占据最后两列（588px），大屏把第 4-5 列（条件 + 对手）上方那格
-       给它（1920 宽下 660px），不再横贯整行。左侧三栏跨住带行，带子腾出的整行高度
-       换成地球与列表的高度。
-       带行不能写 auto：跨行的三栏会把自己的 min-content 高度灌进 auto 轨（席位卡能
-       顶到三百像素），所以给一条上下有界的显式轨。轨高按带子自身的内容量给：带题一
-       行 ~29 + 栅格间距 8 + 十格 ~48 ≈ 85，字号档位全部触底的矮窗口也是这个数，
-       高窗口随 vh 长一点，上限 140 留足余量而不至于把地球挤矮。 */
-    grid-template-rows: clamp(96px, 10.8vh, 140px) minmax(0, 1.3fr) minmax(0, 1fr);
+        minmax(224px, 1fr) minmax(224px, 1fr)
+        minmax(300px, 1.2fr) minmax(300px, 1.2fr)
+        minmax(224px, 1fr) minmax(224px, 1fr);
+    grid-template-rows: clamp(96px, 10.8vh, 140px) minmax(0, 1fr) clamp(180px, 21vh, 300px);
     grid-template-areas:
-        "ppl  wx    globe band band"
-        "ppl  wx    globe cond opp"
-        "log  log   trend trend trend";
+        "wx   wx   globe globe band band"
+        "wx   wx   globe globe cond opp"
+        "log  log  log   trend trend trend";
     gap: 8px;
     min-height: 0;
 }
@@ -276,26 +272,26 @@ html, body {
     overflow: hidden;
 }
 .bandocc-strip { grid-area: band; }
-.col-people    { grid-area: ppl; }
 .col-wx        { grid-area: wx; }
 .col-globe     { grid-area: globe; }
 .col-cond      { grid-area: cond; }
 .col-opp       { grid-area: opp; }
 .col-log       { grid-area: log; }
-/* 五栏之间补一条竖向分隔：栏内已经有卡片边框、卡片里还有自己的网格线，三种「框」
+/* 各栏之间补一条竖向分隔：栏内已经有卡片边框、卡片里还有自己的网格线，三种「框」
  * 叠在一起却没有一处说明「这是一栏」，观众只能靠猜。用 inset 阴影画这条线，是因为
  * 流水表的列宽要按内容盒实测（measureTracks），border 会凭空吃掉一像素、把最后一列
  * 挤窄，而阴影不参与布局。 */
 .wall-body > .col + .col { box-shadow: inset 1px 0 0 rgba(122, 168, 255, .12); }
-/* 次要卡片退到背景层：同一套 --line 边框让五栏看起来一模一样，主角（流水表）也就
+/* 次要卡片退到背景层：同一套 --line 边框让每一栏看起来一模一样，主角（流水表）也就
  * 没有了主角。非主角卡的边框对比先降一档。 */
 .col .card:not(.log-card) { border-color: rgba(122, 168, 255, .085); }
 
 /* ---------- 3D 地球舞台 ----------
  * 地球取代了原来的 Leaflet 平面地图：这一栏里只有 wall-globe 塞进来的 globe.gl
- * canvas，页面侧只负责给出一个有尺寸的盒子。球体直径按容器短边算，因此面板要
- * 尽量接近正方——列轨给到约 570px 宽、1.3fr 那一行给到约 470px 高，短边是高度，
- * 球不会被压成椭圆，两侧各余一条窄窄的深空。
+ * canvas，页面侧只负责给出一个有尺寸的盒子。球体直径按容器短边算，所以这一栏同时
+ * 要给宽和高：中组两列共 2.4fr（1920px 下约 708px），高度由第 1-2 行两轨相加给出，
+ * 第 3 行因此钉成显式轨而不参与 1fr 瓜分（见 .wall-body 的注释）。哪个短就按哪个，
+ * 球永远不会被压成椭圆，余下的那一维两侧各留一条窄窄的深空。
  * 面板无描边、无圆角：圆角会把大气辉光的边缘切出缺口，观感比平面地图更差。 */
 .card.map-panel.globe-panel {
     position: relative;
@@ -947,122 +943,9 @@ html, body {
     vertical-align: -.08em;
 }
 .seat-mark svg { display: block; width: .85em; height: .85em; }
-/* 席位卡第一列：色点与形状并排，合起来才是「席位 N」的身份标记。 */
-.seat-marks { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.seat-marks .seat-mark { font-size: var(--fs-small); }
-/* ---------- 席位卡：谁在第几号机上 ----------
- * 观众不需要知道 MM1:3 这类内部标识，只需要「席位 N + 当前操作员呼号 + 现在
- * 打什么频率」。整张卡左侧的竖条与圆点就是该席位的颜色，这个颜色在席位卡、
- * 波段占用带、QSO 流水和地球弧线上始终代表同一个席位。 */
-/* 席位卡是「人」这一栏唯一的卡，合并掉「各操作员」卡之后独占整栏高度。 */
-.card.seats-card { flex: 1 1 0; }
-.seats {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(3px, 0.4vh, 7px);
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
-}
-.seat {
-    --seat: var(--dim);
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
-    align-items: center;
-    gap: 0 7px;
-    padding: 3px 7px 3px 5px;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-inline-start: 3px solid var(--seat);
-    border-radius: 5px;
-}
-.seat-dot {
-    flex: 0 0 auto;
-    width: clamp(8px, 1vh, 17px);
-    height: clamp(8px, 1vh, 17px);
-    border-radius: 50%;
-    background: var(--seat);
-    box-shadow: 0 0 9px -1px var(--seat);
-}
-.seat-text { min-width: 0; display: flex; flex-direction: column; }
-.seat-text b {
-    font-size: var(--fs-body);
-    font-weight: 700;
-    line-height: 1.18;
-    /* 呼号与中文席位名一起允许折行：宁可两行也不出现半个呼号。 */
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-.seat-text b i {
-    font-style: normal;
-    font-size: var(--fs-micro);
-    font-weight: 700;
-    letter-spacing: .4px;
-    color: var(--seat);
-    margin-inline-end: 4px;
-}
-.seat-text span {
-    font-family: var(--mono);
-    font-size: var(--fs-micro);
-    line-height: 1.25;
-    color: var(--dim);
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-.seat-text em { font-style: normal; color: var(--amber); }
-/* 席位自己的战果：四个短读数排成 2×2，替代原来孤零零的一个条数。
- * 每格是「数字在上、标签在下」而不是并排：并排时这块的宽度等于数字加标签
- * （实测「QSO 数 12」这种组合要 145px），中间那列就只剩 80px 摆席位名和呼号。
- * 轨道必须写 minmax(0, max-content)：上一版写成 repeat(2, minmax(0, auto)) 再加
- * max-width:46%，百分比对不确定的网格区域求值，1920 宽下整块被算成 38px，
- * 每个标签在格内折成三四行，席位行高实测 130.6px——合并反而比原来更吃高度。
- * 现在正常取 max-content（约 90px），只有在极端窄/长语种（意大利语
- * Moltiplicatori）时才退让收缩，标签在格内整字换行；纵向放不下交给 trimRows
- * 整行删并标 +N——全程没有省略号，也不会出现半个字符。 */
-.seat-stats {
-    display: grid;
-    grid-template-columns: minmax(0, max-content) minmax(0, max-content);
-    justify-content: end;
-    justify-items: end;
-    align-content: center;
-    gap: 2px clamp(6px, 0.8vh, 14px);
-}
-.seat-stats .ss {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: 0;
-    min-width: 0;
-}
-.seat-stats .ss b {
-    font-family: var(--mono);
-    font-size: var(--fs-small);
-    font-weight: 700;
-    line-height: 1.1;
-    overflow-wrap: break-word;
-}
-.seat-stats .ss i {
-    font-style: normal;
-    font-size: var(--fs-micro);
-    line-height: 1.1;
-    letter-spacing: .3px;
-    color: var(--dim);
-    text-align: end;
-    overflow-wrap: anywhere;
-}
-/* 「速率」这个词组上面那张头栏 KPI 已经带过 /h 单位（见 wall-cards 的 renderKpi），
- * 这里不再重复单位，免得四格挤成三行；口径与它完全相同。 */
-/* 正在发射的席位：底色点亮 + 圆点呼吸，隔着房间也能看出哪台机在打。 */
-.seat.tx { background: rgba(53, 214, 164, .07); }
-.seat.tx .seat-dot { animation: seatPulse 1.5s ease-in-out infinite; }
-@keyframes seatPulse {
-    0%, 100% { box-shadow: 0 0 4px -1px var(--seat); transform: scale(1); }
-    50% { box-shadow: 0 0 14px 1px var(--seat); transform: scale(1.18); }
-}
-/* 这台机今天没人打（离线）：整块压暗，但仍占一行，观众知道它是空的。 */
-.seat.idle { opacity: .58; }
+/* 席位铭牌卡（.seats / .seat / .seat-dot / .seat-marks / .seat-stats / seatPulse）
+ * 随「席位与操作员」模块一起删除：占用带、流水表与地球弧线只需要上面那个
+ * .seat-mark 形状记号，席位配色仍统一由 wall-cards 的 SEAT_COLORS 发。 */
 
 /* ---------- 天线归属与旧波段占用表已随平面地图一起下线 ----------
  * 3D 地球只画通联本身，天线指向罗盘、天线归属矩阵和「一行一个波段」的占用表
@@ -1159,8 +1042,8 @@ html, body {
 .qso-row {
     padding-inline: 2px 3px;
     padding-block: 1px;
-    /* 行首席位色条：这一行属于几号机，顺着左边那道颜色就能对回席位卡。
-     * 没有席位归属的行留一条中性条，位置仍然对齐。 */
+    /* 行首席位色条：这一行属于几号机，顺着左边那道颜色就能对回波段占用格与页脚
+     * 的席位配色图例。没有席位归属的行留一条中性条，位置仍然对齐。 */
     border-inline-start: 3px solid var(--seat, var(--line));
     /* 行高硬下限 20px：二十几行铺开时眼睛能一行一行走，不会糊成一片。 */
     min-height: 20px;
@@ -1325,13 +1208,10 @@ html, body {
 @media (max-height: 900px) {
     /* 三行栅格在矮屏收紧：波段占用带在这一档只有 ~79px 内容（下面那条 media 里
      * 带题、格子内边距和栅格下内距都再收一次），显式轨贴着它给；地球行仍然主导，
-     * 趋势带压到最小可用高度。 */
+     * 趋势带与流水表那一行压到最小可用高度（带题 + 五至六行流水）。 */
     .wall-body {
-        grid-template-rows: clamp(86px, 10vh, 112px) minmax(0, 1.3fr) clamp(104px, 13vh, 300px);
+        grid-template-rows: clamp(86px, 10vh, 112px) minmax(0, 1fr) clamp(158px, 18.5vh, 240px);
     }
-    .seats { gap: 3px; }
-    .seat { padding: 2px 6px 2px 4px; gap: 0 7px; }
-    .seat-text span { line-height: 1.1; }
     .bandocc-grid { gap: 2px; padding-bottom: 6px; }
     .bandocc-cell { padding: 1px 2px 2px; }
     .bandocc-head { padding-block: 2px; }
@@ -1348,12 +1228,12 @@ html, body {
 }
 
 /* ---------- narrow screens ----------
- * 五栏版面有硬下限：栏宽下限合计 1690，加上 4 条 8px 间距与整墙 16px 内距就是
- * 1738。实测 1600×855 时 .wall 的滚动宽度是 1730——五栏放不下，流水表（主角）
- * 整栏被顶出视口右缘，探针报出 92 条「越过视口右缘」。这不是可以靠缩字号救的
- * 问题，缩栏还会让空间天气八格折行、纵向又裁一块。
- * 因此堆叠断点必须落在真实下限上：≤1740px 一律按阅读顺序整栏堆叠（波段占用 →
- * 人员 → 空间天气 → 地球 → 频段条件 → 对手 → 流水 → 趋势）并整页上下滚。
+ * 三组两列的版面有硬下限：列宽下限合计 4×224 + 2×300 = 1496，加上 5 条 8px 间距
+ * 与整墙 16px 内距就是 1552。实测 1600×855 时 .wall 的滚动宽度是 1730——六列放不下，
+ * 流水表（主角）整栏被顶出视口右缘，探针报出 92 条「越过视口右缘」。这不是可以靠
+ * 缩字号救的问题，缩栏还会让空间天气读数卡折行、纵向又裁一块。
+ * 因此堆叠断点必须落在真实下限之上：≤1740px 一律按阅读顺序整栏堆叠（波段占用 →
+ * 空间天气 → 地球 → 频段条件 → 对手 → 流水 → 趋势）并整页上下滚。
  * 堆叠模式在 1160×900 与 880×1000 两档实测三类溢出为零，1600 这一档只是同一套
  * 规则用在一个更宽的画布上。 */
 @media (max-width: 1740px) {
@@ -1362,8 +1242,8 @@ html, body {
     .kpi-strip { padding-inline: 12px; flex-wrap: wrap; }
     .wall-body {
         grid-template-columns: 1fr;
-        grid-template-rows: auto auto auto auto auto auto minmax(260px, auto) minmax(200px, auto);
-        grid-template-areas: "band" "ppl" "wx" "globe" "cond" "opp" "log" "trend";
+        grid-template-rows: auto auto auto auto auto minmax(260px, auto) minmax(200px, auto);
+        grid-template-areas: "band" "wx" "globe" "cond" "opp" "log" "trend";
     }
     .col { overflow: visible; }
     /* 堆叠之后每栏的高度由内容决定，可桌面期一批卡片写的是 flex-basis:0
@@ -1432,7 +1312,6 @@ html[dir="rtl"] .map-legend,
 html[dir="rtl"] .clock,
 html[dir="rtl"] .kpi-strip,
 html[dir="rtl"] .bandocc-grid,
-html[dir="rtl"] .seat,
 html[dir="rtl"] .qso-log,
 html[dir="rtl"] .wall-foot { direction: ltr; }
 html[dir="rtl"] .wall-foot { text-align: left; }

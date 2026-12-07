@@ -48,11 +48,12 @@
         </div>
     </header>
 
-    <!-- 观众墙的阅读线：此刻谁占着哪个波段 → 电波飞到了哪里（居中的 3D 地球）
-         → 谁在打、传播怎么样、对手在干什么 → 刚刚每一条通联。
-         地球占据正中一列，左右两栏的列宽之和刻意做成相等（各 2fr），这样球心
-         就落在画面水平中轴线上；波段占用照 OP 视图那样只占最后两列的头顶
-         （第 1 行第 4-5 格），不再横贯最上面一整行。 -->
+    <!-- 观众墙的阅读线：电离层怎么样（空间天气）→ 电波飞到了哪里（居中的 3D 地球）
+         → 此刻谁占着哪个波段、哪些段开着、对手在干什么 → 刚刚每一条通联。
+         地球占据正中一格，左右两个栏组的列宽之和刻意做成相等（各 2fr），这样球心
+         就落在画面水平中轴线上；波段占用照 OP 视图那样只占右侧栏组的头顶。
+         「席位与操作员」一栏已撤下：席位身份改由通联实况的颜色/形状图例和地球上的
+         弧线表达，谁在打哪台机从流水表里读。 -->
     <main class="wall-body">
 
         <!-- ① 波段占用：与 OP 视图 #opBandOcc 同一套画法——按 HF 波段表顺序
@@ -65,16 +66,7 @@
             <div class="bandocc-grid" id="bandOcc"></div>
         </section>
 
-        <!-- ② 人：席位＝色条＋形状＋「席位 N」＋当前操作员呼号，右侧四个短读数
-             就是这位操作员的战果。 -->
-        <aside class="col col-people">
-            <section class="card grow seats-card">
-                <h3><span data-i18n="wall.card.seats">席位与操作员</span></h3>
-                <div class="seats" id="seatCards"></div>
-            </section>
-        </aside>
-
-        <!-- ③ 环境之一：空间天气。结构与画法整块复用传播地图侧栏的
+        <!-- ② 环境之一：空间天气。结构与画法整块复用传播地图侧栏的
              `#propSide > .prop-sec.sec-wx`：更新时间戳 + R/S/G 三级标尺 +
              ICAO 通告 + 12 张自带 sparkline 的读数卡。卡外那条八项 30 天序列
              轮播已删除——每张卡的数字下面就是同一序列的 30 天线，不必再轮流放。 -->
@@ -92,7 +84,7 @@
             </section>
         </aside>
 
-        <!-- ④ 正中：3D 地球。弧线的起点永远是本站网格，落点是通到的地方；
+        <!-- ③ 正中：3D 地球。弧线的起点永远是本站网格，落点是通到的地方；
              虚线沿弧流动 = 这条 QSO 还活着，镜头随自转缓慢绕行。 -->
         <aside class="col col-globe">
             <section class="card map-panel globe-panel">
@@ -107,7 +99,7 @@
             </section>
         </aside>
 
-        <!-- ⑤ 环境之二：频段条件。地球画不出 MUF 栅格，各段通不通就在这张卡上读。 -->
+        <!-- ④ 环境之二：频段条件。地球画不出 MUF 栅格，各段通不通就在这张卡上读。 -->
         <aside class="col col-cond">
             <section class="card grow bandcard">
                 <h3><span data-i18n="wall.card.bandConditions">频段条件</span></h3>
@@ -115,7 +107,7 @@
             </section>
         </aside>
 
-        <!-- ⑥ 战况：对手在忙什么 -->
+        <!-- ⑤ 战况：对手在忙什么 -->
         <aside class="col col-opp">
             <section class="card grow opp-card">
                 <h3>
@@ -126,7 +118,7 @@
             </section>
         </aside>
 
-        <!-- ⑦ 明细：逐条 QSO，全场信息密度最高的地方。横着铺满左半边，
+        <!-- ⑥ 明细：逐条 QSO，全场信息密度最高的地方。横着铺满左半边，
              十二列才不用互相抢宽度。 -->
         <section class="col col-log">
             <div class="card grow log-card">
