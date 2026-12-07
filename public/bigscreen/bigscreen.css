@@ -8,14 +8,17 @@
  * conditions), what the score is doing (curve, rate, trends), what every single
  * QSO was (the ledger) and what the rivals are doing (opponent monitor).
  *
- * 版面：整墙是三行五列。第一行那根横带就是 OP 视图里 `#opBandOcc` 的大屏版——
- * 十个 HF 波段一格、绿/红/黄三态、格子里写谁占着。第二行从左到右依次回答
+ * 版面：整墙是三行五列。五栏从左到右依次回答
  * 「谁在打 / 空间天气 / 电波到了哪里 / 频段条件 / 战况与对手」：
  *   第一栏 = 席位铭牌；
  *   第二栏 = 空间天气（传播地图 .sec-wx 那套读数卡）；
  *   第三栏 = 3D 地球（globe.gl），实时把每条 QSO 画成大圆虚线弧并让地球自转；
  *   第四栏 = 波段传播条件；
  *   第五栏 = 对手监视。
+ * 第一行的第 4-5 格给了波段占用带——OP 视图 `#opBandOcc` 那根带子的大屏版，十个
+ * HF 波段一格、绿/红/黄三态、格子里写谁占着。位置与体量都跟着 OP：OP 里它就压在
+ * 最后两列的头顶（`.op-view > .op-bandocc { grid-column: 4 / 6 }`），大屏照搬；左边
+ * 三栏跨过带行一路长到底，带子不再横贯全宽所省下的整行高度全部落到地球那一排。
  * 第三行左边两栏是实时 QSO 流水表，右边三栏是分数/速率/分钟级趋势带。
  * 地球刻意放在五列的正中间，而且左右两侧的列宽比例相加相等（2 = 2），所以球心
  * 天然落在页面水平中线上，不需要任何额外的位移补偿。
@@ -223,12 +226,14 @@ html, body {
  * 约 570px，球体直径由 wall-globe 按容器短边取（这里给的是 1.3fr 那一行的高度，
  * 约 476px，短边是高度，球不会被压扁）。
  *
- * 第 1 行整行给了波段占用带：它是 OP 视图 <section class="op-card op-bandocc"
- * id="opBandOcc"> 那根横带的大屏版，十个 HF 波段一格。只有横贯全宽才放得下每格
- * 里占用者的呼号；塞进某一列的侧栏就会被挤成一列竖排。
+ * 第 1 行的右侧两格给了波段占用带：它是 OP 视图 <section class="op-card op-bandocc"
+ * id="opBandOcc"> 那根带子的大屏版，十个 HF 波段一格，位置与体量都照 OP 摆在最后
+ * 两列的头顶。比原先横贯全宽窄了近一半，1920px 下带子 659px、每格约 61px，七个字符
+ * 以上的呼号会被省略号截断——远看靠色块与波段名判读，呼号完整值挂在 title 上供近看
+ * 与录像回放。
  *
- * 行轨 auto / 1.3fr / 1fr：占用带按内容取高（一行带子），其余高度按 1.3:1 分给
- * 「地球那一排」和「流水 + 趋势那一排」，地球拿大头。
+ * 行轨 显式 / 1.3fr / 1fr：左侧三栏跨住带行，带行只按带子本身取高，省下来的整行
+ * 高度全部落到「地球那一排」，地球与席位、空间天气因此比原先更高。
  *
  * 各列仍用 fr 配硬下限。1920px 下实测 326 / 326 / 570 / 326 / 326：流水表占前
  * 两列约 654px（表体 #qsoLog 的 clientWidth ≈ 640），基准字号下十二列——含与席位
@@ -242,9 +247,18 @@ html, body {
     grid-template-columns:
         minmax(236px, 1fr) minmax(236px, 1fr) minmax(420px, 1.75fr)
         minmax(236px, 1fr) minmax(236px, 1fr);
-    grid-template-rows: auto minmax(0, 1.3fr) minmax(0, 1fr);
+    /* 波段占用带占第 1 行的右侧两格，位置对齐 OP 视图的
+       `.op-view > .op-bandocc { grid-column: 4 / 6 }`：OP 里那条带就压在设备栏与
+       传播栏的头顶、占据最后两列（588px），大屏把第 4-5 列（条件 + 对手）上方那格
+       给它（1920 宽下 660px），不再横贯整行。左侧三栏跨住带行，带子腾出的整行高度
+       换成地球与列表的高度。
+       带行不能写 auto：跨行的三栏会把自己的 min-content 高度灌进 auto 轨（席位卡能
+       顶到三百像素），所以给一条上下有界的显式轨。轨高按带子自身的内容量给：带题一
+       行 ~29 + 栅格间距 8 + 十格 ~48 ≈ 85，字号档位全部触底的矮窗口也是这个数，
+       高窗口随 vh 长一点，上限 140 留足余量而不至于把地球挤矮。 */
+    grid-template-rows: clamp(96px, 10.8vh, 140px) minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-areas:
-        "band band  band  band band"
+        "ppl  wx    globe band band"
         "ppl  wx    globe cond opp"
         "log  log   trend trend trend";
     gap: 8px;
@@ -327,13 +341,30 @@ html, body {
  *   preempted 多席位争同一段、且有天线矩阵在仲裁 → 黄
  * 三态配色沿用 op.css 里那套语义色（--good / --poor / --fair），观众在操作席
  * 与在大屏上看到的是同一张图，不需要重新学一次颜色。 */
-.bandocc-strip { padding: 0; }
+/* 带子挪到右上角之后就不再是「压在整行标题下面的一条」，它自成一个面板，
+ * 所以补上与 .card 同一档的底色与描边（OP 视图里它本身就是一个 op-card）。 */
+.bandocc-strip {
+    padding: 0;
+    background: var(--panel);
+    border: 1px solid rgba(122, 168, 255, .085);
+    border-radius: var(--r);
+}
 .bandocc-head {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 4px 12px;
-    padding: 0 10px;
+    padding: 3px 10px 1px;
+}
+/* 带子里的 h3 不在 .card 之下，拿不到 `.card h3` 那条规则，于是吃到浏览器默认的
+ * h3 外边距（上下各 ~0.6em）。baseline 对齐下这段死边距不会和图例重叠，而是实打实
+ * 把带题这一行顶到 62px——整条带子只有 ~90px，光标题就占掉三分之二。 */
+.bandocc-head h3 {
+    margin: 0;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    letter-spacing: .5px;
+    color: var(--dim);
 }
 .bandocc-legend {
     display: flex;
@@ -344,8 +375,9 @@ html, body {
     font-size: var(--fs-micro);
     line-height: 1.2;
     color: var(--dim);
-    /* 图例排在卡题同一行的右侧，纵向不额外占高——这一带整行只有 ~90px。 */
-    padding-block: 8px;
+    /* 图例排在卡题同一行的右侧，纵向不额外占高——这一带整行只有 ~85px，
+     * 那点内边距就是从带题嘴里省出来的，不能再多。 */
+    padding-block: 4px;
 }
 .bandocc-legend .occ-key { display: inline-flex; align-items: center; gap: 4px; font-style: normal; }
 .bandocc-legend .occ-key b {
@@ -900,7 +932,7 @@ html, body {
 /* ============================================================
  * 席位标记
  * （天线指向罗盘与天线归属矩阵随平面地图一起下线：3D 地球只画通联本身，
- *   波段占用改成上面那根 OP 式横带。）
+ *   波段占用改成上面那根 OP 式占用带，位置和体量都跟着 OP 摆在右上角。）
  * ============================================================ */
 /* 席位形状（色点旁的第二编码）：形状由 shapeSvg 用 currentColor 画出来，
  * 所以它永远跟随所在处的文字色——发射中的徽章整块反色时形状自动转深。
@@ -1034,7 +1066,7 @@ html, body {
 
 /* ---------- 天线归属与旧波段占用表已随平面地图一起下线 ----------
  * 3D 地球只画通联本身，天线指向罗盘、天线归属矩阵和「一行一个波段」的占用表
- * 都不再上墙；波段占用改成顶部那根 OP 式横带（.bandocc-*，见上面那一节）。
+ * 都不再上墙；波段占用改成右上角那根 OP 式占用带（.bandocc-*，见上面那一节）。
  * 原先这几段里的 .ants / .ant-row / .seat-badge / .bands / .band-row /
  * .occ-legend / @keyframes txFlash 已全部删除，对应的 DOM 也不再生成。 */
 
@@ -1291,9 +1323,12 @@ html, body {
  * row, trimRows removes whole rows and marks "+N", and the QSO ledger falls
  * back to fewer measured rows rather than shorter text. */
 @media (max-height: 900px) {
-    /* 三行栅格在矮屏收紧：波段占用带按内容取高，地球行仍然主导，
+    /* 三行栅格在矮屏收紧：波段占用带在这一档只有 ~79px 内容（下面那条 media 里
+     * 带题、格子内边距和栅格下内距都再收一次），显式轨贴着它给；地球行仍然主导，
      * 趋势带压到最小可用高度。 */
-    .wall-body { grid-template-rows: auto minmax(0, 1.3fr) clamp(104px, 13vh, 300px); }
+    .wall-body {
+        grid-template-rows: clamp(86px, 10vh, 112px) minmax(0, 1.3fr) clamp(104px, 13vh, 300px);
+    }
     .seats { gap: 3px; }
     .seat { padding: 2px 6px 2px 4px; gap: 0 7px; }
     .seat-text span { line-height: 1.1; }
