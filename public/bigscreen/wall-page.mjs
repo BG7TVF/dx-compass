@@ -8,12 +8,7 @@ import {getDevicesSnapshot} from '../shared/data/devices.mjs';
 import {bearing} from '../shared/geo/coordinates.mjs';
 import {getJson} from '../shared/core/transport.mjs';
 import {createPoller} from '../shared/monitoring/poller.mjs';
-import {
-    renderMinuteTrend,
-    renderPointsCurve,
-    renderSpaceTrend,
-    setSpaceDwell
-} from './wall-charts.mjs';
+import {renderMinuteTrend, renderPointsCurve} from './wall-charts.mjs';
 /* 标记剪枝的节拍与主视图共用一份实现：改设置里的 pruneSec，地球也跟着摘掉过期
  * 弧线。fadeSec 在这里没有对应物——球面上的弧线是 WebGL 对象，不做逐帧透明度
  * 插值，到期直接摘。 */
@@ -162,7 +157,6 @@ export async function startWallPage() {
             compactMin: numSetting('opponentCompactMin', 5, 2, 12),
             bandsMax: numSetting('opponentBandsMax', 12, 3, 12)
         });
-        setSpaceDwell(secSetting('spaceDwellSec', 8, 3, 30));
 
         if (state.cycleTimer) {
             clearInterval(state.cycleTimer);
@@ -245,7 +239,6 @@ export async function startWallPage() {
             state.settings.wallLayers,
             state.settings.wallMode,
             state.settings.cycleSec,
-            state.settings.spaceDwellSec,
             state.settings.topLat,
             state.settings.bottomLat,
             state.settings.mufOpacity,
@@ -284,7 +277,7 @@ export async function startWallPage() {
                 renderRig();
                 renderKpi(state.station, state.qsoRows, state.qsoCount);
                 renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
-                renderSpaceTrend(state.prop || {});
+                renderSpaceWeather(state.prop || {});
                 renderOpponents();
             }
         }
@@ -296,9 +289,8 @@ export async function startWallPage() {
             const data = await getPropSnapshot();
             state.prop = data;
             /* 球面不画 MUF 栅格 / 高纬辉光带 / 天气场：这三项的数值全部由
-             * 「空间天气」趋势卡与「频段条件」卡呈现，画面更干净。 */
+             * 「空间天气」读数卡与「频段条件」卡呈现，画面更干净。 */
             renderSpaceWeather(data);
-            renderSpaceTrend(data);
             renderBands(data && data.forecast);
         } catch (error) {
             /* Keep the previous propagation snapshot and overlays. */
@@ -440,7 +432,9 @@ export async function startWallPage() {
             resizeTimer = null;
             renderMinuteTrend(state.qsoRows, state.spotRows);
             renderPointsCurve(state.qsoRows);
-            renderSpaceTrend(state.prop || {});
+            /* 读数卡的 sparkline 走容器查询（container-type:size），栏宽栏高一变
+             * 画布就换尺寸，必须连 DOM 一起重画，否则 sparkline 停在旧像素比上。 */
+            renderSpaceWeather(state.prop || {});
             /* 栏宽变了，明细表的列宽要重新量一次；席位行右侧的四个读数与波段
              * 占用格也是先按宽度换行、再按高度整行删，所以一并重绘。 */
             renderRig();

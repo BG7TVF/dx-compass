@@ -361,7 +361,7 @@
   "wall": {
     "title": "DX-COMPASS", "mode": "all",
     "layers": ["prop", "qso", "myspot", "dxspot"],
-    "cycleSec": 10, "spaceDwellSec": 8, "syncSec": 60,
+    "cycleSec": 10, "syncSec": 60,
     "map": { "topLat": 85, "bottomLat": -85 },
     "timer": { "on": false, "start": "", "end": "" }
   },
@@ -418,7 +418,6 @@
 | 26 | 大屏轮询 | 60/30/30/15/60s | `wall-page.mjs:190-194` | `wall.*.pollSec` |
 | 27 | 对手窗口 | 30min | `public/bigscreen/wall-opponents.mjs:191` | `wall.opponentWindowMin` |
 | 28 | 方向集中度 | 0.4 | `wall-opponents.mjs:195` | `wall.concentrationMin` |
-| 29 | 空间天气停留 | 8s | `public/bigscreen/wall-charts.mjs:10` | `wall.spaceDwellSec` |
 | 30 | 大屏纬度范围 | -85..85 | `public/bigscreen/wall-map.mjs:28-29` | `wall.map.topLat/bottomLat` |
 | 31 | 心跳/剪枝 | 30s / 120s | `public/shared/monitoring/client.mjs:9-10` | `monitor.heartbeatSec` |
 

@@ -391,7 +391,6 @@
 | 键 | English | 中文 | 建议中文 |
 | --- | --- | --- | --- |
 | cycleSec | Layer dwell (s) | 图层停留（秒） | 图层停留时长（秒） |
-| spaceDwellSec | Space weather dwell (s) | 空间天气停留（秒） | 空间天气停留时长（秒） |
 | syncSec | Wall config sync (s) | 大屏配置同步（秒） | 大屏配置同步间隔（秒） |
 | wallSpotSec | Wall spot poll (s) | 大屏 SPOT 轮询（秒） | 大屏 SPOT 轮询间隔（秒） |
 | wallQsoSec | Wall QSO poll (s) | 大屏 QSO 轮询（秒） | 大屏 QSO 轮询间隔（秒） |

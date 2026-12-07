@@ -9,6 +9,8 @@ import {
 import {getLanguage, t} from './wall-i18n.mjs';
 import {OPPONENT_SHAPES, shapeSvg} from '../shared/map/markers.mjs';
 import {WALL_BAND_COLORS} from '../shared/opponents/opponents.mjs';
+import {selectForecast} from '../shared/data/propagation.mjs';
+import {drawCardSpark} from './wall-charts.mjs';
 
 const $ = selector => document.querySelector(selector);
 const locale = () => {
@@ -162,16 +164,245 @@ export function spaceWeatherCells(data) {
     ];
 }
 
+/* ---------- 空间天气卡：整块复用传播地图 `#propSide > .prop-sec.sec-wx` ----------
+ * 结构、取值、判档、标尺、sparkline 全部照搬
+ * public/js/pages/propagation-page.mjs（CARDS 31–44、sparkValues 669–685、
+ * drawSpark 687–719、scaleR/S/G 721–764、xrayClass 766–772、cardValue 774–800、
+ * cardClass 802–808、scaleBox 865–874、模板 880–896）。与传播页只有三处有意
+ * 差别：
+ *   1) `.pc-label` 用国际短名（SFI / Kp / Dens…），字典里的中文全称改挂 `title`。
+ *      大屏这一栏只有约 330px 宽，`pcSfi` 的「太阳通量指数（SFI）」会在 92px 的
+ *      卡里折成三行，把 sparkline 挤出卡片。
+ *   2) sparkline 取色走大屏色板（accent / poor / fair），不沿用传播页写死的
+ *      #00e5ff / #e74c3c / #f1c40f——那三种青/红/黄在这面墙上都不存在。
+ *   3) 卡外那条 30 天序列轮播（#swTrend / #swDots / spaceDwellSec）删除：每张卡
+ *      自带一条同源 sparkline，十二项同时在场，比八选一循环播放读得多。表头与
+ *      时间戳留在 index.html 的壳里，由 applyStatic() 与 #swUpd 各自更新。
+ * `spaceWeatherCells()` 是 OP 视图在用的纯函数（op-page.mjs:24/531），保持原样。 */
+const WX_CARDS = [
+    {key: 'sfi', label: 'SFI', i18n: 'pcSfi', unit: ''},
+    {key: 'ssn', label: 'SSN', i18n: 'pcSsn', unit: ''},
+    {key: 'kp', label: 'Kp', i18n: 'pcKp', unit: ''},
+    {key: 'a', label: 'A', i18n: 'pcA', unit: ''},
+    {key: 'bz', label: 'Bz', i18n: 'pcBz', unit: 'nT'},
+    {key: 'bt', label: 'Bt', i18n: 'pcBt', unit: 'nT'},
+    {key: 'wind', label: 'Wind', i18n: 'pcWind', unit: 'km/s'},
+    {key: 'dens', label: 'Dens', i18n: 'pcDens', unit: 'p/cm³'},
+    {key: 'xray', label: 'Xray', i18n: 'pcXray', unit: ''},
+    {key: 'dst', label: 'Dst', i18n: 'pcDst', unit: 'nT'},
+    {key: 'aur', label: 'Aur', i18n: 'pcAur', unit: '%'},
+    {key: 'drap', label: 'DRAP', i18n: 'pcDrap', unit: 'MHz'}
+];
+const WX_SCALE_NAMES = {R: 'propScR', S: 'propScS', G: 'propScG'};
+const WX_SCALE_STATES = ['propScNone', 'propScMinor', 'propScModerate',
+    'propScStrong', 'propScSevere', 'propScExtreme'];
+/* 序列列取值：与传播页同口径，只收有限数。 */
+const wxColumn = (list, index) => (list || [])
+    .map(row => row && row[index])
+    .filter(value => value !== null && typeof value === 'number' && isFinite(value));
+/* 最新一个非空读数（允许字符串，例如 ham 快照里的等级字）。 */
+const wxLast = (list, index) => {
+    const rows = list || [];
+    for (let i = rows.length - 1; i >= 0; i--) {
+        const value = rows[i] && rows[i][index];
+        if (value !== null && value !== undefined) return value;
+    }
+    return null;
+};
+const wxNumber = (value, digits) => value === null || value === undefined || !isFinite(Number(value))
+    ? '—' : Number(value).toFixed(digits);
+/* 卡头只有一行宽：|值| ≥ 100 时丢掉小数（136 / 545 而不是 136.0 / 545.5）。
+ * 五六个等宽数字加四个字母的标签在这个约 84px 的卡里会折行，折行后卡内容比格子
+ * 高，sparkline 就会压到下一行的卡上。 */
+const wxValue = value => Math.abs(value) >= 100 ? String(Math.round(value)) : wxNumber(value, 1);
+const wxTime = value => {
+    if (!value) return '—';
+    const date = new Date(value);
+    return isNaN(date.getTime())
+        ? String(value).slice(11, 16) : date.toISOString().slice(11, 16) + 'Z';
+};
+/* X 射线等级字（A/B/C/M/X + 系数）：传播页版本无效值返回 null，交给外层
+ * `|| ham.xray || ''` 兜底；本模块上面那个给 OP 视图用的同名函数返回 '—'，
+ * 两者不能合并。 */
+const wxXrayClass = flux => {
+    if (typeof flux !== 'number' || !isFinite(flux) || flux <= 0) return null;
+    const decimal = Math.floor(Math.log10(flux));
+    const letter = decimal <= -8 ? 'A' : decimal === -7 ? 'B' : decimal === -6 ? 'C'
+        : decimal === -5 ? 'M' : 'X';
+    const value = flux / Math.pow(10, decimal);
+    return letter + (value >= 10 ? Math.round(value) : value.toFixed(1));
+};
+/* 三把太阳活动标尺：取序列里最后一个有效值定档，没有数据返回 null（由
+ * data.scales 的预报档位兜底）。阈值与传播页逐条一致。 */
+const wxScaleLevel = (list, grade) => {
+    for (let i = (list || []).length - 1; i >= 0; i--) {
+        const value = list[i] && list[i][1];
+        if (typeof value !== 'number' || !isFinite(value)) continue;
+        return grade(value);
+    }
+    return null;
+};
+const wxScaleR = data => wxScaleLevel(data.xray && data.xray.list, flux => {
+    if (flux <= 0) return 0;
+    if (flux >= 5e-3) return 5;
+    if (flux >= 1e-3) return 4;
+    if (flux >= 1e-4) return 3;
+    if (flux >= 5e-5) return 2;
+    return flux >= 1e-5 ? 1 : 0;
+});
+const wxScaleS = data => wxScaleLevel(data.proton && data.proton.list, flux => {
+    if (flux >= 1e5) return 5;
+    if (flux >= 1e4) return 4;
+    if (flux >= 1e3) return 3;
+    if (flux >= 100) return 2;
+    return flux >= 10 ? 1 : 0;
+});
+const wxScaleG = data => wxScaleLevel(data.kp && data.kp.list, kp => {
+    if (kp >= 9) return 5;
+    if (kp >= 8) return 4;
+    if (kp >= 7) return 3;
+    if (kp >= 6) return 2;
+    return kp >= 5 ? 1 : 0;
+});
+
+function wxCardValue(data, key) {
+    const ham = data.ham || {};
+    switch (key) {
+        case 'sfi': return wxLast(data.sfi && data.sfi.list, 1) ?? ham.sfi ?? null;
+        case 'ssn': return wxLast(data.ssn && data.ssn.list, 1) ?? ham.ssn ?? null;
+        case 'kp': return wxLast(data.kp && data.kp.list, 1) ?? ham.kp ?? null;
+        case 'a': return wxLast(data.a && data.a.list, 1) ?? ham.aindex ?? null;
+        case 'bz': return wxLast(data.mag && data.mag.list, 2);
+        case 'bt': return wxLast(data.mag && data.mag.list, 1);
+        case 'wind': return wxLast(data.wind && data.wind.list, 1);
+        case 'dens': return wxLast(data.wind && data.wind.list, 2);
+        case 'xray': return wxXrayClass(wxLast(data.xray && data.xray.list, 1)) || ham.xray || '';
+        case 'dst': return wxLast(data.dst && data.dst.list, 1);
+        case 'aur': {
+            const grid = data.aurora && data.aurora.grid;
+            if (!grid || !grid.length) return null;
+            return grid.reduce((max, point) => Math.max(max, point[2]), 0);
+        }
+        case 'drap': {
+            const forecast = selectForecast(data);
+            const readouts = forecast && forecast.readouts || {};
+            return readouts.drapDe ?? null;
+        }
+        default: return null;
+    }
+}
+
+function wxCardClass(key, value) {
+    if (typeof value !== 'number') return '';
+    if (key === 'kp') return value >= 5 ? 'alert' : value >= 4 ? 'warn' : '';
+    if (key === 'bz') return value <= -10 ? 'alert' : value <= -5 ? 'warn' : '';
+    if (key === 'dst') return value <= -100 ? 'alert' : value <= -50 ? 'warn' : '';
+    return '';
+}
+
+function wxSparkValues(data, key) {
+    switch (key) {
+        case 'sfi': return wxColumn(data.sfi && data.sfi.list, 1);
+        case 'ssn': return wxColumn(data.ssn && data.ssn.list, 1);
+        case 'kp': return wxColumn(data.kp && data.kp.list, 1);
+        case 'a': return wxColumn(data.a && data.a.list, 1);
+        case 'bz': return wxColumn(data.mag && data.mag.list, 2);
+        case 'bt': return wxColumn(data.mag && data.mag.list, 1);
+        case 'wind': return wxColumn(data.wind && data.wind.list, 1);
+        case 'dens': return wxColumn(data.wind && data.wind.list, 2);
+        case 'xray': return wxColumn(data.xray && data.xray.list, 1);
+        case 'dst': return wxColumn(data.dst && data.dst.list, 1);
+        default: return [];
+    }
+}
+
+/* sparkline 的三种颜色取自大屏 :root，与传播页同角色（地磁扰动红、Kp 黄、
+ * 其余走主强调色），避免在墙上凭空多出一套没人解码的色板。 */
+let wxPalette = null;
+function wxColors() {
+    if (!wxPalette) {
+        const styles = getComputedStyle(document.documentElement);
+        const read = (name, fallback) => (styles.getPropertyValue(name) || '').trim() || fallback;
+        wxPalette = {
+            line: read('--accent', '#35d6a4'),
+            warn: read('--yellow', '#e8c547'),
+            alert: read('--poor', '#e4572e')
+        };
+    }
+    return wxPalette;
+}
+const wxSparkColor = key => key === 'bz' ? wxColors().alert
+    : key === 'kp' ? wxColors().warn : wxColors().line;
+
+function paintWxSparks(box, data) {
+    box.querySelectorAll('.prop-card').forEach(card => {
+        const key = card.dataset.card;
+        const canvas = card.querySelector('.pc-spark');
+        if (!canvas) return;
+        const values = wxSparkValues(data, key);
+        if (values.length > 1) drawCardSpark(canvas, values, wxSparkColor(key), key === 'xray');
+    });
+}
+
 export function renderSpaceWeather(data) {
-    const box = $('#swGrid');
+    const box = $('#swWx');
     if (!box) return;
-    /* 格结构：上排中文全称（占整行宽，CJK 按整字换行，绝不裁半字），下排
-     * 读数 + 状态点。状态点是「颜色 + 形状」双编码：good=圆点、fair=方点、
-     * poor=菱形点，灰度打印下也能凭形状分出三档；无数据的格没有点也没有底色。 */
-    box.innerHTML = spaceWeatherCells(data).map(([label, value, tier]) =>
-        '<div class="sw-cell' + (tier ? ' ' + tier : '') + '"><label>' + esc(label) +
-        '</label><span class="sw-val"><b>' + esc(value) + '</b>' +
-        (tier ? '<i class="sw-dot"></i>' : '') + '</span></div>').join('');
+    const source = data || {};
+    const scales = source.scales || {};
+    const html = [];
+    /* 重启后 propData 由数据库快照回灌：stale 时用醒目色标出「旧数据 + 当时的
+     * 时间」，免得观众把回灌值当成刚采集的实时值。标题本身在壳里，这里只填时间戳。 */
+    const upd = $('#swUpd');
+    if (upd) {
+        upd.textContent = source.stale
+            ? t('prop.stale') + ' ' + wxTime(source.stale)
+            : t('propUpdated') + ' ' + wxTime(source.ts);
+        upd.classList.toggle('stale', !!source.stale);
+    }
+    const scaleBox = (key, value) => {
+        const initial = value && value.scale !== null
+            ? Math.min(5, Math.max(0, Number(value.scale) || 0)) : 0;
+        const measured = key === 'R' ? wxScaleR(source)
+            : key === 'S' ? wxScaleS(source) : wxScaleG(source);
+        const level = measured !== null ? measured : initial;
+        let note;
+        if (level > 0) note = t(WX_SCALE_STATES[level]);
+        else if (value && value.prob !== null && value.prob !== undefined) note = value.prob + '%';
+        else note = t('propScNone');
+        const name = t(WX_SCALE_NAMES[key]);
+        return '<div class="prop-scale s' + level + '" title="' + esc(name + ' · ' + note) +
+            '"><b>' + esc(name) + '</b><span>' + esc(note) + '</span><i>' + key + level + '</i></div>';
+    };
+    html.push('<div class="prop-scales">' + scaleBox('R', scales.r) +
+        scaleBox('S', scales.s) + scaleBox('G', scales.g) + '</div>');
+    const advisories = (source.icao && source.icao.list) || [];
+    if (advisories.length) {
+        html.push('<div class="prop-icao">');
+        advisories.slice(0, 3).forEach(advisory => {
+            const heading = ['ICAO', advisory.phenomenon, advisory.severity]
+                .filter(Boolean).join(' · ');
+            html.push('<div class="prop-note"><b>' + esc(heading) + '</b>' +
+                (advisory.issued ? ' · ' + esc(wxTime(advisory.issued)) : '') +
+                '<br>' + esc(advisory.text) + '</div>');
+        });
+        html.push('</div>');
+    }
+    html.push('<div class="prop-cards">');
+    WX_CARDS.forEach(card => {
+        const value = wxCardValue(source, card.key);
+        const full = t(card.i18n) || card.label;
+        html.push('<div class="prop-card ' + wxCardClass(card.key, value) +
+            (wxSparkValues(source, card.key).length ? '' : ' no-spark') +
+            '" data-card="' + card.key + '" title="' + esc(full) + '">' +
+            '<div class="pc-head"><span class="pc-label">' + esc(card.label) +
+            '</span><span class="pc-val">' +
+            (typeof value === 'number' ? wxValue(value) : esc(value || '—')) +
+            '</span></div><div class="pc-unit">' + esc(card.unit || '—') +
+            '</div><canvas class="pc-spark"></canvas></div>');
+    });
+    html.push('</div>');
+    box.innerHTML = html.join('');
+    paintWxSparks(box, source);
 }
 
 /** Pure band-condition cells (server forecast only, day/night selected by noon). */

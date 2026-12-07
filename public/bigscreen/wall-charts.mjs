@@ -1,57 +1,8 @@
 /* Wall-only canvas charts. Input rows come from shared repositories; this
  * module owns binning and drawing only, never transport or business lookups. */
 
-import {t} from './wall-i18n.mjs';
-
 const $ = selector => document.querySelector(selector);
 const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', score: '#ffb347'};
-
-/* Space-weather carousel: one canvas cycles through the same series the
- * readout table shows. Dwell time is mirrored into CSS through --sw-dwell so
- * the progress tick under the header always matches the JS timer. */
-let spaceDwell = 8000;
-const spaceColumn = (list, index) => (list || [])
-    .map(row => row && row[index])
-    .filter(value => value !== null && value !== undefined && isFinite(value))
-    .map(Number);
-const xrayClass = flux => {
-    if (!isFinite(flux) || flux <= 0) return '—';
-    const order = ['A', 'B', 'C', 'M', 'X'];
-    const exponent = Math.floor(Math.log10(flux));
-    const mantissa = flux / Math.pow(10, exponent);
-    return order[Math.max(0, Math.min(4, exponent + 8))] +
-        (mantissa >= 1 ? mantissa.toFixed(1) : '1.0');
-};
-/* 折线一律走中性色：这块小区一次只显示一条序列，八种颜色里没有一种在承担区分
- * 职责——区分靠的是旁边的序列名和进度点。留着八色只会让「空间天气」这一栏在观众
- * 眼里多出一套没人能解码的色板。用 --text 同值的近白，既不加新色相，也不会让
- * 1.4px 的细线被底色吞掉。 */
-const SPACE_LINE = '#dbe6f5';
-const SPACE_METRICS = [
-    {key: 'sfi', label: 'SFI', color: SPACE_LINE, digits: 0,
-        values: data => spaceColumn(data.sfi && data.sfi.list, 1)},
-    {key: 'ssn', label: 'SSN', color: SPACE_LINE, digits: 0,
-        values: data => spaceColumn(data.ssn && data.ssn.list, 1)},
-    {key: 'kp', label: 'KP', color: SPACE_LINE, digits: 1,
-        values: data => spaceColumn(data.kp && data.kp.list, 1)},
-    {key: 'dst', label: 'DST', color: SPACE_LINE, digits: 0,
-        values: data => spaceColumn(data.dst && data.dst.list, 1)},
-    {key: 'bz', label: 'BZ', color: SPACE_LINE, digits: 1,
-        values: data => spaceColumn(data.mag && data.mag.list, 2)},
-    {key: 'bt', label: 'BT', color: SPACE_LINE, digits: 1,
-        values: data => spaceColumn(data.mag && data.mag.list, 1)},
-    {key: 'wind', label: 'WIND', color: SPACE_LINE, digits: 0,
-        values: data => spaceColumn(data.wind && data.wind.list, 1)},
-    {key: 'xray', label: 'XRAY', color: SPACE_LINE, log: true,
-        display: value => xrayClass(value),
-        values: data => spaceColumn(data.xray && data.xray.list, 1)}
-];
-
-let spaceData = null;
-let spaceIndex = 0;
-let spaceTimer = null;
-let spaceSwapTimer = null;
-let spaceDotsKey = '';
 
 export function canvasBox(cv) {
     const dpr = window.devicePixelRatio || 1;
@@ -62,6 +13,48 @@ export function canvasBox(cv) {
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return {ctx, w, h};
+}
+
+/**
+ * 读数卡内嵌的迷你趋势线（sparkline）——画法逐条照搬传播地图
+ * propagation-page.mjs 的 drawSpark：折线 + 0.18 alpha 的面积填充 + 末端一个
+ * 2.4px 圆点，DPR 缩放，上下各留 2px，平顶序列硬撑开 1 的量程免得压成一条线，
+ * X 射线这类跨数量级的序列走 log10。区别只在颜色由调用方给（大屏色板）。
+ * 大屏的「空间天气」卡不再有卡外的那条 30 天序列轮播：12 张卡各带一条同源
+ * sparkline，序列直接画在数字下面。
+ */
+export function drawCardSpark(canvas, values, color, logScale) {
+    if (!canvas || !values || values.length < 2) return;
+    const {ctx, w, h} = canvasBox(canvas);
+    ctx.clearRect(0, 0, w, h);
+    const pad = 2;
+    const series = logScale
+        ? values.map(value => Math.log10(Math.max(value, 1e-9))) : values;
+    let min = Math.min(...series);
+    let max = Math.max(...series);
+    if (max === min) max = min + 1;
+    const step = (w - pad * 2) / (series.length - 1);
+    const y = value => pad + (1 - (value - min) / (max - min)) * (h - pad * 2);
+    ctx.beginPath();
+    series.forEach((value, index) => {
+        const x = pad + index * step;
+        if (!index) ctx.moveTo(x, y(value));
+        else ctx.lineTo(x, y(value));
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.lineTo(pad + (series.length - 1) * step, h);
+    ctx.lineTo(pad, h);
+    ctx.closePath();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(w - pad, y(series[series.length - 1]), 2.4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
 }
 
 export function perMinute(rows, minutes, now = Date.now()) {
@@ -418,101 +411,4 @@ function utcLabel(time, now) {
         String(date.getUTCDate()).padStart(2, '0') + ' ' + clock;
 }
 
-function spaceAvailable() {
-    return spaceData ? SPACE_METRICS.filter(metric => metric.values(spaceData).length >= 2) : [];
-}
 
-/** UTC 的 HH:MMZ：大屏只用世界时，避免浏览器时区把「何时采的」讲错。 */
-function utcHM(value) {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value).slice(11, 16) : date.toISOString().slice(11, 16) + 'Z';
-}
-
-function renderSpaceDots(active) {
-    const dots = $('#swDots');
-    if (!dots) return;
-    const key = active.key + '|' + SPACE_METRICS.map(metric =>
-        metric.key + (metric.values(spaceData).length >= 2 ? '1' : '0')).join('');
-    if (key === spaceDotsKey) return;
-    spaceDotsKey = key;
-    dots.style.setProperty('--sw-dwell', spaceDwell + 'ms');
-    dots.innerHTML = SPACE_METRICS.map(metric => {
-        const hasData = metric.values(spaceData).length >= 2;
-        const className = metric.key === active.key ? ' class="on"' :
-            hasData ? '' : ' class="off"';
-        return '<i' + className + ' style="--dot:' + metric.color +
-            '" title="' + metric.label + '"></i>';
-    }).join('');
-}
-
-function paintSpace(animate) {
-    const cv = $('#swTrend'), label = $('#swLabel'), now = $('#swNow'), dots = $('#swDots');
-    if (!cv || !label || !now || !dots) return;
-    const metrics = spaceAvailable();
-    if (!metrics.length) {
-        label.textContent = t('wall.chart.waiting');
-        now.textContent = '—';
-        dots.innerHTML = '';
-        spaceDotsKey = '';
-        drawLine('#swTrend', [], '#e8c547');
-        return;
-    }
-    spaceIndex = Math.min(spaceIndex, metrics.length - 1);
-    const metric = metrics[spaceIndex];
-    const values = metric.values(spaceData);
-    const draw = () => {
-        /* 回灌快照：曲线标题带上「旧快照 + 当时 UTC 时刻」，不冒充刚采集的实时值。 */
-        const stale = spaceData && spaceData.stale ?
-            ' · ' + t('wall.chart.stale') + ' ' + utcHM(spaceData.stale) : '';
-        label.textContent = t('wall.chart.subtitle.' + metric.key) + stale;
-        const latest = values[values.length - 1];
-        now.textContent = metric.display ? metric.display(latest) :
-            metric.digits ? latest.toFixed(metric.digits) : String(Math.round(latest));
-        renderSpaceDots(metric);
-        drawLine('#swTrend', values, metric.color, metric);
-        cv.classList.remove('switching');
-    };
-    if (!animate) {
-        draw();
-        return;
-    }
-    /* Cross-fade through the canvas opacity only: the canvas box keeps its
-     * size, so rotating metrics never reflows the card. */
-    cv.classList.add('switching');
-    clearTimeout(spaceSwapTimer);
-    spaceSwapTimer = setTimeout(draw, 220);
-}
-
-function startSpaceCarousel() {
-    if (spaceTimer) return;
-    spaceTimer = setInterval(() => {
-        const metrics = spaceAvailable();
-        if (metrics.length < 2) return;
-        spaceIndex = (spaceIndex + 1) % metrics.length;
-        paintSpace(true);
-    }, spaceDwell);
-}
-
-/** Change the carousel dwell; the running interval is restarted so a shorter
- *  value takes effect immediately. Invalid values keep the current setting. */
-export function setSpaceDwell(ms) {
-    const value = Number(ms);
-    if (!Number.isFinite(value) || value <= 0) return;
-    const next = Math.min(30000, Math.max(3000, Math.round(value)));
-    if (next === spaceDwell) return;
-    spaceDwell = next;
-    spaceDotsKey = '';
-    if (spaceTimer) {
-        clearInterval(spaceTimer);
-        spaceTimer = null;
-        startSpaceCarousel();
-    }
-    const dots = $('#swDots');
-    if (dots) dots.style.setProperty('--sw-dwell', spaceDwell + 'ms');
-}
-
-export function renderSpaceTrend(data) {
-    if (data && Object.keys(data).length) spaceData = data;
-    startSpaceCarousel();
-    paintSpace(false);
-}

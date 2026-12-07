@@ -12,7 +12,7 @@
  * 十个 HF 波段一格、绿/红/黄三态、格子里写谁占着。第二行从左到右依次回答
  * 「谁在打 / 空间天气 / 电波到了哪里 / 频段条件 / 战况与对手」：
  *   第一栏 = 席位铭牌；
- *   第二栏 = 空间天气 + SFI 趋势；
+ *   第二栏 = 空间天气（传播地图 .sec-wx 那套读数卡）；
  *   第三栏 = 3D 地球（globe.gl），实时把每条 QSO 画成大圆虚线弧并让地球自转；
  *   第四栏 = 波段传播条件；
  *   第五栏 = 对手监视。
@@ -579,77 +579,196 @@ html, body {
     color: var(--dim);
 }
 
-/* space weather: the card is a fixed slice of the map column, so the eight
- * cells are single-line (label left, figure right) instead of stacked. That
- * halves the grid height and leaves the rest of the card to the SFI trend. */
+/* ---------- 空间天气卡：移植传播地图侧栏 .prop-side > .prop-sec.sec-wx ----------
+ * 类名、DOM 结构、判档语义与 public/css/style.css L2098-2276 /  public/js/pages/
+ * propagation-page.mjs 的模板逐条对应，这里只做两件事：
+ *   1) token 映射（两套命名不通用，大屏没有 --border/--text-dim/--r-sm/--green/
+ *      --orange/--warn）：--border→--line、--text-dim→--dim、--text-strong→--text、
+ *      --green→--good、--yellow→--fair、--orange→--amber、--red→--red、
+ *      紫 #a855f7→--violet、--r-sm→5px（与 .seat 原来的圆角同档）。
+ *   2) 字号下限：传播页的 clamp 下限是 12px 标签 / 10px 单位，本墙观众站在 3 米外，
+ *      一律抬到 --fs-micro（14px 起）。挤不下的部分靠容器查询把数字与 sparkline
+ *      缩掉，不靠牺牲可读字号。 */
 .card.sw-card {
     flex: 1 1 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 0;
 }
-.sw-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
-    flex: 0 0 auto;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    overflow: hidden;
-}
-/* 空间天气格：上排 4 字以内的中文短名（占整行宽），下排
- * 读数 + 状态点。三档状态 = 颜色 + 形状双编码：good=绿圆点、fair=黄方点、
- * poor=红菱形点，格底色是同状态色的低 alpha——灰度打印或色觉障碍下凭形状
- * 也分得出三档。无数据的格没有点也没有底色，保持中性。
- * 标签必须短：4 列网格每格只有约 58px 内容宽，写全称会折成两行，而本卡
- * overflow:hidden，多出来的高度会静默吃掉下面的 SFI 折线图。
- * 旧版 b.warn / b.bad 的单档红字提示已随三档判定一并移除，不留双轨。 */
-.sw-grid .sw-cell {
+.sw-card .prop-sec {
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 1px;
-    padding: clamp(2px, 0.30vh, 6px) clamp(5px, 0.55vh, 10px);
-    background-color: var(--panel-2);
+    min-height: 0;
     min-width: 0;
 }
-.sw-grid label {
-    font-size: var(--fs-micro);
-    letter-spacing: 0;
-    line-height: 1.2;
-    color: var(--dim);
-}
-.sw-grid .sw-val {
+/* 传播页把标尺、通告、读数卡和表头平铺在 .prop-sec 里；这里表头是壳里的静态
+ * 节点（数据到齐前也要有标题，且要能被 applyStatic 改写），其余由 renderSpaceWeather
+ * 写进这一层，所以多出一级 body 容器，flex 链路照 .prop-sec 原样接下去。 */
+.sw-card .prop-sec-body {
+    flex: 1 1 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
+    flex-direction: column;
+    min-height: 0;
     min-width: 0;
 }
-.sw-grid b {
-    font-family: var(--mono);
-    font-size: clamp(13px, 1.75vh, 34px);
+.sw-card .prop-sec-title {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: clamp(3px, 0.4vh, 6px);
+    margin-bottom: clamp(4px, 0.5vh, 8px);
+    border-bottom: 1px solid var(--line);
+    color: var(--accent);
+    font-size: var(--fs-micro);
     font-weight: 600;
-    line-height: 1.12;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+}
+.sw-card .prop-upd {
+    color: var(--dim);
+    font-size: var(--fs-micro);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+}
+/* 数据库回灌的旧快照用醒目橙色标出，免得观众把回灌值当成刚采的实时值。 */
+.sw-card .prop-upd.stale { color: var(--amber); font-weight: 600; }
+/* R/S/G 三把标尺。 */
+.sw-card .prop-scales {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(3px, 0.4vh, 6px);
+    margin-bottom: clamp(4px, 0.5vh, 8px);
+}
+.sw-card .prop-scale {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    padding: clamp(2px, 0.3vh, 5px) clamp(4px, 0.5vh, 8px);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--sev, var(--good));
+    border-radius: 5px;
+}
+.sw-card .prop-scale b {
+    color: var(--sev, var(--good));
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.sw-card .prop-scale span {
+    color: var(--dim);
+    font-size: var(--fs-micro);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sw-card .prop-scale i {
+    font-style: normal;
+    color: var(--sev, var(--good));
+    font-size: var(--fs-micro);
+    line-height: 1.25;
+}
+.sw-card .prop-scale.s0,
+.sw-card .prop-scale.s1 { --sev: var(--good); }
+.sw-card .prop-scale.s2 { --sev: var(--fair); }
+.sw-card .prop-scale.s3 { --sev: var(--amber); }
+.sw-card .prop-scale.s4 { --sev: var(--red); }
+.sw-card .prop-scale.s5 { --sev: var(--violet); }
+/* ICAO 通告：最多三条，整块自己滚，不许把下面的读数卡挤出去。 */
+.sw-card .prop-icao {
+    flex: 0 1 auto;
+    max-height: 34%;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+.sw-card .prop-note {
+    margin-top: clamp(2px, 0.3vh, 6px);
+    padding-left: 6px;
+    border-left: 3px solid var(--amber);
+    color: var(--dim);
+    font-size: var(--fs-micro);
+    line-height: 1.35;
+    white-space: pre-wrap;
+}
+.sw-card .prop-note b { color: var(--text); }
+/* 12 张读数卡：列数交给 auto-fill，行高均分剩余高度，卡内用容器查询自己缩。 */
+.sw-card .prop-cards {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: clamp(3px, 0.45vh, 6px);
+}
+.sw-card .prop-card {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    /* 兜底：万一某个读数还是折了行，让它在卡内裁掉，不许盖到下一行的卡上。 */
+    overflow: hidden;
+    padding: clamp(2px, 0.3vh, 5px) 5px clamp(1px, 0.2vh, 3px);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    container-type: size;
+}
+.sw-card .prop-card.alert { border-color: var(--red); }
+.sw-card .prop-card.warn { border-color: var(--amber); }
+.pc-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px;
+    flex: 0 0 auto;
+}
+/* 标签用国际短名（SFI/Kp/Bz/Aur…）写在左边，字典里的中文全称挂在这张卡的
+ * title 上。全称（「太阳通量指数（SFI）」）在这约 84px 的卡里会折三行。 */
+.sw-card .pc-label {
+    min-width: 0;
+    color: var(--dim);
+    font-size: clamp(14px, 8cqh, 22px);
+    letter-spacing: .5px;
+    line-height: 1.15;
     overflow-wrap: break-word;
 }
-.sw-dot {
+.sw-card .pc-val {
     flex: 0 0 auto;
-    width: clamp(7px, 0.9vh, 14px);
-    height: clamp(7px, 0.9vh, 14px);
-    border-radius: 50%;
-    background: var(--dim);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: clamp(16px, 11cqh, 32px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
 }
-.sw-cell.good { background-image: linear-gradient(rgba(53, 214, 164, 0.10), rgba(53, 214, 164, 0.10)); }
-.sw-cell.good b { color: var(--good); }
-.sw-cell.good .sw-dot { background: var(--good); }
-.sw-cell.fair { background-image: linear-gradient(rgba(232, 197, 71, 0.10), rgba(232, 197, 71, 0.10)); }
-.sw-cell.fair b { color: var(--fair); }
-.sw-cell.fair .sw-dot { background: var(--fair); border-radius: 1px; }
-.sw-cell.poor { background-image: linear-gradient(rgba(228, 87, 46, 0.14), rgba(228, 87, 46, 0.14)); }
-.sw-cell.poor b { color: var(--poor); }
-.sw-cell.poor .sw-dot { background: var(--poor); border-radius: 1px; transform: rotate(45deg); }
+.sw-card .prop-card.warn .pc-val { color: var(--amber); }
+.sw-card .prop-card.alert .pc-val { color: var(--red); }
+.sw-card .pc-unit {
+    flex: 0 0 auto;
+    color: var(--dim);
+    font-size: clamp(14px, 6.5cqh, 20px);
+    line-height: 1.2;
+}
+.sw-card .pc-spark {
+    display: block;
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 18px;
+}
+.sw-card .prop-card.no-spark .pc-spark { display: none; }
+
 
 /* 波段预测条件：列数不在样式里写死，由 wall-cards.mjs 的 renderBands 现场量出来
  * 写进 --band-cols（16 格 → 4 列，11 格 → 3 列，3 格 → 2 列）。每换一次列数就
@@ -762,9 +881,9 @@ html, body {
 }
 .chart-head b { margin-left: auto; font-size: clamp(16px, 1.9vh, 40px); font-weight: 600; color: var(--text); }
 
-/* Both canvas kinds fill their card: the box keeps its own height (fixed
- * spark, strip row) and the canvas absorbs the rest, so a wall screen gets
- * large charts and the preview keeps them inside the cards. */
+/* Both canvas kinds fill their card: the box keeps its own height (strip row)
+ * and the canvas absorbs the rest, so a wall screen gets large charts and the
+ * preview keeps them inside the cards. */
 .card.chart { display: flex; flex-direction: column; min-height: 0; }
 .card.chart canvas {
     display: block;
@@ -774,66 +893,9 @@ html, body {
     min-height: 24px;
     margin-top: 4px;
 }
-.spark {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 0;
-    min-height: 0;
-    margin-top: 6px;
-}
-.spark canvas {
-    display: block;
-    width: 100%;
-    flex: 1 1 0;
-    height: 0;
-    min-height: 40px;
-    transition: opacity .22s ease;
-}
-.spark canvas.switching { opacity: .12; }
-/* space weather: the card shares its column slice with the band grid, so its
- * canvas only needs a readable trend line, not a full-size chart.
- * 这条卡的内容高度是被实测卡死的：卡片本身 flex:1 1 0 只有约 190px，而标题 +
- * 八个数字格（文字，绝不可裁）就吃掉约 120px。剩下的折线区必须能一路缩到一条
- * 线的高度，否则本卡的 overflow:hidden 会静默吃掉画布——违反「不许裁切」禁令。
- * 所以这里把画布下限压到 14px（够看清斜率），副标注的当前值也用正文字号：
- * 同一个数字上面的八格已经给过了，这里只是给折线起个图例作用。 */
-.card.sw-card .spark { margin-top: clamp(3px, 0.4vh, 7px); }
-.card.sw-card .spark canvas { min-height: 14px; }
-.card.sw-card .chart-head b { font-size: clamp(13px, 1.55vh, 30px); }
-.card.sw-card .sw-dots { height: 8px; margin: 2px 0 0; }
-
-/* space-weather carousel ticks: eight fixed slots, the active one advances a
- * light bar over the JS dwell time (--sw-dwell is set by wall-charts.mjs) */
-.sw-dots {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex: 0 0 auto;
-    height: 10px;
-    margin: 3px 0 1px;
-}
-.sw-dots i {
-    position: relative;
-    width: 18px;
-    height: 3px;
-    border-radius: 2px;
-    background: rgba(122, 168, 255, .18);
-    overflow: hidden;
-}
-.sw-dots i.off { opacity: .3; }
-.sw-dots i.on { background: var(--dot, var(--accent)); }
-.sw-dots i.on::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgba(255, 255, 255, .55);
-    transform-origin: left center;
-    animation: swDwell var(--sw-dwell, 8s) linear forwards;
-}
-@keyframes swDwell {
-    from { transform: scaleX(0); }
-    to { transform: scaleX(1); }
-}
+/* 原来的 .spark 容器 + .sw-dots 走带节拍器随「空间天气」卡一起删除：那张卡现在
+ * 整块是传播地图的 .sec-wx 读数卡，30 天序列画在每张卡自己的 .pc-spark 里，
+ * 没有需要跨模块同步的 --sw-dwell 了。 */
 
 /* ============================================================
  * 席位标记
@@ -1242,11 +1304,12 @@ html, body {
     .qso-row { padding-block: 0 1px; }
     /* 趋势带只有两张图，矮屏下把小标题收紧，画布才有整条高度读斜率。 */
     .trend .card h3 { font-size: var(--fs-small); line-height: 1.2; margin-bottom: 3px; }
-    /* 字号下限抬到 14px 之后，空间天气格的文字要多占约十像素，矮屏必须把这些
+    /* 字号下限抬到 14px 之后，空间天气的读数卡文字要多占约十像素，矮屏必须把这些
      * 高度让回来——一律靠重分配栏内比例与收紧留白，不靠裁字。 */
     .card.sw-card { flex: 1.18 1 0; }
-    .sw-grid .sw-cell { padding-block: clamp(1px, 0.2vh, 4px); }
-    .card.sw-card .sw-dots { height: 6px; margin: 1px 0 0; }
+    .sw-card .prop-sec-title { margin-bottom: 3px; }
+    .sw-card .prop-scales { margin-bottom: 3px; }
+    .sw-card .prop-card { padding-block: 1px 1px; }
 }
 
 /* ---------- narrow screens ----------
@@ -1280,13 +1343,25 @@ html, body {
     .card.bandcard { min-height: 152px; }
     /* 这些 min-height 是实测下限，不是装饰：卡内的图表区写的是 flex-basis:0，
      * 在 auto 高度的卡里它对固有高度的贡献是 0，于是卡片高度就由这个下限封顶，
-     * 下限给少了就是整块被 overflow:hidden 静默裁掉。字号下限抬到 14px 后空间
-     * 天气八格 + 趋势区实测要 173，两个下限同步抬高。
+     * 下限给少了就是整块被 overflow:hidden 静默裁掉。
      * 选择器只写 .card.sw-card：这张卡的类名就是「card sw-card」，grow 挂在父级
      * 分组上，上一版写成 .col .card.grow.sw-card 根本没命中，算出来的
      * min-height 是 0px，窄屏整块折线被裁掉 33px。它也不在
      * `.col .card.grow` 那条三级选择器的射程里，因此不需要更重的写法。 */
-    .card.sw-card { min-height: 195px; }
+    .card.sw-card { min-height: 300px; }
+    /* 堆叠后卡片高度由内容决定，而 .prop-card 的 container-type:size 在
+     * auto 高度的盒子上量不到确定高度（尺寸容器会让自己的固有尺寸归零），
+     * sparkline 会被压成一条缝。这里照搬传播页窄屏的同款处理：关掉容器查询，
+     * 字号与画布高度改成定值，让读数卡自己把高度撑出来。 */
+    .sw-card .prop-sec { flex: 0 0 auto; }
+    .sw-card .prop-sec-body { flex: 0 0 auto; }
+    .sw-card .prop-cards { flex: 0 0 auto; grid-auto-rows: auto; }
+    .sw-card .prop-card { container-type: normal; min-height: 72px; }
+    .sw-card .pc-label { font-size: var(--fs-micro); }
+    .sw-card .pc-val { font-size: 20px; }
+    .sw-card .pc-unit { font-size: var(--fs-micro); }
+    .sw-card .pc-spark { flex: 0 0 auto; height: 28px; }
+    .sw-card .prop-icao { max-height: none; }
     .card.log-card { min-height: 320px; }
     /* 地球是 canvas，没有“内容高度”可言：堆叠模式下必须给它一个明确的方块高度，
      * 否则 flex-basis:0 会把它压成一条缝。globe.gl 取容器短边作直径，所以这里给

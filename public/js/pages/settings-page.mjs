@@ -53,7 +53,7 @@ const FIELD_FUNC = {
     multMode: 'contest', bandChangeRule: 'contest', bandChangeLimit: 'contest', msRole: 'contest',
     adviceEnabled: 'contest', adviceRefreshSec: 'contest', adviceMinConfidence: 'contest', adviceConfig: 'contest',
     // 大屏墙（标题/模式/图层/倒计时为手写控件）
-    cycleSec: 'wall', spaceDwellSec: 'wall', syncSec: 'wall', wallSpotSec: 'wall', wallQsoSec: 'wall',
+    cycleSec: 'wall', syncSec: 'wall', wallSpotSec: 'wall', wallQsoSec: 'wall',
     wallStationSec: 'wall', topLat: 'wall', bottomLat: 'wall', opponentWindowMin: 'wall',
     opponentCompactMin: 'wall', opponentBandsMax: 'wall', concentrationMin: 'wall',
     // 传播预测

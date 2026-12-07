@@ -74,15 +74,20 @@
             </section>
         </aside>
 
-        <!-- ③ 环境之一：空间天气。SFI / K / A 三个读数加一条 30 日趋势。 -->
+        <!-- ③ 环境之一：空间天气。结构与画法整块复用传播地图侧栏的
+             `#propSide > .prop-sec.sec-wx`：更新时间戳 + R/S/G 三级标尺 +
+             ICAO 通告 + 12 张自带 sparkline 的读数卡。卡外那条八项 30 天序列
+             轮播已删除——每张卡的数字下面就是同一序列的 30 天线，不必再轮流放。 -->
         <aside class="col col-wx">
             <section class="card grow sw-card">
-                <h3><span data-i18n="wall.card.spaceWx">空间天气</span></h3>
-                <div class="sw-grid" id="swGrid"></div>
-                <div class="spark">
-                    <div class="chart-head"><label id="swLabel" data-i18n="wall.chart.subtitle.sfi">SFI 30 日趋势</label><b id="swNow">—</b></div>
-                    <div class="sw-dots" id="swDots"></div>
-                    <canvas id="swTrend"></canvas>
+                <div class="prop-sec sec-wx">
+                    <!-- 表头留在壳里：prop 快照到齐之前这面墙也要有标题，而且它由
+                         applyStatic() 随语言切换直接改写，不依赖一次数据刷新。 -->
+                    <div class="prop-sec-title">
+                        <span data-i18n="wall.card.spaceWx">空间天气</span>
+                        <span class="prop-upd" id="swUpd"></span>
+                    </div>
+                    <div class="prop-sec-body" id="swWx"></div>
                 </div>
             </section>
         </aside>

@@ -361,10 +361,6 @@
             min: 3, max: 60, label: 'Layer dwell (s)', zh: '图层停留（秒）',
             desc: 'Per-layer dwell in cycle mode.'
         }),
-        field('spaceDwellSec', 'wall', 'int', 8, {
-            min: 3, max: 30, label: 'Space weather dwell (s)', zh: '空间天气停留（秒）',
-            desc: 'Dwell of the space-weather card rotation.'
-        }),
         field('syncSec', 'wall', 'int', 60, {
             min: 10, max: 300, label: 'Wall config sync (s)', zh: '大屏配置同步（秒）',
             desc: 'How often the wall pulls /api/settings.'

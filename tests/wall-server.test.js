@@ -156,7 +156,7 @@ test('wall modules link and expose the names the page imports', async t => {
         'wall-rig.mjs': ['buildSeats', 'renderBandOccupancy', 'renderSeatRoster'],
         'wall-globe.mjs': ['createWallGlobe', 'SPIN_SPEED', 'GLOBE_COLORS', 'RING_LIFE_MS'],
         'wall-page.mjs': ['startWallPage'],
-        'wall-charts.mjs': ['renderMinuteTrend', 'renderPointsCurve', 'renderSpaceTrend', 'setSpaceDwell'],
+        'wall-charts.mjs': ['renderMinuteTrend', 'renderPointsCurve', 'drawCardSpark'],
         'wall-i18n.mjs': ['applyStatic', 'getLanguage', 'setLanguage', 't']
     };
     Object.keys(required).forEach(name => required[name].forEach(symbol => {
