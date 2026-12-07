@@ -730,13 +730,16 @@ html, body {
     white-space: pre-wrap;
 }
 .sw-card .prop-note b { color: var(--text); }
-/* 12 张读数卡：列数交给 auto-fill，行高均分剩余高度，卡内用容器查询自己缩。 */
+/* 12 张读数卡固定 3 行 × 4 列（WX_CARDS 恰好 12 项，不留空位）：列数不再由
+ * auto-fill 现场凑，因为凑出来的列数会随栏宽在 5/6 之间跳，同一指标在大屏上
+ * 每次刷新换位置。R/S/G 三级标尺与 ICAO 通告在上方的 .prop-scales / .prop-icao，
+ * 不占这 12 格。行高均分剩余高度，卡内用容器查询自己缩。 */
 .sw-card .prop-cards {
     flex: 1 1 0;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
     gap: clamp(3px, 0.45vh, 6px);
 }
 .sw-card .prop-card {
@@ -1270,7 +1273,10 @@ html, body {
      * 字号与画布高度改成定值，让读数卡自己把高度撑出来。 */
     .sw-card .prop-sec { flex: 0 0 auto; }
     .sw-card .prop-sec-body { flex: 0 0 auto; }
-    .sw-card .prop-cards { flex: 0 0 auto; grid-auto-rows: auto; }
+    .sw-card .prop-cards {
+        flex: 0 0 auto;
+        grid-template-rows: repeat(3, auto);
+    }
     .sw-card .prop-card { container-type: normal; min-height: 72px; }
     .sw-card .pc-label { font-size: var(--fs-micro); }
     .sw-card .pc-val { font-size: 20px; }
