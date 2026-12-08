@@ -1768,6 +1768,8 @@ export function createOpPage(ctx) {
      * 画面由服务器拉取后按 MJPEG 分发（nodes/camera-hub.js），浏览器只负责
      * <img> 加载：既不碰 fetch，也不重复实现一路 WebSocket。 */
     let cameraShownId = '';
+    /* 取流失败过的画面 id：同一路不再每轮重建 <img>，只在换天线或重开视图时重试。 */
+    let cameraFailedId = '';
 
     function cameraEmpty(noteText, key) {
         const host = $('#opCameraBody');
@@ -1777,8 +1779,9 @@ export function createOpPage(ctx) {
         if (host) host.innerHTML = '<div class="op-camera-empty">' + esc(t(key)) + '</div>';
     }
 
-    /** 接通的天线里第一副绑了现存摄像头的，就是要在屏幕上看到的那一路。 */
-    function cameraForSeat(snapshot, routed) {
+    /** 接通的天线里第一副绑了可用摄像头的，就是要在屏幕上看到的那一路。
+     *  accept 用来跳过「存在但不能取流」的摄像头，避免多天线时先命中未配置的那台。 */
+    function cameraForSeat(snapshot, routed, accept) {
         const byId = new Map((Array.isArray(snapshot.devices) ? snapshot.devices : [])
             .map(item => [String(item.id), item]));
         for (const id of routed) {
@@ -1788,16 +1791,19 @@ export function createOpPage(ctx) {
             if (!cameraId) continue;
             const camera = byId.get(cameraId);
             if (!camera || camera.type !== 'camera') continue;
+            if (accept && !accept(camera)) continue;
             return {antenna, camera};
         }
         return null;
     }
 
-    /** 摄像头是否填了取流地址：清单里的 host / snapshot_url / stream_url 任一非空。 */
+    /** 摄像头是否真能出画面：服务端只把填了 host 的摄像头登记进取流表
+     *  （lib/cameras/hub.js 的 sync），snapshot_url / stream_url 只是 host 上的路径
+     *  覆盖；没有 host 时 /api/cameras/<id>/stream 一律 404，这里必须同口径判定，
+     *  否则会先出「无信号」而不是「摄像头未配置地址」。 */
     function cameraConfigured(camera) {
         const cfg = (camera && camera.config) || {};
-        return [cfg.stream_url, cfg.snapshot_url, cfg.host]
-            .some(value => String(value || '').trim() !== '');
+        return String(cfg.host || '').trim() !== '';
     }
 
     /** 本席位可涉及的摄像头：接通/可达/分配天线绑定的优先；都没绑时退回
@@ -1852,8 +1858,8 @@ export function createOpPage(ctx) {
             return;
         }
         // 接通的天线优先；天线还没接通/没绑摄像头时，填好地址的摄像头可直接出画面，
-        // 不再把"天线未接通"当成摄像头卡片的默认结论。
-        const found = cameraForSeat(snapshot, routed) ||
+        // 不再把"天线未接通"当成摄像头卡片的默认结论。多天线时只选能取流的那台。
+        const found = cameraForSeat(snapshot, routed, cameraConfigured) ||
             (() => {
                 const camera = cameras.find(cameraConfigured);
                 return camera ? {antenna: null, camera} : null;
@@ -1873,6 +1879,13 @@ export function createOpPage(ctx) {
         }
         const id = String(found.camera.id);
         const note = [found.camera.name, found.antenna && found.antenna.name].filter(Boolean).join(' · ');
+        /* 选中的画面变了才允许重新尝试；同一路失败过就一直显示"无信号"，
+         * 否则 3 秒一轮的 loadDevices 会把 <img> 反复重建、把 /stream 当成重连循环。 */
+        if (cameraFailedId && cameraFailedId !== id) cameraFailedId = '';
+        if (cameraFailedId === id) {
+            cameraEmpty(note, 'op.camera.lost');
+            return;
+        }
         // 同一路画面绝不重建 <img>：重建等于每次都重连 MJPEG。
         if (cameraShownId === id && host.querySelector('img')) {
             const noteEl = $('#opCameraNote');
@@ -1883,8 +1896,9 @@ export function createOpPage(ctx) {
         const img = document.createElement('img');
         img.alt = '';
         img.addEventListener('error', () => {
-            // 断流只显示"无信号"，不自动重连：换天线或刷新页面才会重建。
+            // 断流只显示"无信号"，不自动重连：换天线（画面 id 变化）或刷新页面才会重建。
             if (cameraShownId !== id) return;
+            cameraFailedId = id;
             cameraEmpty(note, 'op.camera.lost');
         });
         img.src = '/api/cameras/' + encodeURIComponent(id) + '/stream';
@@ -2231,7 +2245,9 @@ export function createOpPage(ctx) {
             amp: ampDevices().length > 0,
             camera,
             antswitch: reachable ? reachable.length > 0 : anyType('antenna'),
-            station: view ? (Array.isArray(view.radios) && view.radios.length > 0) : anyType('radio')
+            /* 席位卡不依赖电台设备节点：只接 N1MM、没建设备拓扑时 view.radios 恒为空，
+             * 但本席位有实时电台状态，卡里的频率/模式/发射/心跳仍然是有效信息。 */
+            station: view ? (Array.isArray(view.radios) && view.radios.length > 0) || Boolean(radioOf(currentSeat())) : anyType('radio')
         };
     }
 
@@ -2944,6 +2960,8 @@ export function createOpPage(ctx) {
         state.active = true;
         document.querySelector('.main')?.classList.add('op-active');
         $('#opView').classList.remove('hidden');
+        /* 重新打开 OP 视图等同刷新这一块：允许上次失败的摄像头再试一次。 */
+        cameraFailedId = '';
         syncStationScore();
         ensureMap();
         requestAnimationFrame(() => state.map && state.map.resize());
@@ -3130,6 +3148,9 @@ export function createOpPage(ctx) {
             stopTowerHold();
             state.selectedSeat = event.target.value;
             saveSeat(state.selectedSeat);
+            /* 换席位时上一席位的目标光束、方位与超时计时器一并作废；
+             * 共用同一台旋转器时 renderBottom 的 focusId 不会变，必须在这里清。 */
+            clearRotorTarget();
             refreshAll();
             renderMap();
             renderMultipliers();

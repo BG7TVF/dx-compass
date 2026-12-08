@@ -436,10 +436,8 @@ test('未配置地址的摄像头只提示摄像头问题，不触发天线提�
     const configured = (/    function cameraConfigured\(camera\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const seatCameras = (/    function seatCameras\(snapshot, view\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(cameraCard && configured && seatCameras);
-    // 地址判定覆盖设备页三个地址字段。
-    assert.match(configured, /cfg\.stream_url/);
-    assert.match(configured, /cfg\.snapshot_url/);
-    assert.match(configured, /cfg\.host/);
+    // 取流判定必须与服务端登记口径一致：只有填了 host，/api/cameras/<id>/stream 才会受理。
+    assert.match(configured, /String\(cfg\.host \|\| ''\)\.trim\(\) !== ''/);
     // 没有绑定摄像头的席位也能看到"未配置地址"，而不是被当成无摄像头隐藏。
     assert.match(seatCameras, /item\.type === 'camera' && !claimed\.has/);
     // 未配置分支必须先于"天线未接通"返回，二者不能互换。
@@ -447,6 +445,10 @@ test('未配置地址的摄像头只提示摄像头问题，不触发天线提�
     const idle = cameraCard.indexOf('op.camera.idle');
     assert.ok(unconfigured > 0 && idle > unconfigured,
         'unconfigured camera message must short-circuit before the antenna idle message');
+    // 多天线时只选能取流的那台；失败过的画面不随 3 秒轮询重建 <img>。
+    assert.match(cameraCard, /cameraForSeat\(snapshot, routed, cameraConfigured\)/);
+    assert.match(op, /cameraFailedId = id/);
+    assert.match(cameraCard, /cameraFailedId === id/);
     // 11 种语言键一致：zh/en 在 i18n.js，其余 9 种在 i18n-gap.js。
     const dict = read('public', 'js', 'i18n.js');
     const gap = read('public', 'js', 'i18n-gap.js');
@@ -479,6 +481,8 @@ test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标�
     assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
+    // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束与计时器。
+    assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
     // 撤销时三样一起清：方位、光束、计时器。
     assert.match(clear, /state\.rotorTarget = null/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
@@ -497,6 +501,8 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     assert.match(flags, /const camera = seatCameras\(snapshot, view\)\.length > 0/);
     assert.match(flags, /antswitch: reachable \? reachable\.length > 0/);
     assert.match(flags, /station: view \? \(Array\.isArray\(view\.radios\)/);
+    // 只接 N1MM、没有电台设备节点时，本席位的实时电台状态仍要保留席位卡。
+    assert.match(flags, /Boolean\(radioOf\(currentSeat\(\)\)\)/);
     // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。
     for (const selector of ['.op-device-card', '.op-amp-bay', '.op-camera-card',
         '.op-antswitch-card', '.op-station-card']) {
