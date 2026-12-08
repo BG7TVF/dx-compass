@@ -13,7 +13,7 @@ const SETTINGS = {
     contestEnd: '2026-11-09T00:00',
     multPerBand: true,
     multMode: 'dxcc-per-band',
-    txPowerW: 100,
+    powerClass: 'LP',
     adviceMinConfidence: 'low'
 };
 const PROP = {

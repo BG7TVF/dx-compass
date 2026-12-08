@@ -6,7 +6,6 @@ import {fetchQsos, fetchQsoCount, qsoKey} from '../shared/data/qsos.mjs';
 import {getStationState} from '../shared/data/station.mjs';
 import {getDevicesSnapshot} from '../shared/data/devices.mjs';
 import {bearing} from '../shared/geo/coordinates.mjs';
-import {MUF_STOPS} from '../shared/propagation/forecast-view.mjs';
 import {getJson, subscribeWS} from '../shared/core/transport.mjs';
 import {createPoller} from '../shared/monitoring/poller.mjs';
 import {renderMinuteTrend, renderPointsCurve} from './wall-charts.mjs';
@@ -34,14 +33,10 @@ import {createWallGlobe, SPIN_SPEED} from './wall-globe.mjs';
 import {applyStatic, getLanguage, setLanguage, t} from './wall-i18n.mjs';
 
 const $ = selector => document.querySelector(selector);
-/* 3D 地球上的五层：弧线（QSO）、本台 SPOT、对手 SPOT 是三维对象；电离层 MUF 场
- * （设置里叫 prop）与极区辉光（aurora）是烘焙进同一张球面贴图的栅格（见 wall-globe
- * 的 bakeOverlay）。键名与 settings.wallLayers 完全一致，设置勾选直接生效。
- * 天气场仍然不做——它是 6×11 的粗网格温度场，铺到球上只会糊住大陆轮廓。 */
-const LAYER_ORDER = ['qso', 'myspot', 'dxspot', 'prop', 'aurora'];
-/* prop / aurora 是「场」，不是单一颜色：prop 用 MUF 色带做渐变条，aurora 用球面
- * 上实际落笔的那支辉光绿，图例色块和画面必须同源。 */
-const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b', aurora: '#60ff96'};
+/* 3D 地球上的三层：通联弧线（QSO）、本台 SPOT、对手 SPOT，都是 globe.gl 的三维
+ * 对象。键名与 settings.wallLayers 完全一致，设置勾选直接生效。 */
+const LAYER_ORDER = ['qso', 'myspot', 'dxspot'];
+const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b'};
 
 /* 地球图例的席位色块：与 opponentColorGradient() 同一手法（conic-gradient 硬分
  * 段）。球面上的 QSO 落点与弧线都按席位取色（见 wall-globe 的 seatColor），
@@ -51,17 +46,11 @@ const seatColorGradient = () => 'conic-gradient(' + SEAT_COLORS.map((color, inde
     color + ' ' + Math.round(index * 100 / SEAT_COLORS.length) + '% ' +
     Math.round((index + 1) * 100 / SEAT_COLORS.length) + '%').join(',') + ')';
 
-/* MUF 图例色块：直接取球面栅格用的那 6 档色带（MUF_STOPS，低→高），等距铺成一条
- * 线性渐变。图例和画面共用同一份常量，改配色不会只改一边。 */
-const mufColorGradient = () => 'linear-gradient(90deg,' + MUF_STOPS.map((rgb, index) =>
-    'rgb(' + rgb.join(',') + ') ' +
-    Math.round(index * 100 / (MUF_STOPS.length - 1)) + '%').join(',') + ')';
-
 export async function startWallPage() {
     const state = {
         settings: {
             wallTitle: 'DX-COMPASS',
-            wallLayers: ['prop', 'qso', 'myspot', 'dxspot'],
+            wallLayers: ['qso', 'myspot', 'dxspot'],
             wallMode: 'all'
         },
         prop: null,
@@ -146,15 +135,6 @@ export async function startWallPage() {
              * swatch instead of a single neutral red. */
             parts.push('<span><i class="dot" style="background:' +
                 opponentColorGradient() + '"></i>' + t('wall.layer.dxspot') + '</span>');
-        }
-        /* 两层栅格场：色块就是球面上真实用的那支颜色，观众能把它和画面直接对上。 */
-        if (shown.includes('prop')) {
-            parts.push('<span><i class="dot" style="background:' + mufColorGradient() + '"></i>' +
-                t('wall.layer.prop') + '</span>');
-        }
-        if (shown.includes('aurora')) {
-            parts.push('<span><i class="dot" style="background:' + COLORS.aurora + '"></i>' +
-                t('wall.layer.aurora') + '</span>');
         }
         $('#mapLegend').innerHTML = parts.join('');
     }
@@ -302,16 +282,10 @@ export async function startWallPage() {
         try {
             const data = await getPropSnapshot();
             state.prop = data;
-            /* MUF 与极区辉光这两层不是三维对象，而是烘焙进同一张球面贴图的栅格，
-             * 所以每拿到一份新快照就重合成一次；图层开关在 wall-globe 内部，关掉的
-             * 层不会进合成，代价只有一次 drawImage。数值读数照旧由「空间天气」与
-             * 「频段条件」两张卡呈现，两层图只是给观众一个空间分布的直觉。 */
-            globe.setOverlay({muf: data && data.forecast && data.forecast.mufGrid,
-                aurora: data && data.aurora});
             renderSpaceWeather(data);
             renderBands(data && data.forecast);
         } catch (error) {
-            /* Keep the previous propagation snapshot and overlays. */
+            /* Keep the previous propagation snapshot. */
         }
     }
 

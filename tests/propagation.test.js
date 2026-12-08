@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const api = require('../lib/propagation');
 const collector = require('../lib/propagation/collector.js');
 const {environment, MODEL_VERSION} = require('../lib/propagation/service.js');
+const {readFileSync} = require('node:fs');
 
 const NOW = Date.parse('2026-11-08T12:34:00.000Z');
 
@@ -233,20 +234,31 @@ test('Maidenhead and great-circle helpers retain the browser calculations', () =
     assert.ok(Math.abs(mid.lon - 45) < 1e-10);
 });
 
-test('collector skips the network while collectSec has not elapsed', async () => {
-    const ctx = new Context({uiSettings: {collectSec: 300},
-        lastPropCollect: Date.now() - 1000, propData: {ts: '2026-11-08T12:00:00.000Z'}});
+/* COLLECT_SEC 现在是 collector.js 里的常量（NOAA 产品最快节奏 5 分钟），不再是设置项。 */
+test('collector skips the network while the fixed collect cadence has not elapsed', async () => {
+    const ctx = new Context({lastPropCollect: Date.now() - 1000,
+        propData: {ts: '2026-11-08T12:00:00.000Z'}});
     const data = await collector.collect(ctx);
     assert.equal(data.ts, '2026-11-08T12:00:00.000Z');
 });
 
-test('upstream base override only rewrites SWPC feeds', () => {
-    assert.equal(api.swpcBase(''), 'https://services.swpc.noaa.gov');
-    assert.equal(api.swpcBase('ftp://mirror'), 'https://services.swpc.noaa.gov');
-    assert.equal(api.swpcBase('https://mirror.example/noaa/'), 'https://mirror.example/noaa');
-    const urls = api.urlsFor('https://mirror.example/noaa');
-    assert.equal(urls.kp, 'https://mirror.example/noaa/products/noaa-planetary-k-index.json');
-    assert.equal(urls.ham, 'https://www.hamqsl.com/solarxml.php');
+/* cfgV6 起上游基址不再是设置项：swpcBase / urlsFor 已随 httpProxy、upstreamBase、
+ * fetchTimeoutMs 一起删除，采集固定走 NOAA 官方地址与内置超时。 */
+test('SWPC upstream base is no longer overridable', () => {
+    assert.equal(api.swpcBase, undefined);
+    assert.equal(api.urlsFor, undefined);
+    assert.equal(collector.swpcBase, undefined);
+    assert.equal(collector.urlsFor, undefined);
+});
+
+/* 代理隧道那套传输代码（proxyOf / proxyAuth / connectTunnel）已随「网络与上行」
+ * 一起删掉，采集只剩直连一条出口。这条源码契约防止有人再把 CONNECT 隧道加回来。 */
+test('the collector keeps no outbound proxy or CONNECT tunnel path', () => {
+    const src = readFileSync(require.resolve('../lib/propagation/collector.js'), 'utf8');
+    for (const dead of ['proxyOf', 'proxyAuth', 'connectTunnel', 'Proxy-Authorization',
+        "method: 'CONNECT'", "require('tls')", 'proxyRaw']) {
+        assert.ok(!src.includes(dead), `collector.js still references ${dead}`);
+    }
 });
 
 test('band condition thresholds come from settings with safe fallbacks', () => {

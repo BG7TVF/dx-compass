@@ -19,7 +19,7 @@ import {$, $$, showConfirm, showToast} from '../ui.mjs';
 const SCHEMA_GROUPS = {
     appearance: '#fnAppearance',
     map: '#fnMap',
-    source: '#fnSource', network: '#fnNetwork',
+    source: '#fnSource',
     alerts: '#fnAlerts', voice: '#fnVoice', notify: '#fnNotify',
     contest: '#contestFields',
     wall: '#fnWall',
@@ -29,17 +29,15 @@ const SCHEMA_GROUPS = {
 
 const FIELD_FUNC = {
     // 界面外观：时钟与发射（语言/主题/底图/呼号/网格为手写控件）
-    txPowerW: 'appearance', timeZone: 'appearance', showSeconds: 'appearance', clockSec: 'appearance',
+    timeZone: 'appearance', showSeconds: 'appearance', clockSec: 'appearance',
     // 地图渲染：标记、密度、叠加图层
-    autoFitMaxZoom: 'map', fitPad: 'map', terminatorShow: 'map', terminatorSec: 'map',
+    autoFitMaxZoom: 'map', terminatorShow: 'map', terminatorSec: 'map',
     heatShow: 'map', heatRadius: 'map', heatBlur: 'map', heatOpacity: 'map',
     gcShow: 'map', gcSamples: 'map', spotterSize: 'map', monitoredSize: 'map',
     historyLimit: 'map', markerMax: 'map', fadeSec: 'map', pruneSec: 'map',
     // 数据源与采集
     sourceDxwatch: 'source', sourceRbn: 'source', sourcePskr: 'source',
-    pollDxwatchSec: 'source', pollRbnSec: 'source', pollPskrSyncSec: 'source',
     freshSec: 'source', propPollSec: 'source', maxCallsigns: 'source', pskWindowMin: 'source',
-    httpProxy: 'network', fetchTimeoutMs: 'network', upstreamBase: 'network',
     // 告警判定
     alertPopupMs: 'alerts', alertSnrMin: 'alerts', alertDistanceKmMin: 'alerts', freqDeltaKhz: 'alerts',
     alertSound: 'alerts', alertSoundVolume: 'alerts',
@@ -47,17 +45,17 @@ const FIELD_FUNC = {
     voiceRate: 'voice', voiceVolume: 'voice', quietFrom: 'voice', quietTo: 'voice',
     alertsEnabled: 'notify', alertMinIntervalSec: 'notify', alertDedupeMin: 'notify',
     alertPopup: 'notify', diskAlert: 'notify',
-    // 比赛规则（category 为手写控件）
-    contestStart: 'contest', contestEnd: 'contest', contestModes: 'contest', contestBands: 'contest',
-    contestRulesUrl: 'contest', contestType: 'contest', powerClass: 'contest', contestSingleBand: 'contest',
-    multMode: 'contest', bandChangeRule: 'contest', bandChangeLimit: 'contest', msRole: 'contest',
-    adviceEnabled: 'contest', adviceRefreshSec: 'contest', adviceMinConfidence: 'contest', adviceConfig: 'contest',
+    // 比赛规则（组别/功率组别/允许模式/允许波段/多人台角色由报文派生，只读展示）
+    contestStart: 'contest', contestEnd: 'contest',
+    contestRulesUrl: 'contest', contestType: 'contest', contestSingleBand: 'contest',
+    multMode: 'contest', bandChangeRule: 'contest', bandChangeLimit: 'contest',
+    adviceEnabled: 'contest', adviceRefreshSec: 'contest', adviceMinConfidence: 'contest',
     // 大屏墙（标题/模式/图层/倒计时为手写控件）
     cycleSec: 'wall', syncSec: 'wall', wallSpotSec: 'wall', wallQsoSec: 'wall',
     wallStationSec: 'wall', topLat: 'wall', bottomLat: 'wall', opponentWindowMin: 'wall',
     opponentCompactMin: 'wall', opponentBandsMax: 'wall', concentrationMin: 'wall',
     // 传播预测
-    collectSec: 'prop', condClosed: 'prop', condGood: 'prop', condFair: 'prop',
+    condClosed: 'prop', condGood: 'prop', condFair: 'prop',
     mufOpacity: 'prop', nightOpacity: 'prop',
     // 系统与备份
     retentionSpotsDays: 'retention', retentionRecordingMonths: 'retention', retentionQsoDays: 'retention',
@@ -71,7 +69,7 @@ const FIELD_FUNC = {
  * skip them to avoid duplicate inputs. */
 const LEGACY_FIELD_KEYS = new Set([
     'lang', 'theme', 'tiles', 'myCall', 'grid', 'layout', 'rotationSec',
-    'category', 'qsoMax', 'qsoTtl', 'qsoLines', 'qsoAutoFit', 'qsoVoiceAlert',
+    'qsoMax', 'qsoTtl', 'qsoLines', 'qsoAutoFit', 'qsoVoiceAlert',
     'mySpotTtl', 'mySpotMax', 'mySpotPopup', 'mySpotVoice',
     'wallTitle', 'wallLayers', 'wallMode', 'wallTimerOn', 'wallTimerStart', 'wallTimerEnd',
     'multPerBand',
@@ -93,25 +91,31 @@ const EXTERNAL_CONTROL_KEYS = new Set(
  * and unit logic applies to legacy markup and generated rows. */
 const LEGACY_ROW_KEYS = {
     setLang: 'lang', setTheme: 'theme', setTiles: 'tiles', setMyCall: 'myCall', setGrid: 'grid',
-    setCategory: 'category', setQsoMax: 'qsoMax', setQsoTtl: 'qsoTtl', setQsoAutoFit: 'qsoAutoFit',
+    setQsoMax: 'qsoMax', setQsoTtl: 'qsoTtl', setQsoAutoFit: 'qsoAutoFit',
     setQsoLines: 'qsoLines', setQsoVoice: 'qsoVoiceAlert',
     setMySpotTtl: 'mySpotTtl', setMySpotMax: 'mySpotMax', setMySpotPopup: 'mySpotPopup',
     setMySpotVoice: 'mySpotVoice', setWallTitle: 'wallTitle', setWallMode: 'wallMode',
     setWallTimerOn: 'wallTimerOn', setWallTimerStart: 'wallTimerStart', setWallTimerEnd: 'wallTimerEnd',
     ttlCw: 'ttl', ttlSsb: 'ttl', ttlDigi: 'ttl',
-    setWallProp: 'wallLayers', setWallAurora: 'wallLayers', setWallWeather: 'wallLayers',
+    setWallWeather: 'wallLayers',
     setWallQso: 'wallLayers', setWallMySpot: 'wallLayers', setWallDxSpot: 'wallLayers'
 };
 /* Controls whose tooltip lives outside the schema (settings.desc.<name>). */
 const CUSTOM_DESC_KEYS = {
     setQrzUser: 'qrzUser', setQrzPass: 'qrzPass',
-    setWallProp: 'wallProp', setWallAurora: 'wallAurora', setWallWeather: 'wallWeather',
+    setWallWeather: 'wallWeather',
     setWallQso: 'wallQso', setWallMySpot: 'wallMySpot', setWallDxSpot: 'wallDxSpot'
 };
 /* Rows whose control carries no id of its own (multi-input groups). */
 const LEGACY_LABEL_KEYS = {bandTitle: 'bandColors', ttlTitle: 'ttl'};
 /* Units that are not written in the label parenthetical. */
 const UNIT_BY_KEY = {propDxLat: '°', propDxLon: '°'};
+
+/* 服务端随设置一起下发的派生画像（见 lib/qsos/derive）：这些键已从 schema 中移除，
+ * sanitizeSettings 会把它们连同未知键一起丢弃，所以净化后要单独回填，
+ * 否则 QSO 面板与 OP 页读不到报文判定的组别/模式/波段。 */
+const DERIVED_PROFILE_KEYS = ['contestProfile', 'category', 'powerClass',
+    'contestModes', 'msRole'];
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, char => ({
@@ -191,12 +195,12 @@ export function createSettingsPage(ctx) {
 
     const CLOCK_SETTING_KEYS = new Set(['timeZone', 'hour12', 'showSeconds', 'clockSec']);
     const MAP_SETTING_KEYS = new Set([
-        'autoFitMaxZoom', 'fitPad', 'terminatorShow', 'terminatorSec',
+        'autoFitMaxZoom', 'terminatorShow', 'terminatorSec',
         'heatShow', 'heatRadius', 'heatBlur', 'heatOpacity', 'gcShow', 'gcSamples',
         'spotterSize', 'monitoredSize', 'historyLimit', 'markerMax'
     ]);
     const QSO_SETTING_KEYS = new Set([
-        'autoFitMaxZoom', 'fitPad', 'terminatorShow', 'terminatorSec', 'gcSamples'
+        'autoFitMaxZoom', 'terminatorShow', 'terminatorSec', 'gcSamples'
     ]);
     const PROP_SETTING_KEYS = new Set([
         'propProj', 'propLayer', 'propDxLat', 'propDxLon',
@@ -236,6 +240,7 @@ export function createSettingsPage(ctx) {
                 const layout = ctx.settings.layout;
                 Object.assign(ctx.settings, sanitizeSettings(shared, {languages: ctx.i18n.languages}));
                 ctx.settings.layout = layout;
+                applyDerived(shared);
                 localStorage.setItem('dxcompass-settings', JSON.stringify(ctx.settings));
                 syncedSettings = cloneSettings(ctx.settings);
             } else await flushAll();
@@ -430,6 +435,36 @@ export function createSettingsPage(ctx) {
         bindGeneratedFields();
         syncGeneratedFields();
         decorateRows();
+        renderDerivedContest();
+    }
+
+    /** 把服务端回包里的派生画像搬回 ctx.settings（净化步骤会丢掉它们）。 */
+    function applyDerived(raw) {
+        for (const key of DERIVED_PROFILE_KEYS) {
+            if (raw && raw[key] !== undefined) ctx.settings[key] = raw[key];
+            else delete ctx.settings[key];
+        }
+    }
+
+    /* 竞赛组别 / 功率组别 / 允许模式 / 允许波段 / 多人台角色不再是设置项：
+     * 后端 lib/qsos/derive 依据 N1MM 报文（含 <class> 声明）判定后随设置一起下发，
+     * 这里只读展示结论。发射功率不在其列：可通研判的 50W 是邻台与远方台的标称假设。 */
+    function renderDerivedContest() {
+        const box = $('#derivedContestHint');
+        if (!box) return;
+        const profile = ctx.settings.contestProfile || {};
+        const role = profile.msRole && profile.msRole !== 'none' ? profile.msRole : '--';
+        const items = [
+            [ctx.t('settings.field.category.label'), profile.category],
+            [ctx.t('settings.field.powerClass.label'), profile.powerClass],
+            [ctx.t('settings.field.contestModes.label'), profile.contestModes],
+            [ctx.t('settings.field.contestBands.label'), profile.contestBands],
+            [ctx.t('settings.field.msRole.label'), role]
+        ];
+        const summary = items
+            .map(([label, value]) => `${label}: ${value || '--'}`)
+            .join('  ·  ');
+        box.innerHTML = `${escapeHtml(ctx.t('settings.contest.derived'))}<br>${escapeHtml(summary)}`;
     }
 
     function syncField(input, field) {
@@ -758,11 +793,11 @@ export function createSettingsPage(ctx) {
             '#ttlTitle': 'ttlTitle', '#bandTitle': 'bandTitle', '#gridLabel': 'myGrid',
             '#qrzUserLabel': 'qrzUser', '#qrzPassLabel': 'qrzPass',
             '#spotSectionTitle': 'setSpot',
-            '#qsoSectionTitle': 'setQso', '#catLabel': 'contestCat', '#qsoAutoFitLabel': 'qsoAutoFit',
+            '#qsoSectionTitle': 'setQso', '#qsoAutoFitLabel': 'qsoAutoFit',
             '#qsoLinesLabel': 'qsoLines', '#qsoDoubleLabel': 'qsoMaxMarkers',
             '#qsoTtlLabel': 'settings.field.qsoTtl.label', '#tabWall': 'setWall',
             '#wallSectionTitle': 'setWall', '#wallTitleLabel': 'wallTitle', '#wallLayer1Label': 'wallLayer1',
-            '#wallLayer2Label': 'wallLayer2', '#wallPropLabel': 'wallProp', '#wallAuroraLabel': 'wallAurora',
+            '#wallLayer2Label': 'wallLayer2', '#wallWeatherLabel': 'wallWeather',
             '#wallWeatherLabel': 'wallWeather', '#wallQsoLabel': 'wallQso', '#wallMySpotLabel': 'wallMySpot',
             '#wallDxSpotLabel': 'wallDxSpot', '#wallModeLabel': 'wallMode', '#wallModeAll': 'wallModeAll',
             '#wallModeCycle': 'wallModeCycle', '#wallTimerLabel': 'wallTimer',
@@ -821,7 +856,6 @@ export function createSettingsPage(ctx) {
         setText('#clockTitle', t('settings.section.clock'));
         setText('#sourcesTitle', t('settings.section.sources'));
         setText('#qrzSectionTitle', t('settings.section.credentials'));
-        setText('#networkTitle', t('settings.section.network'));
         setText('#alertsTitle', t('settings.section.alerts'));
         setText('#voiceTitle', t('settings.section.voice'));
         setText('#notifyTitle', t('settings.section.notify'));
@@ -895,11 +929,11 @@ export function createSettingsPage(ctx) {
             const merged = sanitizeSettings(raw, {languages: ctx.i18n.languages});
             delete merged.layout;
             Object.assign(ctx.settings, merged);
+            applyDerived(raw);
             setValue('#setLang', ctx.settings.lang);
             setValue('#setTiles', ctx.settings.tiles);
             setValue('#setGrid', ctx.settings.grid);
             setValue('#setMyCall', ctx.settings.myCall);
-            setValue('#setCategory', ctx.settings.category);
             setValue('#setQsoMax', ctx.settings.qsoMax);
             setValue('#setQsoTtl', ctx.settings.qsoTtl);
             for (const [selector, key] of [
@@ -918,6 +952,7 @@ export function createSettingsPage(ctx) {
             setValue('#ttlSsb', ctx.settings.ttl.SSB);
             setValue('#ttlDigi', ctx.settings.ttl.DIGI);
             syncGeneratedFields();
+            renderDerivedContest();
             if (ctx.settings.lang !== previous.lang || ctx.settings.theme !== previous.theme) {
                 applyTheme(ctx.settings.theme);
                 applyLang();
@@ -1141,13 +1176,6 @@ export function createSettingsPage(ctx) {
                     toggle();
                 }
             });
-        });
-        const category = $('#setCategory');
-        category.value = ctx.settings.category;
-        category.addEventListener('change', () => {
-            ctx.settings.category = category.value;
-            save({category: category.value});
-            ctx.qso.renderQsoPanel();
         });
         bindNumberSetting('#setQsoMax', 'qsoMax', 200, 4000, 1500);
         bindNumberSetting('#setQsoTtl', 'qsoTtl', 0, 1440, ctx.settings.qsoTtl, () => ctx.qso.applyQsoTtl());

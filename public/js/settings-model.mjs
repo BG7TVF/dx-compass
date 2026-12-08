@@ -17,7 +17,7 @@ export const SETTINGS_FIELDS = SETTINGS_SCHEMA.FIELDS;
 export const SETTINGS_DOMAINS = SETTINGS_SCHEMA.DOMAINS;
 export const SETTINGS_VERSION = SETTINGS_SCHEMA.SCHEMA_VERSION;
 export const WALL_CHECKS = {
-    prop: '#setWallProp', aurora: '#setWallAurora', weather: '#setWallWeather',
+    weather: '#setWallWeather',
     qso: '#setWallQso', myspot: '#setWallMySpot', dxspot: '#setWallDxSpot'
 };
 

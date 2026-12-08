@@ -17,6 +17,8 @@ import {MySpotBatcher, MY_SPOT_WINDOW_MS} from '../../shared/alerts/my-spot-batc
 import {$, $$, escapeHtml, timeAgo} from '../ui.mjs';
 
 const QSO_RATE_BUCKETS = 12;
+/* 自动适配留白不再是设置项（cfgV6 移除 fitPad），固定用 8%。 */
+const FIT_PAD = 0.08;
 const ICAO_ALPHABET = {
     A: 'Alfa', B: 'Bravo', C: 'Charlie', D: 'Delta', E: 'Echo', F: 'Foxtrot',
     G: 'Golf', H: 'Hotel', I: 'India', J: 'Juliett', K: 'Kilo', L: 'Lima',
@@ -62,7 +64,6 @@ export function createQsoPage(ctx) {
     const minBuckets = () => Math.round(settingNumber('minBuckets', 30, 6, 120));
     const gcSamples = () => settingNumber('gcSamples', 64, 16, 128);
     const fitMaxZoom = () => settingNumber('autoFitMaxZoom', 7, 3, 10);
-    const fitPadding = () => settingNumber('fitPad', 0.08, 0, 0.3);
     const historyLimit = () => Math.round(settingNumber('qsoHistoryLimit', 500, 100, 2000));
     const terminatorOptions = () => ({
         L,
@@ -150,7 +151,7 @@ export function createQsoPage(ctx) {
             q.lon !== null && q.lon !== undefined).map(q => [q.lat, q.lon]);
         const point = home();
         if (point) points.push(point);
-        fitPoints(state.map, points, {L, maxZoom: fitMaxZoom(), pad: fitPadding()});
+        fitPoints(state.map, points, {L, maxZoom: fitMaxZoom(), pad: FIT_PAD});
     }
 
     function scheduleQsoFit() {

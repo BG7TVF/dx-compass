@@ -30,20 +30,26 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
-    const SCHEMA_VERSION = 5;
+    const SCHEMA_VERSION = 6;
+
+    /* cfgV 6 起从设置里移除的键：写死或改为报文/常量派生。
+     * DERIVED_KEYS 是服务端每次出口临时叠加的派生值，客户端即使回传也不能
+     * 落进 _ext，否则会把旧画像当成用户配置保存下来。 */
+    const DROPPED_V6 = ['txPowerW', 'fitPad', 'httpProxy', 'fetchTimeoutMs', 'upstreamBase',
+        'adviceConfig', 'category', 'contestModes', 'contestBands', 'powerClass', 'msRole',
+        'pollDxwatchSec', 'pollRbnSec', 'pollPskrSyncSec', 'collectSec'];
+    const DERIVED_KEYS = new Set(DROPPED_V6.concat(['contestProfile']));
 
     const UI_LANGUAGES = ['zh', 'en', 'de', 'fr', 'es', 'pt', 'ru', 'it', 'ar', 'ko', 'ja'];
     const THEMES = ['dark', 'light', 'ocean', 'amber'];
     const TILE_PROVIDERS = ['osm', 'amap'];
     const CONTEST_CATEGORIES = ['SO1R', 'SO2R', 'MS', 'M2', 'MM'];
     const CONTEST_TYPES = ['AUTO', 'CQWW', 'CQWPX', 'CQWW_RTTY', 'ARRL_DX', 'CQ160', 'WAE', 'IARU', 'OTHER'];
-    const POWER_CLASSES = ['UNKNOWN', 'HP', 'LP', 'QRP'];
     const MULT_MODES = ['dxcc-per-band', 'dxcc-total', 'wpx'];
     const BAND_CHANGE_RULES = ['none', 'time-lock', 'hourly-quota'];
-    const MS_ROLES = ['none', 'run', 'mult'];
     const SINGLE_BANDS = ['', '160m', '80m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m'];
     const ADVICE_LEVELS = ['low', 'medium', 'high'];
-    const WALL_LAYERS = ['prop', 'aurora', 'weather', 'qso', 'myspot', 'dxspot'];
+    const WALL_LAYERS = ['weather', 'qso', 'myspot', 'dxspot'];
     const WALL_MODES = ['all', 'cycle'];
     const PROP_PROJECTIONS = ['mercator', 'azimuthal', 'robinson'];
     const PROP_LAYERS = ['muf', 'weather', 'aurora'];
@@ -104,10 +110,6 @@
             scope: 'both', label: 'My grid', zh: '我的网格',
             desc: 'Maidenhead locator (4 or 6 chars); home position on QSO map and propagation DE.'
         }),
-        field('txPowerW', 'ui', 'int', 0, {
-            min: 0, max: 1500, scope: 'both', label: 'TX power (W)', zh: '发射功率（W）',
-            desc: 'Optional override; empty/0 = assume 50 W (typical 10–70 W) for path analysis.'
-        }),
         field('pskWindowMin', 'ui', 'enum', '15', {
             values: ['5', '10', '15', '30'], scope: 'both',
             label: 'PSKReporter window (min)', zh: 'PSKReporter 聚合窗口（分钟）',
@@ -151,10 +153,6 @@
         field('autoFitMaxZoom', 'map', 'int', 7, {
             min: 3, max: 10, label: 'Auto-fit max zoom', zh: '自动适配最大层级',
             desc: 'Cap for per-cell marker auto-fit.'
-        }),
-        field('fitPad', 'map', 'number', 0.08, {
-            min: 0, max: 0.3, label: 'Fit padding', zh: '适配内边距',
-            desc: 'Bounds padding ratio for auto-fit.'
         }),
         field('terminatorShow', 'map', 'bool', true, {
             label: 'Day/night overlay', zh: '晨昏线',
@@ -338,7 +336,7 @@
             values: WALL_MODES, label: 'Overlay mode', zh: '叠加模式',
             desc: 'all = every layer at once, cycle = rotate layers.'
         }),
-        field('wallLayers', 'wall', 'enumArray', ['prop', 'qso', 'myspot', 'dxspot'], {
+        field('wallLayers', 'wall', 'enumArray', ['qso', 'myspot', 'dxspot'], {
             values: WALL_LAYERS, label: 'Wall layers', zh: '大屏图层',
             desc: 'Which overlays are rendered on the wall page.'
         }),
@@ -403,21 +401,9 @@
         }),
 
         // ---- data / Data & Alerts
-        field('pollDxwatchSec', 'data', 'int', 30, {
-            min: 5, max: 300, scope: 'server', wired: true,
-            label: 'dxwatch poll (s)', zh: 'dxwatch 轮询（秒）',
-            desc: 'dxwatch ingest interval; the 5s flow tick is gated by this value.'
-        }),
-        field('pollRbnSec', 'data', 'int', 10, {
-            min: 5, max: 300, scope: 'server', wired: true,
-            label: 'RBN poll (s)', zh: 'RBN 轮询（秒）',
-            desc: 'reversebeacon ingest interval; keep >= 5s to avoid bans.'
-        }),
-        field('pollPskrSyncSec', 'data', 'int', 120, {
-            min: 30, max: 900, scope: 'server', wired: true,
-            label: 'PSKR sync (s)', zh: 'PSKR 订阅同步（秒）',
-            desc: 'MQTT subscription resync interval.'
-        }),
+        /* 抓取节奏（dxwatch / RBN / PSKR 订阅同步）不再做成设置项：
+         * 各数据源都有官方口径的节奏，改小会被封、改大会让页面变旧，
+         * 常量写在 lib/spots/service.js 里。 */
         field('sourceDxwatch', 'data', 'bool', true, {
             scope: 'server', wired: true, label: 'Enable dxwatch', zh: '启用 dxwatch',
             desc: 'Master switch for the dxwatch source.'
@@ -482,21 +468,6 @@
             label: 'Log level', zh: '日志级别',
             desc: 'DX-Compass module log threshold (error/warn/info/debug); Node-RED core logging stays in settings.js.'
         }),
-        field('httpProxy', 'data', 'string', '', {
-            maxLen: 300, allowEmpty: true, scope: 'server', wired: true,
-            label: 'HTTP proxy', zh: 'HTTP 代理',
-            desc: 'Outbound proxy for the propagation collector; empty = direct.'
-        }),
-        field('fetchTimeoutMs', 'data', 'int', 25000, {
-            min: 5000, max: 60000, scope: 'server', wired: true,
-            label: 'Upstream timeout (ms)', zh: '上游超时（毫秒）',
-            desc: 'Per-request timeout for the propagation collector.'
-        }),
-        field('upstreamBase', 'data', 'string', '', {
-            maxLen: 200, allowEmpty: true, scope: 'server', wired: true,
-            label: 'SWPC base URL', zh: 'SWPC 上游地址',
-            desc: 'Override for services.swpc.noaa.gov; empty = official endpoint.'
-        }),
         field('n1mmPorts', 'data', 'string', '12060,12061,12062', {
             pattern: /^\d{2,5}(,\d{2,5}){0,5}$/, maxLen: 40, scope: 'server', restart: true,
             wired: false, readonly: true,
@@ -544,10 +515,9 @@
         }),
 
         // ---- contest / Contest
-        field('category', 'contest', 'enum', 'SO1R', {
-            values: CONTEST_CATEGORIES, scope: 'both', label: 'Contest category', zh: '比赛类别',
-            desc: 'Entry category; decides which tactical rules and station lanes apply.'
-        }),
+        /* v6：比赛类别 / 允许模式 / 允许波段 / 功率组别 / 多人台角色不再手工填写——
+         * N1MM 报文已含判定它们所需的全部事实（band、mode、IsRunQSO、RadioNr、
+         * ComputerName、mycall），统一由 lib/qsos/derive 派生后叠加到设置出口。 */
         // v5：席位数、席位-电台绑定、比赛名称、操作员名单都不再手工填写——
         // 席位由设备电台属性里的 config.seat 派生，比赛名称与操作员由 N1MM 上报，
         // 故此处删除这四个设置项，旧值由 migrate() 清除。
@@ -561,16 +531,6 @@
             scope: 'both', label: 'Contest end (UTC)', zh: '比赛结束（UTC）',
             desc: 'UTC end; the server clears the contest automatically once this time passes.'
         }),
-        field('contestModes', 'contest', 'string', '', {
-            maxLen: 80, allowEmpty: true, scope: 'both',
-            label: 'Allowed modes', zh: '允许模式',
-            desc: 'Free text entered by the operator, e.g. CW or CW, SSB.'
-        }),
-        field('contestBands', 'contest', 'string', '', {
-            maxLen: 120, allowEmpty: true, scope: 'both',
-            label: 'Allowed bands', zh: '允许波段',
-            desc: 'Free text entered by the operator, e.g. 20m or 20m, 40m.'
-        }),
         field('contestRulesUrl', 'contest', 'string', '', {
             maxLen: 300, allowEmpty: true, scope: 'both',
             label: 'Rules link', zh: '规则链接',
@@ -580,11 +540,6 @@
             values: CONTEST_TYPES, scope: 'both',
             label: 'Contest rules family', zh: '赛事规则族',
             desc: 'Decides which tactical rules apply. AUTO derives it from the contest name; explicit wins when set.'
-        }),
-        field('powerClass', 'contest', 'enum', 'UNKNOWN', {
-            values: POWER_CLASSES, scope: 'both',
-            label: 'Power class', zh: '功率组别',
-            desc: 'HP <= 1500 W, LP <= 100 W, QRP <= 5 W. UNKNOWN never gates advice.'
         }),
         field('contestSingleBand', 'contest', 'enum', '', {
             values: SINGLE_BANDS, scope: 'both',
@@ -606,11 +561,6 @@
             label: 'Band-change quota (per hour)', zh: '每小时换波段上限',
             desc: 'Used when bandChangeRule=hourly-quota; 0 falls back to the contest default (MS 10, M2 8).'
         }),
-        field('msRole', 'contest', 'enum', 'none', {
-            values: MS_ROLES, scope: 'both',
-            label: 'Multi-op role', zh: '多人台角色',
-            desc: 'run / mult / none; affects whether RUN-idle and multiplier-gap advice applies.'
-        }),
         field('adviceEnabled', 'contest', 'bool', true, {
             scope: 'both', label: 'Real-time advice', zh: '实时决策辅助',
             desc: 'Master switch for the /api/advice rule engine and the OP advice card.'
@@ -625,11 +575,8 @@
             label: 'Minimum advice confidence', zh: '建议最低置信度',
             desc: 'low/medium/high; higher hides weak-evidence rules.'
         }),
-        field('adviceConfig', 'contest', 'string', '', {
-            maxLen: 2000, allowEmpty: true, scope: 'server',
-            label: 'Advice thresholds (JSON)', zh: '建议阈值（JSON）',
-            desc: 'D-level threshold overrides, e.g. {"stayRateRatio":0.75,"idleMin":10}. Invalid JSON falls back to defaults.'
-        }),
+        // v6：D 级阈值（adviceConfig JSON）不再开放——专业参数误填会让规则
+        // 整块失效，统一走 lib/advice/config.js 的内置默认值。
 
         // ---- contest / 统计视图速率上色阈值（OP Competition、Band Stats 共用）
         field('rateLow1h', 'contest', 'int', 30, {
@@ -669,11 +616,8 @@
             min: -180, max: 180, scope: 'both', label: 'DX longitude', zh: 'DX 经度',
             desc: 'Point-to-point DX target longitude.'
         }),
-        field('collectSec', 'prop', 'int', 300, {
-            min: 60, max: 3600, scope: 'server', wired: true,
-            label: 'Collector interval (s)', zh: '采集间隔（秒）',
-            desc: 'SWPC/GAMBIT collection interval; the 30s flow tick is gated by this value.'
-        }),
+        // v6：采集间隔不再开放——SWPC 的产品节奏（太阳风 1 分钟、极光 5 分钟、
+        // Kp 3 小时）决定了合理值，改小只会白耗请求，常量写在 lib/propagation/collector.js。
         field('condClosed', 'prop', 'number', 0.97, {
             min: 0.5, max: 1, scope: 'server', wired: true, label: 'Closed threshold', zh: '关闭阈值',
             desc: 'Frequency above this ratio of MUF is Closed.'
@@ -883,6 +827,14 @@
                 if (isPlain(raw._ext)) delete raw._ext[dropped];
             }
         }
+        // v6 删除这十五项：发射功率写死 50W，组别/功率组别/允许模式/允许波段/
+        // 多人台角色改由 N1MM 报文派生，网络上行与各家轮询节奏改成常量。
+        if (version < 6) {
+            for (const dropped of DROPPED_V6) {
+                delete raw[dropped];
+                if (isPlain(raw._ext)) delete raw._ext[dropped];
+            }
+        }
         raw.cfgV = SCHEMA_VERSION;
         return raw;
     }
@@ -893,10 +845,11 @@
         const candidates = {};
         if (isPlain(raw._ext)) Object.assign(candidates, raw._ext);
         for (const key of Object.keys(raw)) {
-            if (KNOWN_KEYS.has(key)) continue;
+            if (KNOWN_KEYS.has(key) || DERIVED_KEYS.has(key)) continue;
             candidates[key] = raw[key];
         }
         for (const key of Object.keys(candidates)) {
+            if (DERIVED_KEYS.has(key)) continue;
             if (count >= 48) break;
             let size = 0;
             try { size = JSON.stringify(candidates[key]).length; }
@@ -990,10 +943,8 @@
         TILE_PROVIDERS,
         CONTEST_CATEGORIES,
         CONTEST_TYPES,
-        POWER_CLASSES,
         MULT_MODES,
         BAND_CHANGE_RULES,
-        MS_ROLES,
         SINGLE_BANDS,
         ADVICE_LEVELS,
         WALL_LAYERS,

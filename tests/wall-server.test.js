@@ -190,24 +190,21 @@ test('wall modules link and expose the names the page imports', async t => {
         '160M', '80M', '60M', '40M', '30M', '20M', '17M', '15M', '12M', '10M'
     ]);
 
-    /* 地球起不来时页面照样会喂图层数据，惰性句柄必须有 setOverlay，否则一次上游
-     * 抖动就把整面墙打空。 */
-    const idle = loaded['wall-globe.mjs'].createWallGlobe(null);
-    assert.equal(typeof idle.setOverlay, 'function');
-    assert.equal(idle.setOverlay({muf: null, aurora: null}), false);
+    /* 球面栅格图层（MUF 场与极区辉光）已随 setOverlay 一起下线，源码层面的
+     * 反向契约在下一条用例里用文件文本校验。 */
 });
 
 /* LAYER_ORDER 的键名同时是三处的词汇：设置里的 wallLayers 取值、球面图层的开关名、
  * 图例文案 wall.layer.* 的后缀。一旦分叉，观众在设置里勾了图层屏幕上就永远出不来，
  * 或者图例指着一个不存在的层。 */
-test('the globe carries the propagation overlays the wall settings name', () => {
+test('the globe layers stay in step with the wall settings vocabulary', () => {
     const page = fs.readFileSync(
         path.join(ROOT, 'public/bigscreen/wall-page.mjs'), 'utf8');
     const declared = page.match(/const LAYER_ORDER = \[([^\]]*)\]/);
     assert.ok(declared, 'wall-page.mjs must declare LAYER_ORDER');
     const keys = declared[1].split(',')
         .map(part => part.trim().replace(/'/g, '')).filter(Boolean);
-    assert.deepEqual(keys, ['qso', 'myspot', 'dxspot', 'prop', 'aurora']);
+    assert.deepEqual(keys, ['qso', 'myspot', 'dxspot']);
 
     const schema = fs.readFileSync(
         path.join(ROOT, 'public/shared/settings/schema.js'), 'utf8');
@@ -223,9 +220,13 @@ test('the globe carries the propagation overlays the wall settings name', () => 
     keys.forEach(key => assert.ok(dictionary.includes(`'wall.layer.${key}'`),
         `wall.layer.${key} has no dictionary entry`));
 
-    /* 每轮 /api/prop 快照都要把 MUF 与极区辉光栅格送进球面贴图。 */
-    assert.match(page, /globe\.setOverlay\(/,
-        'the propagation snapshot must reach the globe overlay');
+    /* 球面栅格图层已下线：wall-globe 不再导出 setOverlay，wall-page 也不许再调用它，
+     * 否则每轮 /api/prop 快照都会在已删的句柄上抛错，把整面墙打空。 */
+    assert.ok(!/globe\.setOverlay\(/.test(page),
+        'the globe overlay handle is gone');
+    const globe = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/wall-globe.mjs'), 'utf8');
+    assert.ok(!/setOverlay/.test(globe), 'wall-globe must not expose setOverlay');
     const sheet = fs.readFileSync(
         path.join(ROOT, 'public/bigscreen/bigscreen.css'), 'utf8');
     assert.match(sheet, /\.map-legend\s*\{/, 'the globe legend must stay styled');

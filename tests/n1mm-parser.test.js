@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const n1mm = require('../lib/qsos/n1mm.js');
+const derive = require('../lib/qsos/derive.js');
+const qsoApi = require('../lib/qsos/service.js');
 
 const NOW = new Date('2026-11-08T12:34:00.000Z');
 
@@ -102,4 +104,108 @@ test('未知或空包返回 unknown，不抛异常', () => {
     assert.equal(n1mm.normalize({hello: 'world'}, NOW).kind, 'unknown');
     assert.equal(n1mm.normalize({contactinfo: {}}, NOW).kind, 'unknown');
     assert.equal(n1mm.normalize({contactdelete: {}}, NOW).kind, 'unknown');
+});
+
+/* 竞赛组别优先取报文声明的 <class ops × transmitter>，拓扑推断只在没有声明时兜底。 */
+const CLASS_PACKET = '<class power="HIGH" assisted="ASSISTED" transmitter="TWO" '
+    + 'ops="MULTI-OP" bands="ALL" mode="SSB" overlay="N/A" station="FIXED" ></class>';
+
+test('parseContestClass 从报文原文摘出 ops 与 transmitter', () => {
+    const declared = n1mm.parseContestClass(CLASS_PACKET);
+    assert.equal(declared.ops, 'MULTI-OP');
+    assert.equal(declared.transmitter, 'TWO');
+    assert.equal(declared.mode, 'SSB');
+    assert.equal(n1mm.parseContestClass(Buffer.from(CLASS_PACKET)).transmitter, 'TWO');
+    assert.equal(n1mm.parseContestClass('<contactinfo><call>BD1ABC</call></contactinfo>'), null);
+    assert.equal(n1mm.parseContestClass(null), null);
+});
+
+test('parseContestClass 兼容 xml 节点解析出的对象形态', () => {
+    const declared = n1mm.parseContestClass(
+        {session: {class: [{$: {Ops: 'SINGLE-OP', transmitter: 'two'}}]}});
+    assert.equal(declared.ops, 'SINGLE-OP');
+    assert.equal(declared.transmitter, 'TWO');
+    // 名字叫 class 但没有 ops / transmitter 的节点不算组别声明。
+    assert.equal(n1mm.parseContestClass({row: {class: [{$: {name: 'x'}}]}}), null);
+});
+
+test('单独的 <class> 报文归一化成 class 事件', () => {
+    const result = n1mm.normalize(CLASS_PACKET, NOW);
+    assert.equal(result.kind, 'class');
+    assert.equal(result.error, undefined);
+    assert.equal(result.event.type, 'class');
+    assert.equal(result.event.ops, 'MULTI-OP');
+    assert.equal(result.event.transmitter, 'TWO');
+});
+
+test('组别由 ops × transmitter 组合判定', () => {
+    const cases = [
+        ['MULTI-OP', 'MULTI', 'MM'],
+        ['MULTI-OP', 'TWO', 'M2'],
+        ['MULTI-OP', 'ONE', 'MS'],
+        ['MULTI-OP', 'SWITCHING', 'MS'],
+        ['SINGLE-OP', 'TWO', 'SO2R'],
+        ['SINGLE-OP', 'ONE', 'SO1R'],
+        ['SINGLE-OP', 'N/A', 'SO1R'],
+        ['SINGLE-OP', '', 'SO1R'],
+        // 组合写法（Cabrillo <category-multi> 口径）也要认。
+        ['MULTI-TWO', '', 'M2'],
+        ['MULTI-ONE', '', 'MS'],
+        ['MULTI-MULTI', '', 'MM'],
+        ['SINGLE-ONE', '', 'SO1R']
+    ];
+    for (const [ops, transmitter, want] of cases) {
+        assert.equal(derive.categoryFromDeclared({ops, transmitter}), want, `${ops}/${transmitter}`);
+    }
+    // 判读不明的写法交回拓扑推断，不能瞎猜成 MM。
+    assert.equal(derive.categoryFromDeclared({ops: 'MULTI-OP', transmitter: ''}), '');
+    assert.equal(derive.categoryFromDeclared({ops: 'CHECKLOG', transmitter: 'TWO'}), '');
+    assert.equal(derive.categoryFromDeclared({ops: '', transmitter: ''}), '');
+    assert.equal(derive.categoryFromDeclared(null), '');
+});
+
+test('UDP 直收的 <class> 报文经 logRawN1mm 写入画像，组别不再靠拓扑反推', () => {
+    class Context {
+        constructor() { this.values = {}; }
+        get(k) { return this.values[k]; }
+        set(k, v) { this.values[k] = v; }
+    }
+    const ctx = new Context();
+    // 单席位、单操作员，拓扑只会推出 SO1R；报文声明 MULTI-OP × TWO 应判成 M2。
+    qsoApi.logRawN1mm(ctx, {raw: Buffer.from(CLASS_PACKET), ip: '127.0.0.1', port: 12060});
+    const profile = derive.profile(ctx);
+    assert.equal(profile.category, 'M2');
+    assert.equal(profile.categorySource, 'class');
+    // 功率组别同样取自 <class power="HIGH">，与可通研判的 50W 标称无关。
+    assert.equal(profile.powerClass, 'HP');
+    assert.equal(profile.txPowerW, undefined);
+});
+
+test('功率组别只认 <class power> 声明，不从瓦特数反推', () => {
+    const cases = [
+        ['HIGH', 'HP'], ['QRO', 'HP'], ['FULL', 'HP'], ['C', 'HP'], ['HP', 'HP'],
+        ['LOW', 'LP'], ['B', 'LP'], ['LP', 'LP'],
+        ['QRP', 'QRP'], ['A', 'QRP'],
+        ['N/A', 'UNKNOWN'], ['', 'UNKNOWN'], ['MYSTERY', 'UNKNOWN']
+    ];
+    for (const [power, want] of cases) {
+        assert.equal(derive.powerClassFromDeclared({power}), want, power);
+    }
+    assert.equal(derive.powerClassFromDeclared(null), 'UNKNOWN');
+});
+
+test('只有 <class power> 能判出组别时也记录声明', () => {
+    class Context {
+        constructor() { this.values = {}; }
+        get(k) { return this.values[k]; }
+        set(k, v) { this.values[k] = v; }
+    }
+    const ctx = new Context();
+    // ops 明确但 transmitter 缺省：组别判不出，功率组别仍要落进画像。
+    qsoApi.logRawN1mm(ctx, {
+        raw: '<class power="QRP" ops="SINGLE-OP" ></class>', ip: '127.0.0.1', port: 12060
+    });
+    const profile = derive.profile(ctx);
+    assert.equal(profile.powerClass, 'QRP');
+    assert.equal(profile.category, 'SO1R');
 });

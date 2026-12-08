@@ -94,9 +94,6 @@ test('缺少呼号或网格直接报错，不产出任何结论', () => {
 });
 
 test('功率标称 50 W：归一到 100 W 为 +3 dB，且不做 50 Hz→2500 Hz 的 −17 dB 换算', () => {
-    assert.ok(Math.abs(paths.powerOffsetDb() - 3.0103) < 0.001);
-    assert.ok(Math.abs(paths.normalizeTo100(-3, 500) - (-9.99)) < 0.01);
-    assert.ok(Math.abs(paths.normalizeTo100(-3, 50) - 0.01) < 0.01);
     const report = analyze(baseRows());
     const a = report.rows[0].directions.aToB;
     // 原始中位数 −5 dB，加 3 dB 标称后约 −2 dB。
@@ -143,7 +140,7 @@ test('功率为假设时置信度不得为高', () => {
     const rowOut = analyze(rows).rows[0];
     assert.ok(rowOut.directions.aToB.samples >= 10);
     assert.ok(rowOut.directions.bToA.samples >= 10);
-    assert.equal(rowOut.directions.aToB.powerKnown, false);
+    assert.equal(rowOut.directions.aToB.power.basis, 'assumption');
     assert.equal(rowOut.confidence.level, 'medium');
     assert.notEqual(rowOut.confidence.level, 'high');
     assert.ok(rowOut.confidence.notes.includes('power-assumed'));
@@ -511,7 +508,7 @@ class Ctx {
 
 test('path-service 全自动：准备两段查询、并入邻台、补时间窗', () => {
     const global = new Ctx({
-        uiSettings: {myCall: 'BG7TV', grid: 'OL42ET', pskWindowMin: '30', txPowerW: 100},
+        uiSettings: {myCall: 'BG7TV', grid: 'OL42ET', pskWindowMin: '30'},
         monitoredCalls: ['K1ABC']
     });
     const prepared = pathService.prepare({}, global);

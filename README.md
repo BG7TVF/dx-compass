@@ -312,15 +312,25 @@ npm test
 
 | 域 | 键数 | 主要内容 | 关键默认值 |
 | --- | --- | --- | --- |
-| `ui` | 12 | 语言、主题、底图、本台呼号与网格、布局、时区、时钟 | `lang=zh`、`theme=dark`、`tiles=amap`、`layout=1x1`、`timeZone=utc` |
-| `map` | 19 | 标记存活时间、频段颜色、热力图、晨昏线、大圆、标记上限、淡出 | 三模式 TTL 各 30 分钟、`historyLimit=500`、`markerMax=500`、`fadeSec=10` |
+| `ui` | 11 | 语言、主题、底图、本台呼号与网格、布局、时区、时钟 | `lang=zh`、`theme=dark`、`tiles=amap`、`layout=1x1`、`timeZone=utc` |
+| `map` | 18 | 标记存活时间、频段颜色、热力图、晨昏线、大圆、标记上限、淡出 | 三模式 TTL 各 30 分钟、`historyLimit=500`、`markerMax=500`、`fadeSec=10` |
 | `qso` | 28 | QSO 上限与 TTL、N1MM token（API / 环境变量）、本台 Spot、告警阈值、语音、静音、OP 校验 | `qsoMax=1500`、`qsoTtl=0`（永久）、`mySpotTtl=30`、`alertPopupMs=8000` |
-| `wall` | 18 | 大屏标题、图层、轮播、地图纬度窗口、对手窗口、时间同步 | `wallTitle=DX-COMPASS`、`wallMode=all`、`cycleSec=10`、`topLat=85`、`bottomLat=-85` |
-| `contest` | 18 | 组别、UTC 窗口、模式、波段、乘数、换波段规则、建议引擎 | `category=SO1R`、`contestType=AUTO`、`multMode=dxcc-per-band`、`adviceEnabled=true` |
-| `data` | 29 | 数据源开关与轮询、保留期、磁盘告警、日志、N1MM 端口（占位）、录制重复 | 轮询 30 / 10 / 120 秒、`retentionHistoryDays=14`、`retentionRecordingMonths=2`、`recordingRepeat=once`、`maxCallsigns=9` |
-| `prop` | 10 | 投影、默认图层、采集间隔、条件阈值、透明度 | `propProj=robinson`、`propLayer=muf`、`collectSec=300` |
+| `wall` | 17 | 大屏标题、图层、轮播、地图纬度窗口、对手窗口、时间同步 | `wallTitle=DX-COMPASS`、`wallMode=all`、`cycleSec=10`、`topLat=85`、`bottomLat=-85` |
+| `contest` | 16 | UTC 窗口、竞赛类型、乘数规则、换波段规则、建议引擎 | `contestType=AUTO`、`multMode=dxcc-per-band`、`adviceEnabled=true` |
+| `data` | 23 | 数据源开关、新鲜度、保留期、磁盘告警、日志、N1MM 端口（占位）、录制重复 | `freshSec=180`、`retentionHistoryDays=14`、`retentionRecordingMonths=2`、`recordingRepeat=once`、`maxCallsigns=9` |
+| `prop` | 9 | 投影、默认图层、条件阈值、透明度 | `propProj=robinson`、`propLayer=muf`、`condGood=2` |
 
 > `multPerBand` 在 schema 中归入 `contest` 域，语义上属于竞赛乘数设置。
+>
+> cfgV6 起以下项目不再是设置项，改由代码固定，误填不会再让系统跑偏：
+> - **竞赛画像**（组别 / 功率组别 / 允许模式 / 允许波段 / 多人台角色）：由 `lib/qsos/derive.js`
+>   依据 N1MM `<class>` 与 ContactInfo / RadioInfo 报文判定。其中功率组别 HP / LP / QRP 是一项**独立的报名类别**，
+>   只取 `<class power>`（未声明即 UNKNOWN），既不由瓦特数反推，也不参与可通研判；可通研判用的 50 W 是
+>   `lib/analysis/paths.js` 对**邻台与远方台**的默认发射功率标称。设置页只读展示结论。
+> - **抓取节奏**：dxwatch 30 秒、RBN 10 秒、PSKR 订阅重同步 120 秒（`lib/spots/service.js`），
+>   空间天气采集 300 秒、单次抓取超时 25 秒（`lib/propagation/collector.js`），均取上游官方产品节奏。
+> - **网络与上行**：HTTP 代理、抓取超时与 NOAA 基址覆盖整节删除，采集固定走 `services.swpc.noaa.gov`。
+> - **显示**：地图自动适配内边距固定 8%。**建议阈值**：统一使用 `lib/advice/config.js` 的内置默认值。
 
 ## 多语言
 
@@ -341,7 +351,7 @@ npm test
 - **状态栏**：按已上报电台动态生成频率 / 模式 / TX 卡片（SO2R / MS / MM 下多台并列）、当前总分（QSO 数 / 乘数 / 点数 / Score）、上一个 QSO。
 - **QSO 地图**：每个 QSO 一个按频段着色的标记（默认永久，`qsoTtl>0` 时淡出），从本台位置画大圆线；新乘数带 `M` 徽章；QSO 持久化在 `qsos` 表，刷新与服务重启后自动恢复。
 - **竞赛名称**：由 N1MM Score 报文写入，不单独提供 `contestName` 设置项。
-- **竞赛组别**：Settings → 比赛 可选 SO1R / SO2R / MS / M2 / MM 等；QSO 面板按已上报电台动态生成频率卡片。
+- **竞赛组别**：不再手工选择，由 N1MM 报文（电台数、操作员数、计算机数、RUN/S&P 计数）自动判定 SO1R / SO2R / MS / M2 / MM，Settings → 比赛 只读展示结论；QSO 面板按已上报电台动态生成频率卡片。
 - **采集常开**：Spot 采集与 PSKR 订阅不依赖“开始监控”开关（数据源开关默认开启），服务启动后即持续运行；监听呼号新增后无需任何按钮即可生效。
 
 ### 远程 relay（N1MM 与服务器不在同一网段）
@@ -405,7 +415,7 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 
 ### CW / SSB 可通性
 
-`GET /api/analysis/paths` 基于 PSKReporter FT8 报告估算 CW/SSB 可通性：按“接收站 × 窗口 × 频段”取中位数后再跨站取中位数，双向分别计算，不一致时以较差方向建议；功率未填写时按 50 W 标称并限制置信度。样本不足时返回 `unknown`，不强行给结论。
+`GET /api/analysis/paths` 基于 PSKReporter FT8 报告估算 CW/SSB 可通性：按“接收站 × 窗口 × 频段”取中位数后再跨站取中位数，双向分别计算，不一致时以较差方向建议；邻台与远方台没有发射功率数据来源，统一按 50 W 默认标称归一并限制置信度。样本不足时返回 `unknown`，不强行给结论。
 
 ### 天线研判
 
@@ -423,15 +433,19 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 | --- | --- |
 | `contestType` | 规则家族（AUTO/CQWW/CQWPX/CQWW_RTTY/ARRL_DX/CQ160/WAE/IARU/OTHER） |
 | `contestStart` / `contestEnd` | UTC 窗口，驱动倒计时与末段规则 |
-| `contestModes` / `contestBands` | 本次允许的模式与波段（自由文本，逗号分隔） |
+| `contestModes` / `contestBands` | **派生值**：本次已上报的模式与波段（逗号分隔字符串） |
 | `contestRulesUrl` | 官方规则链接 |
-| `category` | SO1R / SO2R / MS / M2 / MM 等，决定信号数与功率约束 |
-| `powerClass` | UNKNOWN / HP / LP / QRP |
+| `category` | **派生值**：SO1R / SO2R / MS / M2 / MM，决定信号数与功率约束 |
+| `powerClass` | **派生值**：UNKNOWN / HP / LP / QRP，只取报文 `<class power>` 声明；独立报名类别，不参与可通研判 |
 | `contestSingleBand` | 单波段参赛时的波段 |
 | `multPerBand` / `multMode` | 乘数按波段计数或总计（DXCC per band / DXCC total / WPX） |
 | `bandChangeRule` / `bandChangeLimit` | 换波段规则（none / time-lock / hourly-quota）与每小时配额 |
-| `msRole` | 多机角色（none / run / mult） |
-| `adviceEnabled` / `adviceRefreshSec` / `adviceMinConfidence` / `adviceConfig` | 决策辅助开关、刷新间隔、最低置信度与阈值覆盖 |
+| `msRole` | **派生值**：多机角色（none / run / mult），按各席位 RUN/S&P 计数判定 |
+| `adviceEnabled` / `adviceRefreshSec` / `adviceMinConfidence` | 决策辅助开关、刷新间隔与最低置信度 |
+
+**标为「派生值」的项目在 cfgV6 起已从设置中删除**，由 `lib/qsos/derive.js` 依据 N1MM ContactInfo / RadioInfo
+报文判定后随设置一起下发，设置页只读展示结论。建议阈值同样取消配置（`adviceConfig` 已删除），
+统一取 `lib/advice/config.js` 的 `DEFAULTS`。
 
 **比赛名称由 N1MM Score 报文写入**，不在设置项中。**席位与操作员**由 Devices 页的电台绑定和 N1MM 上报派生，不再使用 `operators` / `seatCount` / `seatRadios` 设置。
 
@@ -448,7 +462,7 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 | 全球天气网格 | Open-Meteo `forecast` |
 | 太阳图像 | NASA SDO AIA 193 |
 
-- `lib/propagation/collector.js` 通过 `dx` facade 接入 Node-RED；Propagation 流程按 `collectSec`（默认 300 秒）采集一次，原始结果缓存在 global 上下文。
+- `lib/propagation/collector.js` 通过 `dx` facade 接入 Node-RED；Propagation 流程按内置的 300 秒节奏采集一次（`COLLECT_SEC`，对齐 NOAA SWPC 产品发布节奏，不再是设置项），原始结果缓存在 global 上下文。
 - 前端按 `propPollSec`（默认 60 秒）请求 `GET /api/prop`（`Cache-Control: no-store`）；失败源保留上一次的值并在面板标注。
 - 各级缓存：太阳风 / 极光 / X 射线等大文件 20 分钟，小数据集 4 分钟，天气 10 分钟，GAMBIT 30 分钟。
 - **点对点矩阵与可用性为近似模型**（依据 MUF、DRAP 吸收、路径昼夜太阳高度角与距离的启发式计算，面板标注 “approximate forecast”），不是 VOACAP 的输出。

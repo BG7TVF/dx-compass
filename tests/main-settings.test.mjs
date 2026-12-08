@@ -10,7 +10,7 @@ test('main settings sanitizer keeps valid shared settings and rejects malformed 
         layout: '3x3', category: 'SO2R', qsoMax: 2200, qsoLines: false,
         qsoAutoFit: false, mySpotTtl: 45, mySpotMax: 750,
         propProj: 'azimuthal', propLayer: 'aurora', propDxLat: -35.5, propDxLon: 179.5,
-        wallTitle: '  CONTEST  ', wallLayers: ['prop', 'invalid', 'qso'], wallMode: 'cycle',
+        wallTitle: '  CONTEST  ', wallLayers: ['weather', 'invalid', 'qso'], wallMode: 'cycle',
         wallTimerOn: true, wallTimerStart: '2026-11-08T12:30', wallTimerEnd: 'bad',
         ttl: {CW: 12, SSB: 0, DIGI: 181}, bandColors: {'20m': '#A1b2C3', '15m': 'red'}
     });
@@ -22,7 +22,7 @@ test('main settings sanitizer keeps valid shared settings and rejects malformed 
     assert.equal(result.qsoLines, false);
     assert.equal(result.mySpotTtl, 45);
     assert.equal(result.mySpotMax, 750);
-    assert.deepEqual(result.wallLayers, ['prop', 'qso']);
+    assert.deepEqual(result.wallLayers, ['weather', 'qso']);
     assert.equal(result.wallTimerStart, '2026-11-08T12:30');
     assert.equal(result.wallTimerEnd, '');
     assert.deepEqual(result.ttl, {CW: 12, SSB: 30, DIGI: 30});
@@ -35,7 +35,7 @@ test('main settings sanitizer applies defaults and one-time Mercator migration',
     assert.deepEqual(fallback, defaultSettings());
     const migrated = sanitizeSettings({cfgV: 1, propProj: 'mercator'});
     assert.equal(migrated.propProj, 'robinson');
-    assert.equal(migrated.cfgV, 5);
+    assert.equal(migrated.cfgV, 6);
     const explicit = sanitizeSettings({cfgV: 2, propProj: 'mercator'});
     assert.equal(explicit.propProj, 'mercator');
 });

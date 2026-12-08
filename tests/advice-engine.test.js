@@ -36,7 +36,7 @@ const SETTINGS = {
     contestEnd: '2026-11-09T00:00',
     multPerBand: true,
     multMode: 'dxcc-per-band',
-    txPowerW: 100,
+    powerClass: 'LP',
     adviceMinConfidence: 'low'
 };
 
@@ -129,22 +129,27 @@ test('提高最低置信度后低置信度建议被过滤', () => {
     assert.ok(result.suppressed.every(item => item.reason === 'confidence'));
 });
 
-test('阈值可被 adviceConfig 覆盖，且默认值保持不变', () => {
-    assert.equal(thresholds({}).tau.SO1R, DEFAULTS.tau.SO1R);
+test('阈值固定取内置默认值，不再接受 adviceConfig 覆盖', () => {
+    assert.deepEqual(thresholds().tau, DEFAULTS.tau);
+    // adviceConfig 已从设置 schema 中删除，即便旧数据带回来也应被忽略。
     const cfg = thresholds({adviceConfig: '{"tau":{"SO1R":5},"kpStorm":4}'});
-    assert.equal(cfg.tau.SO1R, 5);
-    assert.equal(cfg.tau.SO2R, DEFAULTS.tau.SO2R);
-    assert.equal(cfg.kpStorm, 4);
-    assert.deepEqual(thresholds({adviceConfig: 'not json'}).tau, DEFAULTS.tau);
+    assert.equal(cfg.tau.SO1R, DEFAULTS.tau.SO1R);
+    assert.equal(cfg.kpStorm, DEFAULTS.kpStorm);
+    // 返回深拷贝：调用方改动不能污染 DEFAULTS。
+    cfg.tau.SO1R = 99;
+    assert.equal(DEFAULTS.tau.SO1R, thresholds().tau.SO1R);
 });
 
-test('赛事类型与功率组别可自动推断', () => {
+test('赛事类型可自动推断，功率组别只认声明', () => {
     assert.equal(engine.contestTypeOf({contestName: 'CQ WPX CW'}), 'CQWPX');
     assert.equal(engine.contestTypeOf({contestName: 'CQ 160 CW'}), 'CQ160');
     assert.equal(engine.contestTypeOf({contestType: 'WAE', contestName: 'CQ WW'}), 'WAE');
-    assert.equal(engine.powerClassOf({txPowerW: 5}), 'QRP');
-    assert.equal(engine.powerClassOf({txPowerW: 100}), 'LP');
-    assert.equal(engine.powerClassOf({txPowerW: 1500}), 'HP');
+    // 功率组别是独立的报名项，取值来自报文 <class power>，不由瓦特数反推：
+    // 那个瓦特数说的是邻台与远方台的可通研判假设。
+    assert.equal(engine.powerClassOf({powerClass: 'hp'}), 'HP');
+    assert.equal(engine.powerClassOf({powerClass: 'UNKNOWN'}), 'UNKNOWN');
+    assert.equal(engine.powerClassOf({txPowerW: 1500}), 'UNKNOWN');
+    assert.equal(engine.powerClassOf({}), 'UNKNOWN');
 });
 
 test('太阳几何：赤纬、高度角、灰线与季节', () => {

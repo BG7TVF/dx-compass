@@ -10,6 +10,8 @@ import {bandColorOf, ttlForMode} from '../settings-model.mjs';
 import {$, $$, formatTime, timeAgo} from '../ui.mjs';
 
 const MAX_CELLS = 9;
+/* 自动适配留白不再是设置项（cfgV6 移除 fitPad），固定用 8%。 */
+const FIT_PAD = 0.08;
 
 function readNumber(settings, key, fallback, min, max) {
     const value = Number(settings && settings[key]);
@@ -62,7 +64,6 @@ export function createSpotPage(ctx) {
     const gcSamples = () => readNumber(ctx.settings, 'gcSamples', 64, 16, 128);
     const markerLimit = () => readNumber(ctx.settings, 'markerMax', 500, 100, 2000);
     const fitMaxZoom = () => readNumber(ctx.settings, 'autoFitMaxZoom', 7, 3, 10);
-    const fitPadding = () => readNumber(ctx.settings, 'fitPad', 0.08, 0, 0.3);
     const historyLimit = () => readNumber(ctx.settings, 'historyLimit', 500, 100, 2000);
     const terminatorOptions = () => ({
         L,
@@ -196,7 +197,7 @@ export function createSpotPage(ctx) {
                 points.push([spot.dx_lat, spot.dx_lon]);
             }
         }
-        fitPoints(cell.map, points, {L, maxZoom: fitMaxZoom(), pad: fitPadding()});
+        fitPoints(cell.map, points, {L, maxZoom: fitMaxZoom(), pad: FIT_PAD});
     }
 
     function scheduleFit(cell) {

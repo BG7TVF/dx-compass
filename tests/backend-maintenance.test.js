@@ -79,11 +79,14 @@ test('disk check honours the alert switch and its own check interval', () => {
 });
 
 test('settings-driven runtime keys are marked wired', () => {
-    const keys = ['pollDxwatchSec', 'pollRbnSec', 'pollPskrSyncSec', 'sourceDxwatch',
+    /* 抓取节奏（pollDxwatchSec / pollRbnSec / pollPskrSyncSec / collectSec）与网络项
+     * （httpProxy / fetchTimeoutMs / upstreamBase）在 cfgV6 起不再是设置项：
+     * 常量写死在 lib/spots/service.js 与 lib/propagation/collector.js 里。 */
+    const keys = ['sourceDxwatch',
         'sourceRbn', 'sourcePskr', 'freshSec', 'retentionSpotsDays',
         'retentionRecordingMonths', 'retentionQsoDays', 'retentionHistoryDays', 'autoPurge', 'maxCallsigns',
-        'httpProxy', 'fetchTimeoutMs', 'upstreamBase', 'recordingRepeat',
-        'diskWarnPct', 'diskCheckSec', 'diskAlert', 'collectSec',
+        'recordingRepeat',
+        'diskWarnPct', 'diskCheckSec', 'diskAlert',
         'condClosed', 'condGood', 'condFair'];
     for (const key of keys) {
         const field = schema.FIELD_MAP[key];

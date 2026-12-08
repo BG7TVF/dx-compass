@@ -70,7 +70,7 @@ function settings(overrides) {
         contestStart: '2026-11-08T00:00',
         contestEnd: '2026-11-09T00:00',
         multMode: 'dxcc-per-band',
-        txPowerW: 100,
+        powerClass: 'LP',
         adviceMinConfidence: 'low'
     }, overrides || {});
 }

@@ -668,10 +668,6 @@
                                     <input type="password" id="setQrzPass" class="set-input" maxlength="64" autocomplete="new-password">
                                 </div>
                             </div>
-                            <div class="form-section">
-                                <div class="section-title" id="networkTitle">Network &amp; upstream</div>
-                                <div class="set-grid" id="fnNetwork"></div>
-                            </div>
                         </div>
                     </div>
 
@@ -709,16 +705,8 @@
                         <div class="cfg-cols">
                         <div class="form-section">
                             <div class="section-title" id="contestWindowTitle">Contest window</div>
-                            <div class="form-row">
-                                <label id="catLabel" for="setCategory">Contest category</label>
-                                <select id="setCategory" class="set-input">
-                                    <option value="SO1R">SO1R</option>
-                                    <option value="SO2R">SO2R</option>
-                                    <option value="MS">MS</option>
-                                    <option value="M2">M2</option>
-                                    <option value="MM">MM</option>
-                                </select>
-                            </div>
+                            <!-- 组别/功率组别/允许模式/允许波段/多人台角色由报文自动判定 -->
+                            <p class="hint" id="derivedContestHint">Category, power class, allowed modes/bands and multi-op role are derived from N1MM packets.</p>
                             <div class="set-grid" id="contestFields"></div>
                         </div>
                         </div>
@@ -760,14 +748,6 @@
                         </div>
                         <div class="form-section">
                             <div class="section-title" id="wallLayer1Label">Level 1 layers</div>
-                            <div class="form-row">
-                                <label id="wallPropLabel" for="setWallProp">Propagation field</label>
-                                <input type="checkbox" id="setWallProp" class="set-check">
-                            </div>
-                            <div class="form-row">
-                                <label id="wallAuroraLabel" for="setWallAurora">Aurora</label>
-                                <input type="checkbox" id="setWallAurora" class="set-check">
-                            </div>
                             <div class="form-row">
                                 <label id="wallWeatherLabel" for="setWallWeather">Weather</label>
                                 <input type="checkbox" id="setWallWeather" class="set-check">
