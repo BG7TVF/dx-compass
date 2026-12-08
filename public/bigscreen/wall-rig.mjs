@@ -227,10 +227,8 @@ export function renderBandOccupancy(box, model, station, devices, legendBox) {
         });
     });
 
-    const usedModes = new Set();
     const cells = HF_BANDS.map(band => {
         const list = holders.get(band) || [];
-        list.forEach(item => { if (item.mode) usedModes.add(item.mode); });
         const state = !list.length ? OCC_FREE : (matrix && list.length > 1 ? OCC_PREEMPT : OCC_HELD);
         const label = band.replace('M', '');
         /* 抢占格按 OP 的画法把两个名字叠起来，第三个起收进 title，格子不会被撑破。 */
@@ -252,14 +250,12 @@ export function renderBandOccupancy(box, model, station, devices, legendBox) {
     box.innerHTML = cells;
 
     if (legendBox) {
+        /* 图例只留三态本身。「在用模式 USB · CW」那一串已删：模式缩写逐波段
+         * 写在每格里没有意义，观众要看的是一瞬间谁占着哪个波段，而不是此刻天上
+         * 出现过哪几种模式——它既不指引任何操作，也和三态色对不上。 */
         const keys = [OCC_FREE, OCC_HELD, OCC_PREEMPT];
-        const legend = keys.map(key =>
+        legendBox.innerHTML = keys.map(key =>
             '<i class="occ-key is-' + key + '"><b></b>' + esc(tr('wall.bandocc.' + key,
                 key === OCC_FREE ? '空闲' : (key === OCC_PREEMPT ? '抢占' : '占用'))) + '</i>').join('');
-        /* 模式缩写跟在图例后面：观众扫一眼就知道此刻哪几种模式在天上。 */
-        const modes = [...usedModes].sort().join(' · ');
-        legendBox.innerHTML = legend + (modes
-            ? '<i class="occ-modes">' + esc(tr('wall.bandocc.modes', '在用模式')) + ' ' + esc(modes) + '</i>'
-            : '');
     }
 }

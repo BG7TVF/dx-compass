@@ -290,9 +290,10 @@ test('every data-i18n key in the wall shell resolves in all languages', () => {
         new URL('../public/bigscreen/index.html', import.meta.url), 'utf8'
     );
     const keys = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(match => match[1]);
-    /* 席位与操作员卡撤下后壳内静态标签只剩 17 个（10 个卡题/图例 + 7 个页头页脚），
-     * 阈值跟着降一档；再往下掉就说明有标签被漏挂。 */
-    assert.ok(keys.length >= 17, `unexpectedly few wall data-i18n nodes: ${keys.length}`);
+    /* 壳内静态标签 16 个（10 个卡题/图例 + 7 个页头页脚，再扣掉随「颜色/形状 =
+     * 席位」这条无效图例一起撤下的那个节点）；阈值跟着降一档，再往下掉就说明
+     * 有标签被漏挂。 */
+    assert.ok(keys.length >= 16, `unexpectedly few wall data-i18n nodes: ${keys.length}`);
     for (const key of new Set(keys)) {
         for (const lang of LANGS) {
             assert.ok(key in dict.I18N[lang], `wall shell ${lang}.${key} is missing`);

@@ -5,9 +5,13 @@
  * arcDashAnimateTime 让虚线沿弧流动——这就是「活线」；用 OrbitControls 的
  * autoRotate 让地球自己转。纹理与运行时全部本地 vendor，大屏永不依赖外网。
  *
- * 与旧的 Leaflet 地图相比，这里只保留观众真正要看的两件事：落点（谁通到了
- * 哪里）与连线（电波走了多远）。传播场、极光、天气这三层是平面地图上的栅格
- * 覆盖，球面上没有对应画法，它们的数据改由「空间天气」「频段条件」两张卡呈现。
+ * 与旧的 Leaflet 地图相比，这里保留观众真正要看的两件事：落点（谁通到了
+ * 哪里）与连线（电波走了多远）。
+ *
+ * 球面上另外挂了两层传播场：MUF 与极光。它们不是新的三维物体，而是画在同一张
+ * 球面贴图上的半透明栅格（见下文 bakeOverlay）——globe.gl 的 UMD 包不导出
+ * THREE，所以不额外造 mesh，只借球面材质已有的 Texture。天气场仍然只在
+ * 「空间天气」卡里以数字呈现：它是 6×11 的粗网格温度场，铺到球上只会糊住地图。
  *
  * 实时性：大屏没有服务端推送，全部数据由 wall-page 的轮询喂进来。为了不每
  * 30 秒整层重画（that 会让弧线闪一下），本模块按 id 复用同一个数据对象引用，
@@ -20,6 +24,7 @@
 import {gridToLatLon} from '../shared/geo/maidenhead.mjs';
 import {qsoKey} from '../shared/data/qsos.mjs';
 import {qsoTtlMs, ttlForMode, bornAtOf, dieAtOf, isExpired} from '../shared/map/marker-life.mjs';
+import {mufRgb} from '../shared/propagation/forecast-view.mjs';
 import {seatColor, tr} from './wall-cards.mjs';
 
 /* 同屏最多留多少条弧 / 多少个呼号标签。地球比平面地图更容易被文字糊住，
@@ -36,6 +41,24 @@ const SPIN_SPEED = 0.55;
 const ARC_TRANSITION_MS = 700;
 /* 相机高度：球半径为 1，2.15 表示镜头在 3.15 个半径处，正好放下一整个球。 */
 const HOME_ALTITUDE = 2.15;
+
+/* ---------- 球面覆盖层（MUF / 极光）的画法常量 ----------
+ * 合成贴图固定 2048×1024（等距圆柱 2:1），与底图同比例，不换分辨率就不会让
+ * three 重建纹理。两层各自先画成「一格一像素」的小图，再双线性放大铺满：
+ * MUF 场本身就是 6°×10° 的低分辨率模型，放大后的连续渐变正是它真实的空间
+ * 尺度，比画 1080 个多边形既省又诚实。 */
+const OVERLAY_W = 2048;
+const OVERLAY_H = 1024;
+/* OVATION 全球概率是 1° 网格、上游按 4° 子采样后给我们，正好落进 90×45。 */
+const AURORA_COLS = 90;
+const AURORA_ROWS = 45;
+/* 两层的不透明度：底图是 NASA Blue Marble，大陆轮廓本身要一直读得出来，
+ * 所以 MUF 只压到 55%、极光 80%（极光本来就是稀疏高纬信号，需要更实一点）。 */
+const MUF_ALPHA = 0.55;
+const AURORA_ALPHA = 0.8;
+/* 极光的绿：对齐 NOAA OVATION 产品图的极区色相，和状态三档的 --good 分开，
+ * 免得观众把「有极光」读成「传播好」。 */
+const AURORA_RGB = [96, 255, 150];
 
 const COLORS = {
     qso: '#35d6a4',
@@ -79,6 +102,7 @@ function latLonOf(row) {
  *   tick: () => void,
  *   prune: () => void,
  *   resize: () => void,
+ *   setOverlay: ({muf, aurora}) => boolean,  // 把 MUF/极光栅格烘焙进球面贴图
  *   destroy: () => void,
  *   isReady: () => boolean
  * }}
@@ -95,8 +119,11 @@ export function createWallGlobe(container) {
     let cameraPlaced = false;
     let resizeObserver = null;
 
-    /* 可见图层：qso / myspot / dxspot 三档，由 wall-page 的图层轮播驱动。 */
-    const visible = {qso: true, myspot: true, dxspot: true};
+    /* 可见图层：qso / myspot / dxspot 是点位与弧线三层，prop / aurora 是贴图上的
+     * 两层栅格场，全部由 wall-page 的图层轮播驱动。键名跟设置里的 wallLayers
+     * 一字不差（prop 就是电离层 MUF 场，数据源字段仍叫 mufGrid），这样页面侧
+     * 不需要任何映射表，设置里勾了什么就直接传进来。 */
+    const visible = {qso: true, myspot: true, dxspot: true, prop: true, aurora: true};
 
     /* 按 id 复用数据对象，避免每轮全量重建。 */
     const arcById = new Map();
@@ -263,6 +290,147 @@ export function createWallGlobe(container) {
     }
 
     /** 一次性把三层数据推给 globe.gl（引用不变的对象不会重建几何体）。 */
+    /* ---------- MUF / 极光覆盖层 ----------
+     * 画法是「把场合成进球面贴图」而不是叠第二个球壳：globe.gl 的 UMD 包只导出
+     * Globe，不导出 THREE，我们拿不到 SphereGeometry / CanvasTexture 的构造函数；
+     * 但 globeMaterial().map 本身就是一个可复用的 Texture 实例，把它的 image 换成
+     * 画好的 canvas 再 needsUpdate，等于换了一张贴图——零新增 draw call，图层跟着
+     * 地球一起转，也不需要每帧重画。
+     * 底图 image 一旦被换掉就拿不回来了，所以第一次成功时先把 Blue Marble 的
+     * HTMLImageElement 记进 baseImage，之后每次合成都从它重画。 */
+    let baseImage = null;
+    let overlayCanvas = null;
+    let overlayCtx = null;
+    let mufCanvas = null;
+    let auroraCanvas = null;
+    let overlayDirty = true;
+
+    function fieldCanvas(cols, rows, cache) {
+        if (cache && cache.width === cols && cache.height === rows) return cache;
+        const canvas = document.createElement('canvas');
+        canvas.width = cols;
+        canvas.height = rows;
+        return canvas;
+    }
+
+    /** MUF 栅格（6°×10°）→ 每格一像素的小图。行按纬度定位，不假设栅格铺满两极。 */
+    function buildMufField(grid) {
+        const values = grid && Array.isArray(grid.values) ? grid.values : [];
+        const nLat = Math.round(Number(grid && grid.nLat)) || values.length;
+        const nLon = Math.round(Number(grid && grid.nLon)) || (values[0] ? values[0].length : 0);
+        if (!nLat || !nLon) return null;
+        const latMin = Number.isFinite(Number(grid.latMin)) ? Number(grid.latMin) : -90;
+        const latStep = Number.isFinite(Number(grid.latStep)) && Number(grid.latStep)
+            ? Number(grid.latStep) : 180 / Math.max(1, nLat - 1);
+        const lonMin = Number.isFinite(Number(grid.lonMin)) ? Number(grid.lonMin) : -180;
+        const lonStep = Number.isFinite(Number(grid.lonStep)) && Number(grid.lonStep)
+            ? Number(grid.lonStep) : 360 / nLon;
+        mufCanvas = fieldCanvas(nLon, nLat, mufCanvas);
+        const ctx = mufCanvas.getContext('2d');
+        const image = ctx.createImageData(nLon, nLat);
+        for (let i = 0; i < nLat; i += 1) {
+            const row = values[i] || [];
+            const lat = latMin + i * latStep;
+            /* 画布 y=0 是北纬，所以纬度直接换算成行号。 */
+            const y = Math.round((90 - lat) / 180 * (nLat - 1));
+            if (y < 0 || y > nLat - 1) continue;
+            for (let j = 0; j < nLon; j += 1) {
+                const lon = lonMin + j * lonStep;
+                const x = (((Math.floor((lon + 180) / 360 * nLon)) % nLon) + nLon) % nLon;
+                const offset = (y * nLon + x) * 4;
+                const value = Number(row[j]);
+                if (!Number.isFinite(value) || value <= 0) {
+                    image.data[offset + 3] = 0;
+                    continue;
+                }
+                const rgb = mufRgb(value);
+                image.data[offset] = rgb[0];
+                image.data[offset + 1] = rgb[1];
+                image.data[offset + 2] = rgb[2];
+                image.data[offset + 3] = 255;
+            }
+        }
+        ctx.putImageData(image, 0, 0);
+        return mufCanvas;
+    }
+
+    /** OVATION 概率点 [lon, lat, p] → 90×45 的场，同一格取最强的一次。 */
+    function buildAuroraField(aurora) {
+        const points = aurora && Array.isArray(aurora.grid) ? aurora.grid : null;
+        if (!points || !points.length) return null;
+        auroraCanvas = fieldCanvas(AURORA_COLS, AURORA_ROWS, auroraCanvas);
+        const ctx = auroraCanvas.getContext('2d');
+        const image = ctx.createImageData(AURORA_COLS, AURORA_ROWS);
+        points.forEach(point => {
+            const lon = Number(point[0]);
+            const lat = Number(point[1]);
+            const probability = Number(point[2]);
+            if (![lon, lat, probability].every(Number.isFinite)) return;
+            const x = (((Math.floor((lon + 360) % 360 / 360 * AURORA_COLS)) % AURORA_COLS)
+                + AURORA_COLS) % AURORA_COLS;
+            const y = Math.min(AURORA_ROWS - 1,
+                Math.max(0, Math.floor((90 - lat) / 180 * AURORA_ROWS)));
+            const offset = (y * AURORA_COLS + x) * 4;
+            const alpha = Math.min(255, Math.round(probability / 100 * 255));
+            if (image.data[offset + 3] >= alpha) return;
+            image.data[offset] = AURORA_RGB[0];
+            image.data[offset + 1] = AURORA_RGB[1];
+            image.data[offset + 2] = AURORA_RGB[2];
+            image.data[offset + 3] = alpha;
+        });
+        ctx.putImageData(image, 0, 0);
+        return auroraCanvas;
+    }
+
+    /** 底图 + 打开的图层 → 一张 2:1 合成贴图，换进球面材质的 map。 */
+    function bakeOverlay() {
+        if (!globe || typeof globe.globeMaterial !== 'function') return false;
+        const material = globe.globeMaterial();
+        const map = material && material.map;
+        if (!map) return false;
+        if (!baseImage) {
+            if (!map.image || !map.image.width) return false;
+            baseImage = map.image;
+        }
+        if (!overlayCanvas) {
+            overlayCanvas = document.createElement('canvas');
+            overlayCanvas.width = OVERLAY_W;
+            overlayCanvas.height = OVERLAY_H;
+            overlayCtx = overlayCanvas.getContext('2d');
+        }
+        overlayCtx.globalAlpha = 1;
+        overlayCtx.clearRect(0, 0, OVERLAY_W, OVERLAY_H);
+        overlayCtx.drawImage(baseImage, 0, 0, OVERLAY_W, OVERLAY_H);
+        /* 栅格放大靠双线性：小图每格只有 1 像素，铺到 2048 宽自然就是连续渐变。 */
+        overlayCtx.imageSmoothingEnabled = true;
+        if (visible.prop && mufCanvas) {
+            overlayCtx.globalAlpha = MUF_ALPHA;
+            overlayCtx.drawImage(mufCanvas, 0, 0, OVERLAY_W, OVERLAY_H);
+        }
+        if (visible.aurora && auroraCanvas) {
+            overlayCtx.globalAlpha = AURORA_ALPHA;
+            overlayCtx.drawImage(auroraCanvas, 0, 0, OVERLAY_W, OVERLAY_H);
+        }
+        overlayCtx.globalAlpha = 1;
+        map.image = overlayCanvas;
+        map.needsUpdate = true;
+        overlayDirty = false;
+        return true;
+    }
+
+    /** 每次拿到新的 /api/prop 快照时调用；缺数据就摘掉对应图层。 */
+    function setOverlay(layers) {
+        const fields = layers || {};
+        if (fields.muf && Array.isArray(fields.muf.values)) buildMufField(fields.muf);
+        else mufCanvas = null;
+        if ('aurora' in fields) {
+            if (fields.aurora && Array.isArray(fields.aurora.grid)) buildAuroraField(fields.aurora);
+            else auroraCanvas = null;
+        }
+        overlayDirty = true;
+        return bakeOverlay();
+    }
+
     function paint() {
         const instance = globe || ensure();
         if (!instance) return;
@@ -459,6 +627,9 @@ export function createWallGlobe(container) {
     /** 心跳：摘脉冲。弧线本身不动，自转与流动由 globe.gl 自己驱动。 */
     function tick() {
         if (!globe) return;
+        /* 底图是异步解码的：初次烘焙很可能因为贴图还没就绪而失败，靠这个每秒
+         * 一次的时钟节拍重试，一旦成功 overlayDirty 就落下来，不再空转。 */
+        if (overlayDirty) bakeOverlay();
         const now = Date.now();
         let dropped = false;
         for (let i = pulses.length - 1; i >= 0; i--) {
@@ -495,6 +666,10 @@ export function createWallGlobe(container) {
             if (layers[key] !== undefined) visible[key] = !!layers[key];
         });
         if (painted) paint();
+        /* 贴图层的开关只改合成结果、不动数据层，重烘焙一次就够。球还没建好或贴图
+         * 还没下载完时烘焙会失败——只在确有栅格待画时把脏位留着，让 tick 下一帧
+         * 重试；两手空空时不能标脏，否则每帧重铺一张 2048×1024 的图。 */
+        if (!bakeOverlay() && (mufCanvas || auroraCanvas)) overlayDirty = true;
     }
 
     /** 自转开关；返回切换后的状态供 UI 显示。 */
@@ -524,7 +699,8 @@ export function createWallGlobe(container) {
 
     /* 让球尽快起来：wall-page 在 DOM 就绪后立刻调用一次。 */
     ensure();
-    return {setVisible, drawQso, drawSpots, pulse, setSpin, tick, prune, resize, destroy, isReady};
+    return {setVisible, drawQso, drawSpots, pulse, setSpin, tick, prune, resize, destroy,
+        isReady, setOverlay};
 }
 
 /** 拿不到容器时的空实现：大屏的其余面板照常刷新。 */
@@ -533,6 +709,8 @@ function inert() {
     return {
         setVisible: noop, drawQso: () => 0, drawSpots: noop, pulse: noop,
         setSpin: () => false, tick: noop, prune: noop, resize: noop,
+        /* 底图都没加载成功时覆盖层也无从烘焙，接口照旧可调用、静默失败。 */
+        setOverlay: () => false,
         destroy: noop, isReady: () => false
     };
 }

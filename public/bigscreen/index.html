@@ -48,16 +48,21 @@
         </div>
     </header>
 
-    <!-- 观众墙的阅读线：电离层怎么样（空间天气）→ 电波飞到了哪里（居中的 3D 地球）
-         → 此刻谁占着哪个波段、哪些段开着、对手在干什么 → 刚刚每一条通联。
-         地球占据正中一格，左右两个栏组的列宽之和刻意做成相等（各 2fr），这样球心
-         就落在画面水平中轴线上；波段占用照 OP 视图那样只占右侧栏组的头顶。
-         「席位与操作员」一栏已撤下：席位身份改由通联实况的颜色/形状图例和地球上的
-         弧线表达，谁在打哪台机从流水表里读。 -->
+    <!-- 观众墙的阅读线：版面是「窄栏 · 地球 · 窄栏」三列四行。
+         左栏回答「此刻谁占着哪个波段、电离层怎么样、哪些段开着、对手在干什么」
+         （波段占用 → 空间天气 → 频段条件 → 对手监测）；
+         中栏是居中的 3D 地球，跨满四行，画电波飞到了哪里；
+         右栏回答「刚刚每一条通联、总分还在不在涨、这一刻打得有多快」
+         （通联实况跨两行 → 点数曲线 → 逐分钟节奏）。
+         左右两条窄栏的列宽函数逐字相同（各 1fr，连 230px 下限都一样），地球所在
+         的中栏因此严格以页面垂直中线对称——球心天然落在画面正中，不需要任何位移
+         补偿。「席位与操作员」一栏已撤下：席位身份改由通联实况的颜色/形状图例和
+         地球上的弧线表达，谁在打哪台机从流水表里读。 -->
     <main class="wall-body">
 
-        <!-- ① 波段占用：与 OP 视图 #opBandOcc 同一套画法——按 HF 波段表顺序
-             十个格子，格子里只有「有没有人占着」和「谁占着」，不再统计通了多少条。 -->
+        <!-- ① 左栏第 1 行 · 波段占用：与 OP 视图 #opBandOcc 同一套画法——按 HF 波段表
+             顺序十个格子，格子里只有「有没有人占着」和「谁占着」，不再统计通了多少条。
+             格子数按栏宽自动铺满，窄栏里排成两行（见 .bandocc-grid）。 -->
         <section class="col bandocc-strip">
             <div class="bandocc-head">
                 <h3><span data-i18n="wall.card.bandOccupancy">波段占用</span></h3>
@@ -66,10 +71,11 @@
             <div class="bandocc-grid" id="bandOcc"></div>
         </section>
 
-        <!-- ② 环境之一：空间天气。结构与画法整块复用传播地图侧栏的
-             `#propSide > .prop-sec.sec-wx`：更新时间戳 + R/S/G 三级标尺 +
-             ICAO 通告 + 12 张自带 sparkline 的读数卡。卡外那条八项 30 天序列
-             轮播已删除——每张卡的数字下面就是同一序列的 30 天线，不必再轮流放。 -->
+        <!-- ② 左栏第 2 行 · 环境之一：空间天气（这一栏最高，12 张读数卡排 3 行 ×
+             4 列）。结构与画法整块复用传播地图侧栏的 `#propSide > .prop-sec.sec-wx`：
+             更新时间戳 + R/S/G 三级标尺 + ICAO 通告 + 12 张自带 sparkline 的读数卡。
+             卡外那条八项 30 天序列轮播已删除——每张卡的数字下面就是同一序列的
+             30 天线，不必再轮流放。 -->
         <aside class="col col-wx">
             <section class="card grow sw-card">
                 <div class="prop-sec sec-wx">
@@ -84,22 +90,22 @@
             </section>
         </aside>
 
-        <!-- ③ 正中：3D 地球。弧线的起点永远是本站网格，落点是通到的地方；
+        <!-- ③ 中栏：3D 地球，跨过全部四行，把主体的整块高度都拿去做球径。
+             弧线的起点永远是本站网格，落点是通到的地方；
              虚线沿弧流动 = 这条 QSO 还活着，镜头随自转缓慢绕行。 -->
         <aside class="col col-globe">
             <section class="card map-panel globe-panel">
                 <div class="globe-fill" id="globeStage"></div>
-                <!-- 左上角一句话简介：先告诉观众这张图在讲什么。文案由
-                     wall-page 经 tr() 写入，随语言切换刷新。pointer-events:none
-                     把鼠标事件全部还给地球（拖拽转球）。 -->
-                <div class="map-title" id="mapTitle"></div>
+                <!-- 地球上的说明只留两件：右上角当前图层角标、左下角图层色块。
+                     角标占一角，pointer-events 由各自样式交还给地球拖拽。 -->
                 <div class="layer-tag" id="layerTag"></div>
                 <button class="spin-tag" id="spinTag" type="button"></button>
                 <div class="map-legend" id="mapLegend"></div>
             </section>
         </aside>
 
-        <!-- ④ 环境之二：频段条件。地球画不出 MUF 栅格，各段通不通就在这张卡上读。 -->
+        <!-- ④ 左栏第 3 行 · 环境之二：频段条件。地球画不出 MUF 栅格，各段通不通
+             就在这张卡上读。 -->
         <aside class="col col-cond">
             <section class="card grow bandcard">
                 <h3><span data-i18n="wall.card.bandConditions">频段条件</span></h3>
@@ -107,7 +113,7 @@
             </section>
         </aside>
 
-        <!-- ⑤ 战况：对手在忙什么 -->
+        <!-- ⑤ 左栏第 4 行 · 战况：对手在忙什么 -->
         <aside class="col col-opp">
             <section class="card grow opp-card">
                 <h3>
@@ -118,21 +124,22 @@
             </section>
         </aside>
 
-        <!-- ⑥ 明细：逐条 QSO，全场信息密度最高的地方。横着铺满左半边，
-             十二列才不用互相抢宽度。 -->
+        <!-- ⑥ 右栏第 1-2 行 · 明细：逐条 QSO，全场信息密度最高的地方。它拿到右栏
+             的全部宽度与两行的高度；十二列在这里放不下，表体按实测宽度整列地丢掉
+             可选列（见 renderQsoLog），而不是把字裁掉。 -->
         <section class="col col-log">
             <div class="card grow log-card">
                 <h3>
                     <span data-i18n="wall.group.activity">通联实况</span>
-                    <i class="legend-hint" data-i18n="wall.legend.seatColor">颜色 / 形状 = 席位</i>
                     <i class="legend-hint" data-i18n="wall.qso.multHint">★＝倍率</i>
                 </h3>
                 <div class="qso-log" id="qsoLog"></div>
             </div>
         </section>
 
-        <!-- 底部收口：两张图同轴，回答两个问题——总分还在不在涨（累计曲线）、
-             这一刻打得有多快（逐分钟节奏）。
+        <!-- 右栏第 3-4 行：两张图同轴，回答两个问题——总分还在不在涨（累计曲线）、
+             这一刻打得有多快（逐分钟节奏）。外壳 .trend 是 display:contents，两张卡
+             直接落进栅格的第 3、4 行，与左栏的频段条件、对手监测逐行对齐。
              合成一张分组柱状图后：横轴只剩一条、单位只有一个（条/分钟），QSO 与
              SPOT 并排同高可直接比，窗口也从 60 分钟收到 30 分钟。 -->
         <section class="trend">

@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const path = require('node:path');
-const {server, READ_API, STATIC} = require('../bigscreen/server.js');
 
 const ROOT = path.join(__dirname, '..');
 const MODULE_PATHS = [
@@ -46,18 +46,40 @@ const MODULE_PATHS = [
     '/shared/propagation/forecast-view.mjs'
 ];
 
+let server, READ_API, STATIC, WS_PATHS;
 let port;
+/* 实时隧道的上游桩：/ws 的 upgrade 要真的接到一个上游才算数，而上游地址是在
+ * require bigscreen/server.js 的那一刻从环境变量定死的。所以这里先把桩起来拿到
+ * 随机端口，再改环境变量、再 require —— 否则测试会去打真机的 5758。 */
+const stub = {requests: [], server: null};
+
+function listen(target) {
+    return new Promise((resolve, reject) => {
+        target.once('error', reject);
+        target.listen(0, '127.0.0.1', resolve);
+    });
+}
 
 test.before(async () => {
-    await new Promise((resolve, reject) => {
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', resolve);
+    stub.server = net.createServer(socket => {
+        socket.on('data', chunk => {
+            stub.requests.push(chunk.toString('latin1'));
+            socket.write('HTTP/1.1 101 Switching Protocols\r\n' +
+                'Upgrade: websocket\r\nConnection: Upgrade\r\n' +
+                'Sec-WebSocket-Accept: stub\r\n\r\n' + 'pushed-frame');
+        });
     });
+    await listen(stub.server);
+    process.env.BIGSCREEN_UPSTREAM =
+        'http://127.0.0.1:' + stub.server.address().port;
+    ({server, READ_API, STATIC, WS_PATHS} = require('../bigscreen/server.js'));
+    await listen(server);
     port = server.address().port;
 });
 
 test.after(async () => {
     await new Promise(resolve => server.close(resolve));
+    await new Promise(resolve => stub.server.close(resolve));
 });
 
 function request(method, requestPath) {
@@ -152,7 +174,7 @@ test('wall modules link and expose the names the page imports', async t => {
     const required = {
         'wall-cards.mjs': ['renderBands', 'renderKpi', 'renderQsoLog', 'renderQsoStats',
             'renderSpaceWeather', 'renderOpponentMatrix', 'SEAT_COLORS', 'tickClock', 'tr',
-            'bandOf', 'normalizeBand', 'seatColor', 'seatMark', 'trimRows', 'HF_BANDS'],
+            'bandOf', 'normalizeBand', 'seatColor', 'trimRows', 'HF_BANDS'],
         'wall-rig.mjs': ['buildSeats', 'renderBandOccupancy'],
         'wall-globe.mjs': ['createWallGlobe', 'SPIN_SPEED', 'GLOBE_COLORS', 'RING_LIFE_MS'],
         'wall-page.mjs': ['startWallPage'],
@@ -167,10 +189,98 @@ test('wall modules link and expose the names the page imports', async t => {
     assert.deepEqual(loaded['wall-cards.mjs'].HF_BANDS, [
         '160M', '80M', '60M', '40M', '30M', '20M', '17M', '15M', '12M', '10M'
     ]);
+
+    /* 地球起不来时页面照样会喂图层数据，惰性句柄必须有 setOverlay，否则一次上游
+     * 抖动就把整面墙打空。 */
+    const idle = loaded['wall-globe.mjs'].createWallGlobe(null);
+    assert.equal(typeof idle.setOverlay, 'function');
+    assert.equal(idle.setOverlay({muf: null, aurora: null}), false);
 });
 
-test('wall keeps only the eight read API routes', () => {
+/* LAYER_ORDER 的键名同时是三处的词汇：设置里的 wallLayers 取值、球面图层的开关名、
+ * 图例文案 wall.layer.* 的后缀。一旦分叉，观众在设置里勾了图层屏幕上就永远出不来，
+ * 或者图例指着一个不存在的层。 */
+test('the globe carries the propagation overlays the wall settings name', () => {
+    const page = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/wall-page.mjs'), 'utf8');
+    const declared = page.match(/const LAYER_ORDER = \[([^\]]*)\]/);
+    assert.ok(declared, 'wall-page.mjs must declare LAYER_ORDER');
+    const keys = declared[1].split(',')
+        .map(part => part.trim().replace(/'/g, '')).filter(Boolean);
+    assert.deepEqual(keys, ['qso', 'myspot', 'dxspot', 'prop', 'aurora']);
+
+    const schema = fs.readFileSync(
+        path.join(ROOT, 'public/shared/settings/schema.js'), 'utf8');
+    const allowed = schema.match(/const WALL_LAYERS = \[([^\]]*)\]/);
+    assert.ok(allowed, 'the settings schema must list WALL_LAYERS');
+    const values = allowed[1].split(',')
+        .map(part => part.trim().replace(/'/g, '')).filter(Boolean);
+    keys.forEach(key => assert.ok(values.includes(key),
+        `${key} is not an accepted wallLayers value`));
+
+    const dictionary = fs.readFileSync(
+        path.join(ROOT, 'public/js/i18n.js'), 'utf8');
+    keys.forEach(key => assert.ok(dictionary.includes(`'wall.layer.${key}'`),
+        `wall.layer.${key} has no dictionary entry`));
+
+    /* 每轮 /api/prop 快照都要把 MUF 与极区辉光栅格送进球面贴图。 */
+    assert.match(page, /globe\.setOverlay\(/,
+        'the propagation snapshot must reach the globe overlay');
+    const sheet = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/bigscreen.css'), 'utf8');
+    assert.match(sheet, /\.map-legend\s*\{/, 'the globe legend must stay styled');
+});
+
+/* 通联实况的行首色条已从「席位色」改成「呼号校验」三档，席位那一列只剩纯序号，
+ * 形状模块整个下线。这是版面语义的契约：色条 class 必须是校验态，行内不能再出现
+ * 席位形状或席位内联色，否则观众会把校验结论读成席位身份。 */
+test('the QSO strip verifies callsigns instead of marking seats', () => {
+    const cards = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/wall-cards.mjs'), 'utf8');
+    ['SEAT_SHAPES', 'seatShape', 'seatMark'].forEach(symbol => assert.ok(
+        !cards.includes(symbol), `${symbol} must stay off the wall`));
+    assert.match(cards, /function verifyClass\(row, checks\)/);
+    assert.match(cards, /' ' \+ verifyClass\(entry\.row, checks\)/);
+    assert.match(cards, /export function renderQsoLog\(box, rows, model, checks\)/);
+    assert.match(cards, /class="seat-cell"/, 'the seat column must be a bare number');
+
+    const page = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/wall-page.mjs'), 'utf8');
+    assert.match(page, /checkCallsign\(/, 'the wall must call the verifier');
+    assert.match(page, /paintLog\(\);/, 'every log repaint must re-queue the checks');
+
+    const sheet = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/bigscreen.css'), 'utf8');
+    ['v-ok', 'v-bad', 'v-wait'].forEach(name => assert.ok(
+        sheet.includes(`.qso-row.${name}`), `${name} has no verification colour`));
+    assert.ok(!sheet.includes('.seat-mark'), 'seat shapes must not come back');
+});
+
+/* 波段占用只留三态图例，格子必须等高：空闲格只有一行波段名，占用格还多一行呼号，
+ * 不锁行高就会一张格一个尺寸。 */
+test('the band grid keeps equal cells and a three-state legend', () => {
+    const rig = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/wall-rig.mjs'), 'utf8');
+    assert.ok(!rig.includes('usedModes') && !rig.includes('occ-modes'),
+        'the legend must not list in-use modes');
+    const dictionary = fs.readFileSync(
+        path.join(ROOT, 'public/js/i18n.js'), 'utf8');
+    assert.ok(!dictionary.includes("'wall.bandocc.modes'"),
+        'wall.bandocc.modes must be gone from every language');
+
+    const sheet = fs.readFileSync(
+        path.join(ROOT, 'public/bigscreen/bigscreen.css'), 'utf8');
+    const grid = sheet.match(/\.bandocc-grid\s*\{([^}]*)\}/);
+    assert.ok(grid && /grid-auto-rows:\s*1fr/.test(grid[1]),
+        'band cells must share one row height');
+    const names = sheet.match(/\.bandocc-names\s*\{([^}]*)\}/);
+    assert.ok(names && /min-height:/.test(names[1]),
+        'the band-name row must reserve its height on free cells');
+});
+
+test('wall keeps only the nine read API routes', () => {
     assert.deepEqual([...READ_API].sort(), [
+        '/api/callsign/check',
         '/api/callsigns',
         '/api/devices',
         '/api/prop',
@@ -263,4 +373,72 @@ test('index has one module entry and no legacy script', () => {
     const html = fs.readFileSync(path.join(ROOT, 'public', 'bigscreen', 'index.html'), 'utf8');
     assert.match(html, /<script\s+type="module"\s+src="main\.mjs"><\/script>/);
     assert.doesNotMatch(html, /src="bigscreen\.js"/);
+});
+
+/* 实时通道的隧道走的是原始字节，不是 http.ClientRequest，所以这里也不能用上面
+ * 那个 request()：得自己连一条 socket、手写握手、再把回包按 latin1 拼回来。
+ * done 是结束条件——隧道是流，桩不会主动断连，必须由测试自己判断「够了」。 */
+function rawUpgrade(requestPath, done) {
+    return new Promise((resolve, reject) => {
+        const chunks = [];
+        let settled = false;
+        const socket = net.connect(port, '127.0.0.1', () => {
+            socket.write([
+                'GET ' + requestPath + ' HTTP/1.1',
+                'Host: 127.0.0.1:' + port,
+                'Upgrade: websocket',
+                'Connection: Upgrade',
+                'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+                'Sec-WebSocket-Version: 13'
+            ].join('\r\n') + '\r\n\r\n');
+        });
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            socket.destroy();
+            resolve(Buffer.concat(chunks).toString('latin1'));
+        };
+        socket.on('data', chunk => {
+            chunks.push(chunk);
+            if (done(Buffer.concat(chunks).toString('latin1'))) finish();
+        });
+        socket.on('error', reject);
+        socket.setTimeout(5000, () => reject(new Error('upgrade timed out: ' + requestPath)));
+    });
+}
+
+const headersDone = text => text.includes('\r\n\r\n');
+
+test('the wall tunnels exactly one upstream websocket path', () => {
+    assert.deepEqual([...WS_PATHS], ['/ws']);
+});
+
+test('an upgrade outside the whitelist is refused and never reaches upstream', async () => {
+    const before = stub.requests.length;
+    const text = await rawUpgrade('/api/spots', headersDone);
+    assert.match(text, /^HTTP\/1\.1 404 /);
+    assert.equal(stub.requests.length, before);
+});
+
+test('the /ws upgrade becomes a byte tunnel to upstream with Host rewritten', async () => {
+    const text = await rawUpgrade('/ws', body => body.includes('pushed-frame'));
+    assert.match(text, /^HTTP\/1\.1 101 Switching Protocols/);
+    assert.match(text, /Sec-WebSocket-Accept: stub/);
+    /* 上游回包里的正文也原样送到了观众端，说明 pipe 双向接通了。 */
+    assert.ok(text.endsWith('pushed-frame'));
+
+    const frame = stub.requests[stub.requests.length - 1];
+    assert.match(frame, /^GET \/ws HTTP\/1\.1\r\n/);
+    assert.match(frame, /\r\nUpgrade: websocket\r\n/);
+    assert.match(frame, /\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n/);
+    assert.ok(frame.includes('\r\nHost: 127.0.0.1:' + stub.server.address().port + '\r\n'),
+        'the Host must be rewritten to the upstream address');
+    assert.doesNotMatch(frame, new RegExp('Host: 127\\.0\\.0\\.1:' + port + '\\r\\n'),
+        'the wall proxy must not leak its own Host to upstream');
+});
+
+test('a query string on the upgrade path keeps working and is forwarded intact', async () => {
+    const text = await rawUpgrade('/ws?client=wall', body => body.includes('pushed-frame'));
+    assert.match(text, /^HTTP\/1\.1 101 /);
+    assert.match(stub.requests[stub.requests.length - 1], /^GET \/ws\?client=wall HTTP\/1\.1\r\n/);
 });

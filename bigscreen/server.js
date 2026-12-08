@@ -26,6 +26,8 @@
 
 const crypto = require('crypto');
 const http = require('http');
+const net = require('net');
+const tls = require('tls');
 const fs = require('fs');
 const path = require('path');
 
@@ -44,7 +46,21 @@ const READ_API = new Set([
     '/api/station/state',
     '/api/settings',
     '/api/callsigns',
+    /* 呼号校验：流水表左侧那条色 bar 现在表达的是「这个呼号查过没有、查得对不对」，
+     * 而不是席位颜色。上游 5758 的 /api/callsign/check 是 GET，语义与 OP 视图用的
+     * 完全同一个接口，大屏只是把可见行里的呼号送去查一遍。 */
+    '/api/callsign/check',
     '/api/devices'
+]);
+
+/* 实时通道白名单。这面墙原先只能靠 GET 轮询，一条刚打通的 QSO 要等上半分钟才上墙；
+ * 上游 5758 的 /ws 本来就在推 qso/qsoDelete/radio/score/frequencyClaims/settings/
+ * devices/spot，大屏拿不到它只是因为以前没有转发 upgrade。这里只放行下面这几个
+ * 路径的 upgrade，其余一律断开。墙这一侧仍然是只读的：大屏只订阅、只收，
+ * 不会经由这条通道向上游发任何业务帧（subscribeWS 的 send 在本页没有调用点），
+ * 双向管道只是为了让 WebSocket 自己的 ping/pong 与 close 握手能正常走完。 */
+const WS_PATHS = new Set([
+    '/ws'
 ]);
 
 /* Static whitelist: name -> [file, content type, base]. "data" points at the
@@ -229,6 +245,66 @@ function proxy(req, res, url) {
     up.end();
 }
 
+/* ---------- 实时通道：把 /ws 的 upgrade 原样接到上游 ----------
+ * Node 已经把请求头解析完了，这里不能再交给 http.request（它不会替我们完成
+ * WebSocket 握手），所以走「原始字节隧道」：按 req.rawHeaders 重发握手请求，
+ * 只把 Host 换成上游的地址，其余头（Upgrade / Connection / Sec-WebSocket-Key /
+ * Version / Protocol）逐字保留，握手响应和之后的每一帧都在两个 socket 之间直
+ * 通。这样上游那套 ws 库看到的就是一个正常的客户端，大屏不需要在这里再实现
+ * 一次 WebSocket 协议。 */
+function wsUpgrade(req, socket, head) {
+    let pathname = req.url;
+    const mark = pathname.indexOf('?');
+    if (mark >= 0) pathname = pathname.slice(0, mark);
+    if (!WS_PATHS.has(pathname)) {
+        log(req, 404);
+        socket.end('HTTP/1.1 404 Not Found\r\n' +
+            'Connection: close\r\n\r\n');
+        return;
+    }
+
+    const secure = UPSTREAM.protocol === 'https:';
+    const port = Number(UPSTREAM.port) || (secure ? 443 : 80);
+    const upstream = secure
+        ? tls.connect({host: UPSTREAM.hostname, port, servername: UPSTREAM.hostname})
+        : net.connect({host: UPSTREAM.hostname, port});
+    socket.setNoDelay(true);
+    upstream.setNoDelay(true);
+
+    const lines = ['GET ' + req.url + ' HTTP/1.1'];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+        const name = req.rawHeaders[i];
+        if (/^host$/i.test(name)) continue;
+        lines.push(name + ': ' + req.rawHeaders[i + 1]);
+    }
+    lines.push('Host: ' + UPSTREAM.host);
+    const handshake = lines.join('\r\n') + '\r\n\r\n';
+
+    let settled = false;
+    const fail = () => {
+        if (settled) return;
+        settled = true;
+        upstream.destroy();
+        socket.destroy();
+    };
+    const open = () => {
+        if (settled) return;
+        settled = true;
+        log(req, 101);
+        upstream.write(handshake);
+        /* head 是 Node 在解析完请求头之后已经收到、但还没交给任何人的那一段字节，
+         * 握手请求之后它可能已经带着客户端的第一帧，必须原样补发。 */
+        if (head && head.length) upstream.write(head);
+        socket.pipe(upstream);
+        upstream.pipe(socket);
+    };
+    upstream.once(secure ? 'secureConnect' : 'connect', open);
+    upstream.on('error', fail);
+    upstream.on('close', () => socket.destroy());
+    socket.on('error', () => upstream.destroy());
+    socket.on('close', () => upstream.destroy());
+}
+
 const server = http.createServer((req, res) => {
     let url;
     try {
@@ -268,6 +344,10 @@ const server = http.createServer((req, res) => {
     sendJson(res, 404, {error: 'not found'});
 });
 
+/* 挂了 upgrade 监听之后，Node 才不会再按默认行为把 'upgrade' 请求直接断连，
+ * 而是交给隧道。必须在 listen 之前挂上。 */
+server.on('upgrade', wsUpgrade);
+
 if (require.main === module) {
     server.listen(PORT, () => {
         console.log('DX-Compass wall display: http://0.0.0.0:' + PORT +
@@ -275,4 +355,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = {server, READ_API, STATIC};
+module.exports = {server, READ_API, STATIC, WS_PATHS, wsUpgrade};

@@ -533,20 +533,20 @@ export function normalizeBand(band, freqKhz) {
 }
 
 /* ---------- 席位配色：观众墙唯一的身份系统 ----------
- * 席位身份用「色 + 形」双编码：颜色回答「这是第几号席位」，形状在同一席位
- * 色相被环境吃掉（远距离、色弱、黑白投影）时补一层保险。席位卡、天线徽章、
- * 波段徽章、操作员条、QSO 流水席位列与行首色条、地图 dial 弧段、地图点位和大
- * 圆线共用这一张色表，观众凭颜色或形状就能把同一台机器在所有面板上串起来。
+ * 席位身份只用颜色：颜色回答「这是第几号席位」。席位铭牌卡与流水表里的形状
+ * 第二编码已随模块下线，剩下的
+ * 波段徽章、操作员条、QSO 流水席位列、地图 dial 弧段、地图点位和大
+ * 圆线共用这一张色表，观众凭颜色就能把同一台机器在所有面板上串起来。
  * 这里没有「本席/他席」——观众不存在“我的席位”这个视角。
  *
  * 全墙的色相预算只有三类，别处不再拿颜色当语义：
- *  1. 席位身份 = 色 + 形（下面的 SEAT_COLORS / SEAT_SHAPES）；
+ *  1. 席位身份 = 色（下面的 SEAT_COLORS）；
  *  2. 波段 = 只出现在「天线归属」行首的那根竖条与天线/电台状态表的波段徽章，
  *     走 WALL_BAND_COLORS（本阶段有意保留）；
  *  3. 传播好坏 = --good / --fair / --poor（波段预测格的底色档位属于这一类）。
  * KPI 数字与「波段通联占用」条不参与用色：KPI 只做中性读数，占用条统一用
  * accent，靠宽度和文字表达占比。 */
-/* 席位色板：8 席 8 色，与下面的 8 形组成「色 + 形」双编码。
+/* 席位色板：8 席 8 色，一个席位在全墙只对应这一种颜色。
  *
  * 为什么不再按色轮等间隔 45° 排布：
  *  1. 等间隔把色轮平均切成八份，相邻两份必然落在同一色族。浏览器实测旧板
@@ -582,28 +582,9 @@ export function seatColor(no) {
     return SEAT_COLORS[index % SEAT_COLORS.length];
 }
 
-/* 席位第二编码：形状。直接复用地图对手模块导出的形状表（同一套图形语言，
- * 也省一份实现），server.js 的 STATIC 白名单里已有 /shared/map/markers.mjs。
- * 席位超过 8 个按取模循环，取模行为与 seatColor 完全一致。 */
-export const SEAT_SHAPES = OPPONENT_SHAPES;
-
-/** 席位形状：非法或 0 号席位回退到第 1 席，与 seatColor 同规则。 */
-export function seatShape(no) {
-    const value = Math.round(Number(no));
-    const index = (isFinite(value) && value > 0 ? value : 1) - 1;
-    return SEAT_SHAPES[index % SEAT_SHAPES.length] || 'disc';
-}
-
-/**
- * 席位形状标记（内联 SVG）。画成 currentColor：颜色由所在元素的 CSS color 决定
- * （徽章、席位卡、流水席位列都是 var(--seat)），徽章进入「发射中」反色态
- * （席位色底 + 深色字）时形状自动转深，不会糊在底色里。
- * width/height=12 只是 CSS 失效时的兜底，实际尺寸由 .seat-mark svg 的 em
- * 跟随 --fs-* 阶梯，不写死大像素值。 */
-export function seatMark(no, cls) {
-    return '<i class="seat-mark' + (cls ? ' ' + cls : '') + '">' +
-        shapeSvg(seatShape(no), 'currentColor', 12) + '</i>';
-}
+/* 席位身份只用颜色：8 席 8 色，一个席位在全墙只对应这一种颜色。形状这层第二编码
+ * 只存在于对手矩阵（OPPONENT_SHAPES），通联实况的席位列不携带它——那里的行首色条
+ * 说的是呼号校验，再叠一层席位编码观众就分不清谁是谁了。 */
 
 /** 词条兜底：字典缺键时 t() 会原样返回键名，屏幕上出现键名比出现英文更糟。 */
 export function tr(key, fallback, params) {
@@ -648,7 +629,7 @@ const QSO_COLUMNS = [
 const QSO_DROP_ORDER = ['operator', 'exchange', 'grid', 'freq'];
 const QSO_MAX_ROWS = 140;
 const QSO_GAP = 6;
-/* .qso-row 的水平占用合计 = 行首席位色条 3 + 左内边距 2 + 右内边距 3 = 8。
+/* .qso-row 的水平占用合计 = 行首校验色条 3 + 左内边距 2 + 右内边距 3 = 8。
  * 这根 3px 色条是新增的横向占用，必须计进 need，否则整表会比实测需求窄，
  * 最后一列又要开始截字；表头改用 padding-inline: 5px 3px 让出同样的 8px，
  * 两者的内容起点都是 5px，列才会逐列对齐（改动这三处时一起对齐）。 */
@@ -699,21 +680,27 @@ function qsoCell(row, key, model) {
     }
 }
 
-function qsoMarkup(columns, entries, model) {
+/** 行首色条的档位：校验结论按大写呼号缓存，查到结果才落红/绿，没轮到查就是黄。 */
+function verifyClass(row, checks) {
+    const call = row && row.call ? String(row.call).toUpperCase() : '';
+    const verdict = call && checks && checks.get ? checks.get(call) : null;
+    if (verdict === 'ok') return 'v-ok';
+    if (verdict === 'bad') return 'v-bad';
+    return 'v-wait';
+}
+
+function qsoMarkup(columns, entries, model, checks) {
     const head = '<div class="qso-head">' + columns.map(col => '<span' +
         (col.cls.indexOf('num') >= 0 ? ' class="num"' : '') +
         '>' + esc(tr(col.label, col.fallback)) + '</span>').join('') + '</div>';
     const body = entries.map(entry => {
-        const seat = model ? model.seatOfRow(entry.row) : null;
         const cells = columns.map(col => {
             const value = qsoCell(entry.row, col.key, model);
             if (col.key === 'seat') {
-                /* 席位号 = 色条之外的第二处身份：数字左边再画一枚席位形状。
-                 * 它是 .seat-cell（flex 项）里的普通流内元素，measureTracks 用
-                 * max-content 实测这一列时会把 SVG 的宽度一并算进去，所以不
-                 * 可能挤掉后面的数字——形状越宽，列就钉得越宽。 */
-                return '<span class="seat-cell">' +
-                    (seat ? seatMark(seat.no) : '') + esc(value) + '</span>';
+                /* 席位列只留序号。行首色条已经改成表达呼号校验，席位形状和席位色
+                 * 再挂在这一列上就会与色条撞语义——观众分不清哪个颜色说席位、哪个
+                 * 说校验。纯数字顺带把这一列从 29px 收窄，横向预算还给频率列。 */
+                return '<span class="seat-cell">' + esc(value) + '</span>';
             }
             if (col.key === 'points') {
                 return '<span class="num score">' + esc(value) +
@@ -722,9 +709,10 @@ function qsoMarkup(columns, entries, model) {
             return '<span' + (col.cls ? ' class="' + col.cls + '"' : '') + '>' +
                 esc(value) + '</span>';
         }).join('');
-        /* 席位色挂到行上：行首那 3px 实条和席位列的字色共用同一个 var(--seat)。 */
-        return '<div class="qso-row' + (entry.fresh ? ' fresh' : '') + '"' +
-            (seat ? ' style="--seat:' + seat.color + '"' : '') + '>' + cells + '</div>';
+        /* 行首那道 3px 色条说的是「这个呼号校验过没有」：绿=通过、红=不通过、
+         * 黄=待确认。席位号只由「席位」列的数字表示，颜色和形状都不再参与。 */
+        return '<div class="qso-row' + (entry.fresh ? ' fresh' : '') +
+            ' ' + verifyClass(entry.row, checks) + '">' + cells + '</div>';
     }).join('');
     return head + body + '<div class="rows-more" hidden></div>';
 }
@@ -747,7 +735,7 @@ function measureTracks(box, count) {
     return widths;
 }
 
-export function renderQsoLog(box, rows, model) {
+export function renderQsoLog(box, rows, model, checks) {
     if (!box) return;
     const source = Array.isArray(rows) ? rows : [];
     if (!source.length) {
@@ -774,7 +762,7 @@ export function renderQsoLog(box, rows, model) {
     const available = box.clientWidth;
     let columns = QSO_COLUMNS.slice();
     box.style.removeProperty('--fs-row');
-    box.innerHTML = qsoMarkup(columns, entries, model);
+    box.innerHTML = qsoMarkup(columns, entries, model, checks);
     box.style.setProperty('--cols', 'repeat(' + columns.length + ', max-content)');
     let rowPx = fontPx(box.querySelector('.qso-row'), 13);
     let guard = 0;
@@ -792,7 +780,7 @@ export function renderQsoLog(box, rows, model) {
         const droppable = QSO_DROP_ORDER.find(key => columns.some(col => col.key === key));
         if (droppable) {
             columns = columns.filter(col => col.key !== droppable);
-            box.innerHTML = qsoMarkup(columns, entries, model);
+            box.innerHTML = qsoMarkup(columns, entries, model, checks);
             box.style.setProperty('--cols', 'repeat(' + columns.length + ', max-content)');
             continue;
         }

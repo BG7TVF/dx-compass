@@ -1,12 +1,13 @@
 import {getSettings} from '../shared/data/settings.mjs';
 import {getPropSnapshot} from '../shared/data/propagation.mjs';
 import {fetchSpots} from '../shared/data/spots.mjs';
-import {fetchCallsigns} from '../shared/data/callsigns.mjs';
+import {fetchCallsigns, checkCallsign} from '../shared/data/callsigns.mjs';
 import {fetchQsos, fetchQsoCount, qsoKey} from '../shared/data/qsos.mjs';
 import {getStationState} from '../shared/data/station.mjs';
 import {getDevicesSnapshot} from '../shared/data/devices.mjs';
 import {bearing} from '../shared/geo/coordinates.mjs';
-import {getJson} from '../shared/core/transport.mjs';
+import {MUF_STOPS} from '../shared/propagation/forecast-view.mjs';
+import {getJson, subscribeWS} from '../shared/core/transport.mjs';
 import {createPoller} from '../shared/monitoring/poller.mjs';
 import {renderMinuteTrend, renderPointsCurve} from './wall-charts.mjs';
 /* 标记剪枝的节拍与主视图共用一份实现：改设置里的 pruneSec，地球也跟着摘掉过期
@@ -33,11 +34,14 @@ import {createWallGlobe, SPIN_SPEED} from './wall-globe.mjs';
 import {applyStatic, getLanguage, setLanguage, t} from './wall-i18n.mjs';
 
 const $ = selector => document.querySelector(selector);
-/* 3D 地球只画通联：弧线（QSO）、本台 SPOT、对手 SPOT。电离层 MUF 覆盖层、
- * 高纬辉光带与天气场是平面地图上的栅格画法，球面上没有对应图层，这三项数据
- * 改由「空间天气」与「频段条件」两张卡呈现。 */
-const LAYER_ORDER = ['qso', 'myspot', 'dxspot'];
-const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b'};
+/* 3D 地球上的五层：弧线（QSO）、本台 SPOT、对手 SPOT 是三维对象；电离层 MUF 场
+ * （设置里叫 prop）与极区辉光（aurora）是烘焙进同一张球面贴图的栅格（见 wall-globe
+ * 的 bakeOverlay）。键名与 settings.wallLayers 完全一致，设置勾选直接生效。
+ * 天气场仍然不做——它是 6×11 的粗网格温度场，铺到球上只会糊住大陆轮廓。 */
+const LAYER_ORDER = ['qso', 'myspot', 'dxspot', 'prop', 'aurora'];
+/* prop / aurora 是「场」，不是单一颜色：prop 用 MUF 色带做渐变条，aurora 用球面
+ * 上实际落笔的那支辉光绿，图例色块和画面必须同源。 */
+const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b', aurora: '#60ff96'};
 
 /* 地球图例的席位色块：与 opponentColorGradient() 同一手法（conic-gradient 硬分
  * 段）。球面上的 QSO 落点与弧线都按席位取色（见 wall-globe 的 seatColor），
@@ -46,6 +50,12 @@ const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b'};
 const seatColorGradient = () => 'conic-gradient(' + SEAT_COLORS.map((color, index) =>
     color + ' ' + Math.round(index * 100 / SEAT_COLORS.length) + '% ' +
     Math.round((index + 1) * 100 / SEAT_COLORS.length) + '%').join(',') + ')';
+
+/* MUF 图例色块：直接取球面栅格用的那 6 档色带（MUF_STOPS，低→高），等距铺成一条
+ * 线性渐变。图例和画面共用同一份常量，改配色不会只改一边。 */
+const mufColorGradient = () => 'linear-gradient(90deg,' + MUF_STOPS.map((rgb, index) =>
+    'rgb(' + rgb.join(',') + ') ' +
+    Math.round(index * 100 / (MUF_STOPS.length - 1)) + '%').join(',') + ')';
 
 export async function startWallPage() {
     const state = {
@@ -122,12 +132,10 @@ export async function startWallPage() {
     function renderLegend(shown) {
         const parts = [];
         if (shown.includes('qso')) {
-            /* 球面上的 QSO 落点与弧线只按席位取色、没有形状标记，所以这句只说
-             * 「颜色 = 席位」。字典里现成的 wall.legend.seatColor 是流水表用的
-             * 「颜色 / 形状 = 席位」双编码说明，直接复用会提到图上不存在的
-             * 形状编码，因此走 tr 给地球专用的兜底文案。 */
+            /* 只报图层名。以前这里挂着一句「颜色 = 席位」，观众既不会因此多看
+             * 出一条信息，席位色也早就不在地球上单独解释了。 */
             parts.push('<span><i class="dot" style="background:' + seatColorGradient() + '"></i>' +
-                t('wall.layer.qso') + ' · ' + tr('wall.legend.mapSeatColor', '颜色 = 席位') + '</span>');
+                t('wall.layer.qso') + '</span>');
         }
         if (shown.includes('myspot')) {
             parts.push('<span><i class="dot" style="background:' + COLORS.myspot + '"></i>' +
@@ -139,14 +147,21 @@ export async function startWallPage() {
             parts.push('<span><i class="dot" style="background:' +
                 opponentColorGradient() + '"></i>' + t('wall.layer.dxspot') + '</span>');
         }
+        /* 两层栅格场：色块就是球面上真实用的那支颜色，观众能把它和画面直接对上。 */
+        if (shown.includes('prop')) {
+            parts.push('<span><i class="dot" style="background:' + mufColorGradient() + '"></i>' +
+                t('wall.layer.prop') + '</span>');
+        }
+        if (shown.includes('aurora')) {
+            parts.push('<span><i class="dot" style="background:' + COLORS.aurora + '"></i>' +
+                t('wall.layer.aurora') + '</span>');
+        }
         $('#mapLegend').innerHTML = parts.join('');
     }
 
     function applyWallSettings() {
         const settings = state.settings;
         $('#wallName').textContent = settings.wallTitle || 'DX-COMPASS';
-        /* 地球左上角一句话简介，随语言切换刷新；layer-tag 占右上角，两不相碰。 */
-        $('#mapTitle').textContent = tr('wall.globe.title', '3D 地球 · 每条弧线 = 一条已通 QSO');
         const layers = Array.isArray(settings.wallLayers) ? settings.wallLayers : [];
         const selected = LAYER_ORDER.filter(key => layers.includes(key));
         state.selected = selected.length ? selected : LAYER_ORDER.slice();
@@ -275,7 +290,7 @@ export async function startWallPage() {
                 tickClock(state.settings);
                 renderRig();
                 renderKpi(state.station, state.qsoRows, state.qsoCount);
-                renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
+                paintLog();
                 renderSpaceWeather(state.prop || {});
                 renderOpponents();
             }
@@ -287,8 +302,12 @@ export async function startWallPage() {
         try {
             const data = await getPropSnapshot();
             state.prop = data;
-            /* 球面不画 MUF 栅格 / 高纬辉光带 / 天气场：这三项的数值全部由
-             * 「空间天气」读数卡与「频段条件」卡呈现，画面更干净。 */
+            /* MUF 与极区辉光这两层不是三维对象，而是烘焙进同一张球面贴图的栅格，
+             * 所以每拿到一份新快照就重合成一次；图层开关在 wall-globe 内部，关掉的
+             * 层不会进合成，代价只有一次 drawImage。数值读数照旧由「空间天气」与
+             * 「频段条件」两张卡呈现，两层图只是给观众一个空间分布的直觉。 */
+            globe.setOverlay({muf: data && data.forecast && data.forecast.mufGrid,
+                aurora: data && data.aurora});
             renderSpaceWeather(data);
             renderBands(data && data.forecast);
         } catch (error) {
@@ -336,6 +355,76 @@ export async function startWallPage() {
         state.model = buildSeats(state.station, state.devices, state.qsoRows);
     }
 
+    /* ---------- 呼号校验：流水表行首那条色 bar 的数据源 ----------
+     * 色 bar 现在说的是「这个呼号查过没有、查得对不对」：绿=通过、红=不通过、
+     * 黄=待确认。判定口径与 OP 视图 op-page.mjs 的 checkOne 逐字一致——SCP 命中或
+     * QRZ 有档都算通过，只有「QRZ 明确查无此号」才算不通过，其余（SCP 未命中、
+     * 上游没配 QRZ、接口超时）一律留在待确认，不把取不到数据显示成红条。
+     * 走的是 5859 白名单里新加的只读路由 /api/callsign/check，与 OP 视图同一个接口。
+     *
+     * 这面墙一开就是几天，所以三条硬约束：
+     *   - 按大写呼号缓存结论，同一个呼号通十次也只查一次；
+     *   - 严格串行 + ≥1.2s 节流，和 OP 视图同一个节奏，不去撞外部档案库的限流；
+     *   - 只查此刻真的显示在流水表里的那几行（renderQsoLog 先按宽度删列、再按
+     *     高度整行裁，量的是裁完之后的 DOM），被裁掉的行不占用配额。
+     * 结论落地只重绘流水表——地球、趋势图与占用带都不关心校验状态。 */
+    const CHECK_GAP_MS = 1200;
+    const CHECK_SCAN_ROWS = 60;
+    const checks = new Map();      // 大写呼号 -> 'ok' | 'bad' | 'wait'
+    const checkQueue = [];         // 待查呼号（先进先出，一次只放一个出去）
+    const checkQueued = new Set(); // 已在队列里的呼号，防止同一轮重复排队
+    let checkTimer = null;
+    let lastCheckAt = 0;
+
+    function checkVerdict(result) {
+        if (!result || result.ok !== true) return 'wait';
+        const scp = result.scp || {status: 'unavailable'};
+        const qrz = result.qrz || {status: 'disabled'};
+        if (scp.status === 'hit' || qrz.status === 'found' ||
+            result.status === 'scp' || result.status === 'qrz-found') return 'ok';
+        if (qrz.status === 'not-found' || result.status === 'qrz-not-found') return 'bad';
+        return 'wait';
+    }
+
+    function pumpChecks() {
+        if (checkTimer !== null || !checkQueue.length) return;
+        checkTimer = setTimeout(async () => {
+            checkTimer = null;
+            lastCheckAt = Date.now();
+            const call = checkQueue.shift();
+            checkQueued.delete(call);
+            let verdict = 'wait';
+            try {
+                verdict = checkVerdict(await checkCallsign(call, null));
+            } catch (error) {
+                /* 上游不通就维持黄色；结论照样落进缓存，避免同一条反复重试。 */
+            }
+            checks.set(call, verdict);
+            renderQsoLog($('#qsoLog'), state.qsoRows, state.model, checks);
+            queueChecks();
+        }, Math.max(0, lastCheckAt + CHECK_GAP_MS - Date.now()));
+    }
+
+    function queueChecks() {
+        const rows = document.querySelectorAll('#qsoLog .qso-row');
+        const limit = Math.min(rows.length, CHECK_SCAN_ROWS);
+        for (let i = 0; i < limit; i += 1) {
+            const node = rows[i].querySelector('.call');
+            const call = node ? String(node.textContent).trim().toUpperCase() : '';
+            if (!call || call === '—' || checks.has(call) || checkQueued.has(call)) continue;
+            checkQueued.add(call);
+            checkQueue.push(call);
+        }
+        pumpChecks();
+    }
+
+    /* 流水表的唯一绘制入口：画完立刻补一轮排队，四路刷新（QSO、WS 催刷、语言、
+     * resize）都从这里走，色 bar 才不会在某些路径上停在旧结论。 */
+    function paintLog() {
+        renderQsoLog($('#qsoLog'), state.qsoRows, state.model, checks);
+        queueChecks();
+    }
+
     /* 台站设备栏：OP 式波段占用带。席位铭牌卡与天线归属、天线指向一起下线了——
      * 席位身份仍由 buildSeats 发色，继续用在占用带、流水表与地球弧线上。
      * 取不到快照时保留上一次的画面，大屏不应该因为一次超时就把
@@ -372,7 +461,7 @@ export async function startWallPage() {
         renderMinuteTrend(state.qsoRows, state.spotRows);
         renderPointsCurve(state.qsoRows);
         renderKpi(state.station, state.qsoRows, state.qsoCount);
-        renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
+        paintLog();
     }
 
     async function refreshStation() {
@@ -424,6 +513,48 @@ export async function startWallPage() {
     const [propPoller, callsignPoller, spotPoller, qsoPoller, stationPoller,
         devicesPoller, settingsPoller] = pollers;
 
+    /* ---------- 实时通道：让刚打通的那一通立刻上墙 ----------
+     * 上面这些轮询就是「QSO 不是实时的」的根因：流水表最快也要等 wallQsoSec 秒
+     * 才重读一次。上游 5758 的 /ws 其实一直在推——每条 QSO 落库、每次换机换波段、
+     * 每个 SPOT 到达都立刻广播一帧，大屏以前拿不到它只是因为 5859 没有转发
+     * upgrade（现在由 bigscreen/server.js 的隧道接上了）。报文一到就催一次对应那
+     * 一路的刷新，轮询原样保留，退居成 WS 断线时的兜底，节奏一个字不改。
+     * 每路各自去抖，因为一波操作会连着进来好几条报文（比如一口气录 3 条 QSO），
+     * 重绘一次就够；SPOT 量大且只喂分钟图与对手栏，单独给一个更长的窗口，免得
+     * 被上游刷屏。poller.run() 本身不可重入——在途时直接复用同一次请求——所以这
+     * 里不需要再加锁，也不会和轮询撞成两个并发 GET。 */
+    const wsJobs = [
+        {types: ['qso', 'qsoDelete'], wait: 250, run: () => qsoPoller.run()},
+        {types: ['radio', 'score', 'frequencyClaims'], wait: 250, run: () => stationPoller.run()},
+        {types: ['devices'], wait: 500, run: () => devicesPoller.run()},
+        {types: ['settings'], wait: 500, run: () => settingsPoller.run()},
+        /* types 为 null = 兜底那一路。上游把 SPOT 广播成各种形状（主视图也是走
+         * switch 的 default 分支接的），认不出类型的报文一律重读 SPOT。 */
+        {types: null, wait: 1500, run: () => spotPoller.run()}
+    ];
+    wsJobs.forEach(job => {
+        job.dirty = false;
+        job.timer = null;
+    });
+    const markWsJob = job => {
+        job.dirty = true;
+        if (job.timer !== null) return;
+        job.timer = setTimeout(() => {
+            job.timer = null;
+            if (!job.dirty) return;
+            job.dirty = false;
+            void job.run();
+        }, job.wait);
+    };
+    const wallWs = subscribeWS({
+        url: '/ws',
+        onMessage: message => {
+            const type = (message && message.type) || '';
+            const matched = wsJobs.filter(job => job.types && job.types.includes(type));
+            (matched.length ? matched : wsJobs.filter(job => !job.types)).forEach(markWsJob);
+        }
+    });
+
     let resizeTimer = null;
     window.addEventListener('resize', () => {
         if (resizeTimer) clearTimeout(resizeTimer);
@@ -437,7 +568,7 @@ export async function startWallPage() {
             /* 栏宽变了，明细表的列宽要重新量一次；席位行右侧的四个读数与波段
              * 占用格也是先按宽度换行、再按高度整行删，所以一并重绘。 */
             renderRig();
-            renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
+            paintLog();
         }, 200);
     });
     if (window.ResizeObserver) {
@@ -484,7 +615,7 @@ export async function startWallPage() {
      * 用的是完整席位模型，而不是某一路数据先到时的那半个。 */
     rebuildModel();
     renderRig();
-    renderQsoLog($('#qsoLog'), state.qsoRows, state.model);
+    paintLog();
     renderKpi(state.station, state.qsoRows);
     pollers.forEach(poller => poller.start());
 }
