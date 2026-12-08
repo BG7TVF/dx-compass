@@ -30,8 +30,8 @@ test('连续桶轴：数量、升序、按 step 对齐、末桶落在基准时�
 
 test('Band Stats：稀疏桶沿连续轴零填充 + 总速率序列求和', () => {
     const rows = [
-        {rowtype: 'summary', band: '20', cnt: 8, distinct_calls: 5, points: 12, mults: 3, rate1h: 4, score: 36},
-        {rowtype: 'summary', band: '40', cnt: 3, distinct_calls: 2, points: 3, mults: 1, rate1h: 1, score: 3},
+        {rowtype: 'summary', band: '20', cnt: 8, busted: 1, points: 12, mults: 3, rate1h: 4, score: 36},
+        {rowtype: 'summary', band: '40', cnt: 3, busted: 0, points: 3, mults: 1, rate1h: 1, score: 3},
         // 20M：两个不连续桶（中间应有 0）
         {rowtype: 'qseries', band: '20', bucket: bucketKey(NOW - 25 * 60000, 5), cnt: 2},
         {rowtype: 'qseries', band: '20', bucket: bucketKey(NOW, 5), cnt: 3},
@@ -65,12 +65,14 @@ test('Band Stats：稀疏桶沿连续轴零填充 + 总速率序列求和', () =
 
     // summary 仍按波段数产出
     assert.equal(d.bands.length, 2);
+    assert.equal(d.bands.find(x => x.band === '20').busted, 1, '重复数直接取 N1MM is_busted 汇总');
+    assert.equal(d.bands.find(x => x.band === '40').busted, 0);
 });
 
 test('OP Competition：排行序号来自 op 行，趋势按总 QSO 降序并零填充', () => {
     const rows = [
-        {rowtype: 'op', operator: 'AAA', qsos: 5, points: 5, distinct_calls: 3, mults: 2, runs: 3, sandp: 2, rate1h: 2, rate2h: 4, score: 10},
-        {rowtype: 'op', operator: 'BBB', qsos: 9, points: 9, distinct_calls: 6, mults: 3, runs: 5, sandp: 4, rate1h: 3, rate2h: 6, score: 27},
+        {rowtype: 'op', operator: 'AAA', qsos: 5, points: 5, busted: 1, mults: 2, runs: 3, sandp: 2, rate1h: 2, rate2h: 4, score: 10},
+        {rowtype: 'op', operator: 'BBB', qsos: 9, points: 9, busted: 3, mults: 3, runs: 5, sandp: 4, rate1h: 3, rate2h: 6, score: 27},
         // 趋势：AAA 在两个桶各 1，BBB 在一个桶 4 → BBB 总量更大排在前
         {rowtype: 'trend', operator: 'AAA', bucket: bucketKey(NOW, 15), qsos: 1},
         {rowtype: 'trend', operator: 'AAA', bucket: bucketKey(NOW - 15 * 60000, 15), qsos: 1},
@@ -81,6 +83,8 @@ test('OP Competition：排行序号来自 op 行，趋势按总 QSO 降序并零
     assert.equal(d.operators.length, 2);
     assert.equal(d.operators[0].rank, 1);
     assert.equal(d.totals.qsos, 14);
+    assert.equal(d.totals.busted, 4, '重复数取 is_busted 之和，而不是 qsos-去重呼号');
+    assert.equal(d.operators.find(x => x.operator === 'BBB').busted, 3);
 
     assert.equal(d.trend.axis.length, 24);
     assert.equal(d.trend.series.length, 2);

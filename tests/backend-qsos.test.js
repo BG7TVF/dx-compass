@@ -13,7 +13,7 @@ function contact() {
         operator: ['OP'], call: ['k1abc'], band: ['20'], rxfreq: ['1407400'], mode: ['CW'],
         snt: ['599'], rcv: ['579'], exchange1: [''], section: ['CT'], zone: ['05'],
         gridsquare: ['PM95'], countryprefix: ['K'], continent: ['NA'], points: ['2'],
-        ismultiplier1: ['1'], ismultiplier2: ['0'], ismultiplier3: ['1'],
+        ismultiplier1: ['1'], ismultiplier2: ['0'], ismultiplier3: ['1'], IsBusted: ['1'],
         contestname: ['CQWW'], radionr: ['2'], StationName: ['Remote']
     }};
 }
@@ -29,6 +29,8 @@ test('representative N1MM contactreplace XML object preserves UTC, multiplier an
     assert.equal(qso.exchange, 'CT');
     assert.equal(qso.points, 2);
     assert.equal(qso.isMult, true);
+    assert.equal(qso.isBusted, 1);
+    assert.match(require('../lib/storage/qso-sql.js').upsert(qso), /is_busted/);
     assert.equal(qso.radioNr, '2');
     assert.equal(qso.stationName, 'Remote');
     assert.deepEqual({lat: qso.lat, lon: qso.lon}, {lat: 40, lon: 149});

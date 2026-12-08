@@ -168,6 +168,8 @@ export function createQsoPage(ctx) {
     }
 
     function removeQsoMarker(id) {
+        /* 标记过期/被替换时同步摘掉状态，否则 auto-fit 会把早已消失的点继续算进范围。 */
+        state.qsos = state.qsos.filter(item => item.n1mmId !== id);
         const entry = state.byId.get(id);
         if (!entry || !state.map) return;
         entry.layers.forEach(layer => {
@@ -178,15 +180,23 @@ export function createQsoPage(ctx) {
     }
 
     function addQsoMarker(qso) {
-        if (!state.map || qso.lat === null || qso.lat === undefined ||
-            qso.lon === null || qso.lon === undefined) return;
+        if (!state.map) return;
+        /* N1MM 的 gridsquare 在网格类比赛里就是对方网格，可直接落点；
+         * 没被 SPOT 过、lat/lon 还没补全的 QSO 因此也能出现在地图上。 */
+        let lat = Number(qso.lat), lon = Number(qso.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            const ll = qso.grid ? gridToLatLon(String(qso.grid).trim()) : null;
+            if (!ll) return;
+            lat = ll.lat;
+            lon = ll.lon;
+        }
+        qso = Object.assign({}, qso, {lat, lon});
         const bornAt = qsoBornAt(qso), dieAt = qsoDieAt(bornAt);
         if (Number.isFinite(dieAt) && Date.now() >= dieAt) {
             removeQsoMarker(qso.n1mmId);
             return;
         }
         removeQsoMarker(qso.n1mmId);
-        state.qsos = state.qsos.filter(item => item.n1mmId !== qso.n1mmId);
         const hex = color(qso.band), layers = [], lines = [];
         const point = home();
         if (point && ctx.settings.qsoLines) {
@@ -280,7 +290,16 @@ export function createQsoPage(ctx) {
             return;
         }
         while (state.mySpots.size > ctx.settings.mySpotMax) {
-            const key = state.mySpots.keys().next().value;
+            /* 历史行是「新→旧」回放的，Map 的插入顺序并不等于时间顺序；
+             * 必须按到期时间挑最早的一条，否则先删掉的会是刚播报的新 SPOT。 */
+            let key = null, oldest = Infinity;
+            state.mySpots.forEach((entry, candidate) => {
+                if (entry._dieAt < oldest) {
+                    oldest = entry._dieAt;
+                    key = candidate;
+                }
+            });
+            if (key === null) break;
             state.mySpots.get(key).layers.forEach(layer => state.map.removeLayer(layer));
             state.mySpots.delete(key);
         }
@@ -431,7 +450,12 @@ export function createQsoPage(ctx) {
             bar.appendChild(fill);
             chart.appendChild(bar);
         });
-        $('#qRateSum').textContent = `${total} QSO · ${total}/h`;
+        /* 柱状图固定 12 个桶，窗口长度是 12 × rateBucketMin 分钟；
+         * 换算成每小时的速率，不能直接把窗口内条数当成 "/h"（桶宽可调 1–30 分钟）。 */
+        const perHour = bucketMin > 0
+            ? Math.round(total * 60 / (bucketMin * QSO_RATE_BUCKETS))
+            : total;
+        $('#qRateSum').textContent = `${total} QSO · ${perHour}/h`;
     }
 
     function renderQsoMinute() {
@@ -530,6 +554,9 @@ export function createQsoPage(ctx) {
             freqKhz: Number(source && source.freqKhz),
             mode: source && source.mode ? String(source.mode) : '',
             isTransmitting: !!(source && source.isTransmitting === true),
+            /* /api/station/state 的 seats 与 RadioInfo 都带 isRunning：
+             * 丢掉它会让顶栏的 RUN/S&P 徽标永远是 "—"（操作员呼号按策略不展示）。 */
+            isRunning: source && typeof source.isRunning === 'boolean' ? source.isRunning : null,
             ts: (source && source.ts) || null,
             stationName: (source && source.stationName) || '',
             radioName: (source && source.radioName) || ''
@@ -766,7 +793,9 @@ export function createQsoPage(ctx) {
             const qsos = store.all().map(dbRowToQso);
             for (const qso of qsos) {
                 rememberQso(qso);
-                if (qso.lat !== null && qso.lat !== undefined) addQsoMarker(qso);
+                /* 坐标判定交给 addQsoMarker：它会再按 gridsquare 兜底，
+                 * 这里先按 lat 过滤会让有网格但还没补经纬度的历史 QSO 永远不落点。 */
+                addQsoMarker(qso);
             }
             if (rows.length) {
                 state.lastQso = dbRowToQso(rows[0]);

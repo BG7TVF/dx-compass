@@ -866,6 +866,96 @@ test('频率联动：电台卡片、服务端判定与轮询链路都在约定�
     assert.equal(i18n.split("'dev.form.preferred'").length - 1, 2);
 });
 
+test('QSO 顶栏/速率/落点的数据口径', () => {
+    const qso = read('public', 'js', 'pages', 'qso-page.mjs');
+    const norm = (/    function normalizeRadio\(source, seat\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];
+    assert.ok(norm, 'normalizeRadio 必须存在');
+    // 服务端 seats / RadioInfo 都带 isRunning，归一化时不能丢，
+    // 否则 QSO 顶栏的 RUN/S&P 徽标永远是 "—"。
+    assert.match(norm, /isRunning/);
+
+    // 速率图固定 12 个桶，桶宽可调：汇总必须按 12×桶宽 的窗口换算成 "/h"。
+    assert.match(qso, /const perHour = bucketMin > 0/);
+    assert.match(qso, /total \* 60 \/ \(bucketMin \* QSO_RATE_BUCKETS\)/);
+
+    // 没有 lat/lon 的 QSO 先认 gridsquare；过期标记要同步从 state.qsos 摘掉。
+    assert.match(qso, /gridToLatLon\(String\(qso\.grid\)\.trim\(\)\)/);
+    assert.match(qso, /state\.qsos = state\.qsos\.filter\(item => item\.n1mmId !== id\)/);
+    assert.doesNotMatch(qso, /if \(qso\.lat !== null && qso\.lat !== undefined\) addQsoMarker\(qso\)/,
+        '历史加载不能先按 lat 过滤，否则 gridsquare 兜底永远走不到');
+    assert.match(read('public', 'js', 'settings-model.mjs'), /grid: row\.gridsquare \|\| ''/);
+
+    // “我的 SPOT”历史按新→旧回放，超出上限必须按到期时间淘汰最早一条。
+    assert.match(qso, /entry\._dieAt < oldest/);
+});
+
+test('大屏地球的 SPOT/QSO 落点字段与数据规范一致', () => {
+    const globe = read('public', 'bigscreen', 'wall-globe.mjs');
+    // spots 行没有 callsign / spotters_callsign：被听的台是 monitored_call/spot_call，SPOT 台是 de。
+    assert.match(globe, /row\.monitored_call \|\| row\.spot_call/);
+    assert.match(globe, /row\.de \|\| row\.spotters_callsign/);
+    assert.match(globe, /dxLatLonOf\(row\)/);
+    // QSO 行的网格列是 gridsquare，不是 grid/loc；弧线与脉冲同一口径。
+    assert.match(globe, /row\.grid \|\| row\.gridsquare \|\| row\.loc/);
+    assert.ok((globe.match(/row\.gridsquare/g) || []).length >= 2,
+        'drawQso 和 pulse 都要能读到 gridsquare');
+});
+
+test('Spot 单元格计数反映当前可见标记，过期与超限都会回减', () => {
+    const spot = read('public', 'js', 'pages', 'spot-page.mjs');
+    const sync = (/    function syncCellCount\(cell\) \{[\s\S]*?\n    \}/.exec(spot) || [''])[0];
+    assert.ok(sync, '单元格计数必须集中在一个回写函数里');
+    // 口径 = 当前可见标记数：直接由 markers 推导，而不是加一减一的累计值。
+    assert.match(sync, /cell\.markers\.length/);
+    // TTL 到期走 removeMarker，必须同步回减。
+    const rem = (/    function removeMarker\(cell, group\) \{[\s\S]*?\n    \}/.exec(spot) || [''])[0];
+    assert.ok(rem, 'removeMarker 必须存在');
+    assert.match(rem, /syncCellCount\(cell\)/);
+    // 超过 markerMax 的裁剪分支也要回减。
+    assert.match(spot, /cell\.markers\.shift\(\)[\s\S]{0,400}?syncCellCount\(cell\)/,
+        'markerMax 裁剪后必须同步计数');
+    assert.doesNotMatch(spot, /cell\.count\+\+/, '计数不能只增不减');
+});
+
+test('大屏首屏 KPI 使用含占位的 QSO 总数', () => {
+    const page = read('public', 'bigscreen', 'wall-page.mjs');
+    assert.match(page, /renderKpi\(state\.station, state\.qsoRows, state\.qsoCount\)/);
+    assert.doesNotMatch(page, /renderKpi\(state\.station, state\.qsoRows\);/,
+        '首屏重绘不能把 total 退回成明细行数');
+});
+
+test('告警命中黑匣子记录规则与 SPOT 归属', () => {
+    const flow = JSON.parse(read('flow.json'));
+    const node = flow.find(item => item.func && item.func.includes('alertHitInsert'));
+    assert.ok(node, 'alertHitInsert 调用节点必须存在');
+    assert.match(node.func, /hit\.rules\[0\]\.id/);
+    assert.match(node.func, /hit\.rules\.map\(r => r && r\.name\)/);
+    assert.match(node.func, /kind: hit\.kind/);
+    assert.match(node.func, /de: hit\.de \|\| spot\.de/);
+    assert.match(node.func, /source: hit\.source \|\| spot\.source/);
+});
+
+test('录制状态与定时计划会落库并在重启后恢复', () => {
+    const flow = JSON.parse(read('flow.json'));
+    const find = needle => flow.find(item => item.func && item.func.includes(needle));
+    // 建表：录制明细表 + 状态快照表都要在启动时创建。
+    assert.ok(find('createRecordingTable'), '录制明细建表节点缺失');
+    assert.ok(find('createRecordingStateTable'), '录制状态建表节点缺失');
+    // 控制：先写快照再回响应。
+    const control = find('dx.recording.control');
+    assert.match(control.func, /stateUpsert/);
+    assert.match(control.func, /msg\._recReply/);
+    // 定时器：仅在状态变化时写库。
+    const scheduler = find('dx.recording.tick');
+    assert.match(scheduler.func, /result\.changed/);
+    assert.match(scheduler.func, /stateUpsert/);
+    // 重启恢复：启动查询 + restore 回填 global。
+    assert.ok(find('recording.stateQuery'));
+    assert.match(find('recording.restore').func, /recording\.restore\(global, msg\.payload\)/);
+    // 恢复出厂必须清掉快照，否则重启即复活。
+    assert.match(find('dx.storage.recording.clearState').func, /recording\.clearState/);
+});
+
 test('浏览器端模块都能被解析', () => {
     // 前端是原生 ES module，没有构建步骤：任何一行语法错误都只在浏览器里炸，
     // 而模块一旦解析失败，整棵依赖树都不会执行——页面空白、点什么都没反应。

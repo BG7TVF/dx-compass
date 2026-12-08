@@ -590,6 +590,6 @@ export async function startWallPage() {
     rebuildModel();
     renderRig();
     paintLog();
-    renderKpi(state.station, state.qsoRows);
+    renderKpi(state.station, state.qsoRows, state.qsoCount);
     pollers.forEach(poller => poller.start());
 }

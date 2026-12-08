@@ -48,6 +48,7 @@ test('QSO 包落库到 qsos，并写内存广播事件', () => {
     assert.match(result.sql, /^INSERT OR REPLACE INTO qsos/);
     assert.match(result.sql, /K1ABC/);
     assert.match(result.sql, /14025/);
+    assert.match(result.sql, /is_busted/, 'QSO 落库必须带上 N1MM IsBusted');
 });
 
 test('缺 ID 的 QSO 生成稳定键，重复投递不会新增行', () => {

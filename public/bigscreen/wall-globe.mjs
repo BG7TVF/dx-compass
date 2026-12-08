@@ -64,6 +64,16 @@ function latLonOf(row) {
     return [lat, lon];
 }
 
+/** 被人听到的对手位置：spots 行里的 dx_lat/dx_lon（lat/lon 是听到他的 SPOT 台坐标）。 */
+function dxLatLonOf(row) {
+    const lat = Number(row && row.dx_lat);
+    const lon = Number(row && row.dx_lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    if (lat === 0 && lon === 0) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return [lat, lon];
+}
+
 /**
  * 创建 3D 地球。
  *
@@ -315,7 +325,7 @@ export function createWallGlobe(container) {
             /* 落点先认网格，再退回数据库里已经算好的经纬度（QRZ 补全的坐标）。
              * 只认网格会让大量 exchange 里没有格子的 QSO 直接消失——旧的 Leaflet
              * 图层读的就是 lat/lon，口径不能在这里缩水。 */
-            const gridText = String(row.grid || row.loc || '').trim();
+            const gridText = String(row.grid || row.gridsquare || row.loc || '').trim();
             const dest = gridToLatLon(gridText) || latLonOf(row);
             if (!dest) return;
             /* 同一条记录在两轮轮询之间必须算出同一个 id，否则弧线与落点会
@@ -398,12 +408,17 @@ export function createWallGlobe(container) {
 
         (Array.isArray(rows) ? rows : []).forEach(row => {
             if (!row) return;
-            const spotter = String(row.spotters_callsign || row.call || '').trim().toUpperCase();
-            const dx = String(row.callsign || '').trim().toUpperCase();
-            const gridText = String(row.grid || '').trim();
-            const at = gridToLatLon(gridText) || latLonOf(row);
+            /* spots 行的字段口径（见 lib/spots/service）：
+             * monitored_call / spot_call = 被听的台（我的或对手的呼号），de = 听到他的 SPOT 台；
+             * lat/lon 是 SPOT 台坐标，dx_lat/dx_lon 才是对手自己的坐标。 */
+            const dx = String(row.monitored_call || row.spot_call || row.callsign || '')
+                .trim().toUpperCase();
+            const spotter = String(row.de || row.spotters_callsign || '').trim().toUpperCase();
+            const mine = Boolean(self) && (dx === self || spotter === self);
+            const kind = mine ? 'myspot' : 'dxspot';
+            /* 我的 SPOT 标在听到我的台；对手 SPOT 优先标对手本人，缺坐标再退回 SPOT 台。 */
+            const at = (mine ? null : dxLatLonOf(row)) || latLonOf(row);
             if (!at) return;
-            const kind = (self && dx === self) || spotter === self ? 'myspot' : 'dxspot';
             const id = 'spot:' + String(row.id !== undefined ? row.id
                 : [row.timestamp, dx, spotter].join(':'));
             const bornAt = bornAtOf(row.timestamp, now);
@@ -431,7 +446,7 @@ export function createWallGlobe(container) {
      * 由 tick()/prune() 摘掉。
      */
     function pulse(row, model) {
-        const at = row && (gridToLatLon(String(row.grid || row.loc || '')) || latLonOf(row));
+        const at = row && (gridToLatLon(String(row.grid || row.gridsquare || row.loc || '')) || latLonOf(row));
         if (!at) return;
         const seatOfRow = model && typeof model.seatOfRow === 'function' ? model.seatOfRow : null;
         const seat = seatOfRow ? seatOfRow(row) : null;

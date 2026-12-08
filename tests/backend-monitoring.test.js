@@ -53,6 +53,39 @@ test('UTC schedule rolls over year end and manual sessions are not auto-stopped'
     assert.equal(manual.get('recording').active, true);
 });
 
+test('recording state snapshots restore after restart', () => {
+    const ctx = new Context();
+    const row = {active: 1, manual: 0, started_at: '2026-11-08T12:30:00.000Z',
+        schedule: JSON.stringify({start: '11-09 12:00', end: '11-09 13:00', repeat: 'daily'})};
+    assert.equal(recording.restore(ctx, [row]), true);
+    assert.deepEqual(ctx.get('recording'), {
+        active: true, manual: false, startedAt: '2026-11-08T12:30:00.000Z',
+        schedule: {start: '11-09 12:00', end: '11-09 13:00', repeat: 'daily'}
+    });
+    // 已有实时状态时不覆盖，避免 UDP/HTTP 已经先到时把新状态打回去。
+    assert.equal(recording.restore(ctx, [{active: 0, manual: 0, schedule: null}]), false);
+    // 坏 JSON 退化为无计划，active/manual 仍照常恢复。
+    const broken = new Context();
+    assert.equal(recording.restore(broken, [{active: 1, manual: 1, schedule: '{bad'}]), true);
+    assert.equal(broken.get('recording').active, true);
+    assert.equal(broken.get('recording').manual, true);
+    assert.equal(broken.get('recording').schedule, null);
+    // 首次启动没有快照行。
+    assert.equal(recording.restore(new Context(), []), false);
+});
+
+test('tick reports whether the persisted snapshot actually changed', () => {
+    const ctx = new Context({recording: {active: false, manual: false, startedAt: null, schedule: null}});
+    assert.equal(recording.tick(ctx, new Date('2026-11-08T12:00:00Z')).changed, false);
+    recording.control(ctx, {action: 'schedule', start: '11-08 12:00', end: '11-08 13:00'});
+    assert.equal(recording.tick(ctx, new Date('2026-11-08T12:30:00Z')).changed, true);
+    assert.equal(recording.tick(ctx, new Date('2026-11-08T12:31:00Z')).changed, false);
+    // control 成功时必须把可落库的快照一并返回给 flow。
+    const started = recording.control(ctx, {action: 'start'});
+    assert.equal(started.recording.active, true);
+    assert.equal(started.recording.manual, true);
+});
+
 test('recording rows use UTC date/time and retain CW and DIGI detail', () => {
     const base = {timestamp: '2026-11-08T23:01:02.000Z', monitored_call: 'K1', de: 'DE1',
         band: '20m', freq: 14074, mode: 'CW', comment: 'CW 27 WPM', snr: 10,

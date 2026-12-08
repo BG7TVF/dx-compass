@@ -100,6 +100,17 @@ test('neighbor schema rebuilds triggers idempotently', () => {
 
 test('recording and QSO SQL constructors remain centralized', () => {
     assert.equal(storage.recording.purge(), "DELETE FROM recording_spots WHERE date < date('now', '-2 months');");
+    // 录制运行态快照：单行 upsert + 启动读回 + 恢复出厂清空。
+    assert.match(storage.recording.stateUpsert({active: true, manual: true,
+        startedAt: '2026-11-08T12:30:00.000Z', schedule: {start: '11-09 12:00',
+            end: '11-09 13:00', repeat: 'daily'}}),
+        /^INSERT OR REPLACE INTO recording_state \(id, active, manual, started_at, schedule, updated_at\) VALUES \(1, 1, 1, /);
+    assert.match(storage.recording.stateUpsert({active: false, manual: false, startedAt: null, schedule: null}),
+        /VALUES \(1, 0, 0, NULL, NULL, /);
+    assert.equal(storage.recording.stateQuery(),
+        'SELECT active, manual, started_at, schedule FROM recording_state WHERE id = 1;');
+    assert.equal(storage.recording.clearState(), 'DELETE FROM recording_state;');
+    assert.match(storage.schema.createRecordingStateTable(), /CREATE TABLE IF NOT EXISTS recording_state/);
     assert.equal(storage.qso.query('10'),
         "SELECT *, CASE WHEN n1mm_id LIKE '__PLACEHOLDER__|%' THEN 1 ELSE 0 END AS placeholder " +
         "FROM qsos ORDER BY (n1mm_id LIKE '__PLACEHOLDER__|%'), id DESC LIMIT 10;");
@@ -109,5 +120,5 @@ test('recording and QSO SQL constructors remain centralized', () => {
     assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
         band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',
         country: '', continent: '', zone: '', points: 1, isMult: true, contest: '', radioNr: '2',
-        stationName: '', lat: null, lon: null}), /, 1, 0, '', '2', '', NULL, NULL\);$/);
+        stationName: '', lat: null, lon: null}), /1, 1, 0, 0, '', '2', '', NULL, NULL\);$/);
 });

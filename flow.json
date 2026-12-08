@@ -1287,7 +1287,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Recording scheduler",
-        "func": "const dx = global.get('dx');\nconst result = dx.recording.tick(global, new Date());\nfor (const warning of result.warnings) node.warn(warning);\nreturn null;",
+        "func": "const dx = global.get('dx');\nconst result = dx.recording.tick(global, new Date());\nfor (const warning of result.warnings) node.warn(warning);\n// 只有状态真正变化才写库，避免每 30 秒重复写同一份快照。\nif (!result.changed) return null;\nmsg.topic = dx.storage.recording.stateUpsert(result.recording);\nreturn msg;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -1296,7 +1296,9 @@
         "x": 380,
         "y": 1040,
         "wires": [
-            []
+            [
+                "dxrecstate000002"
+            ]
         ]
     },
     {
@@ -1457,7 +1459,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Recording control",
-        "func": "const dx = global.get('dx');\nconst result = dx.recording.control(global, msg.payload, new Date());\nif (result.statusCode) msg.statusCode = result.statusCode;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.payload = result.payload;\nreturn msg;",
+        "func": "const dx = global.get('dx');\nconst result = dx.recording.control(global, msg.payload, new Date());\nif (result.statusCode) msg.statusCode = result.statusCode;\nmsg.headers = {'Content-Type': 'application/json'};\nmsg.payload = result.payload;\n// 先落库再回响应：不允许看到“已开始录制”却重启即丢。\nmsg._recReply = result.payload;\nmsg.topic = result.recording ? dx.storage.recording.stateUpsert(result.recording) : 'SELECT 1;';\nreturn msg;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -1467,7 +1469,7 @@
         "y": 830,
         "wires": [
             [
-                "dxc0000000000018"
+                "dxrecstate000001"
             ]
         ]
     },
@@ -2753,7 +2755,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Reset: state/devices",
-        "func": "const dx = global.get('dx');\n// 恢复出厂：硬件与业务全清 + 黑匣子历史全清 + qrz_calls + alert_rules；contest_rules 保留。\nconst sql = dx.storage.n1mm.clearState() + dx.storage.devices.clearAll()\n    + dx.storage.activity.clearSql() + dx.storage.neighbors.clear()\n    + dx.storage.history.clearAll().join('\\n') + dx.storage.qrz.clear() + dx.storage.alerts.clear();\nconst resetSql = dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n    kind: 'reset', key: 'factory-reset', detail: {cleared: dx.storage.history.ROLLING_TABLES\n        .concat(['qrz_calls', 'alert_rules']), kept: ['contest_rules']}});\nmsg.topic = sql + resetSql;\nreturn msg;",
+        "func": "const dx = global.get('dx');\n// 恢复出厂：硬件与业务全清 + 黑匣子历史全清 + qrz_calls + alert_rules；contest_rules 保留。\nconst sql = dx.storage.n1mm.clearState() + dx.storage.devices.clearAll()\n    + dx.storage.activity.clearSql() + dx.storage.neighbors.clear()\n    + dx.storage.history.clearAll().join('\\n') + dx.storage.qrz.clear() + dx.storage.alerts.clear() + dx.storage.recording.clearState();\nconst resetSql = dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n    kind: 'reset', key: 'factory-reset', detail: {cleared: dx.storage.history.ROLLING_TABLES\n        .concat(['qrz_calls', 'alert_rules']), kept: ['contest_rules']}});\nmsg.topic = sql + resetSql;\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -3855,7 +3857,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Evaluate alert rules",
-        "func": "const dx = global.get('dx');\nconst spot = msg.alertSpot;\nif (!spot) return null;\nconst cfg = dx.settings.runtime(global);\nif (!cfg.alertsEnabled) return null;\nconst rules = flow.get('alertRules') || [];\nconst index = flow.get('alertWorkedIndex');\nconst resolve = await dx.alerts.service.resolver();\nconst now = Math.floor(Date.now() / 1000);\nconst outcome = dx.alerts.service.evaluate(spot, {\n    settings: cfg,\n    rules: rules,\n    index: index || null,\n    resolve: resolve,\n    monitored: global.get('monitoredCalls') || [],\n    state: {\n        now: now,\n        dedupe: flow.get('alertDedupe') || {},\n        lastAlertAt: flow.get('alertLastAt') || 0\n    }\n});\nflow.set('alertDedupe', outcome.dedupe);\nflow.set('alertLastAt', outcome.lastAlertAt);\nconst hit = outcome.alert || outcome.hit;\nlet hist = null;\nif (hit) {\n    const ttl = Math.max(60, (Number(cfg.alertDedupeMin) || 10) * 60);\n    flow.set('alertHits', dx.alerts.rank.recordHit(flow.get('alertHits') || [], hit, 200, ttl, now));\n    try {\n        hist = {topic: dx.storage.history.alertHitInsert({\n            ts: new Date().toISOString(),\n            ruleId: hit.rule_id || hit.ruleId || hit.rule || hit.kind || '',\n            ruleName: hit.rule_name || hit.name || hit.kind || '',\n            condition: hit.condition || hit.kind || '',\n            spotId: hit.spot_id || hit.spotId || spot.spot_id || spot.id || null,\n            call: hit.call || spot.call || '',\n            band: hit.band || spot.band || '',\n            mode: hit.mode || spot.mode || '',\n            notified: !!outcome.alert, detail: hit})};\n    } catch (e) { node.warn('alert history: ' + e.message); }\n}\nif (!outcome.alert) return hist ? [null, hist] : null;\nnode.status({fill: 'green', shape: 'dot', text: outcome.alert.call + ' ' + outcome.alert.kind});\nreturn hist ? [[{payload: outcome.alert}], [hist]] : [[{payload: outcome.alert}], null];",
+        "func": "const dx = global.get('dx');\nconst spot = msg.alertSpot;\nif (!spot) return null;\nconst cfg = dx.settings.runtime(global);\nif (!cfg.alertsEnabled) return null;\nconst rules = flow.get('alertRules') || [];\nconst index = flow.get('alertWorkedIndex');\nconst resolve = await dx.alerts.service.resolver();\nconst now = Math.floor(Date.now() / 1000);\nconst outcome = dx.alerts.service.evaluate(spot, {\n    settings: cfg,\n    rules: rules,\n    index: index || null,\n    resolve: resolve,\n    monitored: global.get('monitoredCalls') || [],\n    state: {\n        now: now,\n        dedupe: flow.get('alertDedupe') || {},\n        lastAlertAt: flow.get('alertLastAt') || 0\n    }\n});\nflow.set('alertDedupe', outcome.dedupe);\nflow.set('alertLastAt', outcome.lastAlertAt);\nconst hit = outcome.alert || outcome.hit;\nlet hist = null;\nif (hit) {\n    const ttl = Math.max(60, (Number(cfg.alertDedupeMin) || 10) * 60);\n    flow.set('alertHits', dx.alerts.rank.recordHit(flow.get('alertHits') || [], hit, 200, ttl, now));\n    try {\n        hist = {topic: dx.storage.history.alertHitInsert({\n            ts: new Date().toISOString(),\n            ruleId: (hit.rules && hit.rules[0] && hit.rules[0].id) || hit.rule_id || hit.ruleId || hit.rule || '',\n            ruleName: (Array.isArray(hit.rules) ? hit.rules.map(r => r && r.name).filter(Boolean).join(', ') : '') ||\n                hit.rule_name || hit.name || '',\n            kind: hit.kind || '',\n            spotId: hit.spot_id || hit.spotId || spot.spot_id || spot.id || null,\n            call: hit.call || spot.call || '',\n            de: hit.de || spot.de || '',\n            band: hit.band || spot.band || '',\n            mode: hit.mode || spot.mode || '',\n            freq: hit.freq !== undefined && hit.freq !== null && hit.freq !== ''\n                ? hit.freq : (spot.freq !== undefined ? spot.freq : null),\n            source: hit.source || spot.source || '',\n            notified: !!outcome.alert, detail: hit})};\n    } catch (e) { node.warn('alert history: ' + e.message); }\n}\nif (!outcome.alert) return hist ? [null, hist] : null;\nnode.status({fill: 'green', shape: 'dot', text: outcome.alert.call + ' ' + outcome.alert.kind});\nreturn hist ? [[{payload: outcome.alert}], [hist]] : [[{payload: outcome.alert}], null];",
         "outputs": 2,
         "noerr": 0,
         "initialize": "",
@@ -6961,6 +6963,190 @@
         "libs": [],
         "x": 890,
         "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxrecstate000001",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Persist recording state",
+        "x": 620,
+        "y": 830,
+        "wires": [
+            [
+                "dxrecstate000003"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000003",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Recording reply",
+        "func": "if (!msg._recReply) return null;\nmsg.payload = msg._recReply;\ndelete msg._recReply;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 800,
+        "y": 830,
+        "wires": [
+            [
+                "dxc0000000000018"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000002",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Persist scheduled recording",
+        "x": 620,
+        "y": 1040,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxrecstate000004",
+        "type": "inject",
+        "z": "dxc0000000000001",
+        "name": "Restore recording state",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 1160,
+        "wires": [
+            [
+                "dxrecstate000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000005",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Recording state query",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nmsg.topic = dx.storage.recording.stateQuery();\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 1160,
+        "wires": [
+            [
+                "dxrecstate000006"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000006",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Read recording state",
+        "x": 620,
+        "y": 1160,
+        "wires": [
+            [
+                "dxrecstate000007"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000007",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Restore recording state",
+        "func": "const dx = global.get('dx');\nconst changed = dx.recording.restore(global, msg.payload);\nnode.status({text: changed ? 'recording restored' : 'recording already live'});\nreturn null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 850,
+        "y": 1160,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxrecstate000008",
+        "type": "inject",
+        "z": "dxc0000000000001",
+        "name": "Ensure recording state schema",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 180,
+        "y": 1220,
+        "wires": [
+            [
+                "dxrecstate000009"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate000009",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Create recording state table",
+        "func": "const dx = global.get('dx');\nmsg.topic = dx.storage.schema.createRecordingStateTable();\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 1220,
+        "wires": [
+            [
+                "dxrecstate00000a"
+            ]
+        ]
+    },
+    {
+        "id": "dxrecstate00000a",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Create recording state",
+        "x": 680,
+        "y": 1220,
         "wires": [
             []
         ]

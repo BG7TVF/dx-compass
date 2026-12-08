@@ -205,6 +205,14 @@ export function createSpotPage(ctx) {
         cell._fitTimer = setTimeout(() => fitCellView(cell), 150);
     }
 
+    /* 单元格角标口径 = 当前可见标记数，而不是历史累计：TTL 到期、markerMax
+     * 裁剪都必须从这里回减，否则数字只增不减、和地图上的点对不上。 */
+    function syncCellCount(cell) {
+        cell.count = cell.markers.length;
+        cell.countEl.textContent = String(cell.count);
+        cell.countEl.classList.toggle('has-spots', cell.count > 0);
+    }
+
     function clearCell(cell) {
         for (const group of cell.markers) {
             clearTimeout(group._ttl);
@@ -213,9 +221,7 @@ export function createSpotPage(ctx) {
             }
         }
         cell.markers = [];
-        cell.count = 0;
-        cell.countEl.textContent = '0';
-        cell.countEl.classList.remove('has-spots');
+        syncCellCount(cell);
         cell.info.innerHTML = '';
         cell.bandInfo = {};
         Object.values(cell.heat).forEach(layer => {
@@ -256,6 +262,7 @@ export function createSpotPage(ctx) {
         group.layers.forEach(layer => {
             if (cell.map.hasLayer(layer)) cell.map.removeLayer(layer);
         });
+        syncCellCount(cell);
         refreshActiveBand(cell);
         renderCellInfo(cell);
         scheduleFit(cell);
@@ -317,9 +324,7 @@ export function createSpotPage(ctx) {
         group._ttl = setTimeout(() => removeMarker(cell, group), ttlMs);
         applyMarkerFade(group, now);
         cell.markers.push(group);
-        cell.count++;
-        cell.countEl.textContent = cell.count;
-        cell.countEl.classList.add('has-spots');
+        syncCellCount(cell);
         cell.bandInfo[spot.band || '?'] = {spot, addedAt: now - (fullTtl - ttlMs)};
         refreshActiveBand(cell);
         renderCellInfo(cell);
@@ -330,6 +335,7 @@ export function createSpotPage(ctx) {
             old.layers.forEach(layer => {
                 if (cell.map.hasLayer(layer)) cell.map.removeLayer(layer);
             });
+            syncCellCount(cell);
             refreshActiveBand(cell);
             renderCellInfo(cell);
         }
