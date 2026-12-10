@@ -1235,6 +1235,46 @@ select.set-input {
 }
 .modal-btn.modal-ok.danger:hover { background: color-mix(in srgb, var(--red) 82%, black); border-color: var(--red); }
 
+/* Administrator sign-in */
+/* 大屏/表格页面上 backdrop-filter 会拖慢渲染，登录层不用毛玻璃。 */
+#authOverlay { backdrop-filter: none; background: rgba(4, 7, 10, .72); }
+.auth-box { width: 420px; }
+.auth-row {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+.auth-row input {
+    background: var(--bg-2);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-md);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 7px 10px;
+    min-width: 0;
+}
+.auth-row input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.auth-error {
+    margin: 6px 16px 0;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border));
+    border-radius: var(--r-md);
+    background: color-mix(in srgb, var(--red) 12%, var(--panel));
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.auth-box .modal-btns { margin-top: 10px; }
+
 /* ---------- Toast ---------- */
 .toast {
     position: fixed;

@@ -102,8 +102,9 @@ module.exports = {
     // Root for HTTP-in nodes (REST API)
     httpNodeRoot: "/",
 
-    // 弱网优化：REST JSON 响应 gzip（详见文件顶部 compressApiResponse 注释）。
-    httpNodeMiddleware: compressApiResponse,
+    // 认证前置：只拦设置页/设备页的写操作，读接口保持公开（大屏、OP、摄像头流
+    // 不登录也要正常工作）。随后再做弱网 gzip（详见文件顶部注释）。
+    httpNodeMiddleware: [require("./lib/auth").httpMiddleware, compressApiResponse],
 
     // functionGlobalContext exposes the shared dx domain facade to function
     // nodes. functionExternalModules is intentionally NOT enabled here -- it

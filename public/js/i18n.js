@@ -7998,6 +7998,154 @@ const SWITCH_I18N = {
     }
 };
 
+/* 管理员登录（设置页/设备页门禁）。读接口与其它页面保持公开。 */
+const AUTH_I18N = {
+    zh: {
+        'auth.login': '登录',
+        'auth.logout': '退出登录',
+        'auth.title': '管理员登录',
+        'auth.hint': '设置页与设备页需要管理员登录，其它页面不受影响。',
+        'auth.username': '用户名',
+        'auth.password': '密码',
+        'auth.invalid': '用户名或密码错误',
+        'auth.notConfigured': '尚未设置管理员密码，请在服务器运行 npm run auth:set',
+        'auth.expired': '登录已过期，请重新登录',
+        'auth.tooMany': '尝试次数过多，请稍后再试',
+        'auth.signedInAs': '已登录：{user}'
+    },
+    en: {
+        'auth.login': 'Sign in',
+        'auth.logout': 'Sign out',
+        'auth.title': 'Administrator sign-in',
+        'auth.hint': 'Settings and Devices require an administrator sign-in; other pages stay available.',
+        'auth.username': 'Username',
+        'auth.password': 'Password',
+        'auth.invalid': 'Invalid username or password',
+        'auth.notConfigured': 'No administrator password configured. Run npm run auth:set on the server.',
+        'auth.expired': 'Session expired. Please sign in again.',
+        'auth.tooMany': 'Too many attempts. Try again later.',
+        'auth.signedInAs': 'Signed in as {user}'
+    },
+    de: {
+        'auth.login': 'Anmelden',
+        'auth.logout': 'Abmelden',
+        'auth.title': 'Administratoranmeldung',
+        'auth.hint': 'Einstellungen und Geräte erfordern eine Administratoranmeldung; andere Seiten bleiben verfügbar.',
+        'auth.username': 'Benutzername',
+        'auth.password': 'Passwort',
+        'auth.invalid': 'Benutzername oder Passwort ungültig',
+        'auth.notConfigured': 'Kein Administratorkennwort konfiguriert. Führen Sie npm run auth:set auf dem Server aus.',
+        'auth.expired': 'Sitzung abgelaufen. Bitte erneut anmelden.',
+        'auth.tooMany': 'Zu viele Versuche. Versuchen Sie es später erneut.',
+        'auth.signedInAs': 'Angemeldet als {user}'
+    },
+    fr: {
+        'auth.login': 'Se connecter',
+        'auth.logout': 'Se déconnecter',
+        'auth.title': 'Connexion administrateur',
+        'auth.hint': 'Les pages Réglages et Appareils nécessitent une connexion administrateur ; les autres pages restent disponibles.',
+        'auth.username': 'Nom d’utilisateur',
+        'auth.password': 'Mot de passe',
+        'auth.invalid': 'Nom d’utilisateur ou mot de passe incorrect',
+        'auth.notConfigured': 'Aucun mot de passe administrateur configuré. Exécutez npm run auth:set sur le serveur.',
+        'auth.expired': 'Session expirée. Veuillez vous reconnecter.',
+        'auth.tooMany': 'Trop de tentatives. Réessayez plus tard.',
+        'auth.signedInAs': 'Connecté en tant que {user}'
+    },
+    es: {
+        'auth.login': 'Iniciar sesión',
+        'auth.logout': 'Cerrar sesión',
+        'auth.title': 'Acceso de administrador',
+        'auth.hint': 'Las páginas Ajustes y Dispositivos requieren el acceso de un administrador; el resto sigue disponible.',
+        'auth.username': 'Usuario',
+        'auth.password': 'Contraseña',
+        'auth.invalid': 'Usuario o contraseña incorrectos',
+        'auth.notConfigured': 'No hay contraseña de administrador configurada. Ejecute npm run auth:set en el servidor.',
+        'auth.expired': 'Sesión caducada. Inicie sesión de nuevo.',
+        'auth.tooMany': 'Demasiados intentos. Inténtelo más tarde.',
+        'auth.signedInAs': 'Sesión iniciada como {user}'
+    },
+    pt: {
+        'auth.login': 'Entrar',
+        'auth.logout': 'Sair',
+        'auth.title': 'Acesso do administrador',
+        'auth.hint': 'As páginas Ajustes e Dispositivos exigem o acesso de um administrador; as demais continuam disponíveis.',
+        'auth.username': 'Usuário',
+        'auth.password': 'Senha',
+        'auth.invalid': 'Usuário ou senha inválidos',
+        'auth.notConfigured': 'Nenhuma senha de administrador configurada. Execute npm run auth:set no servidor.',
+        'auth.expired': 'Sessão expirada. Entre novamente.',
+        'auth.tooMany': 'Muitas tentativas. Tente novamente mais tarde.',
+        'auth.signedInAs': 'Sessão iniciada como {user}'
+    },
+    ru: {
+        'auth.login': 'Войти',
+        'auth.logout': 'Выйти',
+        'auth.title': 'Вход администратора',
+        'auth.hint': 'Страницы настроек и устройств требуют входа администратора; остальные страницы остаются доступными.',
+        'auth.username': 'Имя пользователя',
+        'auth.password': 'Пароль',
+        'auth.invalid': 'Неверное имя пользователя или пароль',
+        'auth.notConfigured': 'Пароль администратора не задан. Выполните npm run auth:set на сервере.',
+        'auth.expired': 'Сеанс истёк. Войдите снова.',
+        'auth.tooMany': 'Слишком много попыток. Повторите позже.',
+        'auth.signedInAs': 'Вы вошли как {user}'
+    },
+    it: {
+        'auth.login': 'Accedi',
+        'auth.logout': 'Esci',
+        'auth.title': 'Accesso amministratore',
+        'auth.hint': 'Le pagine Impostazioni e Dispositivi richiedono l’accesso di un amministratore; le altre restano disponibili.',
+        'auth.username': 'Nome utente',
+        'auth.password': 'Password',
+        'auth.invalid': 'Nome utente o password non validi',
+        'auth.notConfigured': 'Nessuna password amministratore configurata. Eseguire npm run auth:set sul server.',
+        'auth.expired': 'Sessione scaduta. Accedi di nuovo.',
+        'auth.tooMany': 'Troppi tentativi. Riprova più tardi.',
+        'auth.signedInAs': 'Accesso come {user}'
+    },
+    ar: {
+        'auth.login': 'تسجيل الدخول',
+        'auth.logout': 'تسجيل الخروج',
+        'auth.title': 'تسجيل دخول المسؤول',
+        'auth.hint': 'تحتاج صفحتا الإعدادات والأجهزة إلى تسجيل دخول المسؤول، وتبقى الصفحات الأخرى متاحة.',
+        'auth.username': 'اسم المستخدم',
+        'auth.password': 'كلمة المرور',
+        'auth.invalid': 'اسم المستخدم أو كلمة المرور غير صحيحة',
+        'auth.notConfigured': 'لم يتم تعيين كلمة مرور للمسؤول. شغّل npm run auth:set على الخادم.',
+        'auth.expired': 'انتهت الجلسة. سجّل الدخول مرة أخرى.',
+        'auth.tooMany': 'محاولات كثيرة جدًا. حاول لاحقًا.',
+        'auth.signedInAs': 'مسجّل الدخول باسم {user}'
+    },
+    ko: {
+        'auth.login': '로그인',
+        'auth.logout': '로그아웃',
+        'auth.title': '관리자 로그인',
+        'auth.hint': '설정 및 장치 페이지는 관리자 로그인이 필요하며, 다른 페이지는 계속 사용할 수 있습니다.',
+        'auth.username': '사용자 이름',
+        'auth.password': '비밀번호',
+        'auth.invalid': '사용자 이름 또는 비밀번호가 올바르지 않습니다',
+        'auth.notConfigured': '관리자 비밀번호가 설정되지 않았습니다. 서버에서 npm run auth:set을 실행하세요.',
+        'auth.expired': '세션이 만료되었습니다. 다시 로그인하세요.',
+        'auth.tooMany': '시도가 너무 많습니다. 나중에 다시 시도하세요.',
+        'auth.signedInAs': '{user}(으)로 로그인됨'
+    },
+    ja: {
+        'auth.login': 'ログイン',
+        'auth.logout': 'ログアウト',
+        'auth.title': '管理者ログイン',
+        'auth.hint': '設定ページとデバイスページには管理者ログインが必要です。他のページは引き続き利用できます。',
+        'auth.username': 'ユーザー名',
+        'auth.password': 'パスワード',
+        'auth.invalid': 'ユーザー名またはパスワードが正しくありません',
+        'auth.notConfigured': '管理者パスワードが未設定です。サーバーで npm run auth:set を実行してください。',
+        'auth.expired': 'セッションが切れました。もう一度ログインしてください。',
+        'auth.tooMany': '試行回数が多すぎます。しばらくしてから再試行してください。',
+        'auth.signedInAs': '{user} としてログイン中'
+    }
+};
+for (const l of LANGS) Object.assign(I18N[l], AUTH_I18N[l] || AUTH_I18N.en);
+
 for (const l of LANGS) Object.assign(I18N[l], SWITCH_I18N[l] || SWITCH_I18N.en);
 
 /* 复刻上游的三个统计视图（OP Competition / Band Stats / Radio Info）词汇表。

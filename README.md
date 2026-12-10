@@ -49,6 +49,18 @@ curl -fsSL https://gitee.com/fatman985KG/dx-compass/raw/main/bootstrap-gitee.sh 
 > 服务器通过代理访问 GitHub 时：先下载脚本再带代理变量运行，见文末[常见问题](#常见问题)。
 > 提醒：如无必要，不要把 5758 暴露到公网（程序不做拦截，见[部署边界](#部署边界仅提醒)）。
 
+### 管理员登录（设置页 / 设备页）
+
+设置页与设备页的配置写入需要管理员登录；Spot、QSO、传播、OP、记录、5859 大屏和摄像头流仍保持只读可用，不需要登录。首次部署或忘记密码时，在项目目录执行：
+
+```bash
+npm run auth:set
+```
+
+密码使用 `scrypt` 加盐哈希保存在 `var/auth.json`（已被 `.gitignore` 忽略，权限 0600），登录态是 HttpOnly + SameSite=Strict 的会话 Cookie，服务重启后需要重新登录。未设置密码前，这两个页面的写接口会返回 `auth-not-configured`。
+
+> 局域网 HTTP 下 Cookie 无法加 `Secure`：能阻止未授权写入和误操作，但不能防止同网段嗅探。远程维护建议走 SSH 隧道或 VPN。
+
 **没有 root 权限？** 去掉 `sudo` 即可按当前用户安装到自己的家目录（见[方式三：普通用户免 root 安装](#方式三普通用户免-root-安装)）：
 
 ```bash

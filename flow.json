@@ -7150,5 +7150,149 @@
         "wires": [
             []
         ]
+    },
+    {
+        "id": "dxaut0000000001",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/auth/login",
+        "url": "/api/auth/login",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 2000,
+        "wires": [
+            [
+                "dxaut0000000002"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000002",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Auth: login",
+        "func": "const dx = global.get('dx');\nconst result = await dx.auth.login(msg.payload, msg.req);\nmsg.statusCode = result.statusCode;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8'};\nmsg.payload = result.payload;\nif (result.cookie) {\n    msg.cookies = {};\n    msg.cookies[result.cookie.name] = Object.assign({value: result.cookie.value}, result.cookie.options);\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2000,
+        "wires": [
+            [
+                "dxaut0000000003"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000003",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Auth response",
+        "statusCode": "",
+        "headers": {},
+        "x": 600,
+        "y": 2000,
+        "wires": []
+    },
+    {
+        "id": "dxaut0000000011",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/auth/status",
+        "url": "/api/auth/status",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 2080,
+        "wires": [
+            [
+                "dxaut0000000012"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000012",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Auth: status",
+        "func": "const dx = global.get('dx');\nconst result = dx.auth.status(msg.req);\nmsg.statusCode = result.statusCode;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8'};\nmsg.payload = result.payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2080,
+        "wires": [
+            [
+                "dxaut0000000013"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000013",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Auth response",
+        "statusCode": "",
+        "headers": {},
+        "x": 600,
+        "y": 2080,
+        "wires": []
+    },
+    {
+        "id": "dxaut0000000021",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/auth/logout",
+        "url": "/api/auth/logout",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 2160,
+        "wires": [
+            [
+                "dxaut0000000022"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000022",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Auth: logout",
+        "func": "const dx = global.get('dx');\nconst result = dx.auth.logout(msg.req);\nmsg.statusCode = result.statusCode;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8'};\nmsg.payload = result.payload;\nif (result.cookie) {\n    msg.cookies = {};\n    msg.cookies[result.cookie.name] = Object.assign({value: result.cookie.value}, result.cookie.options);\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 2160,
+        "wires": [
+            [
+                "dxaut0000000023"
+            ]
+        ]
+    },
+    {
+        "id": "dxaut0000000023",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Auth response",
+        "statusCode": "",
+        "headers": {},
+        "x": 600,
+        "y": 2160,
+        "wires": []
     }
 ]

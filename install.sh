@@ -598,6 +598,10 @@ else
 fi
 echo "    (never open ${WALL_PORT} or ${APP_PORT} to the public internet)"
 echo ""
+echo "  Administrator sign-in (Settings/Devices writes):"
+echo "    cd ${APP_DIR} && npm run auth:set"
+echo "    Password hash is stored in var/auth.json (not in git)."
+echo ""
 echo "  Coexistence: an existing Node-RED (e.g. port 1880 / nodered service)"
 echo "  and ~/.node-red were not modified. Both instances run independently."
 echo "------------------------------------------------------------------------"

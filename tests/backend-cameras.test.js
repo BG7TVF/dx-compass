@@ -6,6 +6,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const net = require('../lib/cameras/net.js');
 const hub = require('../lib/cameras/hub.js');
@@ -53,14 +56,14 @@ function collectResponse(url, options) {
     });
 }
 
-function postRaw(port, path, body) {
+function postRaw(port, path, body, extraHeaders) {
     return new Promise((resolve, reject) => {
         const req = http.request({
             hostname: '127.0.0.1',
             port,
             path,
             method: 'POST',
-            headers: {'Content-Type': 'application/json'}
+            headers: Object.assign({'Content-Type': 'application/json'}, extraHeaders || {})
         }, (res) => {
             const chunks = [];
             res.on('data', (c) => chunks.push(c));
@@ -518,6 +521,14 @@ test('camera-hub HTTP: /frame 命中、/stream 404、discover 非法 JSON、其�
     const ready = require('../lib/ready.js');
     ready.markReady(); // 冷启动门闩放行
 
+    /* discover 是设备页管理操作：测试里准备一个临时管理员会话。 */
+    const authDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxcamera-auth-'));
+    process.env.DX_AUTH_FILE = path.join(authDir, 'auth.json');
+    const auth = require('../lib/auth');
+    await auth.setCredentials('admin', 'camera-test-pass');
+    const login = await auth.login({username: 'admin', password: 'camera-test-pass'}, {ip: '127.0.0.1'});
+    const cookie = 'dx_sid=' + login.cookie.value;
+
     const captured = [];
     const RED = {
         httpNode: {use(fn) { captured.push(fn); }},
@@ -546,7 +557,11 @@ test('camera-hub HTTP: /frame 命中、/stream 404、discover 非法 JSON、其�
         assert.equal(missing.status, 404);
         assert.deepEqual(JSON.parse(missing.body.toString()), {ok: false, error: 'camera-not-found'});
 
-        const badJson = await postRaw(port, '/api/cameras/discover', 'this is not json');
+        const anonymous = await postRaw(port, '/api/cameras/discover', '{}');
+        assert.equal(anonymous.status, 401);
+        assert.deepEqual(JSON.parse(anonymous.body.toString()), {ok: false, error: 'auth-required'});
+
+        const badJson = await postRaw(port, '/api/cameras/discover', 'this is not json', {Cookie: cookie});
         assert.equal(badJson.status, 400);
         assert.deepEqual(JSON.parse(badJson.body.toString()), {ok: false, error: 'invalid-json'});
 
@@ -555,5 +570,6 @@ test('camera-hub HTTP: /frame 命中、/stream 404、discover 非法 JSON、其�
     } finally {
         await closeServer(server);
         hub.stopAll();
+        fs.rmSync(authDir, {recursive: true, force: true});
     }
 });

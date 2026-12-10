@@ -16,6 +16,7 @@ const {URL} = require('url');
 module.exports = function(RED) {
     const cameras = require('../lib/cameras');
     const ready = require('../lib/ready.js');
+    const auth = require('../lib/auth');
     const DISCOVER_BODY_LIMIT = 64 * 1024;
 
     RED.log.info('camera-hub: HTTP endpoints armed');
@@ -175,7 +176,21 @@ module.exports = function(RED) {
             return;
         }
 
-        if (!authorized(req, query)) {
+        if (isDiscover) {
+            /* 发现摄像头是设备页的管理操作：管理员会话或显式 DX_CAMERA_TOKEN。 */
+            const token = process.env.DX_CAMERA_TOKEN;
+            const tokenOk = Boolean(token) && authorized(req, query);
+            if (!tokenOk && !auth.sessionOf(req)) {
+                res.setHeader('Access-Control-Allow-Origin', '*');
+                sendJson(res, auth.setupRequired() ? 503 : 401, {
+                    ok: false,
+                    error: auth.setupRequired() ? 'auth-not-configured' : 'auth-required'
+                });
+                return;
+            }
+        }
+
+        if (!isDiscover && !authorized(req, query)) {
             res.setHeader('Access-Control-Allow-Origin', '*');
             sendJson(res, 401, {ok: false, error: 'unauthorized'});
             return;

@@ -16,6 +16,7 @@ import {createDevicesPage} from './pages/devices-page.mjs';
 import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
 import {createBandStatsPage} from './pages/band-stats-page.mjs';
 import {createRadioInfoPage} from './pages/radio-info-page.mjs';
+import {createAuth} from './pages/auth-page.mjs';
 import {createVoiceAlert} from '../shared/alerts/voice.mjs';
 import {fadeTickMs, pruneTickMs} from '../shared/map/marker-life.mjs';
 
@@ -32,6 +33,7 @@ async function start() {
         getSettings: () => settings,
         getLanguage: () => settings.lang
     });
+    ctx.auth = createAuth(ctx);
     ctx.spot = createSpotPage(ctx);
     ctx.qso = createQsoPage(ctx);
     ctx.records = createRecordsPage(ctx);
@@ -45,6 +47,19 @@ async function start() {
     // Pages that write ctx.settings directly pass the keys they changed, so a
     // save cannot flush someone else's half-finished edit.
     ctx.saveSettings = patch => ctx.settingsPage.save(patch);
+
+    ctx.auth.bind();
+    ctx.auth.onChange(state => {
+        if (state.authenticated) return;
+        /* 未登录或会话失效时，离开设置页/设备页；其它页面继续只读可用。 */
+        ctx.settingsPage.closeConfig();
+        if (ctx.qso.state.view === 'dev') ctx.qso.setViewMode('spots');
+    });
+    ctx.auth.onLogin(() => {
+        /* 未登录时本地改过的设置只存在 localStorage，登录后补一次整包 diff。 */
+        void ctx.settingsPage.flush();
+    });
+    await ctx.auth.refresh();
 
     await ctx.settingsPage.pull();
     ctx.settingsPage.applyTheme(settings.theme);

@@ -161,6 +161,8 @@ export function createSettingsPage(ctx) {
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = null;
         if (applyingRemote) return null;
+        /* 未登录时只写 localStorage；登录后由 auth.onLogin 的 flush 补推。 */
+        if (ctx.auth && !ctx.auth.isAuthenticated()) return null;
         if (pendingPush) return pendingPush;
         const patch = pendingPatch;
         pendingPatch = null;
@@ -229,6 +231,7 @@ export function createSettingsPage(ctx) {
         const delta = patch && typeof patch === 'object' ? patch : diffAgainstSynced();
         if (!Object.keys(delta).length) return;
         pendingPatch = mergeSettings(pendingPatch || {}, delta);
+        if (ctx.auth && !ctx.auth.isAuthenticated()) return;
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = setTimeout(() => { void pushNow(); }, 600);
     }
@@ -243,7 +246,7 @@ export function createSettingsPage(ctx) {
                 applyDerived(shared);
                 localStorage.setItem('dxcompass-settings', JSON.stringify(ctx.settings));
                 syncedSettings = cloneSettings(ctx.settings);
-            } else await flushAll();
+            } else if (!ctx.auth || ctx.auth.isAuthenticated()) await flushAll();
         } catch {
             // The local cache is the offline fallback.
         }
@@ -1104,7 +1107,10 @@ export function createSettingsPage(ctx) {
         });
         $('#appMenu').addEventListener('click', event => event.stopPropagation());
         document.addEventListener('click', closeAppMenu);
-        $('#btnConfig').addEventListener('click', openConfig);
+        $('#btnConfig').addEventListener('click', () => {
+            const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
+            void gate.then(ok => { if (ok) openConfig(); });
+        });
         $('#btnRotate').addEventListener('click', () => {
             if (ctx.spot.state.rotation.running) {
                 ctx.spot.stopRotation();
@@ -1125,6 +1131,7 @@ export function createSettingsPage(ctx) {
             ctx.i18n.setLanguage(language.value);
             save({lang: language.value});
             applyLang();
+            ctx.auth?.applyLanguage?.();
         });
         renderThemeOptions();
         $('#setTheme').addEventListener('change', () => {
@@ -1215,7 +1222,11 @@ export function createSettingsPage(ctx) {
         $('#btnQsoView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('qso'); });
         $('#btnPropView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('prop'); });
         $('#btnOpView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('op'); });
-        $('#btnDevView').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('dev'); });
+        $('#btnDevView').addEventListener('click', () => {
+            closeConfig();
+            const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
+            void gate.then(ok => { if (ok) ctx.qso.setViewMode('dev'); });
+        });
         $('#btnOpComp').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('opcomp'); });
         $('#btnBandStats').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('bandstats'); });
         $('#btnRadioInfo').addEventListener('click', () => { closeConfig(); ctx.qso.setViewMode('radiostats'); });

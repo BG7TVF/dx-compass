@@ -4,6 +4,13 @@
  * No DOM state is read or changed; implementations can be injected for tests.
  */
 
+let unauthorizedHandler = null;
+
+/** Register one global 401 callback (the admin login modal). */
+export function setUnauthorizedHandler(handler) {
+    unauthorizedHandler = typeof handler === 'function' ? handler : null;
+}
+
 export class HttpError extends Error {
     constructor(response, url, body) {
         super(`HTTP ${response.status} ${response.statusText || ''}`.trim() + `: ${url}`);
@@ -53,7 +60,13 @@ async function requestJson(method, url, body, hasBody, options = {}) {
             try { data = JSON.parse(text); }
             catch (error) { parseError = error; }
         }
-        if (!response.ok) throw new HttpError(response, url, data === null ? text : data);
+        if (!response.ok) {
+            /* 登录接口自己的 401 是密码错误，不能递归弹登录框。 */
+            if (response.status === 401 && !/\/api\/auth\/login(?:$|\?)/.test(String(url))) {
+                try { unauthorizedHandler?.(); } catch (error) { /* 回调失败不影响原始错误 */ }
+            }
+            throw new HttpError(response, url, data === null ? text : data);
+        }
         if (parseError) {
             const error = new SyntaxError(`Invalid JSON response from ${url}`);
             error.cause = parseError;
