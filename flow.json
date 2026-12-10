@@ -7364,7 +7364,7 @@
         "type": "function",
         "z": "dxc0000000000001",
         "name": "Update: status",
-        "func": "// 只读缓存：不联网，回当前版本与上次检查结果，供系统面板刚打开时显示。\nconst dx = global.get('dx');\nmsg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = dx.update.status();\nreturn msg;",
+        "func": "// 只读缓存：不联网，回当前版本、上次检查结果与安装任务的可公开投影。\n// install 只含布尔/阶段名/时间戳，绝对路径与安装日志走 POST /api/update/progress。\nconst dx = global.get('dx');\nconst payload = dx.update.status();\npayload.install = dx.update.apply.publicState();\nmsg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = payload;\nreturn msg;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -7435,6 +7435,196 @@
         "headers": {},
         "x": 640,
         "y": 2400,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000010",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/update/apply",
+        "url": "/api/update/apply",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 2480,
+        "wires": [
+            [
+                "dxupd0000000011"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000011",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Update: apply",
+        "func": "// 页面内安装更新。真正的动作为什么安全：apply.js 只跑仓库自带的固定脚本\n// scripts/apply-update.sh，请求里没有任何可以拼进命令行的文本；\n// 未登录由 lib/auth 的 PROTECTED_EXACT 拦住（sameSite=strict 还顺带挡了跨站 POST）。\nconst dx = global.get('dx');\nconst body = msg.payload && typeof msg.payload === 'object' ? msg.payload : {};\nconst result = dx.update.apply.start({confirm: body.confirm === true});\nmsg.statusCode = result.ok ? 200 : (result.error === 'busy' ? 409 : 400);\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = result;\nif (result.started) node.warn('update install started by admin page: ' + result.job.jobId);\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2480,
+        "wires": [
+            [
+                "dxupd0000000012"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000012",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update apply response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2480,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000013",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/update/progress",
+        "url": "/api/update/progress",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 2560,
+        "wires": [
+            [
+                "dxupd0000000014"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000014",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Update: progress",
+        "func": "// 读 var/update/ 下的 phase/result/log 三个文件拼进度，不联网、不写盘。\n// 响应用 POST 是有意的：httpMiddleware 放行所有 GET，而这里会回安装日志与绝对路径。\nconst dx = global.get('dx');\nconst result = dx.update.apply.status();\nmsg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = result;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2560,
+        "wires": [
+            [
+                "dxupd0000000015"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000015",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update progress response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2560,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000016",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/update/rollback",
+        "url": "/api/update/rollback",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 2640,
+        "wires": [
+            [
+                "dxupd0000000017"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000017",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Update: rollback",
+        "func": "// 回到上次更新记录的 commit（var/update/previous）。commit 由服务端记录，\n// 前端只能确认，不能指定任意版本，避免变成第二个命令入口。\nconst dx = global.get('dx');\nconst body = msg.payload && typeof msg.payload === 'object' ? msg.payload : {};\nconst result = dx.update.apply.rollback({confirm: body.confirm === true});\nmsg.statusCode = result.ok ? 200 : (result.error === 'busy' ? 409 : 400);\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = result;\nif (result.started) node.warn('rollback install started by admin page: ' + result.job.jobId);\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2640,
+        "wires": [
+            [
+                "dxupd0000000018"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000018",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update rollback response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2640,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000019",
+        "type": "catch",
+        "z": "dxc0000000000001",
+        "name": "Catch update install errors",
+        "scope": [
+            "dxupd0000000011",
+            "dxupd0000000014",
+            "dxupd0000000017"
+        ],
+        "uncaught": false,
+        "x": 170,
+        "y": 2720,
+        "wires": [
+            [
+                "dxupd0000000020"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000020",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build update install error",
+        "func": "// 安装类接口出错也必须回 JSON：页面正在轮询，拿到非 JSON 会当成服务已挂。\nconst err = msg.error || {};\nconst detail = String(err.message || err);\nnode.warn('update install endpoint failed: ' + detail);\nmsg.statusCode = 500;\nmsg.headers = Object.assign({}, msg.headers, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'});\nmsg.payload = {ok: false, started: false, error: 'request-failed', detail: detail};\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2720,
+        "wires": [
+            [
+                "dxupd0000000021"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000021",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update install error response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2720,
         "wires": []
     }
 ]

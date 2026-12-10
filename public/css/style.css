@@ -1171,6 +1171,44 @@ a.mini-btn {
     align-items: center;
     text-decoration: none;
 }
+/* 安装进度：阶段 + 日志尾巴，扁平无边距内缩进，和 update-cmd 同一视觉层级 */
+.update-progress {
+    margin: 8px 10px 0;
+    padding: 8px 10px;
+    background: var(--well);
+    border: 1px solid var(--st-hair);
+    border-radius: var(--r-md);
+}
+.update-elapsed {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+.update-log {
+    margin: 6px 0 0;
+    padding: 6px 8px;
+    max-height: 132px;
+    overflow-y: auto;
+    background: var(--st-hair);
+    border-radius: var(--r-sm);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+button.update-install-btn {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+/* 安装进行中/结束的状态色：只改边框与阶段文字，不引入新的色板 token。 */
+.update-progress.bad { border-color: color-mix(in srgb, var(--red) 45%, var(--st-hair)); }
+.update-progress.bad #updatePhase { color: var(--red); }
+.update-progress.ok { border-color: color-mix(in srgb, var(--green) 45%, var(--st-hair)); }
+.update-progress.ok #updatePhase { color: var(--green); }
+.update-progress:not(.ok):not(.bad) #updatePhase { color: var(--accent); }
 
 /* Save bar */
 .form-actions { display: flex; justify-content: flex-end; padding: 4px 0 0; }

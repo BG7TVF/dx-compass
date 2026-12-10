@@ -797,8 +797,19 @@
                                 <p class="hint" id="updateHint"></p>
                                 <div class="update-channels hidden" id="updateChannels"></div>
                                 <pre class="update-cmd hidden" id="updateCmdRow"><code id="updateCmd"></code></pre>
+                                <div class="update-progress hidden" id="updateProgress">
+                                    <div class="update-line">
+                                        <span class="update-label" id="updatePhaseLabel">Stage</span>
+                                        <b class="update-value" id="updatePhase">&mdash;</b>
+                                        <span class="update-elapsed" id="updateElapsed"></span>
+                                    </div>
+                                    <p class="hint" id="updateProgressHint"></p>
+                                    <pre class="update-log hidden" id="updateLog"></pre>
+                                </div>
                                 <div class="btn-row">
                                     <button type="button" class="mini-btn" id="btnCheckUpdate">Check now</button>
+                                    <button type="button" class="mini-btn update-install-btn hidden" id="btnInstallUpdate">Install update</button>
+                                    <button type="button" class="mini-btn danger-btn hidden" id="btnRollbackUpdate">Roll back</button>
                                     <button type="button" class="mini-btn hidden" id="btnCopyUpdateCmd">Copy command</button>
                                     <a class="mini-btn hidden" id="lnkRelease" href="#" target="_blank" rel="noreferrer">Release notes</a>
                                 </div>

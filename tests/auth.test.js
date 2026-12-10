@@ -91,6 +91,9 @@ test('write policy protects only settings/devices config endpoints', () => {
         ['POST', '/api/devices/ant-1/command'],
         ['POST', '/api/cameras/discover'],
         ['POST', '/api/update/check'],
+        ['POST', '/api/update/apply'],
+        ['POST', '/api/update/progress'],
+        ['POST', '/api/update/rollback'],
         ['PUT', '/api/alert-rules/r1'],
         ['DELETE', '/api/alert-rules/r1']
     ];

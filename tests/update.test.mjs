@@ -1,11 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {channelErrorKey, checkForUpdate, getUpdateStatus} from '../public/shared/data/update.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {
+    channelErrorKey, checkForUpdate, getUpdateProgress, getUpdateStatus,
+    startUpdateInstall, startUpdateRollback, updatePhaseKey
+} from '../public/shared/data/update.mjs';
 
 const require = createRequire(import.meta.url);
 const update = require('../lib/update');
+const apply = update.apply;
 const semver = require('../lib/update/semver.js');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const readRepo = (...parts) => fs.readFileSync(path.join(REPO, ...parts), 'utf8');
 
 const okJson = value => ({status: 200, async json() { return value; }});
 const status = (code, body) => ({status: code, async json() { return body; }});
@@ -238,4 +248,382 @@ test('channel error codes collapse onto keys that exist in every locale', () => 
     assert.equal(channelErrorKey('http-503'), 'http');
     assert.equal(channelErrorKey('socket hang up'), 'other');
     assert.equal(channelErrorKey(undefined), 'other');
+});
+
+/* ------------------------------------------------------------------ 页面安装 */
+
+const HEAD_COMMIT = 'c0ffee1234567890abcdef1234567890abcdef12';
+const OLD_COMMIT = 'badc0ffee00000001111222233334444555566aa';
+
+function withLinux(t) {
+    const descriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', {value: 'linux', configurable: true});
+    t.after(() => Object.defineProperty(process, 'platform', descriptor));
+}
+
+/**
+ * 假仓库 + 假 var 目录：脚本存在性、状态文件全在临时目录里，
+ * 外部进程用 runFactory 代替，绝不真跑 git/systemctl。
+ */
+function withFakeRepo(t, {script = true, run} = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxc-apply-'));
+    if (script) {
+        fs.mkdirSync(path.join(dir, 'scripts'), {recursive: true});
+        fs.writeFileSync(path.join(dir, 'scripts', 'apply-update.sh'), '#!/bin/sh\nexit 0\n');
+    }
+    const savedVar = process.env.DXC_VAR_DIR;
+    process.env.DXC_VAR_DIR = path.join(dir, 'var');
+    apply.setRootOverride(dir);
+    apply.setRunFactory(args => {
+        if (args[0] === 'git' && args.includes('rev-parse')) return {ok: true, stdout: HEAD_COMMIT + '\n'};
+        return run ? run(args) : {ok: true, stdout: ''};
+    });
+    apply.resetState();
+    fs.mkdirSync(apply.files().dir, {recursive: true});
+    t.after(() => {
+        if (savedVar === undefined) delete process.env.DXC_VAR_DIR;
+        else process.env.DXC_VAR_DIR = savedVar;
+        delete process.env.DXC_UPDATE_SCOPE;
+        apply.setRunFactory(null);
+        apply.setLaunchFactory(null);
+        apply.setSpawnFactory(null);
+        // 顺序要紧：先把 root 指回真仓库再 resetState 会清掉现场的状态文件。
+        fs.rmSync(dir, {recursive: true, force: true});
+        apply.setRootOverride(null);
+    });
+    return {dir, files: apply.files()};
+}
+
+function writePhase(files, value, epoch, detail) {
+    fs.writeFileSync(files.phase, `${value}\t${epoch}\t${detail || ''}\n`);
+}
+
+function writeResult(files, value, epoch, message) {
+    fs.writeFileSync(files.result, `${value}\t${epoch}\t${message || ''}\n`);
+}
+
+function writeState(files, record) {
+    fs.writeFileSync(files.state, JSON.stringify(record));
+}
+
+test('a fake updater script and state dir isolate every apply test', t => {
+    const repo = withFakeRepo(t);
+    assert.equal(apply.root(), repo.dir);
+    assert.equal(fs.existsSync(repo.files.state), false);
+    assert.equal(apply.environment(Date.now()).script.exists, true);
+});
+
+test('launch is refused before anything is written unless confirm is set', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const result = apply.start({confirm: false});
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'confirm-required');
+    assert.equal(result.started, false);
+    assert.equal(fs.existsSync(repo.files.state), false, '被拒的请求不能留下任务状态');
+});
+
+test('non-linux hosts are refused before any probe is trusted', t => {
+    withFakeRepo(t);
+    const descriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', {value: 'darwin', configurable: true});
+    t.after(() => Object.defineProperty(process, 'platform', descriptor));
+    const result = apply.start({confirm: true});
+    assert.equal(result.error, 'unsupported-platform');
+    assert.equal(result.environment.platform, 'darwin');
+});
+
+test('a box without the updater script is told to bootstrap once', t => {
+    withFakeRepo(t, {script: false});
+    withLinux(t);
+    const result = apply.start({confirm: true});
+    assert.equal(result.error, 'updater-missing');
+    assert.equal(result.hint, 'run-bootstrap-once');
+    assert.equal(result.environment.script.exists, false);
+});
+
+test('no systemd-run means no in-page install: a plain child would be killed', t => {
+    withFakeRepo(t, {run: args => ({ok: args[0] !== 'systemd-run', stdout: ''})});
+    withLinux(t);
+    const result = apply.start({confirm: true});
+    assert.equal(result.error, 'no-systemd-run');
+    assert.equal(result.environment.systemdRun, false);
+});
+
+test('launch records the job and hands the updater its environment', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const launches = [];
+    apply.setLaunchFactory(({script, vars, scope, unit, timeoutSec}) => {
+        launches.push({script, vars, scope, unit, timeoutSec});
+        return {ok: true};
+    });
+    const result = apply.start({confirm: true});
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.started, true);
+    assert.equal(launches.length, 1);
+    assert.equal(launches[0].script, path.join(repo.dir, 'scripts', 'apply-update.sh'));
+    assert.equal(launches[0].vars.DXC_DIR, repo.dir);
+    assert.equal(launches[0].vars.DXC_STATE_DIR, repo.files.dir);
+    assert.equal(launches[0].vars.DXC_BRANCH, 'main');
+    assert.equal(launches[0].vars.DXC_ROLLBACK, '');
+    assert.equal(launches[0].timeoutSec, 45 * 60);
+    assert.match(launches[0].unit, /^dxc-update-/);
+    // 任务落盘，供服务重启后的新进程读；上一轮的结论必须已被清掉。
+    const record = JSON.parse(fs.readFileSync(repo.files.state, 'utf8'));
+    assert.equal(record.kind, 'update');
+    assert.equal(record.unit, launches[0].unit);
+    assert.equal(record.from.version, update.installed().version);
+    assert.equal(fs.existsSync(repo.files.result), false);
+    assert.equal(fs.existsSync(repo.files.phase), false);
+    assert.equal(fs.readFileSync(repo.files.log, 'utf8').includes('requested from the admin page'), true);
+});
+
+test('a launcher failure is reported instead of a phantom success', t => {
+    withFakeRepo(t);
+    withLinux(t);
+    apply.setLaunchFactory(() => ({ok: false, error: 'ENOENT systemd-run'}));
+    const result = apply.start({confirm: true});
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'launch-failed');
+    assert.match(result.detail, /ENOENT/);
+});
+
+test('defaultLaunch asks systemd-run for a oneshot unit that outlives the restart', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const seen = [];
+    apply.setSpawnFactory((command, args, options) => {
+        seen.push({command, args, env: options.env, stdio: options.stdio});
+        return {on() {}, unref() {}};
+    });
+    assert.equal(apply.start({confirm: true}).ok, true);
+    const [call] = seen;
+    assert.equal(call.command, 'systemd-run');
+    assert.ok(call.args.includes('--user'), 'install.sh 会开 linger，用户级 transient unit 才能活过服务重启');
+    assert.ok(call.args.includes('--collect'));
+    assert.ok(call.args.includes('--property=Type=oneshot'));
+    assert.ok(call.args.includes('--property=TimeoutStartSec=2700'));
+    assert.ok(call.args.includes('--working-directory=' + repo.dir));
+    assert.ok(call.args.some(a => a === '--setenv=DXC_DIR=' + repo.dir));
+    assert.ok(call.args.some(a => a === '--setenv=DXC_STATE_DIR=' + repo.files.dir));
+    assert.deepEqual(call.args.slice(-2), ['bash', path.join(repo.dir, 'scripts', 'apply-update.sh')]);
+    assert.equal(call.env.DXC_DIR, repo.dir);
+
+    // root 装的服务用系统级 unit，不带 --user。
+    process.env.DXC_UPDATE_SCOPE = 'system';
+    apply.resetState();
+    seen.length = 0;
+    assert.equal(apply.start({confirm: true}).ok, true);
+    assert.equal(seen[0].args.includes('--user'), false);
+});
+
+test('a running job blocks a second install instead of racing it', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const now = Date.now();
+    writeState(repo.files, {jobId: 'update-x', kind: 'update', startedAt: now - 30000, from: {}});
+    writePhase(repo.files, 'install', Math.floor(now / 1000) - 5, 'npm ci');
+    const result = apply.start({confirm: true});
+    assert.equal(result.error, 'busy');
+    assert.equal(result.progress.status, 'running');
+    assert.equal(result.progress.phase, 'install');
+});
+
+test('status turns the on-disk contract into a verdict', t => {
+    const repo = withFakeRepo(t);
+    const now = Math.floor(Date.now() / 1000);
+
+    assert.equal(apply.status({now: now * 1000}).status, 'idle');
+
+    writeState(repo.files, {jobId: 'update-a', kind: 'update', startedAt: (now - 60) * 1000, from: {version: '0.2.0'}});
+    writePhase(repo.files, 'fetch', now - 20, 'origin main');
+    let view = apply.status({now: now * 1000});
+    assert.equal(view.status, 'running');
+    assert.equal(view.phase, 'fetch');
+    assert.equal(view.phaseAgeMs, 20000);
+
+    writeResult(repo.files, 'ok', now - 5, '9.9.9');
+    view = apply.status({now: now * 1000});
+    assert.equal(view.status, 'success');
+    assert.equal(view.phase, 'done');
+    assert.equal(view.to, '9.9.9');
+    assert.equal(view.message, null);
+
+    writeResult(repo.files, 'fail', now - 5, 'reset-failed');
+    view = apply.status({now: now * 1000});
+    assert.equal(view.status, 'failed');
+    assert.equal(view.message, 'reset-failed');
+
+    // phase 超过 stale 阈值：服务还活着但 updater 不再推进。
+    apply.resetState();
+    writeState(repo.files, {jobId: 'update-b', kind: 'update', startedAt: (now - 7200) * 1000, from: {}});
+    writePhase(repo.files, 'reset', now - 7000, '');
+    view = apply.status({now: now * 1000});
+    assert.equal(view.status, 'stale');
+    assert.equal(view.message, 'restarted-without-result');
+    assert.equal(view.phase, 'reset');
+
+    // 结论缺失但本进程比任务更早 => 只能报没进展。
+    writeState(repo.files, {jobId: 'update-c', kind: 'update', startedAt: now * 1000 + 60000, from: {}});
+    view = apply.status({now: now * 1000});
+    assert.equal(view.status, 'stale');
+    assert.equal(view.message, 'no-progress');
+});
+
+test('public status leaks no paths, logs or git internals', t => {
+    const repo = withFakeRepo(t);
+    const now = Math.floor(Date.now() / 1000);
+    writeState(repo.files, {jobId: 'update-d', kind: 'update', startedAt: (now - 60) * 1000, from: {version: '0.2.0', dir: repo.dir}});
+    writePhase(repo.files, 'install', now - 10, 'npm ci');
+    fs.writeFileSync(repo.files.log, 'secret absolute path /opt/dx-compass\n');
+    const view = apply.publicState();
+    assert.equal(view.running, true);
+    assert.equal(view.phase, 'install');
+    assert.equal(view.kind, 'update');
+    const dump = JSON.stringify(view);
+    assert.equal(dump.includes(repo.dir), false, '公开状态不得含绝对路径');
+    assert.equal(dump.includes('secret'), false, '公开状态不得含安装日志');
+    assert.equal(dump.includes('npm ci'), false, '公开状态不得含阶段详情');
+});
+
+test('rollback only accepts a recorded commit that is not the current one', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    assert.equal(apply.rollback({confirm: true}).error, 'no-rollback-target');
+
+    fs.writeFileSync(repo.files.previous, `${OLD_COMMIT}\t0.2.9\t${Math.floor(Date.now() / 1000)}\n`);
+    assert.equal(apply.rollback({confirm: true, commit: 'not a commit'}).error, 'bad-rollback-commit');
+    assert.equal(apply.rollback({confirm: true, commit: HEAD_COMMIT}).error, 'already-at-target');
+
+    let target = null;
+    apply.setLaunchFactory(({vars}) => {
+        target = vars.DXC_ROLLBACK;
+        return {ok: true};
+    });
+    const result = apply.rollback({confirm: true});
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.job.kind, 'rollback');
+    assert.equal(target, OLD_COMMIT);
+    assert.equal(apply.status().canRollback, true);
+    assert.equal(apply.status().rollbackTo.version, '0.2.9');
+});
+
+test('environment probes are cached until a guard forces a fresh look', t => {
+    withFakeRepo(t);
+    let calls = 0;
+    apply.setRunFactory(args => {
+        calls += 1;
+        return {ok: args[0] !== 'nope', stdout: ''};
+    });
+    apply.environment(Date.now());
+    apply.environment(Date.now());
+    assert.equal(calls, 3, 'git/systemctl/systemd-run 各探一次，systemctl 成功就不再看 --user');
+    apply.environment(Date.now(), {force: true});
+    assert.equal(calls, 6);
+});
+
+test('update repository posts the install contract only', async () => {
+    const seen = [];
+    const transport = {
+        async getJson(url, options) {
+            seen.push(['GET', url, options.timeoutMs]);
+            return {ok: true, current: {version: '0.3.0'}, install: {running: false}};
+        },
+        async postJson(url, body, options) {
+            seen.push(['POST', url, body, options.timeoutMs]);
+            return {ok: true, started: true};
+        }
+    };
+    assert.deepEqual(await getUpdateStatus({transport}), {ok: true, current: {version: '0.3.0'}, install: {running: false}});
+    assert.deepEqual(await startUpdateInstall({transport}), {ok: true, started: true});
+    assert.deepEqual(await getUpdateProgress({transport}), {ok: true, started: true});
+    assert.deepEqual(await startUpdateRollback({transport}), {ok: true, started: true});
+    assert.deepEqual(seen, [
+        ['GET', '/api/update/status', 6000],
+        ['POST', '/api/update/apply', {confirm: true}, 20000],
+        ['POST', '/api/update/progress', {}, 8000],
+        ['POST', '/api/update/rollback', {confirm: true}, 20000]
+    ]);
+});
+
+test('phase names map onto keys that exist in every locale', () => {
+    assert.equal(updatePhaseKey(null), 'idle');
+    assert.equal(updatePhaseKey(''), 'idle');
+    for (const phase of ['prepare', 'backup', 'fetch', 'reset', 'install', 'verify']) {
+        assert.equal(updatePhaseKey(phase), phase);
+    }
+    assert.equal(updatePhaseKey('done'), 'done');
+    assert.equal(updatePhaseKey('failed'), 'failed');
+    assert.equal(updatePhaseKey('rm -rf /'), 'prepare', '未知阶段退化成可读的起点，不把原文塞进界面');
+});
+
+/* flow.json 里的路由、lib/auth 的白名单、页面的控件三者是分头改的，最容易出的事故是
+ * 加了一个会改磁盘的端点却忘了挂鉴权。这里做交叉校验，把这类遗漏挡在测试里。 */
+test('every update route is wired to the facade and gated exactly as intended', () => {
+    const auth = require('../lib/auth');
+    const flow = JSON.parse(readRepo('flow.json'));
+    const byId = new Map(flow.map(node => [node.id, node]));
+    const routes = flow.filter(node => node.type === 'http in' &&
+        String(node.url || '').startsWith('/api/update/'));
+    assert.deepEqual(routes.map(node => `${node.method.toUpperCase()} ${node.url}`).sort(), [
+        'GET /api/update/status',
+        'POST /api/update/apply',
+        'POST /api/update/check',
+        'POST /api/update/progress',
+        'POST /api/update/rollback'
+    ]);
+
+    const caught = new Set(flow.filter(node => node.type === 'catch').flatMap(node => node.scope || []));
+    for (const route of routes) {
+        const write = route.method !== 'get';
+        assert.equal(auth.isProtectedPath(route.url), write,
+            `${route.method} ${route.url} 的登录门禁与预期不符`);
+        assert.notEqual(route.disabled, true, `${route.url} must not be disabled`);
+        const targets = (route.wires || []).flat().map(id => byId.get(id)).filter(Boolean);
+        const fn = targets.find(node => node.type === 'function');
+        assert.ok(fn, `${route.url} must answer through a function node`);
+        assert.match(fn.func, /\bdx\.update\b/, `${fn.name} must go through the dx.update facade`);
+        assert.ok(caught.has(fn.id), `${fn.name} must be covered by a catch node`);
+        const downstream = (fn.wires || []).flat().map(id => byId.get(id)).filter(Boolean);
+        assert.ok(downstream.some(node => node.type === 'http response'),
+            `${route.url} must end in an http response`);
+    }
+
+    // 公开的状态接口只能给出可公开的投影；日志与绝对路径留在 POST /api/update/progress。
+    const statusFn = (byId.get(routes.find(node => node.url === '/api/update/status').id).wires || [])
+        .flat().map(id => byId.get(id)).find(node => node && node.type === 'function');
+    assert.match(statusFn.func, /payload\.install\s*=\s*dx\.update\.apply\.publicState\(\)/);
+    assert.doesNotMatch(statusFn.func, /apply\.status\(\)/,
+        'GET /api/update/status 不能返回安装日志与绝对路径');
+});
+
+test('the settings page exposes install controls behind a danger confirm and the login gate', () => {
+    const html = readRepo('public', 'index.html');
+    for (const id of ['updateProgress', 'updatePhase', 'updateElapsed', 'updateLog',
+        'btnInstallUpdate', 'btnRollbackUpdate']) {
+        assert.ok(html.includes(`id="${id}"`), `index.html must render #${id}`);
+    }
+    // 默认隐藏：没有可用更新时不该让人看到安装按钮。
+    for (const id of ['btnInstallUpdate', 'btnRollbackUpdate']) {
+        const tag = html.split(`id="${id}"`)[0].split('\n').pop();
+        assert.match(tag, /class="[^"]*\bhidden\b[^"]*"/, `#${id} must start hidden`);
+    }
+
+    const page = readRepo('public', 'js', 'pages', 'settings-page.mjs');
+    for (const id of ['btnInstallUpdate', 'btnRollbackUpdate']) {
+        assert.ok(page.includes(`$('#${id}')`), `settings page must bind #${id}`);
+    }
+    for (const handler of ['installUpdate', 'rollbackUpdate']) {
+        const start = page.indexOf(`async function ${handler}(`);
+        assert.ok(start > 0, `${handler} must exist`);
+        const body = page.slice(start, page.indexOf('\n    }', start));
+        assert.match(body, /showConfirm\(/, `${handler} must confirm before touching the disk`);
+        assert.match(body, /danger:\s*true/, `${handler} must be a destructive confirm`);
+        assert.match(body, /ctx\.auth[\s\S]{0,40}requireAuth\(\)/, `${handler} must require a session`);
+    }
+    // 关掉面板要停掉轮询，否则离开设置页还在打后端。
+    const close = page.indexOf('function closeConfig(');
+    assert.ok(close > 0);
+    assert.match(page.slice(close, page.indexOf('\n    }', close)), /stopUpdatePoll\(\)/);
 });

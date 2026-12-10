@@ -10,7 +10,10 @@ import {
     validateSettingsPatch, writeLocalExtras
 } from '../settings-model.mjs';
 import {$, $$, showConfirm, showToast} from '../ui.mjs';
-import {channelErrorKey, checkForUpdate, getUpdateStatus} from '../../shared/data/update.mjs';
+import {
+    channelErrorKey, checkForUpdate, getUpdateProgress, getUpdateStatus,
+    startUpdateInstall, startUpdateRollback, updatePhaseKey
+} from '../../shared/data/update.mjs';
 
 /* Settings are grouped by FUNCTION, not by view. SCHEMA_GROUPS points each
  * functional group at the .set-grid container rendered into it; FIELD_FUNC
@@ -763,12 +766,23 @@ export function createSettingsPage(ctx) {
         }
     }
 
-    // ------------------------------------------------------- update checking
-    /* 这里只负责「查」：比对已发布版本、把升级命令原样给出。真正的升级要写 /opt
-     * 下的仓库、跑 npm ci、重启 systemd 服务，放到网页按钮里等于把 root 执行口子
-     * 挂在局域网接口上，而且重启会打断正在录 QSO 的台位——所以留给运维在 SSH 执行。 */
+    // ------------------------------------------------------- update installing
+    /* 检查与安装都在这里完成。检查只是比对已发布版本；安装由后端用 systemd-run 起一个
+     * transient unit 去跑仓库自带的 scripts/apply-update.sh —— 那个脚本最后会重启本服务，
+     * 所以 updater 不能是本服务的子进程，页面也就必然要经历一次「断线—重连」。
+     * 前端能传给后端的只有 confirm：分支、回滚 commit、shell 文本一概不接受输入。 */
     const UPDATE_CHANNEL_NAMES = {npm: 'npm', gitee: 'Gitee', github: 'GitHub'};
-    let updateState = {busy: false, current: null, result: null};
+    const UPDATE_POLL_MS = 3000;
+    /* 观察上限要比后端 systemd-run 的 TimeoutStartSec 松一点，否则页面先放弃。 */
+    const UPDATE_WATCH_MS = 50 * 60 * 1000;
+    let updateState = {busy: false, busyInstall: false, current: null, result: null, install: null};
+    let updateDetail = null;      // POST /api/update/progress 的细节（有会话时才拿得到）
+    let updatePoll = null;        // 轮询句柄
+    let updateWatchKind = null;   // 'update' | 'rollback'
+    let updateTarget = null;      // 本次目标版本号，重启后靠它判定成败
+    let updateOffline = false;    // 公开状态都拿不到 => 服务正在重启
+    let updateDeadline = 0;
+    let updateDetailDenied = false;
 
     function updateBadgeSpec(relation) {
         if (relation === 'update') return ['new', 'settings.update.badge.update'];
@@ -796,14 +810,90 @@ export function createSettingsPage(ctx) {
         }).join('');
     }
 
+    function updateJobRunning() {
+        return Boolean((updateState.install && updateState.install.running)
+            || (updateDetail && updateDetail.status === 'running'));
+    }
+
+    function updateElapsedText() {
+        const install = updateState.install || {};
+        const started = Number((updateDetail && updateDetail.job && updateDetail.job.startedAt)
+            || install.startedAt) || 0;
+        if (!started) return '';
+        const secs = Math.max(0, Math.round((Date.now() - started) / 1000));
+        const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+        return ctx.t('settings.update.elapsed', {time: label});
+    }
+
+    /** 当前该显示哪个阶段；null 表示没有进行中的任务，进度区整块隐藏。 */
+    function updateCurrentPhase() {
+        const install = updateState.install || {};
+        if (updateWatchKind && updateOffline) return 'restart';
+        if (updateDetail) {
+            if (updateDetail.status === 'success') return 'done';
+            if (updateDetail.status === 'failed') return 'failed';
+            // 半截任务：phase 文件不再更新了。知道跑到哪儿就报哪儿，否则按失败展示。
+            if (updateDetail.status === 'stale') return updateDetail.phase ? updatePhaseKey(updateDetail.phase) : 'failed';
+            if (updateDetail.status === 'running') return updatePhaseKey(updateDetail.phase);
+        }
+        if (install.running) return updatePhaseKey(install.phase);
+        return null;
+    }
+
+    function updateProgressHintText(phase) {
+        if (updateWatchKind && updateOffline) return ctx.t('settings.update.hint.restart');
+        if (updateDetail && updateDetail.status === 'stale') {
+            return ctx.t('settings.update.err.' + (updateDetail.message || 'no-progress'));
+        }
+        if (updateDetail && updateDetail.status === 'failed') {
+            return ctx.t('settings.update.hint.failed-install', {
+                message: String(updateDetail.message || '—')
+            });
+        }
+        if (phase === 'done') {
+            return ctx.t('settings.update.hint.done', {
+                version: (updateState.current && updateState.current.version) || updateTarget || '—'
+            });
+        }
+        // 拿不到细节（无会话或进度接口出错）时只报公开状态里的阶段，别许诺日志。
+        return ctx.t(updateDetail ? 'settings.update.hint.running' : 'settings.update.hint.running-blind',
+            {phase: ctx.t('settings.update.phase.' + phase)});
+    }
+
+    function renderUpdateProgress() {
+        const wrap = $('#updateProgress');
+        const phase = updateCurrentPhase();
+        if (wrap) wrap.classList.toggle('hidden', !phase);
+        if (!phase) return;
+        const bad = phase === 'failed' || Boolean(updateDetail
+            && (updateDetail.status === 'stale' || updateDetail.status === 'failed'));
+        if (wrap) {
+            wrap.classList.toggle('bad', bad);
+            wrap.classList.toggle('ok', phase === 'done');
+        }
+        setText('#updatePhase', ctx.t('settings.update.phase.' + phase));
+        setText('#updateElapsed', updateElapsedText());
+        const hint = $('#updateProgressHint');
+        if (hint) hint.textContent = updateProgressHintText(phase);
+        const log = $('#updateLog');
+        const lines = updateDetail && Array.isArray(updateDetail.log) ? updateDetail.log : [];
+        if (log) {
+            log.textContent = lines.join('\n');
+            log.classList.toggle('hidden', !lines.length);
+            log.scrollTop = log.scrollHeight;
+        }
+    }
+
     function renderUpdate() {
         const current = updateState.current || (updateState.result && updateState.result.current) || {};
         const result = updateState.result;
         const latest = (result && result.latest) || {};
+        const install = updateState.install || {};
         const [badgeClass, badgeKey] = updateBadgeSpec(result ? result.relation : null);
+        const running = updateJobRunning();
 
         const button = $('#btnCheckUpdate');
-        if (button) button.disabled = updateState.busy;
+        if (button) button.disabled = updateState.busy || running;
         setText('#btnCheckUpdate', ctx.t(updateState.busy ? 'settings.update.checking' : 'settings.update.check'));
         setText('#updateCurrent', current.version ? 'v' + current.version : ctx.t('settings.update.unknown'));
 
@@ -816,6 +906,7 @@ export function createSettingsPage(ctx) {
         const hint = $('#updateHint');
         if (hint) {
             if (updateState.busy) hint.textContent = ctx.t('settings.update.hint.busy');
+            else if (running) hint.textContent = ctx.t('settings.update.hint.busy-job');
             else if (!result) hint.textContent = '';
             else if (result.error === 'request-failed') hint.textContent = ctx.t('settings.update.hint.failed');
             else {
@@ -846,6 +937,33 @@ export function createSettingsPage(ctx) {
             notes.href = /^https?:\/\//.test(url) ? url : '#';
             notes.classList.toggle('hidden', !url);
         }
+
+        // 安装按钮只在「确实有新版本」时出现；老现场缺 updater 脚本，按钮禁用并在提示里说清补救步骤。
+        const installBtn = $('#btnInstallUpdate');
+        const hasUpdate = Boolean(result && result.hasUpdate);
+        const noUpdater = hasUpdate && install.updaterAvailable === false;
+        if (installBtn) {
+            installBtn.classList.toggle('hidden', !hasUpdate || running);
+            installBtn.disabled = updateState.busyInstall || updateState.busy || noUpdater;
+            installBtn.title = noUpdater ? ctx.t('settings.update.install.unavailable') : '';
+            setText('#btnInstallUpdate', ctx.t(updateState.busyInstall
+                ? 'settings.update.installing' : 'settings.update.install'));
+        }
+        const rollbackBtn = $('#btnRollbackUpdate');
+        if (rollbackBtn) {
+            rollbackBtn.classList.toggle('hidden', !install.canRollback || running);
+            rollbackBtn.disabled = updateState.busyInstall;
+            setText('#btnRollbackUpdate', ctx.t('settings.update.rollback'));
+            const target = install.rollbackTo && install.rollbackTo.version;
+            rollbackBtn.title = target
+                ? ctx.t('settings.update.rollback.to', {version: target, commit: String(install.rollbackTo.commit).slice(0, 8)})
+                : '';
+        }
+        if (hint && noUpdater) {
+            hint.textContent = (hint.textContent ? hint.textContent + ' ' : '')
+                + ctx.t('settings.update.install.unavailable');
+        }
+        renderUpdateProgress();
     }
 
     async function loadUpdateStatus() {
@@ -854,26 +972,36 @@ export function createSettingsPage(ctx) {
             const data = await getUpdateStatus();
             const last = data && data.lastCheck;
             updateState = {
+                ...updateState,
                 busy: false,
                 current: data && data.current,
+                install: data && data.install || null,
                 result: last && !last.expired ? last : null
             };
         } catch {
-            updateState = {busy: false, current: null, result: null};
+            updateState = {...updateState, busy: false, current: null, install: null, result: null};
+        }
+        // 面板重新打开时如果后端还在装，直接接上轮询，别让人以为页面卡住了。
+        // 已经有观察在跑就不要重开：那会清掉本轮的目标版本号，成败判定就失真了。
+        if (updatePoll === null) {
+            if (updateState.install && updateState.install.running) {
+                startUpdateWatch(updateState.install.kind || 'update', null);
+            }
         }
         renderUpdate();
     }
 
     async function checkUpdateNow() {
-        if (updateState.busy) return;
+        if (updateState.busy || updateJobRunning()) return;
         updateState = {...updateState, busy: true};
         renderUpdate();
         try {
             const result = await checkForUpdate({force: true});
-            updateState = {busy: false, current: result.current, result};
+            updateState = {...updateState, busy: false, current: result.current, result};
             if (!result.ok) showToast(ctx.t('settings.update.toast.fail'));
         } catch (error) {
             updateState = {
+                ...updateState,
                 busy: false,
                 current: updateState.current,
                 result: {relation: 'unknown', hasUpdate: false, channels: [], error: 'request-failed'}
@@ -882,6 +1010,166 @@ export function createSettingsPage(ctx) {
             if (!error || error.status !== 401) showToast(ctx.t('settings.update.toast.fail'));
         }
         renderUpdate();
+    }
+
+    function stopUpdatePoll() {
+        if (updatePoll !== null) {
+            clearInterval(updatePoll);
+            updatePoll = null;
+        }
+    }
+
+    function startUpdateWatch(kind, target) {
+        // 同一任务只允许一个观察器：重复启动会把目标版本号清空，成败判定就不可信了。
+        if (updatePoll !== null && updateWatchKind === (kind === 'rollback' ? 'rollback' : 'update')) return;
+        updateWatchKind = kind === 'rollback' ? 'rollback' : 'update';
+        updateTarget = target || null;
+        updateDetail = null;
+        updateDetailDenied = false;
+        updateOffline = false;
+        updateDeadline = Date.now() + UPDATE_WATCH_MS;
+        if (updatePoll === null) {
+            void pollUpdateProgress();
+            updatePoll = setInterval(() => { void pollUpdateProgress(); }, UPDATE_POLL_MS);
+        }
+        renderUpdate();
+    }
+
+    /** 有会话才去取阶段日志；取不到就退回公开状态，不影响成败判定。 */
+    async function refreshUpdateDetail() {
+        if (updateDetailDenied || (ctx.auth && !ctx.auth.isAuthenticated())) return;
+        try {
+            const data = await getUpdateProgress();
+            updateDetail = data && data.ok ? data : null;
+        } catch (error) {
+            // 服务重启后 sessions 是内存态，全部会话失效；401 只弹一次登录，别反复叠加。
+            if (error && error.status === 401) updateDetailDenied = true;
+            updateDetail = null;
+        }
+    }
+
+    async function pollUpdateProgress() {
+        if (Date.now() > updateDeadline) {
+            updateDetail = {status: 'stale', message: 'no-progress', phase: null, log: []};
+            updateWatchKind = null;
+            stopUpdatePoll();
+            renderUpdate();
+            showToast(ctx.t('settings.update.toast.stale'));
+            return;
+        }
+        let data = null;
+        try {
+            data = await getUpdateStatus({timeoutMs: 6000});
+        } catch {
+            data = null;
+        }
+        if (!data) {
+            // 公开只读接口都连不上 => 服务被 install.sh 重启了，这是预期内的中断。
+            updateOffline = true;
+            renderUpdate();
+            return;
+        }
+        updateOffline = false;
+        updateState = {...updateState, current: data.current, install: data.install || null};
+        if (updateState.install && updateState.install.running) {
+            await refreshUpdateDetail();
+            renderUpdate();
+            return;
+        }
+        finishUpdateWatch();
+    }
+
+    /** 收尾：任务不再运行，用公开状态里的版本号判定这次更新是否落地。 */
+    function finishUpdateWatch() {
+        const kind = updateWatchKind;
+        const target = updateTarget;
+        updateWatchKind = null;
+        stopUpdatePoll();
+        const installed = (updateState.current && updateState.current.version) || '';
+        const ok = !target || installed === target;
+        updateDetail = {status: ok ? 'success' : 'failed', phase: ok ? 'done' : 'failed',
+            message: ok ? null : String(installed || '—'), log: (updateDetail && updateDetail.log) || []};
+        if (ok) {
+            // 上一轮的「有新版本」结论已经过期，清掉免得 badge 继续催你去装同一个版本。
+            updateState = {...updateState, current: {version: installed}, result: null};
+            showToast(ctx.t('settings.update.toast.done',
+                {version: installed || '—', kind: ctx.t('settings.update.kind.' + kind)}));
+        } else {
+            updateState = {...updateState, current: {version: installed}};
+            showToast(ctx.t('settings.update.toast.fail-install',
+                {installed: installed || '—', target: target || '—'}));
+        }
+        renderUpdate();
+    }
+
+    async function installUpdate() {
+        if (updateState.busyInstall || updateJobRunning()) return;
+        const current = (updateState.current && updateState.current.version) || '—';
+        const latest = (updateState.result && updateState.result.latest) || {};
+        const confirmed = await showConfirm(ctx, ctx.t('settings.update.install.confirm', {
+            from: current, to: latest.version || '—'
+        }), {
+            title: ctx.t('settings.update.install.title'),
+            okText: ctx.t('settings.update.install.ok'), danger: true
+        });
+        if (!confirmed) return;
+        const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
+        const authorised = await gate;
+        if (!authorised) return;
+        updateState = {...updateState, busyInstall: true};
+        renderUpdate();
+        try {
+            const response = await startUpdateInstall({confirm: true});
+            if (response && response.ok && response.started) {
+                startUpdateWatch('update', latest.version || null);
+                showToast(ctx.t('settings.update.toast.started'));
+                return;
+            }
+            const code = (response && response.error) || 'launch-failed';
+            showToast(ctx.t('settings.update.err.' + code));
+        } catch (error) {
+            showToast(error && error.status === 401
+                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail'));
+        } finally {
+            // 启动成功就交给轮询刷新；失败才回到检查结论的渲染。
+            updateState = {...updateState, busyInstall: false};
+            if (updatePoll === null) void loadUpdateStatus();
+            else renderUpdate();
+        }
+    }
+
+    async function rollbackUpdate() {
+        if (updateState.busyInstall || updateJobRunning()) return;
+        const rollbackTo = (updateState.install && updateState.install.rollbackTo) || {};
+        const confirmed = await showConfirm(ctx, ctx.t('settings.update.rollback.confirm', {
+            from: (updateState.current && updateState.current.version) || '—',
+            to: rollbackTo.version || '—',
+            commit: String(rollbackTo.commit || '—').slice(0, 8)
+        }), {
+            title: ctx.t('settings.update.rollback.title'),
+            okText: ctx.t('settings.update.rollback.ok'), danger: true
+        });
+        if (!confirmed) return;
+        const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
+        if (!await gate) return;
+        updateState = {...updateState, busyInstall: true};
+        renderUpdate();
+        try {
+            const response = await startUpdateRollback({confirm: true});
+            if (response && response.ok && response.started) {
+                startUpdateWatch('rollback', rollbackTo.version || null);
+                showToast(ctx.t('settings.update.toast.started'));
+                return;
+            }
+            showToast(ctx.t('settings.update.err.' + ((response && response.error) || 'launch-failed')));
+        } catch (error) {
+            showToast(error && error.status === 401
+                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail'));
+        } finally {
+            updateState = {...updateState, busyInstall: false};
+            if (updatePoll === null) void loadUpdateStatus();
+            else renderUpdate();
+        }
     }
 
     async function copyUpdateCommand() {
@@ -1027,6 +1315,7 @@ export function createSettingsPage(ctx) {
         setText('#updateInstalledLabel', t('settings.update.installed'));
         setText('#lnkRelease', t('settings.update.notes'));
         setText('#btnCopyUpdateCmd', t('settings.update.copy'));
+        setText('#updatePhaseLabel', t('settings.update.stage'));
         renderUpdate();
         setText('#backupHint', t('settings.hint.backup'));
         setText('#btnExportSettings', t('settings.action.export'));
@@ -1177,6 +1466,8 @@ export function createSettingsPage(ctx) {
     function closeConfig() {
         if ($('#configPanel').classList.contains('hidden')) return;
         $('#configPanel').classList.add('hidden');
+        // 关掉面板就停掉进度轮询；再打开时由公开状态判断是否接上任务。
+        stopUpdatePoll();
         if (ctx.qso.state.view === 'qso') ctx.qso.refreshMap();
         else if (ctx.qso.state.view === 'prop') ctx.prop.resize();
         else ctx.spot.refreshMaps();
@@ -1398,6 +1689,9 @@ export function createSettingsPage(ctx) {
             void gate.then(ok => { if (ok) checkUpdateNow(); });
         });
         $('#btnCopyUpdateCmd').addEventListener('click', copyUpdateCommand);
+        // 安装/回滚会 git reset --hard 并重启服务，所以既走登录门禁也走危险确认。
+        $('#btnInstallUpdate').addEventListener('click', () => { void installUpdate(); });
+        $('#btnRollbackUpdate').addEventListener('click', () => { void rollbackUpdate(); });
         $('#btnImportSettings').addEventListener('click', () => $('#importSettingsFile').click());
         $('#importSettingsFile').addEventListener('change', async event => {
             const input = event.target;
