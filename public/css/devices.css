@@ -404,8 +404,7 @@
 }
 
 .dev-palette,
-.dev-inspector,
-.dev-monitor {
+.dev-inspector {
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
@@ -821,31 +820,7 @@
     line-height: 1.2;
 }
 
-.dev-monitor {
-    flex: none;
-    max-height: 34vh;
-    overflow: auto;
-}
-
-.dev-monitor summary {
-    cursor: pointer;
-    padding: 8px 12px;
-    font-size: 12px;
-    color: var(--text-dim);
-    border-bottom: 1px solid var(--row-border);
-}
-
-.dev-monitor-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px;
-    padding: 10px 12px 14px;
-}
-
-.dev-monitor-grid section { min-width: 0; }
-
 @media (max-width: 1180px) {
     .dev-editor { grid-template-columns: 160px minmax(0, 1fr) 300px; }
-    .dev-monitor-grid { grid-template-columns: 1fr; }
 }
 

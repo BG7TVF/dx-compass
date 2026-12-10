@@ -319,16 +319,6 @@ html, body {
     text-align: center;
 }
 .spot-count.has-spots { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--border)); }
-.clear-cell-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-dim);
-    cursor: pointer;
-    font-size: 16px;
-    padding: 0 4px;
-    line-height: 1;
-}
-.clear-cell-btn:hover { color: var(--red); }
 
 .map { flex: 1; min-height: 0; background: var(--map-bg); }
 .cell.active-cell { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -813,7 +803,16 @@ tbody tr:nth-child(even) { background: var(--row-alt); }
 .config-form { display: flex; flex-direction: column; gap: 16px; }
 .cfg-pane { display: none; flex-direction: column; gap: 16px; }
 .cfg-pane.active { display: flex; }
-.cfg-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+/* 设置卡片自动吸附：按高度依次填满上一列剩下的空间。grid 会按行对齐到最高的
+ * 那张卡，矮卡片下方会空出一大片；多列布局只留 10px 缝，卡片之间没有空洞。 */
+.cfg-cols {
+    column-width: 420px;
+    column-gap: 10px;
+}
+.cfg-cols > .form-section {
+    break-inside: avoid;
+    margin: 0 0 10px;
+}
 
 /* Collapsible section card */
 .form-section {

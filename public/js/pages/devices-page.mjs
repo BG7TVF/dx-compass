@@ -95,7 +95,6 @@ const TOWER_KEYS = {
     manual: 'dev.tower.manual'
 };
 const COLOR_KEYS = {red: 'dev.color.red', yellow: 'dev.color.yellow', green: 'dev.color.green'};
-const HEALTH_KEYS = {ok: 'dev.tx.health.ok', stale: 'dev.tx.health.stale', offline: 'dev.tx.health.offline'};
 const ORIGIN_KEYS = {internal: 'dev.tx.origin.internal', external: 'dev.tx.origin.external'};
 const MOTION_KEYS = {
     moving: 'dev.motion.moving',
@@ -1762,74 +1761,6 @@ export function createDevicesPage(ctx) {
         </form>`;
     }
 
-    function seatsHtml() {
-        const view = seatsView();
-        const header = `<h3>${t('dev.seat.title')}</h3>`;
-        const plan = seatPlan();
-        if (!plan.seats.length) return header + `<p class="dev-empty">${t('dev.seat.none')}</p>`;
-        /* 电台 id → 设备名：席位计划只给 id，表里要显示人认得的名字。 */
-        const radioName = id => {
-            const device = deviceById(id);
-            return device ? (device.name || device.type) : id;
-        };
-        const plannedKeys = new Set();
-        const rows = plan.seats.map(seat => {
-            const keys = (seat.keys || []).filter(Boolean);
-            keys.forEach(key => plannedKeys.add(key));
-            const bound = (seat.radio_ids || []).length
-                ? esc((seat.radio_ids || []).map(radioName).join(' · '))
-                : `<span class="dev-empty">${t('dev.seat.assignAuto')}</span>`;
-            // 三色天线仍按实时席位键读服务端投影；一席多键时取第一个有投影结果的键。
-            const owned = keys.map(key => view.by_seat[key]).find(item => item && item.colors);
-            const colors = owned ? owned.colors : {};
-            const chips = view.antennas
-                .filter(antenna => colors[antenna.id])
-                .map(antenna => `<span class="dev-chip dev-color-${colors[antenna.id]}">${esc(antenna.name)}</span>`)
-                .join('');
-            const notes = [];
-            if (owned && owned.unassigned) notes.push(t('dev.seat.unassigned'));
-            return `<tr>
-                <td>${esc(String(seat.no))}</td>
-                <td>${bound}</td>
-                <td><span class="dev-dot dev-dot-${seat.online ? 'online' : 'offline'}"></span>${seat.online ? t('dev.status.online') : t('dev.status.offline')}</td>
-                <td>${esc(seat.band || '—')}</td>
-                <td>${esc(seat.operator || '—')}</td>
-                <td>${chips || '—'}${notes.length ? `<div class="dev-note">${esc(notes.join(' · '))}</div>` : ''}</td>
-            </tr>`;
-        }).join('');
-        // 席位只由电台设备派生；还有实时席位键没落进计划时给个提示，不凭空给它编一个席位号。
-        const liveSeats = Array.isArray(view.seats) ? view.seats : [];
-        const stray = liveSeats.map(seat => seat.seat).filter(seat => seat && !plannedKeys.has(seat));
-        const strayNote = stray.length ? `<p class="dev-note">${t('dev.seat.unplanned', {seats: stray.join(' · ')})}</p>` : '';
-        return header + `<table class="dev-table">
-            <thead><tr><th>${t('dev.seat.number')}</th><th>${t('dev.seat.boundRadios')}</th><th>${t('dev.seat.online')}</th><th>${t('dev.seat.band')}</th><th>${t('dev.seat.operator')}</th><th>${t('dev.seat.antennas')}</th></tr></thead>
-            <tbody>${rows}</tbody></table>${strayNote}
-            <p class="dev-note">${t('dev.hint.offset')}</p>`;
-    }
-
-    function txHtml() {
-        const view = snapshot.tx;
-        let headline = t('dev.tx.none');
-        if (view.state === 'interrupted') headline = t('dev.tx.interrupted');
-        else if (view.state === 'ok' && view.current) {
-            headline = t('dev.tx.current', {name: view.current.name});
-            headline += ' · ' + (view.current.tx_active ? t('dev.tx.active') : t('dev.tx.idle'));
-        }
-        const rows = view.sources.map(source => `<tr>
-            <td>${esc(source.name)}</td>
-            <td>${t(source.origin === 'internal' ? ORIGIN_KEYS.internal : ORIGIN_KEYS.external)}</td>
-            <td>${source.priority}</td>
-            <td>${t(HEALTH_KEYS[source.health] || HEALTH_KEYS.offline)}</td>
-            <td>${source.tx_active === null ? '—' : (source.tx_active ? t('dev.tx.active') : t('dev.tx.idle'))}</td>
-            <td>${esc(source.last_seen ? clock(source.last_seen) : t('dev.never'))}</td>
-        </tr>`).join('');
-        return `<h3>${t('dev.tx.title')}</h3>
-            <p class="dev-tx-headline dev-tx-${view.state}">${esc(headline)}</p>
-            ${rows ? `<table class="dev-table">
-                <thead><tr><th>${t('dev.form.name')}</th><th>${t('dev.tx.origin')}</th><th>${t('dev.tx.priority')}</th><th>${t('dev.tx.health')}</th><th>TX</th><th>${t('dev.tx.lastSeen')}</th></tr></thead>
-                <tbody>${rows}</tbody></table>` : ''}`;
-    }
-
     function paletteHtml() {
         return PALETTE_TYPES.map(type => `<div class="dev-palette-item" draggable="true" role="button" tabindex="0" data-type="${esc(type)}">
             <span class="dev-node-badge">${esc(TYPE_BADGE[type] || 'O')}</span>
@@ -2107,12 +2038,6 @@ export function createDevicesPage(ctx) {
         renderControl();
     }
 
-    function renderMonitors() {
-        $('#devSeats').innerHTML = seatsHtml();
-        $('#devTx').innerHTML = txHtml();
-        $('#devTxPalette').innerHTML = txPaletteHtml();
-    }
-
     function render() {
         const saveAll = $('#devSaveAll');
         if (saveAll) saveAll.hidden = !drafts.length;
@@ -2124,8 +2049,6 @@ export function createDevicesPage(ctx) {
             $('#devForm').innerHTML = `<p class="dev-empty">${t('dev.error.generic')}</p>`;
             $('#devControl').innerHTML = '';
             $('#devInspectorTitle').textContent = t('dev.inspector.title');
-            $('#devSeats').innerHTML = '';
-            $('#devTx').innerHTML = '';
             $('#devTxPalette').innerHTML = '';
             formSignature = null;
             ctrlSignature = null;
@@ -2144,7 +2067,7 @@ export function createDevicesPage(ctx) {
         renderPalette();
         renderCanvas();
         renderInspector();
-        renderMonitors();
+        $('#devTxPalette').innerHTML = txPaletteHtml();
     }
 
     function renderPalette() {
@@ -3071,7 +2994,6 @@ export function createDevicesPage(ctx) {
         $('#devTxPaletteTitle').textContent = t('dev.palette.tx');
         $('#devCanvasEmpty').textContent = t('dev.canvas.empty');
         $('#devInspectorTitle').textContent = t('dev.inspector.title');
-        $('#devMonitorTitle').textContent = t('dev.monitor.title');
         $('#devZoomIn').title = t('dev.zoom.in');
         $('#devZoomOut').title = t('dev.zoom.out');
         $('#devZoomFit').textContent = t('dev.zoom.fit');

@@ -816,7 +816,7 @@ export function createSettingsPage(ctx) {
         const hint = $('#updateHint');
         if (hint) {
             if (updateState.busy) hint.textContent = ctx.t('settings.update.hint.busy');
-            else if (!result) hint.textContent = ctx.t('settings.update.hint');
+            else if (!result) hint.textContent = '';
             else if (result.error === 'request-failed') hint.textContent = ctx.t('settings.update.hint.failed');
             else {
                 hint.textContent = ctx.t('settings.update.hint.' + result.relation, {
