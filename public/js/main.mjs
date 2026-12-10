@@ -50,10 +50,13 @@ async function start() {
 
     ctx.auth.bind();
     ctx.auth.onChange(state => {
-        if (state.authenticated) return;
-        /* 未登录或会话失效时，离开设置页/设备页；其它页面继续只读可用。 */
+        /* 未登录或会话失效时，离开设置页/设备页并隐藏入口按钮；其它页面继续只读可用。 */
         ctx.settingsPage.closeConfig();
         if (ctx.qso.state.view === 'dev') ctx.qso.setViewMode('spots');
+        ['#btnDevView', '#btnConfig'].forEach(selector => {
+            const element = $(selector);
+            if (element) element.classList.toggle('hidden', !state.authenticated);
+        });
     });
     ctx.auth.onLogin(() => {
         /* 未登录时本地改过的设置只存在 localStorage，登录后补一次整包 diff。 */

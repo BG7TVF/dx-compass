@@ -155,8 +155,14 @@ html, body {
 }
 
 /* Selected-contest countdown; hidden unless a contest window is configured. */
-.toolbar-countdown {
+.toolbar-right {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.toolbar-countdown {
     padding: 3px 12px;
     background: var(--panel-2);
     border: 1px solid var(--border);

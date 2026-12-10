@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/brand/dx-compass-icon-256.png">
     <meta name="theme-color" content="#0a0d10">
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="css/style.css?v=2.4.4">
+    <link rel="stylesheet" href="css/style.css?v=2.4.5">
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.0">
     <link rel="stylesheet" href="css/op.css?v=1.4.2">
     <link rel="stylesheet" href="css/devices.css?v=2.0.0">
@@ -25,13 +25,12 @@
                 <button class="menu-item view-btn" id="btnQsoView" title="QSO map">QSO</button>
                 <button class="menu-item view-btn" id="btnPropView" title="Propagation map">Propagation</button>
                 <button class="menu-item view-btn" id="btnOpView" title="Operator position view">OP View</button>
-                <button class="menu-item view-btn" id="btnDevView" title="Devices" data-i18n="dev.title">Devices</button>
                 <button class="menu-item view-btn" id="btnOpComp" title="OP Competition">OP Competition</button>
                 <button class="menu-item view-btn" id="btnBandStats" title="Band Stats">Band Stats</button>
                 <button class="menu-item view-btn" id="btnRadioInfo" title="Radio Info">Radio Info</button>
                 <div class="menu-sep"></div>
-                <button class="menu-item" id="btnConfig" title="Settings">Settings</button>
-                <button class="menu-item" id="btnAuth" title="Login">Login</button>
+                <button class="menu-item view-btn hidden" id="btnDevView" title="Devices" data-i18n="dev.title">Devices</button>
+                <button class="menu-item hidden" id="btnConfig" title="Settings">Settings</button>
             </div>
         </div>
 
@@ -46,8 +45,11 @@
             <span class="subtitle">Spot &amp; Contest Monitor</span>
         </div>
 
-        <span class="toolbar-countdown hidden" id="contestCountdown" aria-live="polite"></span>
         <span class="toolbar-clock" id="utcClock">UTC: --:--:--</span>
+        <div class="toolbar-right">
+            <span class="toolbar-countdown hidden" id="contestCountdown" aria-live="polite"></span>
+            <button class="action-btn" id="btnAuth" title="Login">Login</button>
+        </div>
     </div>
 
     <div class="main">
@@ -909,7 +911,7 @@
     </script>
     <script src="shared/map/data/land.js?v=2.4.1"></script>
     <script src="shared/map/data/borders-50m.js?v=2.4.1"></script>
-    <script type="module" src="js/main.mjs?v=2.4.2"></script>
+    <script type="module" src="js/main.mjs?v=2.4.3"></script>
 </body>
 </html>
 
