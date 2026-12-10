@@ -7294,5 +7294,147 @@
         "x": 600,
         "y": 2160,
         "wires": []
+    },
+    {
+        "id": "dxupd0000000001",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/update/check",
+        "url": "/api/update/check",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 2240,
+        "wires": [
+            [
+                "dxupd0000000002"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000002",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Update: check",
+        "func": "// 在线更新检查：POST 已在 lib/auth 的 PROTECTED_EXACT 里，未登录进不来。\n// 这里只查版本与比较，不下载、不改文件、不重启，执行仍由运维在 SSH 跑 bootstrap。\nconst dx = global.get('dx');\nconst body = msg.payload && typeof msg.payload === 'object' ? msg.payload : {};\nconst result = await dx.update.check({force: body.force !== false});\nmsg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = result;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2240,
+        "wires": [
+            [
+                "dxupd0000000003"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000003",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update check response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2240,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000004",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "GET /api/update/status",
+        "url": "/api/update/status",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 2320,
+        "wires": [
+            [
+                "dxupd0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000005",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Update: status",
+        "func": "// 只读缓存：不联网，回当前版本与上次检查结果，供系统面板刚打开时显示。\nconst dx = global.get('dx');\nmsg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'};\nmsg.payload = dx.update.status();\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2320,
+        "wires": [
+            [
+                "dxupd0000000006"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000006",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update status response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2320,
+        "wires": []
+    },
+    {
+        "id": "dxupd0000000007",
+        "type": "catch",
+        "z": "dxc0000000000001",
+        "name": "Catch update errors",
+        "scope": [
+            "dxupd0000000002",
+            "dxupd0000000005"
+        ],
+        "uncaught": false,
+        "x": 170,
+        "y": 2400,
+        "wires": [
+            [
+                "dxupd0000000008"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000008",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "Build update error response",
+        "func": "// 检查失败也要回 JSON，别让设置页的按钮等到超时。\nconst err = msg.error || {};\nconst detail = String(err.message || err);\nnode.warn('update check failed: ' + detail);\nmsg.statusCode = 500;\nmsg.headers = Object.assign({}, msg.headers, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'});\nmsg.payload = {ok: false, error: 'check-failed', detail: detail};\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 2400,
+        "wires": [
+            [
+                "dxupd0000000009"
+            ]
+        ]
+    },
+    {
+        "id": "dxupd0000000009",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "Update error response",
+        "statusCode": "",
+        "headers": {},
+        "x": 640,
+        "y": 2400,
+        "wires": []
     }
 ]

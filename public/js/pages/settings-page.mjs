@@ -10,6 +10,7 @@ import {
     validateSettingsPatch, writeLocalExtras
 } from '../settings-model.mjs';
 import {$, $$, showConfirm, showToast} from '../ui.mjs';
+import {channelErrorKey, checkForUpdate, getUpdateStatus} from '../../shared/data/update.mjs';
 
 /* Settings are grouped by FUNCTION, not by view. SCHEMA_GROUPS points each
  * functional group at the .set-grid container rendered into it; FIELD_FUNC
@@ -762,6 +763,158 @@ export function createSettingsPage(ctx) {
         }
     }
 
+    // ------------------------------------------------------- update checking
+    /* 这里只负责「查」：比对已发布版本、把升级命令原样给出。真正的升级要写 /opt
+     * 下的仓库、跑 npm ci、重启 systemd 服务，放到网页按钮里等于把 root 执行口子
+     * 挂在局域网接口上，而且重启会打断正在录 QSO 的台位——所以留给运维在 SSH 执行。 */
+    const UPDATE_CHANNEL_NAMES = {npm: 'npm', gitee: 'Gitee', github: 'GitHub'};
+    let updateState = {busy: false, current: null, result: null};
+
+    function updateBadgeSpec(relation) {
+        if (relation === 'update') return ['new', 'settings.update.badge.update'];
+        if (relation === 'current') return ['ok', 'settings.update.badge.current'];
+        if (relation === 'ahead') return ['warn', 'settings.update.badge.ahead'];
+        return ['bad', 'settings.update.badge.unavailable'];
+    }
+
+    function updateAgeText(ms) {
+        const minutes = Math.max(0, Math.round((Number(ms) || 0) / 60000));
+        if (minutes < 1) return ctx.t('settings.update.age.now');
+        if (minutes < 120) return ctx.t('settings.update.age.min', {n: minutes});
+        return ctx.t('settings.update.age.hour', {n: Math.round(minutes / 60)});
+    }
+
+    function updateChannelsHtml(channels) {
+        if (!Array.isArray(channels)) return '';
+        return channels.map(item => {
+            const label = UPDATE_CHANNEL_NAMES[item.source] || String(item.source || '?');
+            const detail = item.ok
+                ? String(item.version || '')
+                : ctx.t('settings.update.err.' + channelErrorKey(item.error), {code: item.error});
+            const cls = item.ok ? 'ok' : (item.skipped ? 'skip' : 'bad');
+            return `<span class="update-channel ${cls}">${escapeHtml(label)} · ${escapeHtml(detail)}</span>`;
+        }).join('');
+    }
+
+    function renderUpdate() {
+        const current = updateState.current || (updateState.result && updateState.result.current) || {};
+        const result = updateState.result;
+        const latest = (result && result.latest) || {};
+        const [badgeClass, badgeKey] = updateBadgeSpec(result ? result.relation : null);
+
+        const button = $('#btnCheckUpdate');
+        if (button) button.disabled = updateState.busy;
+        setText('#btnCheckUpdate', ctx.t(updateState.busy ? 'settings.update.checking' : 'settings.update.check'));
+        setText('#updateCurrent', current.version ? 'v' + current.version : ctx.t('settings.update.unknown'));
+
+        const badge = $('#updateBadge');
+        if (badge) {
+            badge.textContent = result ? ctx.t(badgeKey) : '';
+            badge.className = 'update-badge ' + badgeClass + (result && !updateState.busy ? '' : ' hidden');
+        }
+
+        const hint = $('#updateHint');
+        if (hint) {
+            if (updateState.busy) hint.textContent = ctx.t('settings.update.hint.busy');
+            else if (!result) hint.textContent = ctx.t('settings.update.hint');
+            else if (result.error === 'request-failed') hint.textContent = ctx.t('settings.update.hint.failed');
+            else {
+                hint.textContent = ctx.t('settings.update.hint.' + result.relation, {
+                    installed: current.version || '—',
+                    latest: latest.version || '—',
+                    source: UPDATE_CHANNEL_NAMES[latest.source] || String(latest.source || '—')
+                }) + (result.cached ? ' ' + ctx.t('settings.update.hint.last', {ago: updateAgeText(result.cacheAgeMs)}) : '');
+            }
+        }
+
+        const channels = $('#updateChannels');
+        const channelsHtml = result ? updateChannelsHtml(result.channels) : '';
+        if (channels) {
+            channels.innerHTML = channelsHtml;
+            channels.classList.toggle('hidden', !channelsHtml);
+        }
+
+        const command = result && result.hasUpdate && result.update ? String(result.update.command || '') : '';
+        const cmdRow = $('#updateCmdRow');
+        if (cmdRow) cmdRow.classList.toggle('hidden', !command);
+        setText('#updateCmd', command);
+        const copy = $('#btnCopyUpdateCmd');
+        if (copy) copy.classList.toggle('hidden', !command);
+        const notes = $('#lnkRelease');
+        if (notes) {
+            const url = result && latest.url ? String(latest.url) : '';
+            notes.href = /^https?:\/\//.test(url) ? url : '#';
+            notes.classList.toggle('hidden', !url);
+        }
+    }
+
+    async function loadUpdateStatus() {
+        if (updateState.busy) return;
+        try {
+            const data = await getUpdateStatus();
+            const last = data && data.lastCheck;
+            updateState = {
+                busy: false,
+                current: data && data.current,
+                result: last && !last.expired ? last : null
+            };
+        } catch {
+            updateState = {busy: false, current: null, result: null};
+        }
+        renderUpdate();
+    }
+
+    async function checkUpdateNow() {
+        if (updateState.busy) return;
+        updateState = {...updateState, busy: true};
+        renderUpdate();
+        try {
+            const result = await checkForUpdate({force: true});
+            updateState = {busy: false, current: result.current, result};
+            if (!result.ok) showToast(ctx.t('settings.update.toast.fail'));
+        } catch (error) {
+            updateState = {
+                busy: false,
+                current: updateState.current,
+                result: {relation: 'unknown', hasUpdate: false, channels: [], error: 'request-failed'}
+            };
+            // 401 时 transport 已经弹登录层了，别再叠一条「检查失败」。
+            if (!error || error.status !== 401) showToast(ctx.t('settings.update.toast.fail'));
+        }
+        renderUpdate();
+    }
+
+    async function copyUpdateCommand() {
+        const command = ($('#updateCmd').textContent || '').trim();
+        if (!command) return;
+        let copied = false;
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(command);
+                copied = true;
+            }
+        } catch {
+            copied = false;
+        }
+        if (!copied) {
+            // 局域网多数是 http 访问，没有 clipboard API，退回临时 textarea。
+            const area = document.createElement('textarea');
+            area.value = command;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.top = '-1000px';
+            document.body.appendChild(area);
+            area.select();
+            try {
+                copied = document.execCommand('copy');
+            } catch {
+                copied = false;
+            }
+            area.remove();
+        }
+        showToast(ctx.t(copied ? 'settings.update.copied' : 'settings.update.copyFail'));
+    }
+
     // -------------------------------------------------------------- language
     function setText(selector, text) {
         const element = $(selector);
@@ -870,6 +1023,11 @@ export function createSettingsPage(ctx) {
         setText('#contestWindowTitle', t('settings.section.contestWindow'));
         setText('#contestResetLabel', t('settings.reset.contest'));
         setText('#backupTitle', t('settings.section.backup'));
+        setText('#updateTitle', t('settings.section.update'));
+        setText('#updateInstalledLabel', t('settings.update.installed'));
+        setText('#lnkRelease', t('settings.update.notes'));
+        setText('#btnCopyUpdateCmd', t('settings.update.copy'));
+        renderUpdate();
         setText('#backupHint', t('settings.hint.backup'));
         setText('#btnExportSettings', t('settings.action.export'));
         setText('#btnImportSettings', t('settings.action.import'));
@@ -1164,6 +1322,7 @@ export function createSettingsPage(ctx) {
             });
             $$('.cfg-pane').forEach(pane => pane.classList.toggle('active',
                 pane.id === `pane${button.dataset.pane.charAt(0).toUpperCase()}${button.dataset.pane.slice(1)}`));
+            if (button.dataset.pane === 'system') void loadUpdateStatus();
         }));
         // Section headers collapse their card; keyboard and pointer share one path.
         $$('.form-section').forEach(section => {
@@ -1233,6 +1392,12 @@ export function createSettingsPage(ctx) {
         $('#configForm').addEventListener('submit', saveConfig);
 
         $('#btnExportSettings').addEventListener('click', exportSettings);
+        $('#btnCheckUpdate').addEventListener('click', () => {
+            // 检查会打上游，走 POST，未登录时先要管理员口令。
+            const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
+            void gate.then(ok => { if (ok) checkUpdateNow(); });
+        });
+        $('#btnCopyUpdateCmd').addEventListener('click', copyUpdateCommand);
         $('#btnImportSettings').addEventListener('click', () => $('#importSettingsFile').click());
         $('#importSettingsFile').addEventListener('change', async event => {
             const input = event.target;

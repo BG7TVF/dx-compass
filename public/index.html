@@ -795,6 +795,22 @@
                                 <div class="set-grid" id="fnDiag"></div>
                             </div>
                             <div class="form-section">
+                                <div class="section-title" id="updateTitle">Updates</div>
+                                <div class="update-line">
+                                    <span class="update-label" id="updateInstalledLabel">Installed</span>
+                                    <b class="update-value" id="updateCurrent">&mdash;</b>
+                                    <span class="update-badge hidden" id="updateBadge"></span>
+                                </div>
+                                <p class="hint" id="updateHint">Checks the published version without touching the running system; upgrading still happens from SSH.</p>
+                                <div class="update-channels hidden" id="updateChannels"></div>
+                                <pre class="update-cmd hidden" id="updateCmdRow"><code id="updateCmd"></code></pre>
+                                <div class="btn-row">
+                                    <button type="button" class="mini-btn" id="btnCheckUpdate">Check now</button>
+                                    <button type="button" class="mini-btn hidden" id="btnCopyUpdateCmd">Copy command</button>
+                                    <a class="mini-btn hidden" id="lnkRelease" href="#" target="_blank" rel="noreferrer">Release notes</a>
+                                </div>
+                            </div>
+                            <div class="form-section">
                                 <div class="section-title" id="backupTitle">Backup</div>
                                 <div class="btn-row">
                                     <button type="button" class="mini-btn" id="btnExportSettings">Export JSON</button>

@@ -90,6 +90,7 @@ test('write policy protects only settings/devices config endpoints', () => {
         ['POST', '/api/devices'],
         ['POST', '/api/devices/ant-1/command'],
         ['POST', '/api/cameras/discover'],
+        ['POST', '/api/update/check'],
         ['PUT', '/api/alert-rules/r1'],
         ['DELETE', '/api/alert-rules/r1']
     ];
@@ -113,6 +114,7 @@ test('reads, machine ingress and other pages keep working without sign-in', () =
         ['POST', '/api/seats'],
         ['POST', '/api/recording'],
         ['POST', '/api/spots/clear'],
+        ['GET', '/api/update/status'],
         ['GET', '/api/cameras/cam-1/stream']
     ];
     for (const [method, pathname] of shouldPass) {
