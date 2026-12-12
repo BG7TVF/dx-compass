@@ -734,6 +734,93 @@ export function createSettingsPage(ctx) {
         return {ok: true, applied: appliedKeys.length, rejected: result.rejected};
     }
 
+    // --------------------------------------------------------- ADIF import
+    /* 日志软件（N1MM 等）连不上时用导出文件补 QSO。上限与服务端 lib/adif 一致：
+     * 先在这里按字节比一次，超限直接提示，不必把大文件读进内存再被服务端拒绝。 */
+    const ADIF_MAX_BYTES = 5 * 1024 * 1024;
+
+    /* N1MM 在中文 Windows 上按 GBK 写 ADIF（APP_N1MM_NETBIOSNAME 会带中文）。
+     * File.text() 只按 UTF-8 解，会解出替换字符并让 :len 与实际字符数错位，
+     * 所以先严格试 UTF-8，失败再退到 GB18030。 */
+    async function readAdifText(file) {
+        const buffer = await file.arrayBuffer();
+        try {
+            return new TextDecoder('utf-8', {fatal: true}).decode(buffer);
+        } catch {
+            try {
+                return new TextDecoder('gb18030').decode(buffer);
+            } catch {
+                return new TextDecoder('utf-8').decode(buffer);
+            }
+        }
+    }
+
+    function adifSummaryText(summary) {
+        const invalid = Number(summary.invalid) || 0;
+        let text = ctx.t('settings.adif.result', {
+            imported: Number(summary.imported) || 0,
+            duplicates: Number(summary.duplicates) || 0,
+            invalid
+        });
+        const reasons = summary.reasons || {};
+        const parts = Object.keys(reasons)
+            .filter(key => Number(reasons[key]) > 0)
+            .map(key => `${ctx.t(`settings.adif.reason.${key}`)} ×${Number(reasons[key])}`);
+        if (invalid > 0 && parts.length) {
+            text += ' ' + ctx.t('settings.adif.reasons', {reasons: parts.join(' · ')});
+        }
+        return text;
+    }
+
+    function adifErrorText(payload, error) {
+        const data = payload || {};
+        if (data.error === 'file-too-large') {
+            return ctx.t('settings.adif.tooLarge', {
+                limit: Math.round((Number(data.limit) || ADIF_MAX_BYTES) / (1024 * 1024))
+            });
+        }
+        if (data.error === 'empty-file' || data.error === 'no-records') {
+            return ctx.t('settings.adif.empty');
+        }
+        const reason = data.error || (error && (error.status ? `HTTP ${error.status}` : error.message)) || 'unknown';
+        return ctx.t('settings.adif.failed', {reason});
+    }
+
+    async function importAdif(file) {
+        const line = $('#adifResult');
+        if (!line) return;
+        if (file.size > ADIF_MAX_BYTES) {
+            line.textContent = adifErrorText({error: 'file-too-large', limit: ADIF_MAX_BYTES});
+            return;
+        }
+        line.textContent = ctx.t('settings.adif.busy');
+        let text;
+        try {
+            text = await readAdifText(file);
+        } catch {
+            line.textContent = adifErrorText({error: 'read-failed'});
+            return;
+        }
+        try {
+            const summary = await postJson('/api/adif/import',
+                {filename: file.name, text}, {timeoutMs: 120000});
+            if (!summary || summary.ok === false) {
+                line.textContent = adifErrorText(summary);
+                return;
+            }
+            if (!Number(summary.total)) {
+                line.textContent = ctx.t('settings.adif.empty');
+                return;
+            }
+            line.textContent = adifSummaryText(summary);
+            showToast(line.textContent);
+            ctx.qso?.renderLastQso?.();
+            ctx.qso?.renderQsoPanel?.();
+        } catch (error) {
+            line.textContent = adifErrorText(error && error.body, error);
+        }
+    }
+
     function applyLocalDomainDefaults(domain) {
         if (domain === 'ui') {
             ctx.settings.layout = SETTINGS_SCHEMA.FIELD_MAP.layout.default;
@@ -1491,6 +1578,9 @@ export function createSettingsPage(ctx) {
         setText('#btnExportSettings', t('settings.action.export'));
         setText('#btnImportSettings', t('settings.action.import'));
         setText('#dataHint', t('settings.hint.data'));
+        setText('#adifSectionTitle', t('settings.adif.title'));
+        setText('#adifHint', t('settings.adif.desc'));
+        setText('#btnImportAdif', t('settings.adif.choose'));
         setText('#propSettingsHint', t('settings.hint.prop'));
         setText('#spotResetLabel', t('settings.reset.spot'));
         setText('#qsoResetLabel', t('settings.reset.qso'));
@@ -1892,6 +1982,13 @@ export function createSettingsPage(ctx) {
             const file = input.files && input.files[0];
             input.value = '';
             if (file) await importSettings(file);
+        });
+        $('#btnImportAdif').addEventListener('click', () => $('#adifFile').click());
+        $('#adifFile').addEventListener('change', async event => {
+            const input = event.target;
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (file) await importAdif(file);
         });
         $$('[data-reset-domain]').forEach(button => button.addEventListener('click', () => {
             void resetDomainSettings(button.dataset.resetDomain);

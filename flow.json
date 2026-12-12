@@ -2966,6 +2966,132 @@
         ]
     },
     {
+        "id": "dxadf0000000001",
+        "type": "http in",
+        "z": "dxc0000000000001",
+        "name": "POST /api/adif/import",
+        "url": "/api/adif/import",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 170,
+        "y": 1400,
+        "wires": [
+            [
+                "dxadf0000000002"
+            ]
+        ]
+    },
+    {
+        "id": "dxadf0000000002",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "ADIF import: prepare",
+        "func": "const dx = global.get('dx');\nconst body = msg.payload && typeof msg.payload === 'object' ? msg.payload : {text: msg.payload};\nconst result = dx.adif.prepare(body.text, body.filename);\nif (!result.ok) {\n    msg.statusCode = result.statusCode || 400;\n    msg.headers = {'Content-Type': 'application/json; charset=utf-8'};\n    msg.payload = result;\n    return [null, msg];\n}\nnode.status({fill: 'green', shape: 'dot', text: result.records.length + ' QSO'});\nmsg._adif = result;\nmsg.topic = dx.adif.signatureQuery();\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 1400,
+        "wires": [
+            [
+                "dxadf0000000003"
+            ],
+            [
+                "dxadf0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxadf0000000003",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "ADIF existing QSOs",
+        "x": 690,
+        "y": 1400,
+        "wires": [
+            [
+                "dxadf0000000004"
+            ]
+        ]
+    },
+    {
+        "id": "dxadf0000000004",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "ADIF import: plan",
+        "func": "const dx = global.get('dx');\nconst plan = dx.adif.plan(msg.payload, msg._adif);\nmsg.adifSummary = plan.summary;\nif (!plan.sql) {\n    msg.statusCode = 200;\n    msg.headers = {'Content-Type': 'application/json; charset=utf-8'};\n    msg.payload = plan.summary;\n    return [msg, null];\n}\nmsg.topic = dx.qso.placeholderSync(global, plan.sql);\nreturn [null, msg];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 930,
+        "y": 1400,
+        "wires": [
+            [
+                "dxadf0000000005"
+            ],
+            [
+                "dxadf0000000006"
+            ]
+        ]
+    },
+    {
+        "id": "dxadf0000000005",
+        "type": "http response",
+        "z": "dxc0000000000001",
+        "name": "ADIF import response",
+        "statusCode": "",
+        "headers": {},
+        "x": 1430,
+        "y": 1400,
+        "wires": []
+    },
+    {
+        "id": "dxadf0000000006",
+        "type": "sqlite",
+        "z": "dxc0000000000001",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "ADIF import write",
+        "x": 1180,
+        "y": 1400,
+        "wires": [
+            [
+                "dxadf0000000007"
+            ]
+        ]
+    },
+    {
+        "id": "dxadf0000000007",
+        "type": "function",
+        "z": "dxc0000000000001",
+        "name": "ADIF import: reply",
+        "func": "msg.statusCode = 200;\nmsg.headers = {'Content-Type': 'application/json; charset=utf-8'};\nmsg.payload = msg.adifSummary || {ok: true};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1210,
+        "y": 1470,
+        "wires": [
+            [
+                "dxadf0000000005"
+            ]
+        ]
+    },
+    {
         "id": "dxc0000000000100",
         "type": "tab",
         "label": "Propagation",

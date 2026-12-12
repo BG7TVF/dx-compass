@@ -84,6 +84,7 @@ test('write policy protects only settings/devices config endpoints', () => {
         ['POST', '/api/settings'],
         ['POST', '/api/settings/patch'],
         ['POST', '/api/settings/reset'],
+        ['POST', '/api/adif/import'],
         ['POST', '/api/callsigns'],
         ['POST', '/api/qrz/config'],
         ['POST', '/api/reset'],

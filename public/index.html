@@ -664,6 +664,15 @@
                                     <input type="password" id="setQrzPass" class="set-input" maxlength="64" autocomplete="new-password">
                                 </div>
                             </div>
+                            <div class="form-section">
+                                <div class="section-title" id="adifSectionTitle">ADIF import</div>
+                                <div class="btn-row">
+                                    <button type="button" class="mini-btn" id="btnImportAdif">Choose .adi / .adif file</button>
+                                    <input type="file" id="adifFile" accept=".adi,.adif" class="hidden">
+                                </div>
+                                <p class="hint" id="adifHint">When your logger cannot connect, import an exported .adi/.adif file. Rows go into the same QSO table as live ingest, and duplicates are skipped.</p>
+                                <p class="hint" id="adifResult"></p>
+                            </div>
                         </div>
                     </div>
 
