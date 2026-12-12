@@ -402,7 +402,7 @@ export function createQsoPage(ctx) {
         state.all.delete(message.n1mmId);
         const index = state.qsos.findIndex(qso => qso.n1mmId === message.n1mmId);
         if (index >= 0) state.qsos.splice(index, 1);
-        // 顶栏正显示的那条被删了：退到剩下最新的一条，一条不剩就整条隐藏。
+        // 顶栏正显示的那条被删了：退到剩下最新的一条，一条不剩就回到占位符。
         if (state.lastQso && state.lastQso.n1mmId === message.n1mmId) {
             let newest = null, newestAt = -1;
             for (const item of state.qsos) {
@@ -623,31 +623,33 @@ export function createQsoPage(ctx) {
         return null;
     }
 
-    /* 顶栏只讲「上一个 QSO」这一件事：来源(RUN/S&P)、频率、频段、模式、交换、
-     * 打了它的操作员、距今多久。绝不回落到当前 VFO，也不再罗列两部电台现在的
-     * 频率——那是主面板的活，放在这里只会随报文交替而跳。没有 QSO 整条隐藏。 */
+    /* 顶栏常驻：不管有没有 QSO 都占住地图上方这一行，没有上一条 QSO 时整排显示占位符，
+     * 免得首条 QSO 到达时才把地图往下挤。内容仍只讲「上一个 QSO」这一件事：
+     * 来源(RUN/S&P)、频率、频段、模式、交换、打了它的操作员、距今多久。
+     * 绝不回落到当前 VFO，也不再罗列两部电台现在的频率——那是主面板的活，
+     * 放在这里只会随报文交替而跳。 */
     function renderQsoTopbar() {
         const bar = $('#qsoTopbar');
+        if (bar) bar.classList.remove('hidden');
         const qso = state.lastQso;
-        if (bar) bar.classList.toggle('hidden', !qso);
-        if (!qso) return;
-        const radio = qsoRadio(qso);
+        const radio = qso ? qsoRadio(qso) : null;
         const running = radio && typeof radio.isRunning === 'boolean' ? radio.isRunning : null;
         const badge = $('#qtRun');
         badge.textContent = running === null ? '—' : running ? 'RUN' : 'S&P';
         badge.className = `qt-run${running === null ? '' : running ? ' is-run' : ' is-sp'}`;
-        $('#qtFreq').textContent = Number.isFinite(qso.freqKhz) ? qso.freqKhz.toFixed(2) : '--.--';
-        $('#qtCall').textContent = qso.call || '—';
-        $('#qtRst').textContent = `${qso.rstSnt || '--'}/${qso.rstRcv || '--'}`;
-        $('#qtExch').textContent = qso.exchange || '—';
-        $('#qtBand').textContent = bandLabel(qso.band, qso.freqKhz) || '—';
-        $('#qtMode').textContent = qso.mode || '—';
+        $('#qtFreq').textContent = qso && Number.isFinite(qso.freqKhz) ? qso.freqKhz.toFixed(2) : '--.--';
+        $('#qtCall').textContent = (qso && qso.call) || '—';
+        $('#qtRst').textContent = qso ? `${qso.rstSnt || '--'}/${qso.rstRcv || '--'}` : '--/--';
+        $('#qtExch').textContent = (qso && qso.exchange) || '—';
+        $('#qtBand').textContent = qso ? bandLabel(qso.band, qso.freqKhz) || '—' : '—';
+        $('#qtMode').textContent = (qso && qso.mode) || '—';
         // 右侧静态归属：哪部电台、哪个 OP 打的（空字符串时 .qt-meta span:empty 自动隐藏）。
         $('#qtRadios').textContent = radio && (radio.radioNr || radio.stationName)
             ? `R${radio.radioNr || '?'}${radio.stationName ? ' ' + radio.stationName : ''}` : '';
         // 打这条 QSO 的操作员取 N1MM ContactInfo 的 <operator>，缺失才退回该席位当前操作员。
         const opNode = $('#qtOp');
-        if (opNode) opNode.textContent = String(qso.operator || (radio && radio.operator) || '').trim();
+        if (opNode) opNode.textContent = qso
+            ? String(qso.operator || (radio && radio.operator) || '').trim() : '';
         updateQsoAge();
     }
 

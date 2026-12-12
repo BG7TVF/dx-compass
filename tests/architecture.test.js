@@ -350,7 +350,7 @@ test('operational UI does not render operator callsigns', () => {
     // QSO 顶栏的操作员位是第三处豁免：必须存在，且只由上一条 QSO 的 operator 填充。
     const qsoIndex = read('public', 'index.html');
     assert.match(qsoIndex, /<span id="qtOp"><\/span>/, 'the QSO topbar keeps its operator slot');
-    assert.match(qsoIndex, /class="qso-topbar hidden" id="qsoTopbar"/, 'the QSO topbar starts hidden until a QSO exists');
+    assert.match(qsoIndex, /class="qso-topbar" id="qsoTopbar"/, 'the QSO topbar is always shown, placeholders when empty');
     assert.doesNotMatch(read('public', 'bigscreen', 'index.html'), /id="opList"/);
 });
 
@@ -517,20 +517,23 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     assert.match(flags, /anyType\('radio'\)/);
 });
 
-test('QSO 顶栏只讲上一个 QSO：没 QSO 就隐藏，不回落实时 VFO，也不罗列电台当前频率', () => {
+test('QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率', () => {
     const qso = read('public', 'js', 'pages', 'qso-page.mjs');
     const top = (/    function renderQsoTopbar\(\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];
     assert.ok(top, '顶栏渲染必须集中在一个函数里');
-    // 没有上一个 QSO：整条隐藏，不摆一排占位符。
-    assert.match(top, /bar\.classList\.toggle\('hidden', !qso\)/);
-    assert.match(top, /if \(!qso\) return;/);
-    // 初始 HTML 就是隐藏态，等第一条 QSO 再显示。
-    assert.match(read('public', 'index.html'), /<div class="qso-topbar hidden" id="qsoTopbar">/);
+    // 顶栏常驻：不再按有没有 QSO 整条隐藏，缺的字段用占位符补，地图高度不会突变。
+    assert.match(top, /bar\.classList\.remove\('hidden'\)/);
+    assert.doesNotMatch(top, /classList\.toggle\('hidden', !qso\)/);
+    assert.doesNotMatch(top, /if \(!qso\) return;/);
+    assert.match(top, /: '--\/--'/);
+    // 初始 HTML 就是显示态，进 QSO 视图第一眼就有这一行。
+    assert.match(read('public', 'index.html'), /<div class="qso-topbar" id="qsoTopbar">/);
+    assert.doesNotMatch(read('public', 'index.html'), /<div class="qso-topbar hidden" id="qsoTopbar">/);
     // 频率/模式/来源只认这条 QSO 与打它的那部电台；不再读 state.radio——
     // 那是「最后上报的电台」，多部电台交替到达时顶栏就会来回跳。
     assert.doesNotMatch(top, /state\.radio\b/);
     assert.match(top, /Number\.isFinite\(qso\.freqKhz\)/);
-    assert.match(top, /qso\.mode \|\| '—'/);
+    assert.match(top, /qso\.mode\) \|\| '—'/);
     // RUN/S&P 按这条 QSO 所属电台判定（席位名优先、RadioNr 次之，认不出就不显示）。
     const pick = (/    function qsoRadio\(qso\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];
     assert.match(pick, /qso\.stationName/);
