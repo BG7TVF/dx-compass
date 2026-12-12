@@ -599,14 +599,26 @@ export function fontPx(element, fallback = 12) {
     return isFinite(size) && size > 0 ? size : fallback;
 }
 
+/** 大屏的设计尺度，与 bigscreen.css 里的 --upx 同源：min(1vw, 1.7778vh)/19.2，
+ *  再夹在 [0.5, 2]。1920×1080 下正好是 1，所以宽屏一切照旧；小屏整面墙按这个系数
+ *  等比缩小，版面结构不变。CSS 那边所有尺寸都写成 calc(N * var(--upx))，这里凡是
+ *  要和 CSS 对齐的像素常量（列间距、行内边距、字号地板）都必须乘同一个系数，
+ *  否则流水表会在小屏上拿 1920 的地板去卡自适应，列数和字号都跟宽屏对不上。 */
+export function wallScale() {
+    if (typeof window === 'undefined') return 1;
+    const ratio = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    return Math.min(2, Math.max(0.5, ratio));
+}
+
 /* ---------- QSO 流水：观众墙的主角面板 ----------
  * 一条通联一行，把日志里有的字段全部摊开：时间、席位、操作员、被通呼号、波段、
  * 频率、模式、信号报告、交换、网格、实体、分数（倍率那条加 ★）。
  *
  * 零裁切的做法不是省略号，而是「先量后钉」：栅格先按 max-content 自适应，读回
  * 浏览器实际算出的列宽；总宽超出卡片时按 操作员 → 交换 → 网格 → 频率 的顺序
- * 整列删掉，再不够就缩字号（下限 15px，见 QSO_MIN_FONT，与 CSS 里 .qso-row 的
- * max(15px, …) 同值），最后才由 trimRows 整行删并标 "+N"。
+ * 整列删掉，再不够就缩字号（下限 15 设计像素 × wallScale()，见 QSO_MIN_FONT，与
+ * CSS 里 .qso-row 的 max(calc(15 * var(--upx)), …) 同值），最后才由 trimRows 整行删
+ * 并标 "+N"。
  * 屏幕上任何时刻都不会出现半个呼号——宁可少一行，也不少一个字符。
  * 丢弃顺序把「操作员」排在最前：它和席位卡重复，而频率是观众判断台子停在
  * 哪个频点的核心信息，排在最后，1920 宽下 12 列全显。 */
@@ -628,14 +640,15 @@ const QSO_COLUMNS = [
  * 频率固定排在最后——观众要看台子停在哪个频点，1920 宽下 12 列必须全显。 */
 const QSO_DROP_ORDER = ['operator', 'exchange', 'grid', 'freq'];
 const QSO_MAX_ROWS = 140;
+/* 以下三个都是设计像素（1920×1080 基准），用之前一律乘 wallScale()。 */
 const QSO_GAP = 6;
 /* .qso-row 的水平占用合计 = 行首校验色条 3 + 左内边距 2 + 右内边距 3 = 8。
- * 这根 3px 色条是新增的横向占用，必须计进 need，否则整表会比实测需求窄，
- * 最后一列又要开始截字；表头改用 padding-inline: 5px 3px 让出同样的 8px，
- * 两者的内容起点都是 5px，列才会逐列对齐（改动这三处时一起对齐）。 */
+ * 这根色条是新增的横向占用，必须计进 need，否则整表会比实测需求窄，
+ * 最后一列又要开始截字；表头改用 padding-inline: 5 3 让出同样的 8，
+ * 两者的内容起点都是 5，列才会逐列对齐（改动这三处时一起对齐）。 */
 const QSO_PAD = 8;
-/* 流水表是全页主角，字号硬下限从 10.5px 抬到 15px，与 bigscreen.css 里
- * .qso-row 的 max(15px, …) 保持同一个值——两边任一方先动就会互相打架。 */
+/* 流水表是全页主角，字号地板从 10.5 抬到 15 设计像素，与 bigscreen.css 里
+ * .qso-row 的 max(calc(15 * var(--upx)), …) 保持同一个值——两边任一方先动就会打架。 */
 const QSO_MIN_FONT = 15;
 /* 已经上过屏的 QSO：只有第一次出现的那一帧才闪绿，避免每次轮询重放动画。 */
 let flashed = null;
@@ -760,6 +773,10 @@ export function renderQsoLog(box, rows, model, checks) {
     });
 
     const available = box.clientWidth;
+    const scale = wallScale();
+    const gapPx = QSO_GAP * scale;
+    const padPx = QSO_PAD * scale;
+    const minFontPx = QSO_MIN_FONT * scale;
     let columns = QSO_COLUMNS.slice();
     box.style.removeProperty('--fs-row');
     box.innerHTML = qsoMarkup(columns, entries, model, checks);
@@ -771,7 +788,7 @@ export function renderQsoLog(box, rows, model, checks) {
         if (!available || available <= 0) break;
         const widths = measureTracks(box, columns.length);
         const need = widths.reduce((sum, w) => sum + Math.ceil(w), 0) +
-            QSO_GAP * (columns.length - 1) + QSO_PAD;
+            gapPx * (columns.length - 1) + padPx;
         if (need <= available) {
             box.style.setProperty('--cols',
                 widths.map(w => Math.ceil(w) + 'px').join(' '));
@@ -784,8 +801,8 @@ export function renderQsoLog(box, rows, model, checks) {
             box.style.setProperty('--cols', 'repeat(' + columns.length + ', max-content)');
             continue;
         }
-        if (rowPx > QSO_MIN_FONT) {
-            rowPx = Math.max(QSO_MIN_FONT, rowPx - 0.5);
+        if (rowPx > minFontPx) {
+            rowPx = Math.max(minFontPx, rowPx - 0.5 * scale);
             box.style.setProperty('--fs-row', rowPx.toFixed(1) + 'px');
             continue;
         }

@@ -54,6 +54,19 @@
     --dx: #ff6b6b;
     --r: 8px;
 
+    /* 小屏适配：整面墙按一个「设计像素」等比缩放，而不是换版面。
+     * --u 是设计画布（1920×1080）的一个百分之一宽，--upx 就是它折算成的
+     * 实际像素——1920×1080 下 min(1vw, 1.7778vh) = 19.2px，--upx 恰好 1px，
+     * 于是下面每一个 calc 展开后与等比缩放前的值逐像素相同，宽屏基线不动。
+     * 16:9 的窗口（1600×900 / 1366×768）按宽度整体缩小，版面结构、列宽比例、
+     * 行数、地球居中全部不变；4:3 的平板按短边取，宁可留纵向空白也不换栏。
+     * 下限 0.5px 只是兜底：三列版面从 1000px 起才生效，那一档 --upx 已经是 0.52，
+     * 地板不会介入，所以 1000px 以上是严格的等比——版面不会因为「字不能太小」
+     * 而重新折行。上限 2px 让 4K 仍然由每条 clamp 自己的绝对像素上限封顶，
+     * 与改前一致。 */
+    --u: min(1vw, 1.7778vh);
+    --upx: clamp(0.5px, calc(var(--u) / 19.2), 2px);
+
     /* Readouts are instrument figures: a monospaced face keeps the columns of
      * frequencies, headings and counters from jittering as the values change. */
     --mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas,
@@ -81,13 +94,13 @@
      * 不是凑在笔电前的操作员。旧下限 11px 在 1160×900 与 880×1000 这两档投屏
      * 分辨率下会真的渲染成 11px 的标签，观众读不到，只能靠猜颜色。宁可让某一
      * 列在小屏上少显示一行，也不留下看得清结构、看不清内容的排版。 */
-    --fs-micro: clamp(14px, 1.24vh, 22px);
-    --fs-tiny: clamp(14px, 1.30vh, 24px);
-    --fs-small: clamp(14px, 1.36vh, 26px);
-    --fs-body: clamp(15px, 1.44vh, 27px);
-    --fs-title: clamp(15px, 1.60vh, 31px);
-    --fs-num: clamp(20px, 2.5vh, 48px);
-    --fs-headline: clamp(32px, 4.1vh, 76px);
+    --fs-micro: clamp(calc(14 * var(--upx)), calc(13.392 * var(--upx)), 22px);
+    --fs-tiny: clamp(calc(14 * var(--upx)), calc(14.040 * var(--upx)), 24px);
+    --fs-small: clamp(calc(14 * var(--upx)), calc(14.688 * var(--upx)), 26px);
+    --fs-body: clamp(calc(15 * var(--upx)), calc(15.552 * var(--upx)), 27px);
+    --fs-title: clamp(calc(15 * var(--upx)), calc(17.280 * var(--upx)), 31px);
+    --fs-num: clamp(calc(20 * var(--upx)), calc(27.000 * var(--upx)), 48px);
+    --fs-headline: clamp(calc(32 * var(--upx)), calc(44.280 * var(--upx)), 76px);
 }
 
 * { box-sizing: border-box; }
@@ -109,52 +122,52 @@ html, body {
      * the widest panel (the ledger) widen the whole wall and scroll sideways. */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(60px, 7vh, 136px) minmax(0, 1fr) clamp(28px, 3vh, 56px);
-    gap: 8px;
-    padding: 8px;
+    grid-template-rows: clamp(calc(60 * var(--upx)), calc(75.600 * var(--upx)), 136px) minmax(0, 1fr) clamp(calc(28 * var(--upx)), calc(32.400 * var(--upx)), 56px);
+    gap: calc(8 * var(--upx));
+    padding: calc(8 * var(--upx));
 }
 
 /* ---------- header ---------- */
 .wall-head {
     display: flex;
     align-items: center;
-    padding: 0 16px;
+    padding: 0 calc(16 * var(--upx));
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: var(--r);
 }
-.brand { display: flex; align-items: center; gap: 12px; line-height: 1.15; margin-inline-end: auto; }
+.brand { display: flex; align-items: center; gap: calc(12 * var(--upx)); line-height: 1.15; margin-inline-end: auto; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-mark { height: clamp(30px, 4vh, 62px); width: auto; aspect-ratio: 1 / 1; display: block; flex: 0 0 auto; }
+.brand-mark { height: clamp(calc(30 * var(--upx)), calc(43.200 * var(--upx)), 62px); width: auto; aspect-ratio: 1 / 1; display: block; flex: 0 0 auto; }
 .brand b {
-    font-size: clamp(22px, 2.7vh, 52px);
-    letter-spacing: 3px;
+    font-size: clamp(calc(22 * var(--upx)), calc(29.160 * var(--upx)), 52px);
+    letter-spacing: calc(3 * var(--upx));
     color: var(--accent);
     white-space: nowrap;
 }
-.brand span { font-size: var(--fs-micro); letter-spacing: 2px; color: var(--dim); }
+.brand span { font-size: var(--fs-micro); letter-spacing: calc(2 * var(--upx)); color: var(--dim); }
 /* the clock always sits at the far right edge: the brand's auto margin eats the
  * leftover header space, so the UTC block stays right-aligned whether or not
  * the countdown is shown */
-.clock { margin-inline-start: 12px; display: flex; align-items: baseline; gap: 8px; }
-.clock b { font-size: clamp(22px, 2.7vh, 52px); letter-spacing: 1px; }
+.clock { margin-inline-start: calc(12 * var(--upx)); display: flex; align-items: baseline; gap: calc(8 * var(--upx)); }
+.clock b { font-size: clamp(calc(22 * var(--upx)), calc(29.160 * var(--upx)), 52px); letter-spacing: calc(1 * var(--upx)); }
 .clock span { font-size: var(--fs-small); color: var(--dim); }
-.clock i { font-style: normal; font-size: var(--fs-micro); letter-spacing: 1px; color: var(--accent); }
+.clock i { font-style: normal; font-size: var(--fs-micro); letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 
 /* contest countdown: framed figure between the brand and the UTC clock, fed
  * by the start/end times set on the settings page */
 .timer {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    padding: 3px 12px;
+    gap: calc(8 * var(--upx));
+    padding: calc(3 * var(--upx)) calc(12 * var(--upx));
     background: var(--panel-2);
     border: 1px solid var(--line);
     border-radius: 6px;
 }
 .timer[hidden] { display: none; }
-.timer label { font-size: var(--fs-micro); letter-spacing: 1.5px; color: var(--dim); }
-.timer b { font-size: clamp(21px, 2.5vh, 54px); font-weight: 600; letter-spacing: 1px; color: var(--accent); }
+.timer label { font-size: var(--fs-micro); letter-spacing: calc(1.5 * var(--upx)); color: var(--dim); }
+.timer b { font-size: clamp(calc(21 * var(--upx)), calc(27.000 * var(--upx)), 54px); font-weight: 600; letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 .timer.ended b { color: var(--poor); }
 .timer.ended label { color: var(--poor); }
 
@@ -165,9 +178,9 @@ html, body {
 .kpi-strip {
     display: flex;
     align-items: stretch;
-    gap: clamp(4px, 0.55vh, 10px);
+    gap: clamp(calc(4 * var(--upx)), calc(5.940 * var(--upx)), 10px);
     margin-inline: auto;
-    padding-inline: clamp(10px, 1.6vw, 40px);
+    padding-inline: clamp(calc(10 * var(--upx)), calc(30.720 * var(--upx)), 40px);
 }
 /* KPI 是概览数字，不承担身份语义：强调条与内阴影一律 --accent，
  * 数值一律 --text。过去这里按卡片分五色（--amber/--mint/--cyan/--violet/
@@ -177,27 +190,27 @@ html, body {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 1px;
-    min-width: clamp(74px, 8.4vw, 190px);
-    padding: clamp(3px, 0.5vh, 8px) clamp(9px, 1vw, 20px);
+    gap: calc(1 * var(--upx));
+    min-width: clamp(calc(74 * var(--upx)), calc(161.280 * var(--upx)), 190px);
+    padding: clamp(calc(3 * var(--upx)), calc(5.400 * var(--upx)), 8px) clamp(calc(9 * var(--upx)), calc(19.200 * var(--upx)), 20px);
     background: var(--panel-2);
     border: 1px solid var(--line);
     border-radius: 6px;
-    border-inline-start: 3px solid var(--accent);
+    border-inline-start: calc(3 * var(--upx)) solid var(--accent);
     box-shadow: inset 0 -14px 22px -18px var(--accent);
 }
 .kpi span {
     font-size: var(--fs-micro);
-    letter-spacing: 1.6px;
+    letter-spacing: calc(1.6 * var(--upx));
     color: var(--dim);
     white-space: nowrap;
 }
 .kpi b {
     font-family: var(--mono);
-    font-size: clamp(24px, 3.3vh, 62px);
+    font-size: clamp(calc(24 * var(--upx)), calc(35.640 * var(--upx)), 62px);
     font-weight: 700;
     line-height: 1.02;
-    letter-spacing: -.5px;
+    letter-spacing: -calc(.5 * var(--upx));
     color: var(--text);
     text-shadow: 0 0 18px rgba(122, 168, 255, .22);
     white-space: nowrap;
@@ -208,7 +221,7 @@ html, body {
     font-weight: 600;
     letter-spacing: 0;
     color: var(--dim);
-    margin-left: 2px;
+    margin-left: calc(2 * var(--upx));
 }
 /* 装饰性 KPI 配色（.kpi.amber/.mint/.cyan/.violet/.pink）已删除：
  * 全页只保留「席位身份」与「--good/--fair/--poor 状态三档」两套颜色语义。 */
@@ -222,9 +235,10 @@ html, body {
  *   第 2 行  空间天气（最高）  · 地球 · 同上
  *   第 3 行  频段条件          · 地球 · 点数曲线
  *   第 4 行  对手监测          · 地球 · 逐分钟节奏
- * 左右两栏的列宽函数逐字相同（连 230px 下限都一样），中栏因此以页面垂直中线严格
- * 对称——「球必须在画面正中」这条硬要求仍然完全由栅格本身保证，不需要 margin、
- * 绝对定位或任何 JS 测宽。1920px 下三列实测约 412 / 1052 / 412。
+ * 左右两栏的列宽函数逐字相同（连 `calc(230 * var(--upx))` 这个下限都一样），中栏
+ * 因此以页面垂直中线严格对称——「球必须在画面正中」这条硬要求仍然完全由栅格本身
+ * 保证，不需要 margin、绝对定位或任何 JS 测宽。1920px 下三列实测约 412 / 1052 / 412，
+ * 1366×768 下同一套栅格按 0.711 缩放，三列仍然是同一个比例。
  *
  * 球径 = 容器短边，光把中栏加宽没用，行轨也要一起重排：地球跨满四行，拿到主体的
  * 全部高度。1920×911 下地球约 1052×787（球径 787，改前 588）。
@@ -235,25 +249,25 @@ html, body {
  * 拿走其中最大的一块，正好容得下标题 + R/S/G 标尺 + ICAO 行 + 12 张读数卡。
  *
  * 除第 1 行那条显式轨以外不给任何一栏写死高度，窗口再矮也只是各行按比例缩短——
- * 以前那条 calc(20vh) 兜底实测会把地球推出屏幕。栏宽下限合计 230+230+中栏不设下限
- * ≈ 476，远低于 1740px 那档纵向堆叠的断点，栅格永远不会被撑出横向滚动。 */
+ * 以前那条 calc(20vh) 兜底实测会把地球推出屏幕。栏宽下限 230+230+中栏不设下限也是
+ * 按 --upx 缩的，在 999px 那档堆叠断点上合计仍不到 260，栅格永远不会被撑出横向滚动。 */
 .wall-body {
     display: grid;
-    grid-template-columns: minmax(230px, 1fr) minmax(0, 2.55fr) minmax(230px, 1fr);
+    grid-template-columns: minmax(calc(230 * var(--upx)), 1fr) minmax(0, 2.55fr) minmax(calc(230 * var(--upx)), 1fr);
     grid-template-rows:
-        clamp(126px, 15vh, 184px) minmax(0, 2.2fr) minmax(0, 0.85fr) minmax(0, 1fr);
+        clamp(calc(126 * var(--upx)), calc(162.000 * var(--upx)), 184px) minmax(0, 2.2fr) minmax(0, 0.85fr) minmax(0, 1fr);
     grid-template-areas:
         "band globe log"
         "wx   globe log"
         "cond globe score"
         "opp  globe minute";
-    gap: 8px;
+    gap: calc(8 * var(--upx));
     min-height: 0;
 }
 .col {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: calc(8 * var(--upx));
     min-height: 0;
     min-width: 0;
     /* Never paint over the trend strip: a short viewport trims rows instead
@@ -296,7 +310,7 @@ html, body {
     position: relative;
     flex: 1 1 0;
     /* 240px 是球体还能被认成「一个地球」的下限：再矮就只剩一条赤道带。 */
-    min-height: 240px;
+    min-height: calc(240 * var(--upx));
     /* 深空底色由这一层负责：globe.gl 的 backgroundColor 设成透明，星空渐变留在
      * 背后，大气辉光压到边缘时才有可读的过渡，而不是一坨死黑。 */
     background: radial-gradient(118% 88% at 50% 44%, #10203a 0%, #0a1424 46%, #060d16 100%);
@@ -319,7 +333,7 @@ html, body {
 .globe-fill.globe-missing { display: grid; place-items: center; }
 .globe-note {
     max-width: 82%;
-    padding: 12px 16px;
+    padding: calc(12 * var(--upx)) calc(16 * var(--upx));
     text-align: center;
     font-size: var(--fs-body);
     line-height: 1.5;
@@ -348,8 +362,8 @@ html, body {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 4px 12px;
-    padding: 3px 10px 1px;
+    gap: calc(4 * var(--upx)) calc(12 * var(--upx));
+    padding: calc(3 * var(--upx)) calc(10 * var(--upx)) calc(1 * var(--upx));
 }
 /* 带子里的 h3 不在 .card 之下，拿不到 `.card h3` 那条规则，于是吃到浏览器默认的
  * h3 外边距（上下各 ~0.6em）。baseline 对齐下这段死边距不会和图例重叠，而是实打实
@@ -358,26 +372,26 @@ html, body {
     margin: 0;
     font-size: var(--fs-body);
     font-weight: 600;
-    letter-spacing: .5px;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
 .bandocc-legend {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 3px 10px;
+    gap: calc(3 * var(--upx)) calc(10 * var(--upx));
     margin-inline-start: auto;
     font-size: var(--fs-micro);
     line-height: 1.2;
     color: var(--dim);
     /* 图例排在卡题同一行的右侧，纵向不额外占高——这一带整行只有 ~85px，
      * 那点内边距就是从带题嘴里省出来的，不能再多。 */
-    padding-block: 4px;
+    padding-block: calc(4 * var(--upx));
 }
-.bandocc-legend .occ-key { display: inline-flex; align-items: center; gap: 4px; font-style: normal; }
+.bandocc-legend .occ-key { display: inline-flex; align-items: center; gap: calc(4 * var(--upx)); font-style: normal; }
 .bandocc-legend .occ-key b {
-    width: 10px;
-    height: 10px;
+    width: calc(10 * var(--upx));
+    height: calc(10 * var(--upx));
     border-radius: 3px;
     border: 1px solid var(--line);
     background: var(--panel-2);
@@ -397,10 +411,10 @@ html, body {
      * 由内容撑开，空闲格只有一行波段名（实测 26px），有人占的格多出一行呼号（实测
      * 42px），十个格子高矮不齐、颜色块大小不一，远看像坏了。让所有隐式行等分，
      * 每行都取最高那个格子的内容高度，空闲格因此也占同样的块面。 */
-    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(64 * var(--upx)), 1fr));
     grid-auto-rows: 1fr;
-    gap: 4px;
-    padding: 0 8px 8px;
+    gap: calc(4 * var(--upx));
+    padding: 0 calc(8 * var(--upx)) calc(8 * var(--upx));
 }
 .bandocc-cell {
     min-width: 0;
@@ -408,8 +422,8 @@ html, body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
-    padding: 3px 2px 4px;
+    gap: calc(1 * var(--upx));
+    padding: calc(3 * var(--upx)) calc(2 * var(--upx)) calc(4 * var(--upx));
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel-2);
@@ -457,12 +471,12 @@ html, body {
 
 .layer-tag {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: calc(8 * var(--upx));
+    right: calc(8 * var(--upx));
     z-index: 900;
-    padding: 3px 8px;
+    padding: calc(3 * var(--upx)) calc(8 * var(--upx));
     font-size: var(--fs-small);
-    letter-spacing: 1px;
+    letter-spacing: calc(1 * var(--upx));
     color: var(--accent);
     background: rgba(6, 13, 22, 0.82);
     border: 1px solid var(--line);
@@ -474,14 +488,14 @@ html, body {
  * 一句标题条，内容是恒真的图例说明，随图层说明一起撤下，不再占一个角。 */
 .map-legend {
     position: absolute;
-    left: 10px;
-    bottom: 10px;
+    left: calc(10 * var(--upx));
+    bottom: calc(10 * var(--upx));
     z-index: 900;
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: calc(10 * var(--upx));
     align-items: center;
-    padding: 5px 9px;
+    padding: calc(5 * var(--upx)) calc(9 * var(--upx));
     font-size: var(--fs-small);
     color: var(--dim);
     background: rgba(6, 13, 22, 0.82);
@@ -492,13 +506,13 @@ html, body {
 }
 .map-legend .dot {
     display: inline-block;
-    width: clamp(8px, 0.9vh, 16px);
-    height: clamp(8px, 0.9vh, 16px);
+    width: clamp(calc(8 * var(--upx)), calc(9.720 * var(--upx)), 16px);
+    height: clamp(calc(8 * var(--upx)), calc(9.720 * var(--upx)), 16px);
     border-radius: 50%;
-    margin-right: 4px;
+    margin-right: calc(4 * var(--upx));
     vertical-align: middle;
 }
-.map-legend .grad { width: clamp(84px, 9vh, 160px); height: clamp(7px, 0.8vh, 14px); border-radius: 3px; }
+.map-legend .grad { width: clamp(calc(84 * var(--upx)), calc(97.200 * var(--upx)), 160px); height: clamp(calc(7 * var(--upx)), calc(8.640 * var(--upx)), 14px); border-radius: 3px; }
 
 /* 自转角标：地球面板右下角那颗可点的按钮。外观与右上角 .layer-tag 同一套，
  * 差别只在 pointer-events 要打开——这是这一栏唯一的交互。观众按住球体本来就能
@@ -506,13 +520,13 @@ html, body {
  * 位置刻意避开四个角上已有的浮层：左上 = 标题，右上 = 图层，左下 = 图例。 */
 .spin-tag {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    right: calc(8 * var(--upx));
+    bottom: calc(8 * var(--upx));
     z-index: 900;
-    padding: 3px 9px;
+    padding: calc(3 * var(--upx)) calc(9 * var(--upx));
     font: inherit;
     font-size: var(--fs-small);
-    letter-spacing: 1px;
+    letter-spacing: calc(1 * var(--upx));
     color: var(--accent);
     background: rgba(6, 13, 22, 0.82);
     border: 1px solid var(--line);
@@ -529,7 +543,7 @@ html, body {
 .group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: calc(8 * var(--upx));
     min-height: 0;
     min-width: 0;
 }
@@ -538,12 +552,12 @@ html, body {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: calc(6 * var(--upx));
     margin: 0;
-    padding: 0 2px 3px;
+    padding: 0 calc(2 * var(--upx)) calc(3 * var(--upx));
     font-size: var(--fs-title);
     font-weight: 600;
-    letter-spacing: 1.5px;
+    letter-spacing: calc(1.5 * var(--upx));
     color: var(--dim);
     border-bottom: 1px solid var(--line);
 }
@@ -556,7 +570,7 @@ html, body {
 .group-head .legend-hint {
     font-style: normal;
     font-size: var(--fs-micro);
-    letter-spacing: .4px;
+    letter-spacing: calc(.4 * var(--upx));
     color: var(--dim);
     margin-left: auto;
     white-space: normal;
@@ -578,7 +592,7 @@ html, body {
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: var(--r);
-    padding: clamp(6px, 0.8vh, 12px) clamp(10px, 1.05vh, 16px);
+    padding: clamp(calc(6 * var(--upx)), calc(8.640 * var(--upx)), 12px) clamp(calc(10 * var(--upx)), calc(11.340 * var(--upx)), 16px);
     min-height: 0;
     min-width: 0;
 }
@@ -588,10 +602,10 @@ html, body {
  * 那规则本是为英文装饰后缀写的，后缀删掉后它反倒成了卡题的唯一样式，等于把每
  * 张卡的标题做成了全场最不起眼的文字。现在连同那条规则一并删掉。 */
 .card h3 {
-    margin: 0 0 clamp(5px, 0.6vh, 9px);
+    margin: 0 0 clamp(calc(5 * var(--upx)), calc(6.480 * var(--upx)), 9px);
     font-size: var(--fs-body);
     font-weight: 600;
-    letter-spacing: .5px;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
 
@@ -634,14 +648,14 @@ html, body {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
-    padding-bottom: clamp(3px, 0.4vh, 6px);
-    margin-bottom: clamp(4px, 0.5vh, 8px);
+    gap: calc(8 * var(--upx));
+    padding-bottom: clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 6px);
+    margin-bottom: clamp(calc(4 * var(--upx)), calc(5.400 * var(--upx)), 8px);
     border-bottom: 1px solid var(--line);
     color: var(--accent);
     font-size: var(--fs-micro);
     font-weight: 600;
-    letter-spacing: .5px;
+    letter-spacing: calc(.5 * var(--upx));
     text-transform: uppercase;
 }
 .sw-card .prop-upd {
@@ -659,18 +673,18 @@ html, body {
     flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: clamp(3px, 0.4vh, 6px);
-    margin-bottom: clamp(4px, 0.5vh, 8px);
+    gap: clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 6px);
+    margin-bottom: clamp(calc(4 * var(--upx)), calc(5.400 * var(--upx)), 8px);
 }
 .sw-card .prop-scale {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: calc(1 * var(--upx));
     min-width: 0;
-    padding: clamp(2px, 0.3vh, 5px) clamp(4px, 0.5vh, 8px);
+    padding: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 5px) clamp(calc(4 * var(--upx)), calc(5.400 * var(--upx)), 8px);
     background: var(--panel-2);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--sev, var(--good));
+    border-left: calc(3 * var(--upx)) solid var(--sev, var(--good));
     border-radius: 5px;
 }
 .sw-card .prop-scale b {
@@ -709,9 +723,9 @@ html, body {
     scrollbar-width: thin;
 }
 .sw-card .prop-note {
-    margin-top: clamp(2px, 0.3vh, 6px);
-    padding-left: 6px;
-    border-left: 3px solid var(--amber);
+    margin-top: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 6px);
+    padding-left: calc(6 * var(--upx));
+    border-left: calc(3 * var(--upx)) solid var(--amber);
     color: var(--dim);
     font-size: var(--fs-micro);
     line-height: 1.35;
@@ -728,7 +742,7 @@ html, body {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
-    gap: clamp(3px, 0.45vh, 6px);
+    gap: clamp(calc(3 * var(--upx)), calc(4.860 * var(--upx)), 6px);
 }
 .sw-card .prop-card {
     min-width: 0;
@@ -737,7 +751,7 @@ html, body {
     flex-direction: column;
     /* 兜底：万一某个读数还是折了行，让它在卡内裁掉，不许盖到下一行的卡上。 */
     overflow: hidden;
-    padding: clamp(2px, 0.3vh, 5px) 5px clamp(1px, 0.2vh, 3px);
+    padding: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 5px) 5px clamp(calc(1 * var(--upx)), calc(2.160 * var(--upx)), 3px);
     background: var(--panel-2);
     border: 1px solid var(--line);
     border-radius: 5px;
@@ -749,7 +763,7 @@ html, body {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 5px;
+    gap: calc(5 * var(--upx));
     flex: 0 0 auto;
 }
 /* 标签用国际短名（SFI/Kp/Bz/Aur…）写在左边，字典里的中文全称挂在这张卡的
@@ -757,8 +771,8 @@ html, body {
 .sw-card .pc-label {
     min-width: 0;
     color: var(--dim);
-    font-size: clamp(14px, 8cqh, 22px);
-    letter-spacing: .5px;
+    font-size: clamp(calc(14 * var(--upx)), 8cqh, 22px);
+    letter-spacing: calc(.5 * var(--upx));
     line-height: 1.15;
     overflow-wrap: break-word;
 }
@@ -766,7 +780,7 @@ html, body {
     flex: 0 0 auto;
     color: var(--text);
     font-family: var(--mono);
-    font-size: clamp(16px, 11cqh, 32px);
+    font-size: clamp(calc(16 * var(--upx)), 11cqh, 32px);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
@@ -777,14 +791,14 @@ html, body {
 .sw-card .pc-unit {
     flex: 0 0 auto;
     color: var(--dim);
-    font-size: clamp(14px, 6.5cqh, 20px);
+    font-size: clamp(calc(14 * var(--upx)), 6.5cqh, 20px);
     line-height: 1.2;
 }
 .sw-card .pc-spark {
     display: block;
     width: 100%;
     flex: 1 1 0;
-    min-height: 18px;
+    min-height: calc(18 * var(--upx));
 }
 .sw-card .prop-card.no-spark .pc-spark { display: none; }
 
@@ -801,7 +815,7 @@ html, body {
     display: grid;
     grid-template-columns: repeat(var(--band-cols, 4), minmax(0, 1fr));
     grid-auto-rows: minmax(0, 1fr);
-    gap: clamp(2px, 0.35vh, 5px);
+    gap: clamp(calc(2 * var(--upx)), calc(3.780 * var(--upx)), 5px);
     flex: 1 1 0;
     min-height: 0;
 }
@@ -809,11 +823,11 @@ html, body {
     display: grid;
     grid-template-columns: minmax(0, auto) minmax(0, 1fr);
     align-items: center;
-    column-gap: 3px;
+    column-gap: calc(3 * var(--upx));
     row-gap: 0;
     /* 列数少了行数就多（3 列 → 11 格排 4 行），纵向比原来更紧，内边距和状态尺
      * 都按行数让出像素；这里的余量是用探针逐格量过 scrollHeight 的。 */
-    padding: clamp(2px, 0.3vh, 6px) clamp(3px, 0.4vh, 6px);
+    padding: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 6px) clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 6px);
     border: 1px solid var(--line);
     border-radius: 5px;
     background: var(--panel-2);
@@ -822,7 +836,7 @@ html, body {
 }
 /* 波段名不许折断（"甚" / "高频" 这种断法观众读不回去），宽度不够时减列。 */
 .band b {
-    font-size: clamp(13px, 1.5vh, 28px);
+    font-size: clamp(calc(13 * var(--upx)), calc(16.200 * var(--upx)), 28px);
     font-weight: 600;
     line-height: 1.1;
     white-space: nowrap;
@@ -831,7 +845,7 @@ html, body {
 .band-bar.wrap-names .band b { white-space: normal; overflow-wrap: anywhere; }
 .band > span {
     font-size: var(--fs-micro);
-    letter-spacing: .3px;
+    letter-spacing: calc(.3 * var(--upx));
     text-align: right;
     /* 传播状态词在不同语言里长短不一（如「propagation perturbée」），
      * 宁可折行也绝不省略号——观众看到 "prop…" 反而是噪音。 */
@@ -843,11 +857,11 @@ html, body {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
-    margin-top: clamp(2px, 0.25vh, 4px);
+    gap: calc(3 * var(--upx));
+    margin-top: clamp(calc(2 * var(--upx)), calc(2.700 * var(--upx)), 4px);
 }
 .band .meter u {
-    height: clamp(3px, 0.4vh, 7px);
+    height: clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 7px);
     border-radius: 3px;
     background: rgba(122, 168, 255, .13);
 }
@@ -866,13 +880,13 @@ html, body {
 /* ---------- per-operator / per-band ranking ---------- */
 /* Horizontal bars instead of a number per row: the track gives a sense of
  * ratio between operators (and bands keep their own colour). */
-.list h3 { margin-bottom: clamp(4px, 0.5vh, 8px); }
+.list h3 { margin-bottom: clamp(calc(4 * var(--upx)), calc(5.400 * var(--upx)), 8px); }
 /* The list fills the card and its rows are allowed to compress: a short
  * viewport thins the bars instead of pushing the last band out of the card. */
 .rows {
     display: flex;
     flex-direction: column;
-    gap: clamp(2px, 0.34vh, 6px);
+    gap: clamp(calc(2 * var(--upx)), calc(3.672 * var(--upx)), 6px);
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
@@ -883,7 +897,7 @@ html, body {
     flex: 0 0 auto;
     font-family: var(--mono);
     font-size: var(--fs-micro);
-    letter-spacing: .5px;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
     text-align: center;
 }
@@ -893,12 +907,12 @@ html, body {
 .chart-head {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: calc(6 * var(--upx));
     font-size: var(--fs-tiny);
-    letter-spacing: .5px;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
-.chart-head b { margin-left: auto; font-size: clamp(16px, 1.9vh, 40px); font-weight: 600; color: var(--text); }
+.chart-head b { margin-left: auto; font-size: clamp(calc(16 * var(--upx)), calc(20.520 * var(--upx)), 40px); font-weight: 600; color: var(--text); }
 
 /* Both canvas kinds fill their card: the box keeps its own height (strip row)
  * and the canvas absorbs the rest, so a wall screen gets large charts and the
@@ -909,8 +923,8 @@ html, body {
     width: 100%;
     flex: 1 1 0;
     height: 0;
-    min-height: 24px;
-    margin-top: 4px;
+    min-height: calc(24 * var(--upx));
+    margin-top: calc(4 * var(--upx));
 }
 /* 原来的 .spark 容器 + .sw-dots 走带节拍器随「空间天气」卡一起删除：那张卡现在
  * 整块是传播地图的 .sec-wx 读数卡，30 天序列画在每张卡自己的 .pc-spark 里，
@@ -938,18 +952,18 @@ html, body {
 /* 表头就是图例：色点 + 序列名 + 数值。整条趋势带只有两张卡，卡宽够，但窄屏
  * 仍要能折行（宁可换行，不裁字）。数值紧跟在序列名后面、不右推到行尾，
  * 观众才不会把「累计 QSO 412」读成旁边那条柱子的读数。 */
-.card.chart .chart-head { flex-wrap: wrap; gap: 3px 10px; }
-.card.chart .chart-head label { display: flex; align-items: baseline; gap: 4px; }
+.card.chart .chart-head { flex-wrap: wrap; gap: calc(3 * var(--upx)) calc(10 * var(--upx)); }
+.card.chart .chart-head label { display: flex; align-items: baseline; gap: calc(4 * var(--upx)); }
 .card.chart .chart-head b {
-    margin-left: 2px;
+    margin-left: calc(2 * var(--upx));
     font-family: var(--mono);
-    font-size: clamp(15px, 1.8vh, 34px);
+    font-size: clamp(calc(15 * var(--upx)), calc(19.440 * var(--upx)), 34px);
     font-weight: 700;
 }
 .chart-head .dot {
     display: inline-block;
-    width: clamp(7px, 0.8vh, 13px);
-    height: clamp(7px, 0.8vh, 13px);
+    width: clamp(calc(7 * var(--upx)), calc(8.640 * var(--upx)), 13px);
+    height: clamp(calc(7 * var(--upx)), calc(8.640 * var(--upx)), 13px);
     border-radius: 50%;
     align-self: center;
 }
@@ -983,7 +997,10 @@ html, body {
 .qso-log {
     /* 兜底栅格只在量出真实列宽之前用一帧：席位列要放下「形状 + 数字」，
      * 比纯数字列宽一档，免得首帧挤字。 */
-    --cols: 62px 58px 66px 78px 34px 56px 34px 40px 60px 44px 34px 30px;
+    --cols: calc(62 * var(--upx)) calc(58 * var(--upx)) calc(66 * var(--upx))
+        calc(78 * var(--upx)) calc(34 * var(--upx)) calc(56 * var(--upx))
+        calc(34 * var(--upx)) calc(40 * var(--upx)) calc(60 * var(--upx))
+        calc(44 * var(--upx)) calc(34 * var(--upx)) calc(30 * var(--upx));
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
@@ -994,42 +1011,43 @@ html, body {
 .qso-row {
     display: grid;
     grid-template-columns: var(--cols);
-    gap: 0 6px;
+    gap: 0 calc(6 * var(--upx));
     /* 垂直方向一律居中而不是基线对齐：带 ★ 的倍率行、只有破折号的行和呼号列的
      * 字重都不同，基线对齐会让这些行互相错开一两像素。 */
     align-items: center;
     flex: 0 0 auto;
 }
 /* 表头与数据行的水平占用必须逐像素一致，否则量出来的列宽对不上表头：
- * 数据行 = 3px 校验色条 + 左内边距 2px + 右内边距 3px = 8px；表头没有色条，
- * 就把同样的 8px 排成 padding-inline: 5px 3px，两边内容起点都是 5px。
- * （wall-cards 的 QSO_PAD 就是这个 8，改这三处必须一起改。） */
+ * 数据行 = 3 校验色条 + 左内边距 2 + 右内边距 3 = 8（设计像素，一律乘 --upx）；
+ * 表头没有色条，就把同样的 8 排成 padding-inline: 5 3，两边内容起点都是 5。
+ * （wall-cards 的 QSO_PAD 就是这个 8 × --upx，改这几处必须一起改。） */
 .qso-head {
-    padding-inline: 5px 3px;
-    padding-block: 0 4px;
-    margin-bottom: 3px;
+    padding-inline: calc(5 * var(--upx)) calc(3 * var(--upx));
+    padding-block: 0 calc(4 * var(--upx));
+    margin-bottom: calc(3 * var(--upx));
     /* 表头要一眼认出是表头：一条底色带 + 加粗，代替原来那根 hairline。 */
     background: rgba(122, 168, 255, .08);
     border-bottom: 1px solid var(--line);
     font-size: var(--fs-micro);
     font-weight: 700;
-    letter-spacing: .4px;
+    letter-spacing: calc(.4 * var(--upx));
     color: var(--dim);
 }
 .qso-head .num { text-align: right; }
 .qso-row {
-    padding-inline: 2px 3px;
-    padding-block: 1px;
+    padding-inline: calc(2 * var(--upx)) calc(3 * var(--upx));
+    padding-block: calc(1 * var(--upx));
     /* 行首这道色 bar 现在说的是「这个呼号校验过没有」，不再是席位颜色：
      * 绿=校验通过、红=校验不通过、黄=待确认。席位改由「席位」列的数字本身表示，
      * 颜色与形状都不再承担席位语义（见 .qso-row .seat-cell）。
      * 中性色兜底给还没有结论的行，位置始终对齐。 */
-    border-inline-start: 3px solid var(--verify, var(--line));
-    /* 行高硬下限 20px：二十几行铺开时眼睛能一行一行走，不会糊成一片。 */
-    min-height: 20px;
+    border-inline-start: calc(3 * var(--upx)) solid var(--verify, var(--line));
+    /* 行高硬下限 20 设计像素：二十几行铺开时眼睛能一行一行走，不会糊成一片。 */
+    min-height: calc(20 * var(--upx));
     font-family: var(--mono);
-    /* 15px 是流水表的字号地板，和 QSO_MIN_FONT 同值：自适应只允许从这里往上走。 */
-    font-size: max(15px, var(--fs-row, var(--fs-small)));
+    /* 15 设计像素是流水表的字号地板，和 QSO_MIN_FONT 同值：自适应只允许从这里往上
+     * 走。地板必须乘 --upx，否则小屏上这一栏会反过来比别的卡大一号。 */
+    font-size: max(calc(15 * var(--upx)), var(--fs-row, var(--fs-small)));
     line-height: 1.3;
     border-bottom: 1px solid rgba(122, 168, 255, .055);
 }
@@ -1073,7 +1091,7 @@ html, body {
     line-height: 1;
     vertical-align: -.06em;
     color: var(--amber);
-    margin-inline-start: 2px;
+    margin-inline-start: calc(2 * var(--upx));
 }
 /* 新通联上屏时整行绿闪一下再熄灭，观众能看见"刚刚打进一条"。 */
 .qso-row.fresh { animation: qsoIn 2.8s ease-out 1; }
@@ -1087,19 +1105,19 @@ html, body {
     text-align: center;
     color: var(--dim);
 }
-.qso-log .rows-more { margin-top: 2px; }
+.qso-log .rows-more { margin-top: calc(2 * var(--upx)); }
 
 /* opponents: one big card per rival, one small cell per active band.
  * Every list rule lives in shared/opponents/opponents.css so the OP view
  * renders the identical markup; only the wall card inset stays here. */
 .card.opp-card {
-    padding: 7px;
+    padding: calc(7 * var(--upx));
     overflow: hidden;
 }
 /* 观众墙零裁切家规：共享的对手样式（OP 端也用它）里有呼号胶囊与方位词用了
  * 省略号，这里在墙内改成整字换行——呼号本来就短，只有极窄栏才会折，
  * 但绝不会出现 "DL7A…" 这种半个呼号。 */
-.card.opp-card .oc-head { flex-wrap: wrap; row-gap: 2px; }
+.card.opp-card .oc-head { flex-wrap: wrap; row-gap: calc(2 * var(--upx)); }
 .card.opp-card .oc-head b,
 .card.opp-card .ob-dir em {
     overflow: visible;
@@ -1123,9 +1141,9 @@ html, body {
     flex: 0 0 auto;
     display: grid;
     grid-template-columns: var(--mx-cols, minmax(0, auto) repeat(3, minmax(0, 1fr)));
-    gap: 3px;
+    gap: calc(3 * var(--upx));
     align-items: center;
-    padding: 3px 4px;
+    padding: calc(3 * var(--upx)) calc(4 * var(--upx));
     border-bottom: 1px solid var(--line);
 }
 .opp-mx-band {
@@ -1139,7 +1157,7 @@ html, body {
 .opp-mx-call {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: calc(4 * var(--upx));
     min-width: 0;
     font-size: var(--fs-small);
     font-weight: 600;
@@ -1148,14 +1166,14 @@ html, body {
     overflow-wrap: anywhere;
 }
 .opp-mx-shape { display: inline-flex; flex: 0 0 auto; }
-.opp-mx-shape svg { display: block; width: 12px; height: 12px; }
+.opp-mx-shape svg { display: block; width: calc(12 * var(--upx)); height: calc(12 * var(--upx)); }
 .opp-mx-cell {
     font-style: normal;
     font-family: var(--mono);
     font-size: var(--fs-small);
     line-height: 1.15;
     text-align: center;
-    padding: 3px 2px;
+    padding: calc(3 * var(--upx)) calc(2 * var(--upx));
     min-width: 0;
     border: 1px solid var(--line);
     border-radius: 4px;
@@ -1171,8 +1189,8 @@ html, body {
 .wall-foot {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 0 12px;
+    gap: calc(14 * var(--upx));
+    padding: 0 calc(12 * var(--upx));
     font-size: var(--fs-small);
     color: var(--dim);
     background: var(--panel);
@@ -1181,49 +1199,29 @@ html, body {
     overflow: hidden;
     white-space: nowrap;
 }
-.wall-foot .foot-credit { letter-spacing: 1px; color: rgba(53, 214, 164, .78); }
-.wall-foot .foot-right { margin-left: auto; letter-spacing: 1px; color: var(--accent); }
+.wall-foot .foot-credit { letter-spacing: calc(1 * var(--upx)); color: rgba(53, 214, 164, .78); }
+.wall-foot .foot-right { margin-left: auto; letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 
 /* ---------- short viewports ----------
- * A 1080p wall is the design target. Below ~900 px of usable height (a laptop
- * preview, a browser with toolbars) the panels give back decoration instead of
- * content: rows lose their padding, the trend strip tightens its titles. No
- * field is dropped and nothing is clipped — when a box still cannot hold every
- * row, trimRows removes whole rows and marks "+N", and the QSO ledger falls
- * back to fewer measured rows rather than shorter text. */
-@media (max-height: 900px) {
-    /* 四行栅格在矮屏收紧：波段占用带在这一档会退回两行格子，显式轨贴着它给；
-     * 地球跨满四行不受影响，空间天气仍主导余下三行，频段条件与对手监测压到最小
-     * 可用高度（各四至五行读数）。 */
-    .wall-body {
-        grid-template-rows: clamp(112px, 12.5vh, 152px)
-            minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1fr);
-    }
-    .bandocc-grid { gap: 2px; padding-bottom: 6px; }
-    .bandocc-cell { padding: 1px 2px 2px; }
-    .bandocc-head { padding-block: 2px; }
-    .qso-head { padding-block: 0 2px; margin-bottom: 1px; }
-    .qso-row { padding-block: 0 1px; }
-    /* 趋势带只有两张图，矮屏下把小标题收紧，画布才有整条高度读斜率。 */
-    .trend .card h3 { font-size: var(--fs-small); line-height: 1.2; margin-bottom: 3px; }
-    /* 字号下限抬到 14px 之后，空间天气的读数卡文字要多占约十像素，矮屏必须把这些
-     * 高度让回来——一律靠重分配栏内比例与收紧留白，不靠裁字。 */
-    .card.sw-card { flex: 1.18 1 0; }
-    .sw-card .prop-sec-title { margin-bottom: 3px; }
-    .sw-card .prop-scales { margin-bottom: 3px; }
-    .sw-card .prop-card { padding-block: 1px 1px; }
-}
+ * 这一档以前用 `@media (max-height: 900px)` 收紧留白、改行轨比例（2.2 : 0.85 : 1 →
+ * 2.2 : 0.8 : 1）、把 .card.sw-card 抬成 flex:1.18——因为当时字号有 14px 的绝对地板，
+ * 窗口一矮文字就撑破卡面，只能靠牺牲版面换高度。
+ * 现在整面墙由 --upx = min(1vw, 1.7778vh)/19.2 等比缩放：窗口矮，字号与留白跟着一起
+ * 矮，版面比例不需要改。一个按真实像素跳出来的高度断点反而会让 1366×768 拿到一套和
+ * 1920×1080 不同的行轨比例——正是用户要消除的「小屏打开布局会变」。因此整块撤销，
+ * 矮屏与宽屏共用同一套栅格。装不下整行时仍然由 trimRows 整行删除并标「+N」，
+ * 流水表也照样按实测列宽丢列，不裁字。 */
 
 /* ---------- narrow screens ----------
- * 三列版面有硬下限：左右两条窄栏各 230px，加上两条 8px 间距与整墙 16px 内距就是
- * 500px —— 单看栅格本身很宽裕，但 230px 的窄栏里空间天气放不下一行读数卡、流水表
- * 也放不下任何一列有用的信息。实测 1600×855 时旧版面（六列）的 .wall 滚动宽度是
- * 1730，流水表整栏被顶出视口右缘。缩栏救不了，因此堆叠断点仍落在 1740px：
- * ≤1740px 一律按阅读顺序整栏堆叠（波段占用 → 空间天气 → 地球 → 频段条件 → 对手
- * → 流水 → 点数曲线 → 逐分钟节奏）并整页上下滚。
- * 堆叠模式在 1160×900 与 880×1000 两档实测三类溢出为零，1600 这一档只是同一套
- * 规则用在一个更宽的画布上。 */
-@media (max-width: 1740px) {
+ * 1000px 以上不再换版面：整面墙由 --upx 等比缩小（见 :root），三列四行、列宽比例、
+ * 地球居中、波段占用 5+5、空间天气 4×3 全部照旧，只是每个像素一起变小。以前这里
+ * 的堆叠断点落在 1740px，理由是「230px 的窄栏装不下读数卡」——那个前提是字号有
+ * 14px 的绝对下限，缩栏必然折行；改成等比缩放之后这个前提不成立了，1366×768 实测
+ * 与 1920×1080 逐格同构，所以断点下移到 999px。
+ * 999px 以下（手机竖屏、极窄的分屏窗口）等比缩放会把字缩到读不出来，这时才退回
+ * 按阅读顺序整栏堆叠（波段占用 → 空间天气 → 地球 → 频段条件 → 对手 → 流水 →
+ * 点数曲线 → 逐分钟节奏）并整页上下滚。堆叠模式在 880×1000 一档实测三类溢出为零。 */
+@media (max-width: 999px) {
     html, body { overflow: auto; }
     .wall { height: auto; min-height: 100vh; grid-template-rows: auto auto 28px; }
     .kpi-strip { padding-inline: 12px; flex-wrap: wrap; }
@@ -1246,8 +1244,8 @@ html, body {
     .col > .card,
     .col .group > .card { flex: 0 0 auto !important; }
     .col .group { flex: 0 0 auto; }
-    .col .card.grow { flex: 0 0 auto; min-height: 200px; }
-    .card.bandcard { min-height: 152px; }
+    .col .card.grow { flex: 0 0 auto; min-height: calc(200 * var(--upx)); }
+    .card.bandcard { min-height: calc(152 * var(--upx)); }
     /* 这些 min-height 是实测下限，不是装饰：卡内的图表区写的是 flex-basis:0，
      * 在 auto 高度的卡里它对固有高度的贡献是 0，于是卡片高度就由这个下限封顶，
      * 下限给少了就是整块被 overflow:hidden 静默裁掉。
@@ -1255,7 +1253,7 @@ html, body {
      * 分组上，上一版写成 .col .card.grow.sw-card 根本没命中，算出来的
      * min-height 是 0px，窄屏整块折线被裁掉 33px。它也不在
      * `.col .card.grow` 那条三级选择器的射程里，因此不需要更重的写法。 */
-    .card.sw-card { min-height: 300px; }
+    .card.sw-card { min-height: calc(300 * var(--upx)); }
     /* 堆叠后卡片高度由内容决定，而 .prop-card 的 container-type:size 在
      * auto 高度的盒子上量不到确定高度（尺寸容器会让自己的固有尺寸归零），
      * sparkline 会被压成一条缝。这里照搬传播页窄屏的同款处理：关掉容器查询，
@@ -1266,33 +1264,34 @@ html, body {
         flex: 0 0 auto;
         grid-template-rows: repeat(3, auto);
     }
-    .sw-card .prop-card { container-type: normal; min-height: 72px; }
+    .sw-card .prop-card { container-type: normal; min-height: calc(72 * var(--upx)); }
     .sw-card .pc-label { font-size: var(--fs-micro); }
-    .sw-card .pc-val { font-size: 20px; }
+    .sw-card .pc-val { font-size: calc(20 * var(--upx)); }
     .sw-card .pc-unit { font-size: var(--fs-micro); }
-    .sw-card .pc-spark { flex: 0 0 auto; height: 28px; }
+    .sw-card .pc-spark { flex: 0 0 auto; height: calc(28 * var(--upx)); }
     .sw-card .prop-icao { max-height: none; }
-    .card.log-card { min-height: 320px; }
+    .card.log-card { min-height: calc(320 * var(--upx)); }
     /* 地球是 canvas，没有“内容高度”可言：堆叠模式下必须给它一个明确的方块高度，
      * 否则 flex-basis:0 会把它压成一条缝。globe.gl 取容器短边作直径，所以这里给
      * 一个随视口宽度伸缩的方形高度，球永远完整。 */
-    .card.map-panel.globe-panel { flex: 0 0 auto; min-height: 0; height: clamp(300px, 46vw, 560px); }
+    .card.map-panel.globe-panel { flex: 0 0 auto; min-height: 0; height: clamp(calc(300 * var(--upx)), calc(883.200 * var(--upx)), 560px); }
     /* 两张趋势卡已经不在 .col 里（.trend 是 display:contents），上面那批
      * `.col > .card { flex: 0 0 auto }` 覆盖不到它们；它们直接是栅格项，落在
      * minmax(200px, auto) 的轨里，只需要自己的高度下限。 */
-    .card.score-card, .card.minute-card { min-height: 200px; }
+    .card.score-card, .card.minute-card { min-height: calc(200 * var(--upx)); }
     /* 页脚原本是单行不换行、超出就 overflow:hidden。台子名（来源署名）和右侧
      * 那串时间戳加起来比 880px 还宽，直接被剪掉半句——观众看到的就是一行断掉的字。
      * 窄屏既然已经允许整页上下滚，页脚就该老实换行，而不是切字。
      * min-height 不是装饰：grid 的 auto 行按 max-content 取高，而换行的 flex 容器
      * 在 max-content 下只算一行（28px），第二行就会被剪掉 12px。这里预留三行。 */
-    .wall-foot { flex-wrap: wrap; row-gap: 2px; white-space: normal; min-height: 60px; overflow: visible; }
+    .wall-foot { flex-wrap: wrap; row-gap: calc(2 * var(--upx)); white-space: normal; min-height: calc(60 * var(--upx)); overflow: visible; }
     .wall-foot .foot-right { margin-inline-start: auto; }
 }
-/* 国家数 KPI 只在真的放不下时才让路：1200px 以下台名 + 四个读数 + 倒计时 + UTC
- * 已经占满一行，先摘掉信息量最低的那一格。1200–1740 这一带横轴是宽的，堆叠之后
- * 表头有整幅宽度，没必要为了省几十像素丢一个读数。 */
-@media (max-width: 1200px) {
+/* 国家数 KPI 只在真的挤不下时才让路。以前这条让路发生在 1200px，因为那时字号有
+ * 15px 的绝对地板，台名 + 四个读数 + 倒计时 + UTC 到 1200px 就顶满了；现在整面墙
+ * 按 --upx 等比缩放，1024×768 的头栏就是 1920×1080 那一行的缩小版，五个读数照样
+ * 放得下。只有跌破 1000px 进了堆叠模式（头栏允许换行、字号触底）才摘掉这一格。 */
+@media (max-width: 999px) {
     .kpi.countries { display: none; }
 }
 
