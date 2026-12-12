@@ -975,3 +975,17 @@ test('浏览器端模块都能被解析', () => {
         assert.equal(stderr, '', path.relative(ROOT, file) + ' 解析失败：\n' + stderr);
     }
 });
+
+test('设置页保存后不关面板：改设置要连着调几轮，靠 toast 反馈', () => {
+    const page = read('public', 'js', 'pages', 'settings-page.mjs');
+    const start = page.indexOf('async function saveConfig(');
+    assert.ok(start > 0, 'saveConfig 必须存在');
+    const body = page.slice(start, page.indexOf('\n    }', start));
+    // 保存只给反馈、不收面板；关面板交给 × 或切视图。
+    assert.doesNotMatch(body, /closeConfig\(\)/);
+    assert.match(body, /await flushAll\(\)/, '不关面板也要先把防抖补丁冲下去');
+    assert.match(body, /showToast\(ctx\.t\('saved'\)\)/);
+    assert.match(body, /showToast\(ctx\.t\('saveFail'\)\)/);
+    // 手动关闭的入口必须还在，去掉自动关不能把人留在设置页出不去。
+    assert.match(read('public', 'index.html'), /data-close="configPanel"/);
+});

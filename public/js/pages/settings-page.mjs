@@ -1490,13 +1490,12 @@ export function createSettingsPage(ctx) {
         const calls = [...$$('.cfg-call')].map(input => input.value.trim().toUpperCase());
         try {
             await postJson('/api/callsigns', calls);
-            // Settle the debounced settings patch before the panel closes, so a
-            // reload straight after Save cannot drop the last change.
+            // 保存不关面板（改设置常常要连着调几轮）。这里仍要把防抖中的补丁
+            // 先冲下去，免得停在页面上继续改时，后面的刷新把最后那笔丢掉。
             await flushAll();
             ctx.spot.applyCallsigns(calls);
             void ctx.spot.replayHistory();
             showToast(ctx.t('saved'));
-            closeConfig();
         } catch {
             showToast(ctx.t('saveFail'));
         }
