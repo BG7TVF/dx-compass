@@ -8358,6 +8358,17 @@ const UPDATE_I18N = {
         'settings.update.toast.stale': '更新任务已超时，请查看安装日志',
         'settings.update.copied': '更新命令已复制',
         'settings.update.copyFail': '浏览器不允许复制，请手动选中命令',
+        'settings.update.modal.title': '在线更新进度',
+        'settings.update.modal.title.rollback': '回滚进度',
+        'settings.update.modal.phase.queued': '正在启动',
+        'settings.update.modal.phase.blocked': '无法在页面安装',
+        'settings.update.modal.hint.queued': '正在把任务交给后台 updater，阶段会自动刷新；服务重启期间页面会短暂连不上，请耐心等待。',
+        'settings.update.modal.hint.failed': '任务没有跑起来：{message}',
+        'settings.update.modal.details': '安装日志',
+        'settings.update.modal.command': '请在运维终端执行',
+        'settings.update.modal.close': '关闭',
+        'settings.update.modal.hide': '后台运行',
+        'settings.update.modal.reopen': '查看进度',
         'settings.update.toast.fail': '检查更新失败'
     },
     en: {
@@ -8443,6 +8454,17 @@ const UPDATE_I18N = {
         'settings.update.toast.stale': 'The update job timed out; check the install log',
         'settings.update.copied': 'Update command copied',
         'settings.update.copyFail': 'The browser blocked copying; select the command manually',
+        'settings.update.modal.title': 'Update progress',
+        'settings.update.modal.title.rollback': 'Rollback progress',
+        'settings.update.modal.phase.queued': 'starting',
+        'settings.update.modal.phase.blocked': 'not installable here',
+        'settings.update.modal.hint.queued': 'Handing the job to the background updater; stages refresh on their own. The page drops briefly while the service restarts — please wait.',
+        'settings.update.modal.hint.failed': 'The job never started: {message}',
+        'settings.update.modal.details': 'Install log',
+        'settings.update.modal.command': 'Run this in the ops terminal',
+        'settings.update.modal.close': 'Close',
+        'settings.update.modal.hide': 'Run in background',
+        'settings.update.modal.reopen': 'View progress',
         'settings.update.toast.fail': 'Update check failed'
     }
 };

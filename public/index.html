@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/brand/dx-compass-icon-256.png">
     <meta name="theme-color" content="#0a0d10">
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="css/style.css?v=2.4.5">
+    <link rel="stylesheet" href="css/style.css?v=2.4.6">
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.0">
     <link rel="stylesheet" href="css/op.css?v=1.4.2">
     <link rel="stylesheet" href="css/devices.css?v=2.0.0">
@@ -810,6 +810,7 @@
                                     <button type="button" class="mini-btn" id="btnCheckUpdate">Check now</button>
                                     <button type="button" class="mini-btn update-install-btn hidden" id="btnInstallUpdate">Install update</button>
                                     <button type="button" class="mini-btn danger-btn hidden" id="btnRollbackUpdate">Roll back</button>
+                                    <button type="button" class="mini-btn hidden" id="btnUpdateProgress">Progress</button>
                                     <button type="button" class="mini-btn hidden" id="btnCopyUpdateCmd">Copy command</button>
                                     <a class="mini-btn hidden" id="lnkRelease" href="#" target="_blank" rel="noreferrer">Release notes</a>
                                 </div>
@@ -919,10 +920,33 @@
         </div>
     </div>
 
+    <!-- 安装/回滚进度弹窗：设置面板的进度区在滚动容器里，点了按钮很容易被顶出视野，
+         所以升级过程一律以这个居中弹窗为主，面板内那块只做收尾后的留存记录。 -->
+    <div class="modal-overlay hidden" id="updateModal">
+        <div class="modal-box update-modal">
+            <div class="modal-title" id="updateModalTitle">Update progress</div>
+            <div class="update-line">
+                <b class="update-value" id="updateModalPhase">&mdash;</b>
+                <span class="update-elapsed" id="updateModalElapsed"></span>
+            </div>
+            <div class="update-bar" id="updateModalBar" role="progressbar"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="update-bar-fill" id="updateModalFill"></span>
+            </div>
+            <ol class="update-steps" id="updateModalSteps"></ol>
+            <p class="hint" id="updateModalHint"></p>
+            <div class="update-label hidden" id="updateModalLogTitle">Install log</div>
+            <pre class="update-log update-modal-log hidden" id="updateModalLog"></pre>
+            <div class="modal-btns">
+                <button type="button" class="modal-btn modal-ok" id="updateModalClose">Close</button>
+            </div>
+        </div>
+    </div>
+
     <script src="vendor/leaflet/leaflet.js"></script>
     <script src="vendor/leaflet-heat.js"></script>
     <script src="js/i18n-gap.js?v=2.4.2"></script>
-    <script src="js/i18n.js?v=2.4.2"></script>
+    <script src="js/i18n.js?v=2.4.3"></script>
     <script>
         /* Classic top-level const declarations are not window properties. */
         window.I18N = I18N;
@@ -931,7 +955,7 @@
     </script>
     <script src="shared/map/data/land.js?v=2.4.1"></script>
     <script src="shared/map/data/borders-50m.js?v=2.4.1"></script>
-    <script type="module" src="js/main.mjs?v=2.4.3"></script>
+    <script type="module" src="js/main.mjs?v=2.4.4"></script>
 </body>
 </html>
 

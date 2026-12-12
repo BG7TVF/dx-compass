@@ -1210,6 +1210,67 @@ button.update-install-btn {
 .update-progress.ok #updatePhase { color: var(--green); }
 .update-progress:not(.ok):not(.bad) #updatePhase { color: var(--accent); }
 
+/* 安装进度弹窗：复用 .modal-box 皮肤，只加进度条、步骤点和日志窗口，不引入新色板 token。
+   窄屏下步骤列表自动折成单列，弹窗整体限高，日志区自己滚。 */
+.modal-box.update-modal { width: 520px; display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px; }
+.update-modal .update-line { padding: 2px 14px 0; }
+.update-modal .update-bar { margin: 4px 14px 8px; }
+.update-modal .update-steps { margin: 0 14px; }
+.update-modal .hint { margin: 8px 14px 2px; }
+.update-modal .update-label { margin: 10px 14px 0; }
+.update-modal .update-log.update-modal-log { margin: 4px 14px 6px; max-height: 176px; }
+.update-bar {
+    height: 8px;
+    background: var(--st-hair);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.update-bar-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width .4s ease;
+}
+.update-modal.bad .update-bar-fill { background: var(--red); }
+.update-modal.ok .update-bar-fill { background: var(--green); }
+.update-modal.bad #updateModalPhase { color: var(--red); }
+.update-modal.ok #updateModalPhase { color: var(--green); }
+.update-steps {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 3px 12px;
+    font-size: 11.5px;
+}
+.update-steps li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-dim);
+}
+.update-steps li::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--st-hair);
+    border: 1px solid var(--text-dim);
+}
+.update-steps li.done { color: var(--text); }
+.update-steps li.done::before { background: var(--green); border-color: var(--green); }
+.update-steps li.active { color: var(--accent); font-weight: 600; }
+.update-steps li.active::before {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.update-steps li.failed { color: var(--red); font-weight: 600; }
+.update-steps li.failed::before { background: var(--red); border-color: var(--red); }
+button.mini-btn.unavailable { opacity: .55; }
+
 /* Save bar */
 .form-actions { display: flex; justify-content: flex-end; padding: 4px 0 0; }
 .form-actions .primary-btn {

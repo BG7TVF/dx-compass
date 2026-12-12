@@ -627,3 +627,47 @@ test('the settings page exposes install controls behind a danger confirm and the
     assert.ok(close > 0);
     assert.match(page.slice(close, page.indexOf('\n    }', close)), /stopUpdatePoll\(\)/);
 });
+
+/* 现场反馈：点「安装更新」后必须立刻有可见的东西。进度区在可滚动的面板里，
+ * 升级又会把服务重启掉，所以以居中弹窗为准：进度条 + 阶段步骤 + 日志。 */
+test('the install progress is shown in a centred modal with a bar, steps and a log', () => {
+    const html = readRepo('public', 'index.html');
+    for (const id of ['updateModal', 'updateModalBar', 'updateModalFill', 'updateModalSteps',
+        'updateModalPhase', 'updateModalHint', 'updateModalLog', 'updateModalClose', 'btnUpdateProgress']) {
+        assert.ok(html.includes(`id="${id}"`), `index.html must render #${id}`);
+    }
+    const overlay = html.split('id="updateModal"')[0].split('\n').pop();
+    assert.match(overlay, /class="[^"]*\bhidden\b[^"]*"/, '#updateModal must start hidden');
+    assert.match(overlay, /class="modal-overlay/, '#updateModal must reuse the modal skin');
+
+    const page = readRepo('public', 'js', 'pages', 'settings-page.mjs');
+    for (const id of ['btnUpdateProgress', 'updateModalClose', 'updateModal']) {
+        assert.ok(page.includes(`$('#${id}')`), `settings page must bind #${id}`);
+    }
+    // 阶段顺序要跟 scripts/apply-update.sh 写的 phase 文件一致（restart 由页面补）。
+    const script = readRepo('scripts', 'apply-update.sh');
+    const steps = page.match(/const UPDATE_STEPS = \[([^\]]*)\]/);
+    assert.ok(steps, 'UPDATE_STEPS must be declared');
+    for (const phase of steps[1].match(/'([a-z]+)'/g).map(value => value.replace(/'/g, ''))) {
+        if (phase === 'restart') continue;
+        assert.ok(script.includes(phase), `phase ${phase} must exist in the updater script`);
+    }
+    for (const handler of ['installUpdate', 'rollbackUpdate']) {
+        const start = page.indexOf(`async function ${handler}(`);
+        const body = page.slice(start, page.indexOf('\n    }', start));
+        assert.match(body, /showUpdateModal\(/, `${handler} must open the progress modal`);
+        assert.match(body, /failUpdateModal\(/, `${handler} must report a launch failure in the modal`);
+    }
+    // 弹窗关掉不能把轮询一起漏掉：关闭按钮要在任务结束后回到面板。
+    assert.match(page, /function closeUpdateModal\(\)/);
+
+    const i18n = readRepo('public', 'js', 'i18n.js');
+    for (const key of ['settings.update.modal.title', 'settings.update.modal.title.rollback',
+        'settings.update.modal.phase.queued', 'settings.update.modal.phase.blocked',
+        'settings.update.modal.hint.queued', 'settings.update.modal.hint.failed',
+        'settings.update.modal.details', 'settings.update.modal.command',
+        'settings.update.modal.close', 'settings.update.modal.hide', 'settings.update.modal.reopen']) {
+        assert.equal((i18n.match(new RegExp(`'${key.replace(/\./g, '\\.')}'`, 'g')) || []).length, 2,
+            `${key} needs a zh and an en entry`);
+    }
+});

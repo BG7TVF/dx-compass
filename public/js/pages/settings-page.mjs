@@ -775,11 +775,22 @@ export function createSettingsPage(ctx) {
     const UPDATE_POLL_MS = 3000;
     /* 观察上限要比后端 systemd-run 的 TimeoutStartSec 松一点，否则页面先放弃。 */
     const UPDATE_WATCH_MS = 50 * 60 * 1000;
+    /* 阶段顺序必须和 scripts/apply-update.sh 写的 phase 文件一致；restart 是页面侧补的
+     * 一步——服务重启后旧进程读不到新 phase，只能靠版本号收敛。 */
+    const UPDATE_STEPS = ['prepare', 'backup', 'fetch', 'reset', 'install', 'verify', 'restart'];
     let updateState = {busy: false, busyInstall: false, current: null, result: null, install: null};
     let updateDetail = null;      // POST /api/update/progress 的细节（有会话时才拿得到）
     let updatePoll = null;        // 轮询句柄
     let updateWatchKind = null;   // 'update' | 'rollback'
     let updateTarget = null;      // 本次目标版本号，重启后靠它判定成败
+    /* 进度弹窗：override 用于「真阶段还没出现」的三种过渡态，
+     * lastPhase 记住最后跑到的阶段，失败时才能指出卡在哪一步。 */
+    let updateModalOpen = false;
+    let updateModalKind = 'update';
+    let updateModalOverride = null;   // queued | blocked | failed
+    let updateModalMessage = null;
+    let updateModalLastPhase = null;
+    let updateModalPct = 0;
     let updateOffline = false;    // 公开状态都拿不到 => 服务正在重启
     let updateDeadline = 0;
     let updateDetailDenied = false;
@@ -860,11 +871,142 @@ export function createSettingsPage(ctx) {
             {phase: ctx.t('settings.update.phase.' + phase)});
     }
 
+    /* ---- 进度弹窗：升级会把服务重启掉，面板里的进度区又常在滚动区外，
+     * 所以点击之后立刻弹窗，进度条 + 步骤 + 日志都在视野中心。 ---- */
+
+    /** 阶段 → 百分比。分母多留一格，最后一段刻意不到 100%，避免进度条先到顶干等。 */
+    function updatePhasePercent(phase) {
+        if (phase === 'done') return 100;
+        const index = UPDATE_STEPS.indexOf(phase);
+        return index < 0 ? 0 : Math.round(((index + 1) / (UPDATE_STEPS.length + 1)) * 100);
+    }
+
+    function updateStepsHtml(activeIndex, failed) {
+        return UPDATE_STEPS.map((step, index) => {
+            let state = 'pending';
+            if (index < activeIndex) state = 'done';
+            else if (index === activeIndex) state = failed ? 'failed' : 'active';
+            return '<li class="' + state + '">'
+                + escapeHtml(ctx.t('settings.update.phase.' + step)) + '</li>';
+        }).join('');
+    }
+
+    function showUpdateModal(kind, override, message) {
+        updateModalKind = kind === 'rollback' ? 'rollback' : 'update';
+        updateModalOverride = override || 'queued';
+        updateModalMessage = message || null;
+        updateModalLastPhase = null;
+        updateModalPct = 0;
+        updateModalOpen = true;
+        const overlay = $('#updateModal');
+        if (overlay) overlay.classList.remove('hidden');
+        renderUpdate();
+    }
+
+    function closeUpdateModal() {
+        const wasOpen = updateModalOpen;
+        updateModalOpen = false;
+        updateModalOverride = null;
+        updateModalMessage = null;
+        const overlay = $('#updateModal');
+        if (overlay) overlay.classList.add('hidden');
+        if (wasOpen) renderUpdate();
+    }
+
+    /** 任务没能跑起来：把原因落到弹窗里，免得只剩一条转瞬即逝的 toast。 */
+    function failUpdateModal(message) {
+        updateModalOpen = true;
+        const overlay = $('#updateModal');
+        if (overlay) overlay.classList.remove('hidden');
+        updateModalOverride = 'failed';
+        updateModalMessage = message;
+        renderUpdate();
+    }
+
+    function renderUpdateModal(phase) {
+        if (!updateModalOpen) return;
+        const overlay = $('#updateModal');
+        if (!overlay) return;
+        const box = overlay.querySelector('.update-modal');
+        const failed = phase === 'failed' || updateModalOverride === 'failed';
+        const done = phase === 'done';
+        if (box) {
+            box.classList.toggle('bad', failed);
+            box.classList.toggle('ok', done);
+        }
+        setText('#updateModalTitle', ctx.t(updateModalKind === 'rollback'
+            ? 'settings.update.modal.title.rollback' : 'settings.update.modal.title'));
+        // 跑着的时候这个按钮只是「收起来」，后台仍在轮询；跑完或没在跑才是「关闭」。
+        setText('#updateModalClose', ctx.t(updateJobRunning()
+            ? 'settings.update.modal.hide' : 'settings.update.modal.close'));
+        const percent = failed ? Math.max(updateModalPct, 12) : updatePhasePercent(phase);
+        if (!failed) updateModalPct = Math.max(updateModalPct, percent);
+        const bar = $('#updateModalBar');
+        const fill = $('#updateModalFill');
+        if (fill) fill.style.width = updateModalPct + '%';
+        if (bar) bar.setAttribute('aria-valuenow', String(updateModalPct));
+        const located = (phase === 'failed' || updateModalOverride === 'failed')
+            ? (updateModalLastPhase || UPDATE_STEPS[0]) : (phase || updateModalOverride);
+        const stepIndex = done ? UPDATE_STEPS.length : UPDATE_STEPS.indexOf(located);
+        const steps = $('#updateModalSteps');
+        if (steps) steps.innerHTML = updateStepsHtml(stepIndex, failed);
+        const shown = phase || updateModalOverride || 'queued';
+        setText('#updateModalPhase', ctx.t(
+            ['done', 'failed'].includes(shown) || UPDATE_STEPS.includes(shown)
+                ? 'settings.update.phase.' + shown
+                : 'settings.update.modal.phase.' + shown));
+        setText('#updateModalElapsed', updateElapsedText());
+        const lines = updateDetail && Array.isArray(updateDetail.log) ? updateDetail.log : [];
+        const command = String((updateState.result && updateState.result.update
+            && updateState.result.update.command) || '');
+        const showCommand = updateModalOverride === 'blocked' && Boolean(command);
+        if (failed && updateModalMessage) {
+            setText('#updateModalHint', ctx.t('settings.update.modal.hint.failed',
+                {message: updateModalMessage}));
+        } else if (updateModalOverride === 'blocked') {
+            setText('#updateModalHint', ctx.t('settings.update.install.unavailable'));
+        } else if (updateModalOverride && !phase) {
+            setText('#updateModalHint', ctx.t('settings.update.modal.hint.' + updateModalOverride));
+        } else if (phase) {
+            setText('#updateModalHint', updateProgressHintText(phase));
+        } else {
+            setText('#updateModalHint', '');
+        }
+        const log = $('#updateModalLog');
+        const logTitle = $('#updateModalLogTitle');
+        if (logTitle) {
+            logTitle.textContent = ctx.t(showCommand
+                ? 'settings.update.modal.command' : 'settings.update.modal.details');
+            logTitle.classList.toggle('hidden', !(lines.length || showCommand));
+        }
+        if (log) {
+            log.classList.toggle('hidden', !(lines.length || showCommand));
+            log.textContent = lines.length ? lines.join('\n') : (showCommand ? command : '');
+            log.scrollTop = log.scrollHeight;
+        }
+    }
+
     function renderUpdateProgress() {
         const wrap = $('#updateProgress');
         const phase = updateCurrentPhase();
+        if (phase && UPDATE_STEPS.includes(phase)) updateModalLastPhase = phase;
+        if (phase) updateModalOverride = null;
+        // 后端还在跑而弹窗没开（重开面板接上任务、或加载完就有任务）：自动补上。
+        if (updateJobRunning() && !updateModalOpen
+            && (updateWatchKind || (updateState.install && updateState.install.running))) {
+            updateModalKind = updateWatchKind
+                || (updateState.install && updateState.install.kind) || 'update';
+            updateModalOverride = null;
+            updateModalMessage = null;
+            updateModalOpen = true;
+            const overlay = $('#updateModal');
+            if (overlay) overlay.classList.remove('hidden');
+        }
         if (wrap) wrap.classList.toggle('hidden', !phase);
-        if (!phase) return;
+        if (!phase) {
+            renderUpdateModal(null);
+            return;
+        }
         const bad = phase === 'failed' || Boolean(updateDetail
             && (updateDetail.status === 'stale' || updateDetail.status === 'failed'));
         if (wrap) {
@@ -882,6 +1024,7 @@ export function createSettingsPage(ctx) {
             log.classList.toggle('hidden', !lines.length);
             log.scrollTop = log.scrollHeight;
         }
+        renderUpdateModal(phase);
     }
 
     function renderUpdate() {
@@ -938,13 +1081,15 @@ export function createSettingsPage(ctx) {
             notes.classList.toggle('hidden', !url);
         }
 
-        // 安装按钮只在「确实有新版本」时出现；老现场缺 updater 脚本，按钮禁用并在提示里说清补救步骤。
+        // 安装按钮只在「确实有新版本」时出现。老现场缺 updater 脚本时按钮保持可点，
+        // 但点下去是弹窗说明「缺什么、该跑哪条命令」——禁用+悬停提示在现场等于没反应。
         const installBtn = $('#btnInstallUpdate');
         const hasUpdate = Boolean(result && result.hasUpdate);
         const noUpdater = hasUpdate && install.updaterAvailable === false;
         if (installBtn) {
             installBtn.classList.toggle('hidden', !hasUpdate || running);
-            installBtn.disabled = updateState.busyInstall || updateState.busy || noUpdater;
+            installBtn.classList.toggle('unavailable', noUpdater);
+            installBtn.disabled = updateState.busyInstall || updateState.busy;
             installBtn.title = noUpdater ? ctx.t('settings.update.install.unavailable') : '';
             setText('#btnInstallUpdate', ctx.t(updateState.busyInstall
                 ? 'settings.update.installing' : 'settings.update.install'));
@@ -962,6 +1107,13 @@ export function createSettingsPage(ctx) {
         if (hint && noUpdater) {
             hint.textContent = (hint.textContent ? hint.textContent + ' ' : '')
                 + ctx.t('settings.update.install.unavailable');
+        }
+        // 弹窗被收起（或跑完后回到面板）时的重开入口：有阶段可看、且弹窗没开着才显示。
+        const progressBtn = $('#btnUpdateProgress');
+        if (progressBtn) {
+            progressBtn.classList.toggle('hidden',
+                updateModalOpen || !(updateCurrentPhase() || updateJobRunning()));
+            setText('#btnUpdateProgress', ctx.t('settings.update.modal.reopen'));
         }
         renderUpdateProgress();
     }
@@ -1105,7 +1257,14 @@ export function createSettingsPage(ctx) {
     async function installUpdate() {
         if (updateState.busyInstall || updateJobRunning()) return;
         const current = (updateState.current && updateState.current.version) || '—';
-        const latest = (updateState.result && updateState.result.latest) || {};
+        const result = updateState.result || {};
+        const latest = result.latest || {};
+        const install = updateState.install || {};
+        // 老现场缺 updater 脚本：按钮照样能点，点下去弹窗说清缺什么、该跑哪条命令。
+        if (result.hasUpdate && install.updaterAvailable === false) {
+            showUpdateModal('update', 'blocked', null);
+            return;
+        }
         const confirmed = await showConfirm(ctx, ctx.t('settings.update.install.confirm', {
             from: current, to: latest.version || '—'
         }), {
@@ -1117,7 +1276,8 @@ export function createSettingsPage(ctx) {
         const authorised = await gate;
         if (!authorised) return;
         updateState = {...updateState, busyInstall: true};
-        renderUpdate();
+        // 确认完就弹窗：请求在途、服务稍后重启，这段没有可见反馈就等于「点了没反应」。
+        showUpdateModal('update', 'queued', null);
         try {
             const response = await startUpdateInstall({confirm: true});
             if (response && response.ok && response.started) {
@@ -1126,10 +1286,14 @@ export function createSettingsPage(ctx) {
                 return;
             }
             const code = (response && response.error) || 'launch-failed';
-            showToast(ctx.t('settings.update.err.' + code));
+            const message = ctx.t('settings.update.err.' + code);
+            showToast(message);
+            failUpdateModal(message);
         } catch (error) {
-            showToast(error && error.status === 401
-                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail'));
+            const message = error && error.status === 401
+                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail');
+            showToast(message);
+            failUpdateModal(message);
         } finally {
             // 启动成功就交给轮询刷新；失败才回到检查结论的渲染。
             updateState = {...updateState, busyInstall: false};
@@ -1153,7 +1317,7 @@ export function createSettingsPage(ctx) {
         const gate = ctx.auth ? ctx.auth.requireAuth() : Promise.resolve(true);
         if (!await gate) return;
         updateState = {...updateState, busyInstall: true};
-        renderUpdate();
+        showUpdateModal('rollback', 'queued', null);
         try {
             const response = await startUpdateRollback({confirm: true});
             if (response && response.ok && response.started) {
@@ -1161,10 +1325,15 @@ export function createSettingsPage(ctx) {
                 showToast(ctx.t('settings.update.toast.started'));
                 return;
             }
-            showToast(ctx.t('settings.update.err.' + ((response && response.error) || 'launch-failed')));
+            const code = (response && response.error) || 'launch-failed';
+            const message = ctx.t('settings.update.err.' + code);
+            showToast(message);
+            failUpdateModal(message);
         } catch (error) {
-            showToast(error && error.status === 401
-                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail'));
+            const message = error && error.status === 401
+                ? ctx.t('settings.update.err.unauthorised') : ctx.t('settings.update.toast.start-fail');
+            showToast(message);
+            failUpdateModal(message);
         } finally {
             updateState = {...updateState, busyInstall: false};
             if (updatePoll === null) void loadUpdateStatus();
@@ -1316,6 +1485,7 @@ export function createSettingsPage(ctx) {
         setText('#lnkRelease', t('settings.update.notes'));
         setText('#btnCopyUpdateCmd', t('settings.update.copy'));
         setText('#updatePhaseLabel', t('settings.update.stage'));
+        setText('#updateModalLogTitle', t('settings.update.modal.details'));
         renderUpdate();
         setText('#backupHint', t('settings.hint.backup'));
         setText('#btnExportSettings', t('settings.action.export'));
@@ -1467,7 +1637,11 @@ export function createSettingsPage(ctx) {
         if ($('#configPanel').classList.contains('hidden')) return;
         $('#configPanel').classList.add('hidden');
         // 关掉面板就停掉进度轮询；再打开时由公开状态判断是否接上任务。
-        stopUpdatePoll();
+        // 例外：升级还在后台跑时，进度弹窗是唯一可见反馈，收掉面板不该把它一起弄没。
+        if (!(updateJobRunning() && updateModalOpen)) {
+            stopUpdatePoll();
+            closeUpdateModal();
+        }
         if (ctx.qso.state.view === 'qso') ctx.qso.refreshMap();
         else if (ctx.qso.state.view === 'prop') ctx.prop.resize();
         else ctx.spot.refreshMaps();
@@ -1691,6 +1865,27 @@ export function createSettingsPage(ctx) {
         // 安装/回滚会 git reset --hard 并重启服务，所以既走登录门禁也走危险确认。
         $('#btnInstallUpdate').addEventListener('click', () => { void installUpdate(); });
         $('#btnRollbackUpdate').addEventListener('click', () => { void rollbackUpdate(); });
+        // 进度弹窗：收起后靠「查看进度」重开；跑完之后点遮罩也能关。
+        const reopenProgress = $('#btnUpdateProgress');
+        if (reopenProgress) reopenProgress.addEventListener('click', () => {
+            updateModalKind = updateWatchKind
+                || (updateState.install && updateState.install.kind) || 'update';
+            if (!updateCurrentPhase()) updateModalOverride = 'queued';
+            updateModalOpen = true;
+            const overlay = $('#updateModal');
+            if (overlay) overlay.classList.remove('hidden');
+            renderUpdate();
+        });
+        const dismissProgress = $('#updateModalClose');
+        if (dismissProgress) dismissProgress.addEventListener('click', () => {
+            const finished = !updateJobRunning();
+            closeUpdateModal();
+            if (finished) void loadUpdateStatus();
+        });
+        const progressOverlay = $('#updateModal');
+        if (progressOverlay) progressOverlay.addEventListener('click', event => {
+            if (event.target === progressOverlay && !updateJobRunning()) closeUpdateModal();
+        });
         $('#btnImportSettings').addEventListener('click', () => $('#importSettingsFile').click());
         $('#importSettingsFile').addEventListener('change', async event => {
             const input = event.target;
