@@ -1,9 +1,13 @@
 /**
- * Fixed offline map for the OP view. Everything visual comes from the shared
- * map surface: offline land, 50m borders, fixed world fit and the layer groups.
- * Leaflet's zoom/pan gestures are disabled so a click is always a bearing pick.
+ * Fixed one-world map for the OP view. Everything visual comes from the shared
+ * map surface: the base layer is an online tile source the operator can switch
+ * (OSM / Amap), with the built-in offline land + 50m borders kept as a fallback
+ * source for stations without internet. Leaflet's zoom/pan gestures stay off so
+ * a click is always a bearing pick, and the view is refit to the container so
+ * exactly one world fills the box.
  */
 import {createMapSurface} from '../../shared/map/surface.mjs';
+import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs';
 import {cssVar} from '../ui.mjs';
 import {
     bearing, distanceKm, toRadians, toDegrees, normalizeLongitude, relativeLongitude
@@ -12,6 +16,11 @@ import {greatCirclePoints, trackPaths} from '../../shared/geo/great-circle.mjs';
 import {addTrackPaths} from '../../shared/map/layers.mjs';
 import {createMarkerFade} from '../../shared/map/marker-fade.mjs';
 import {qsoDotIcon} from '../../shared/map/markers.mjs';
+
+/* OP 地图可切换的底图源：在线瓦片直接取共享的 TILE_PROVIDERS（与设置里的
+ * 「底图」同一份定义），再加上内置陆地/国界的离线底图，断网的台位切回它，
+ * 覆盖扇区、光束、点击方位这些绘制逻辑完全不受影响。 */
+export const OP_MAP_SOURCES = ['offline', ...Object.keys(TILE_PROVIDERS)];
 
 /* 席位泳道调色板：与 op.css 的 --op-r1..--op-r6 一一对应，
  * 序号由 OP 页按席位编号（seatLane）送进来，地图自己不再猜电台号。 */
@@ -122,10 +131,11 @@ function beamOutline(home, target) {
     return left.concat(right.reverse());
 }
 
-export function createOpMap(container, {onBearing, canRotate} = {}) {
+export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
     const L = globalThis.L;
+    let activeProvider = OP_MAP_SOURCES.includes(provider) ? provider : OP_MAP_SOURCES[0];
     const surface = createMapSurface(container, {
-        provider: 'offline',
+        provider: activeProvider,
         view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE},
         land: {show: true},
         borders: {show: true},
@@ -350,6 +360,16 @@ export function createOpMap(container, {onBearing, canRotate} = {}) {
         resize() {
             return surface.fit();
         },
+        /**
+         * 切换底图源：'offline' 收回内置陆地与国界，其余键走在线瓦片并由
+         * surface 收起这两层覆盖物；换完立即重算视角，缩放仍锁死在单世界。
+         */
+        setProvider(key) {
+            const next = OP_MAP_SOURCES.includes(key) ? key : activeProvider;
+            activeProvider = surface.setProvider(next);
+            return activeProvider;
+        },
+        get provider() { return activeProvider; },
         get target() { return target; },
         destroy() {
             surface.destroy();

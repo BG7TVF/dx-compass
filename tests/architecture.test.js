@@ -989,3 +989,69 @@ test('设置页保存后不关面板：改设置要连着调几轮，靠 toast �
     // 手动关闭的入口必须还在，去掉自动关不能把人留在设置页出不去。
     assert.match(read('public', 'index.html'), /data-close="configPanel"/);
 });
+
+test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', () => {
+    const base = read('public', 'shared', 'map', 'base-map.mjs');
+    const surface = read('public', 'shared', 'map', 'surface.mjs');
+    const map = read('public', 'js', 'op', 'op-map.mjs');
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const html = read('public', 'index.html');
+
+    /* 瓦片只铺一份世界：noWrap + bounds 是「只绘制一个世界」的根，
+     * 换成在线底图后这条约束必须由瓦片层自己保证，而不是靠容器裁切。 */
+    const tile = (/export function createTileLayer\(provider[\s\S]*?\n\}/.exec(base) || [''])[0];
+    assert.ok(tile, 'createTileLayer 必须存在');
+    assert.match(tile, /noWrap: true/);
+    assert.match(tile, /bounds: options\.bounds \|\| WORLD_BOUNDS/);
+
+    // 在线瓦片压在内置陆地之下，并且能整层摘掉，切回离线时才重建陆地/国界。
+    assert.match(base, /const clearTile = \(\) => \{[\s\S]*?map\.removeLayer\(tile\)/);
+    assert.match(surface, /export const MAP_PANES = \{\n\s*'map-tiles': \d+,\n\s*'map-land'/);
+    assert.match(surface, /tileOptions: \{pane: 'map-tiles'/);
+    const baseMode = (/    function applyBaseMode\(\) \{[\s\S]*?\n    \}/.exec(surface) || [''])[0];
+    assert.ok(baseMode, '在线/离线底图互斥收放必须自成函数');
+    assert.match(baseMode, /base\.setTileProvider\(provider\)/);
+    assert.match(baseMode, /base\.clearTile\(\)/);
+    assert.match(baseMode, /setLayerVisible\(map, landOverlay, !online\(\) && land\.show\)/);
+    assert.match(baseMode, /setLayerVisible\(map, borderLayer, !online\(\) && borders\.show\)/);
+    assert.match(surface, /function setProvider\(next\) \{[\s\S]*?applyBaseMode\(\);\s*fit\(\)/);
+    // 换底图不能顺手把主题色漏掉：重建陆地层后在线模式下仍要藏起来。
+    const theme = (/    function refreshTheme\([\s\S]*?\n    \}/.exec(surface) || [''])[0];
+    assert.match(theme, /if \(online\(\)\) setLayerVisible\(map, landOverlay, false\)/);
+
+    // OP 侧：图源来自参数而不是写死 'offline'，可选项 = 离线 + TILE_PROVIDERS。
+    assert.match(map, /export const OP_MAP_SOURCES = \['offline', \.\.\.Object\.keys\(TILE_PROVIDERS\)\]/);
+    assert.match(map, /createOpMap\(container, \{onBearing, canRotate, provider\} = \{\}\)/);
+    assert.doesNotMatch(map, /provider: 'offline'/);
+    assert.match(map, /provider: activeProvider,/);
+    // 视角约束照旧：一个世界、按容器宽度锁到最大级别、不缩放不平移。
+    assert.match(map, /view: \{kind: 'world', lockZoom: true, range: OP_VIEW_RANGE\}/);
+    assert.match(map, /interaction: \{zoom: false, pan: false, click: true\}/);
+    assert.match(map, /resize: \{observe: true, debounce: \d+\}/);
+    // 容器变大后级别必须还能抬上去：Leaflet 的 getBoundsZoom 会把结果夹在当前
+    // maxZoom 里，而 lockZoom 上一轮就把旧级别写进了 maxZoom，不先解开就永远铺不满宽度。
+    assert.match(surface, /TILE_PROVIDERS,[\s\S]*?\} from '\.\/base-map\.mjs'/);
+    assert.match(surface, /const TILE_NATIVE_MAX_ZOOM = Math\.max\(0, \.\.\.Object\.values\(TILE_PROVIDERS\)/);
+    const fit = (/^function fitTo\(map, view\) \{[\s\S]*?\n\}/m.exec(surface) || [''])[0];
+    assert.ok(fit, 'fitTo 必须存在');
+    assert.match(fit, /if \(view\.lockZoom\) map\.setMaxZoom\(TILE_NATIVE_MAX_ZOOM\);\n\s*if \(Array\.isArray\(view\.range\)/);
+    assert.match(fit, /if \(view\.lockZoom\) map\.setMaxZoom\(zoom\);\n\s*return zoom;/);
+    assert.match(map, /setProvider\(key\) \{\n\s*const next = OP_MAP_SOURCES\.includes\(key\)/);
+
+    // 切换入口：地图标题栏上的下拉，选择只落在本地，不改服务端设置。
+    assert.match(html, /<select id="opMapSource" class="op-map-source"><\/select>/);
+    assert.match(op, /provider: preferredMapSource\(\)/);
+    assert.match(op, /\$\('#opMapSource'\)\?\.addEventListener\('change'/);
+    assert.match(op, /saveMapSource\(state\.map\.provider\)/);
+    assert.match(op, /select\.innerHTML = OP_MAP_SOURCES\.map\(key => '<option value="'/);
+    // 在线底图的署名就是图源名，「离线海岸线与国界」只在离线模式下说。
+    assert.match(op, /\$\('#opMapCredit'\)\.textContent = source === 'offline'[\s\S]*?t\('op\.map\.fixedBorders'\)/);
+    // 没手动切过的台位跟随设置里的「底图」。
+    assert.match(op, /function syncMapSource\(\) \{\n\s*if \(loadMapSource\(\)\) return;/);
+
+    // 新选项文案必须 11 语言齐全，否则切语言时下拉里会漏出键名。
+    const offline = dict => (dict.match(/'settings\.field\.tiles\.option\.offline'/g) || []).length;
+    assert.equal(offline(read('public', 'js', 'i18n.js')) +
+        offline(read('public', 'js', 'i18n-gap.js')), 11,
+        'settings.field.tiles.option.offline 必须覆盖 11 种语言');
+});

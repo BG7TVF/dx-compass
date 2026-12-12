@@ -806,6 +806,20 @@ body[data-theme="light"] {
  * bottom-right corner would sit on the Antarctic band and hide QSO/SPOT dots;
  * the legend keeps the bottom-left because it has to read against the map. */
 .op-map-credit { margin-left: auto; flex: 0 0 auto; font-size: 8px; color: var(--text-dim); white-space: nowrap; }
+/* 图源切换器与地图标题同排，尺寸跟随设备卡上的控件，不额外撑高头部。 */
+.op-map-source {
+    flex: 0 0 auto;
+    max-width: 108px;
+    height: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--well);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 9px;
+    padding: 0 4px;
+}
+.op-map-source:hover { color: var(--text); border-color: var(--border-strong, var(--border)); }
 /* 视频画面：黑底等比居中，卡片高度完全跟着第 2 行走（与 .op-center 齐平），
  * 所以这里绝不写死高度；object-fit: contain 保证 4:3 的枪机画面不被拉扁。 */
 .op-camera-body {

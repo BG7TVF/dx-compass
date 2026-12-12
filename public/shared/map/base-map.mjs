@@ -67,10 +67,16 @@ export function createBaseMap(target, {
         tile = replaceTileLayer(map, tile, providerKey, {L: leaflet, ...tileOptions});
         return tile;
     };
+    /* 收回离线底图（无网络站点）时摘掉瓦片层，map 实例与已有矢量图层不动。 */
+    const clearTile = () => {
+        if (tile && map.hasLayer(tile)) map.removeLayer(tile);
+        tile = null;
+    };
     if (provider) setTileProvider(provider);
     return {
         map,
         setTileProvider,
+        clearTile,
         get tile() { return tile; },
         destroy() {
             if (tile && map.hasLayer(tile)) map.removeLayer(tile);

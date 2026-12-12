@@ -15,6 +15,7 @@ import {
     fitWorld,
     fitWorldRange,
     LAND_BOUNDS,
+    TILE_PROVIDERS,
     WORLD_BOUNDS
 } from './base-map.mjs';
 import {addOfflineBorders, BORDER_STYLE, clearOfflineBorders} from './borders.mjs';
@@ -22,6 +23,7 @@ import {createLayerGroup, createRasterPane, setLayerVisible} from './layers.mjs'
 
 /** Pane / z-index contract shared by every map view. */
 export const MAP_PANES = {
+    'map-tiles': 190,
     'map-land': 200,
     'map-borders': 210,
     'map-grid': 220,
@@ -121,6 +123,10 @@ function debounce(callback, wait) {
     };
 }
 
+/* 在线图源声明的原生缩放上限（取 TILE_PROVIDERS 里的最大值）。 */
+const TILE_NATIVE_MAX_ZOOM = Math.max(0, ...Object.values(TILE_PROVIDERS)
+    .map(definition => Number(definition.options && definition.options.maxZoom) || 0));
+
 function fitTo(map, view) {
     const kind = view.kind || 'world';
     if (kind === 'points') {
@@ -135,6 +141,10 @@ function fitTo(map, view) {
         return map.getZoom();
     }
     let zoom;
+    /* lockZoom 会把上一轮拟合出的级别写进 maxZoom，而 Leaflet 的 getBoundsZoom
+     * 又把结果夹在 [minZoom, maxZoom] 里：容器变大后级别就卡在旧值上，一个世界再
+     * 也铺不满宽度。测量前先把上限抬到图源原生级别，末尾再按 lockZoom 锁回去。 */
+    if (view.lockZoom) map.setMaxZoom(TILE_NATIVE_MAX_ZOOM);
     if (Array.isArray(view.range) && view.range.length === 2) {
         zoom = fitWorldRange(map, view.range[0], view.range[1]);
     } else {
@@ -156,11 +166,14 @@ export function createMapSurface(target, config = {}) {
     const view = {kind: 'world', ...(config.view || {}), L};
     const resizeConfig = {observe: true, debounce: 120, ...(config.resize || {})};
     const handlers = config.on || {};
-    const provider = config.provider === undefined ? 'offline' : config.provider;
+    /* 'offline' / 'none' 不走瓦片，底图由内置陆地与国界撑起；其余键是
+     * TILE_PROVIDERS 里的在线图源，可在运行时用 setProvider() 切换。 */
+    let provider = config.provider === undefined ? 'offline' : config.provider;
+    const online = () => provider !== 'offline' && provider !== 'none';
 
     const base = createBaseMap(target, {
         L,
-        provider: provider === 'offline' || provider === 'none' ? null : provider,
+        provider: null,
         mapOptions: {
             zoomControl: false,
             attributionControl: false,
@@ -174,7 +187,9 @@ export function createMapSurface(target, config = {}) {
             maxBounds: view.bounds || WORLD_BOUNDS,
             maxBoundsViscosity: 1,
             ...(config.mapOptions || {})
-        }
+        },
+        /* 瓦片单独占一层，压在内置陆地之下，切源时只换这一层。 */
+        tileOptions: {pane: 'map-tiles', ...(config.tileOptions || {})}
     });
     const map = base.map;
     if (interaction.cursor && element && element.style) element.style.cursor = interaction.cursor;
@@ -185,6 +200,19 @@ export function createMapSurface(target, config = {}) {
     let borderLayer = borders.show
         ? addOfflineBorders(map, {L, root: config.root, ...borders})
         : null;
+
+    /**
+     * 在线瓦片与内置陆地/国界互斥：瓦片会盖住它们，所以切源时只换瓦片层并收放
+     * 这两层覆盖物，其余图层（覆盖扇区、光束、标记）一概不动。
+     */
+    function applyBaseMode() {
+        if (online()) base.setTileProvider(provider);
+        else base.clearTile();
+        setLayerVisible(map, landOverlay, !online() && land.show);
+        setLayerVisible(map, borderLayer, !online() && borders.show);
+    }
+
+    applyBaseMode();
 
     const layers = new Map();
 
@@ -270,6 +298,19 @@ export function createMapSurface(target, config = {}) {
         return fit();
     }
 
+    /**
+     * 运行时切换底图源（'offline' / 'none' 或 TILE_PROVIDERS 里的键）。
+     * 换完立即重算视角，单世界、锁定缩放这些约束由 view/fit 继续保证。
+     */
+    function setProvider(next) {
+        const key = next || 'offline';
+        if (key === provider) return provider;
+        provider = key;
+        applyBaseMode();
+        fit();
+        return provider;
+    }
+
     function setInteraction(patch = {}) {
         Object.assign(interaction, patch);
         if (patch.zoom !== undefined) {
@@ -300,6 +341,8 @@ export function createMapSurface(target, config = {}) {
                 land.line = line;
                 map.removeLayer(landOverlay);
                 landOverlay = addOfflineLand(map, {L, ...land});
+                /* 在线底图下陆地层是隐藏的，重建后必须继续藏着，否则会盖住瓦片。 */
+                if (online()) setLayerVisible(map, landOverlay, false);
                 changed = true;
             }
         }
@@ -353,9 +396,12 @@ export function createMapSurface(target, config = {}) {
         layer,
         fit,
         setView,
+        setProvider,
         setInteraction,
         get interaction() { return {...interaction}; },
         get view() { return {...view}; },
+        get provider() { return provider; },
+        get online() { return online(); },
         setData(name, items, options) {
             return layer(name).setData(items, options);
         },

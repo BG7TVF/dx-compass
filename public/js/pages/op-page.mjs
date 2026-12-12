@@ -24,7 +24,7 @@ import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
 import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createOpMap} from '../op/op-map.mjs';
+import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink} from '../../shared/data/devices.mjs';
@@ -32,6 +32,9 @@ import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
+/* OP 视图单独记住切过的底图源：断网的台位可以切回内置陆地，
+ * 但这份选择只影响 OP 地图，不改服务端设置里的「底图」。 */
+const MAP_SOURCE_KEY = 'dxcompass-op-map-source';
 const RADIO_THEME = {1: 'r1', 2: 'r2', 3: 'r3', 4: 'r4', 5: 'r5', 6: 'r6'};
 /* Printed ruler of the amplifier bay: the bar is a meter with a fixed scale,
  * the exact value is always the numeral beside it. */
@@ -1043,6 +1046,19 @@ export function createOpPage(ctx) {
         return seatNameOf(key);
     }
 
+    /**
+     * 图源下拉：选项顺序就是 OP_MAP_SOURCES（离线 + 在线瓦片），
+     * 名称复用设置里的底图文案，切语言时由 renderTitles() 重新填。
+     */
+    function renderMapSources() {
+        const select = $('#opMapSource');
+        if (!select) return;
+        select.setAttribute('aria-label', t('settings.field.tiles.label'));
+        select.innerHTML = OP_MAP_SOURCES.map(key => '<option value="' + esc(key) + '">' +
+            esc(t('settings.field.tiles.option.' + key)) + '</option>').join('');
+        select.value = state.map ? state.map.provider : preferredMapSource();
+    }
+
     function renderMapLegend() {
         const current = String(currentSeat());
         /* 只列图上真的画了线的席位，一个都没有就退回本席位，图例不会空白。 */
@@ -1055,7 +1071,12 @@ export function createOpPage(ctx) {
         parts.push('<span><i style="background:var(--map-spot);border-radius:1px"></i>' +
             esc(t('op.map.legend.spot')) + '</span>');
         $('#opMapLegend').innerHTML = parts.join('');
-        $('#opMapCredit').textContent = t('op.map.fixedBorders');
+        /* 在线瓦片没有内嵌署名控件（attributionControl 关着），角标位就是署名；
+         * 离线底图仍说明它画的是内置海岸线与国界。 */
+        const source = state.map ? state.map.provider : 'offline';
+        $('#opMapCredit').textContent = source === 'offline'
+            ? t('op.map.fixedBorders')
+            : t('settings.field.tiles.option.' + source);
     }
 
     /* SPOT rows carry no seat field, so a seat owns the spots its own radio
@@ -2727,6 +2748,31 @@ export function createOpPage(ctx) {
         }
     }
 
+    function loadMapSource() {
+        try {
+            return localStorage.getItem(MAP_SOURCE_KEY) || '';
+        } catch {
+            return '';
+        }
+    }
+
+    function saveMapSource(value) {
+        try {
+            localStorage.setItem(MAP_SOURCE_KEY, String(value));
+        } catch {
+            // Remembering the map source is a convenience only.
+        }
+    }
+
+    /* 切过的图源优先；没切过就跟随设置里的「底图」，都对不上才用内置陆地。 */
+    function preferredMapSource() {
+        const stored = loadMapSource();
+        if (OP_MAP_SOURCES.includes(stored)) return stored;
+        const configured = ctx.settings && ctx.settings.tiles;
+        if (OP_MAP_SOURCES.includes(configured)) return configured;
+        return OP_MAP_SOURCES[0];
+    }
+
     // ---- call sanity check ------------------------------------------------
     /* 操作员点「无误」= 这个呼号本身没有错。白名单存在服务端设置
        opConfirmedCalls 里，所以全部席位共享一份记忆，后续再录入同一
@@ -2925,13 +2971,30 @@ export function createOpPage(ctx) {
 
     // ---- lifecycle --------------------------------------------------------
     function ensureMap() {
-        if (state.map) return;
+        if (state.map) {
+            syncMapSource();
+            return;
+        }
         state.map = createOpMap($('#opMap'), {
             onBearing: handleMapBearing,
-            canRotate: () => Boolean(rotatorDevice())
+            canRotate: () => Boolean(rotatorDevice()),
+            provider: preferredMapSource()
         });
         state.map.resize();
         renderMap();
+    }
+
+    /**
+     * 操作员没在 OP 上手动切过图源时，跟随设置里的「底图」；
+     * 切过之后本地选择优先，不能被全局设置覆盖回去。
+     */
+    function syncMapSource() {
+        if (loadMapSource()) return;
+        const configured = ctx.settings && ctx.settings.tiles;
+        if (!OP_MAP_SOURCES.includes(configured) || configured === state.map.provider) return;
+        state.map.setProvider(configured);
+        renderMapSources();
+        renderMapLegend();
     }
 
     function refreshAll() {
@@ -3127,6 +3190,7 @@ export function createOpPage(ctx) {
         $('#opSpaceTitle').textContent = t('op.left.space');
         $('#opOppTitleText').textContent = t('op.left.opponents');
         $('#opMapTitle').textContent = t('op.map.title');
+        renderMapSources();
         $('#opWorkTitle').textContent = t('op.right.workability');
         $('#opSuspectTitle').textContent = t('op.right.suspicious');
         $('#opMultTitle').textContent = t('op.right.multipliers');
@@ -3156,6 +3220,17 @@ export function createOpPage(ctx) {
             renderMultipliers();
             scheduleSuspects();
             loadAdvice();
+        });
+        /* 底图源切换只作用在这张地图上，本地记住选择，不动服务端设置。 */
+        $('#opMapSource')?.addEventListener('change', event => {
+            const key = event.target.value;
+            if (!state.map || !OP_MAP_SOURCES.includes(key)) {
+                renderMapSources();
+                return;
+            }
+            state.map.setProvider(key);
+            saveMapSource(state.map.provider);
+            renderMapLegend();
         });
         $('#opBottom')?.addEventListener('click', async event => {
             const claimButton = event.target.closest('[data-op-claim]');
