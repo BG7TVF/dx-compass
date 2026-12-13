@@ -18,6 +18,7 @@
         "wall": "node bigscreen/server.js",
         "auth:set": "node scripts/set-auth.mjs",
         "build:map-data": "node scripts/build-map-data.mjs",
+        "build:dxcc-centers": "node scripts/build-dxcc-centers.mjs",
         "rules:fetch": "node scripts/fetch-contest-rules.mjs",
         "test": "node --test"
     }

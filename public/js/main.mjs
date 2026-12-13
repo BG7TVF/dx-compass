@@ -17,6 +17,7 @@ import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
 import {createBandStatsPage} from './pages/band-stats-page.mjs';
 import {createRadioInfoPage} from './pages/radio-info-page.mjs';
 import {createAuth} from './pages/auth-page.mjs';
+import {handleLoggerCoexist} from './coexist.mjs';
 import {createVoiceAlert} from '../shared/alerts/voice.mjs';
 import {fadeTickMs, pruneTickMs} from '../shared/map/marker-life.mjs';
 
@@ -122,6 +123,9 @@ async function start() {
                 case 'devices':
                     if (ctx.qso.state.view === 'dev') void ctx.devices.refresh({force: true});
                     ctx.op.handleDevices();
+                    break;
+                case 'loggerCoexist':
+                    handleLoggerCoexist(message, ctx.t);
                     break;
                 default:
                     ctx.spot.handleSpot(message);

@@ -105,7 +105,7 @@ test('重复导入：库里已有的和文件内部重复的都只计数不覆�
     const first = adif.plan([], prepared);
     assert.equal(first.summary.imported, 2);
     assert.equal(first.summary.duplicates, 0);
-    assert.match(first.sql, /INSERT OR REPLACE INTO qsos/);
+    assert.match(first.sql, /^INSERT INTO qsos .* ON CONFLICT\(n1mm_id\) DO UPDATE/);
     // 同一文件再导一次：全部跳过。
     const rows = prepared.records.map(item => ({
         call: item.qso.call, timestamp: item.qso.ts, band: item.qso.band

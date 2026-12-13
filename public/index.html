@@ -665,6 +665,16 @@
                                     <label id="qrzPassLabel" for="setQrzPass">QRZ.com password</label>
                                     <input type="password" id="setQrzPass" class="set-input" maxlength="64" autocomplete="new-password">
                                 </div>
+                                <!-- HamQTH 凭据：S4 免费 Callbook 里 HamQTH 需要账号，Callook 不用填；
+                                     与 QRZ.com 共用 /api/qrz/config 接口，口令只在保存时提交。 -->
+                                <div class="form-row">
+                                    <label id="hamqthUserLabel" for="setHamqthUser">HamQTH username</label>
+                                    <input type="text" id="setHamqthUser" class="set-input" maxlength="32" autocomplete="username">
+                                </div>
+                                <div class="form-row">
+                                    <label id="hamqthPassLabel" for="setHamqthPass">HamQTH password</label>
+                                    <input type="password" id="setHamqthPass" class="set-input" maxlength="64" autocomplete="new-password">
+                                </div>
                             </div>
                             <div class="form-section">
                                 <div class="section-title" id="adifSectionTitle">ADIF import</div>
@@ -674,6 +684,21 @@
                                 </div>
                                 <p class="hint" id="adifHint">When your logger cannot connect, import an exported .adi/.adif file. Rows go into the same QSO table as live ingest, and duplicates are skipped.</p>
                                 <p class="hint" id="adifResult"></p>
+                            </div>
+                            <div class="form-section collapsed" id="syncSection">
+                                <div class="section-title" id="syncTitle">Log platform sync</div>
+                                <p class="hint" id="syncHint"></p>
+                                <div class="form-row">
+                                    <label id="syncEnableLabel" for="setSyncEnabled">Enable sync</label>
+                                    <input type="checkbox" id="setSyncEnabled" class="set-check">
+                                </div>
+                                <div class="set-grid" id="syncGlobal"></div>
+                                <div class="btn-row">
+                                    <button type="button" class="mini-btn" id="btnSyncSaveGlobal">Save</button>
+                                    <button type="button" class="mini-btn" id="btnSyncRunAll">Upload now</button>
+                                    <button type="button" class="mini-btn" id="btnSyncRefresh">Refresh</button>
+                                </div>
+                                <div id="syncProviders"></div>
                             </div>
                         </div>
                     </div>

@@ -155,6 +155,10 @@ export function dbRowToQso(row) {
         mode: row.mode, rstSnt: row.rst_snt, rstRcv: row.rst_rcv, exchange: row.exchange,
         grid: row.gridsquare || '',
         points: row.points, isMult: Boolean(row.is_mult), lat: row.lat, lon: row.lon,
+        // 位置降级链的出处与精度（S1-S5）：明细行是 snake_case 列名，这里统一映射成与
+        // 实时 ws 对象一致的驼峰键，地图与列表只认一套键名；老数据可能没有这两列。
+        coordSource: row.coord_source === undefined ? null : row.coord_source,
+        coordAccuracy: row.coord_accuracy === undefined ? null : row.coord_accuracy,
         radioNr: row.radionr === undefined ? null : row.radionr,
         stationName: row.stationname === undefined ? null : row.stationname
     };

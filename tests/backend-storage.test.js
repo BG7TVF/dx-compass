@@ -120,5 +120,16 @@ test('recording and QSO SQL constructors remain centralized', () => {
     assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
         band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',
         country: '', continent: '', zone: '', points: 1, isMult: true, contest: '', radioNr: '2',
-        stationName: '', lat: null, lon: null}), /1, 1, 0, 0, '', '2', '', NULL, NULL\);$/);
+        stationName: '', lat: null, lon: null}), /1, 1, 0, 0, '', '2', '', NULL, NULL, NULL, NULL, NULL\)/);
+    // 重发 ContactInfo 不能把降级链补好的坐标抹掉：报文自带值优先，缺省才保留库内旧值。
+    assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
+        band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',
+        country: '', continent: '', zone: '', points: 1, isMult: true, contest: '', radioNr: '2',
+        stationName: '', lat: null, lon: null}),
+        /lat=COALESCE\(excluded\.lat, qsos\.lat\), lon=COALESCE\(excluded\.lon, qsos\.lon\)/);
+    assert.match(storage.qso.upsert({n1mmId: '1', ts: 't', mycall: '', operator: '', call: 'K1',
+        band: '20', freqKhz: 14074, mode: 'CW', rstSnt: '', rstRcv: '', exchange: '', grid: '',
+        country: '', continent: '', zone: '', points: 1, isMult: true, contest: '', radioNr: '2',
+        stationName: '', lat: null, lon: null}),
+        /coord_source=COALESCE\(excluded\.coord_source, qsos\.coord_source\), coord_accuracy=COALESCE\(excluded\.coord_accuracy, qsos\.coord_accuracy\);$/);
 });

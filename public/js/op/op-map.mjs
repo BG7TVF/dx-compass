@@ -314,7 +314,10 @@ export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
             const marker = L.marker(at, {
                 interactive: false,
                 icon: qsoDotIcon(L, lane, {
-                    className: 'op-map-dot ' + (own ? 'own' : 'other'),
+                    /* 近似位置（降级链推出来的坐标）在类名上留痕，由 op.css 画成
+                     * 空心虚线环；席位泳道配色与点位、尺寸逻辑不变。 */
+                    className: 'op-map-dot ' + (own ? 'own' : 'other') +
+                        (qso.coordAccuracy === 'approximate' ? ' approx' : ''),
                     size: own ? 12 : 7
                 })
             }).addTo(qsoLayer.group);

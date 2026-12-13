@@ -45,7 +45,7 @@ test('QSO 包落库到 qsos，并写内存广播事件', () => {
     assert.equal(result.ok, true);
     assert.equal(result.kind, 'qso');
     assert.equal(result.event.call, 'K1ABC');
-    assert.match(result.sql, /^INSERT OR REPLACE INTO qsos/);
+    assert.match(result.sql, /^INSERT INTO qsos .* ON CONFLICT\(n1mm_id\) DO UPDATE/);
     assert.match(result.sql, /K1ABC/);
     assert.match(result.sql, /14025/);
     assert.match(result.sql, /is_busted/, 'QSO 落库必须带上 N1MM IsBusted');
@@ -95,7 +95,7 @@ test('真实 QSO 落库后按当前 Score 回收占位行', () => {
         timestamp: '2026-11-08 12:30:00', mycall: 'N0CALL', points: '3',
         ismultiplier1: '1'
     }}, NOW);
-    assert.match(result.sql, /^INSERT OR REPLACE INTO qsos/);
+    assert.match(result.sql, /^INSERT INTO qsos .* ON CONFLICT\(n1mm_id\) DO UPDATE/);
     assert.match(result.sql, /DELETE FROM qsos WHERE n1mm_id LIKE '__PLACEHOLDER__\|%'/);
 });
 

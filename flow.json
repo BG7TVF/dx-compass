@@ -1660,30 +1660,39 @@
         "y": 140,
         "wires": [
             [
-                "dxc0000000000094"
+                "dxc00000000000b9"
             ]
         ]
     },
     {
-        "id": "dxc0000000000094",
-        "type": "switch",
+        "id": "dxc00000000000b9",
+        "type": "function",
         "z": "dxc0000000000090",
-        "name": "RadioInfo?",
-        "property": "payload.RadioInfo",
-        "propertyType": "msg",
-        "rules": [
-            {
-                "t": "nnull"
-            }
-        ],
-        "checkall": "true",
-        "repair": false,
-        "outputs": 1,
+        "name": "Route N1MM UDP",
+        "func": "const dx = global.get('dx');\n// 三家兼容软件（TR4W/DXLog/HRD）默认把所有报文发到同一端口，\n// 不能按端口猜类型，统一按根节点路由：contact / delete / RadioInfo / dynamicresults。\nconst p = msg.payload || {};\nconst route = dx.qso.routeContact(p);\nconst has = n => Object.keys(p).some(k => k.toLowerCase() === n);\nconst kind = route || (has('radioinfo') ? 'radioinfo' : has('dynamicresults') ? 'dynamicresults' : '');\nif (!kind) return null;\n// 共存仲裁：同时开着两家日志软件时，非主源的报文默认（exclusive）整包丢弃；\n// 原始报文在上游已写 raw_n1mm_packets，被拦的包仍可回查。第 5 口广播共存状态事件。\nconst mode = dx.settings.runtime(global).loggerCoexistMode;\nconst co = dx.qso.coexist.observe(global, dx.qso.coexist.packetFamily(p), new Date(), mode);\nconst ev = co.notify ? [{payload: dx.qso.coexist.status(global, new Date(), mode)}] : null;\nif (!co.accept) return [null, null, null, null, ev];\nif (route === 'contactdelete') return [null, msg, null, null, ev];\nif (route) return [msg, null, null, null, ev];\nif (kind === 'radioinfo') return [null, null, msg, null, ev];\nreturn [null, null, null, msg, ev];",
+        "outputs": 5,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
         "x": 610,
-        "y": 140,
+        "y": 210,
         "wires": [
             [
+                "dxc00000000000a0"
+            ],
+            [
+                "dxc00000000000a2"
+            ],
+            [
                 "dxc0000000000095"
+            ],
+            [
+                "dxc00000000000aa"
+            ],
+            [
+                "dxc000000000000e"
             ]
         ]
     },
@@ -1767,33 +1776,7 @@
         "y": 280,
         "wires": [
             [
-                "dxc0000000000099"
-            ]
-        ]
-    },
-    {
-        "id": "dxc0000000000099",
-        "type": "function",
-        "z": "dxc0000000000090",
-        "name": "Route contact msg",
-        "func": "const dx = global.get('dx');\nconst route = dx.qso.routeContact(msg.payload);\nif (route === 'contactinfo') return [msg, null, null];\nif (route === 'contactreplace') return [null, msg, null];\nif (route === 'contactdelete') return [null, null, msg];\nreturn null;",
-        "outputs": 3,
-        "timeout": "",
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 640,
-        "y": 280,
-        "wires": [
-            [
-                "dxc00000000000a0"
-            ],
-            [
-                "dxc00000000000a0"
-            ],
-            [
-                "dxc00000000000a2"
+                "dxc00000000000b9"
             ]
         ]
     },
@@ -1837,9 +1820,9 @@
         "id": "dxc00000000000a3",
         "type": "function",
         "z": "dxc0000000000090",
-        "name": "Lookup QSO coords",
-        "func": "const dx = global.get('dx');\nconst route = dx.qso.coordinateRoute(msg.qso, !!flow.get('qrzkey'));\nif (!route) return null;\nif (route === 'qrz') return [msg, null, null];\nif (route === 'broadcast') {\n    msg.payload = msg.qso;\n    return [null, null, msg];\n}\nmsg.topic = dx.qso.coordinateTopic(msg.qso);\nreturn [null, msg, null];",
-        "outputs": 3,
+        "name": "Route QSO position",
+        "func": "const dx = global.get('dx');\nif (!msg.qso) return null;\n// S1 只在有 QRZ 订阅会话时进入；没有订阅就直接走 S2→S5，不去撞登录。\nif (msg.qso.type !== 'qsoDelete' && flow.get('qrzkey')) return [msg, null];\nreturn [null, msg];",
+        "outputs": 2,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -1852,10 +1835,7 @@
                 "dxqz0000000001"
             ],
             [
-                "dxc00000000000a4"
-            ],
-            [
-                "dxc00000000000a5"
+                "dxpos0000000001"
             ]
         ]
     },
@@ -1866,12 +1846,12 @@
         "mydb": "dxc0000000000027",
         "sqlquery": "msg.topic",
         "sql": "",
-        "name": "QSO coord lookup",
+        "name": "S2 spot coords",
         "x": 1380,
         "y": 280,
         "wires": [
             [
-                "dxc00000000000a5"
+                "dxpos0000000001"
             ]
         ]
     },
@@ -1880,8 +1860,8 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Broadcast QSO",
-        "func": "const dx = global.get('dx');\nif (!msg.qso) return null;\nconst update = dx.qso.spotCoordsUpdate(msg.qso, msg.payload);\nmsg.payload = dx.qso.applySpotCoords(msg.qso, msg.payload);\nif (!update) return [msg, null];\nreturn [msg, {topic: update, qso: msg.qso}];",
-        "outputs": 2,
+        "func": "// 坐标与来源已由降级链写好并落库，这里只负责广播给前端。\nif (!msg.qso) return null;\nmsg.payload = msg.qso;\nreturn msg;",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -1892,24 +1872,7 @@
         "wires": [
             [
                 "dxc000000000000e"
-            ],
-            [
-                "dxc00000000000d4"
             ]
-        ]
-    },
-    {
-        "id": "dxc00000000000d4",
-        "type": "sqlite",
-        "z": "dxc0000000000090",
-        "mydb": "dxc0000000000027",
-        "sqlquery": "msg.topic",
-        "sql": "",
-        "name": "Persist QSO coords",
-        "x": 1810,
-        "y": 340,
-        "wires": [
-            []
         ]
     },
     {
@@ -1983,30 +1946,7 @@
         "y": 440,
         "wires": [
             [
-                "dxc00000000000a9"
-            ]
-        ]
-    },
-    {
-        "id": "dxc00000000000a9",
-        "type": "switch",
-        "z": "dxc0000000000090",
-        "name": "dynamicresults?",
-        "property": "payload.dynamicresults",
-        "propertyType": "msg",
-        "rules": [
-            {
-                "t": "nnull"
-            }
-        ],
-        "checkall": "true",
-        "repair": false,
-        "outputs": 1,
-        "x": 630,
-        "y": 440,
-        "wires": [
-            [
-                "dxc00000000000aa"
+                "dxc00000000000b9"
             ]
         ]
     },
@@ -2360,7 +2300,7 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "QRZ result",
-        "func": "const dx = global.get('dx');\nconst parsed = dx.qso.parseResult(msg.payload, msg.qso);\nif (!parsed) return null;\n// 结论入库，同一呼号换波段或重启后都不必再查。\nconst sql = dx.qso.upsertSql(msg.qso && msg.qso.call, parsed.result);\nconst store = sql ? {topic: sql} : null;\n// 黑匣子：坐标快照 + QRZ 查无此人（疑似错误呼号）。\nlet extra = null;\ntry {\n    const call = msg.qso && msg.qso.call;\n    const r = parsed.result || {};\n    const stmts = [];\n    if (call && r.lat !== undefined && r.lat !== null && r.lon !== undefined && r.lon !== null) {\n        stmts.push(dx.storage.history.positionInsert({callsign: call, lat: r.lat, lon: r.lon,\n            grid: r.grid || r.gridsquare || '', source: 'qrz', ts: new Date().toISOString(),\n            qsoId: msg.qso && msg.qso.n1mmId ? msg.qso.n1mmId : null}));\n    }\n    if (call && r.status === 'not-found') {\n        stmts.push(dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n            kind: 'callsign-suspect', key: call, detail: {source: 'qrz-not-found',\n                band: msg.qso && msg.qso.band, mode: msg.qso && msg.qso.mode}}));\n    }\n    if (stmts.length) extra = {topic: stmts.join('\\n')};\n} catch (e) { node.warn('qrz history: ' + e.message); }\nif (parsed.kind === 'coords') {\n    msg.topic = parsed.topic;\n    msg.payload = parsed.qso;\n    return [msg, null, null, store, extra];\n}\nif (parsed.kind === 'sessionError') {\n    flow.set('qrzkey', null);\n    node.status({fill: 'red', shape: 'ring', text: parsed.error});\n    return [null, msg, msg, null, extra];\n}\nreturn [null, msg, null, store, extra];",
+        "func": "const dx = global.get('dx');\nconst parsed = dx.qso.parseResult(msg.payload, msg.qso);\nif (!parsed) return null;\n// 结论入库，同一呼号换波段或重启后都不必再查。\nconst sql = dx.qso.upsertSql(msg.qso && msg.qso.call, parsed.result);\nconst store = sql ? {topic: sql} : null;\n// 黑匣子：坐标快照 + QRZ 查无此人（疑似错误呼号）。\nlet extra = null;\ntry {\n    const call = msg.qso && msg.qso.call;\n    const r = parsed.result || {};\n    const stmts = [];\n    if (call && parsed.kind === 'coords' && parsed.qso) {\n        // 坐标此时已由 adopt() 盖到 qso 上，事件与其他顺位走同一条记录口径。\n        const ev = dx.qso.position.positionEvent(parsed.qso, {source: 'qrz', stage: 'done',\n            accuracy: parsed.qso.coordAccuracy, ts: new Date().toISOString()});\n        if (ev) stmts.push(ev);\n    }\n    if (call && r.status === 'not-found') {\n        stmts.push(dx.storage.history.systemEventInsert({ts: new Date().toISOString(),\n            kind: 'callsign-suspect', key: call, detail: {source: 'qrz-not-found',\n                band: msg.qso && msg.qso.band, mode: msg.qso && msg.qso.mode}}));\n    }\n    if (stmts.length) extra = {topic: stmts.join('\\n')};\n} catch (e) { node.warn('qrz history: ' + e.message); }\nif (parsed.kind === 'coords') {\n    msg.topic = parsed.topic;\n    msg.payload = parsed.qso;\n    return [msg, null, null, store, extra];\n}\nif (parsed.kind === 'sessionError') {\n    flow.set('qrzkey', null);\n    node.status({fill: 'red', shape: 'ring', text: parsed.error});\n    return [null, msg, msg, null, extra];\n}\nreturn [null, msg, null, store, extra];",
         "outputs": 5,
         "timeout": "",
         "noerr": 0,
@@ -2407,9 +2347,9 @@
         "id": "dxc00000000000c6",
         "type": "function",
         "z": "dxc0000000000090",
-        "name": "Fallback coords",
-        "func": "const dx = global.get('dx');\nif (!msg.qso) return null;\nif (msg.qso.lat !== null && msg.qso.lat !== undefined) {\n    msg.payload = msg.qso;\n    return [null, msg];\n}\nmsg.topic = dx.qso.coordinateTopic(msg.qso);\nreturn [msg, null];",
-        "outputs": 2,
+        "name": "QRZ miss to chain",
+        "func": "// QRZ 查无此人 / 查到人但没坐标 / 会话失效：统一交给降级链继续。\nconst qso = msg.qso;\nif (!qso) return null;\nreturn {qso};",
+        "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
@@ -2419,10 +2359,7 @@
         "y": 220,
         "wires": [
             [
-                "dxc00000000000a4"
-            ],
-            [
-                "dxc00000000000a5"
+                "dxpos0000000001"
             ]
         ]
     },
@@ -2448,7 +2385,7 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "Save QRZ creds",
-        "func": "const dx = global.get('dx');\nconst result = dx.settings.saveQrz(flow, msg.payload);\nif (result.statusCode) msg.statusCode = result.statusCode;\nelse msg.headers = {'Content-Type': 'application/json'};\nmsg.payload = result.payload;\nreturn [msg, result.login ? {} : null];",
+        "func": "const dx = global.get('dx');\nconst result = dx.settings.saveQrz(flow, msg.payload);\nif (result.login) dx.qso.noteLoginOk();\nif (result.statusCode) msg.statusCode = result.statusCode;\nelse msg.headers = {'Content-Type': 'application/json'};\nmsg.payload = result.payload;\nreturn [msg, result.login ? {} : null];",
         "outputs": 2,
         "timeout": "",
         "noerr": 0,
@@ -2471,7 +2408,7 @@
         "type": "function",
         "z": "dxc0000000000090",
         "name": "QRZ login",
-        "func": "const dx = global.get('dx');\nconst request = dx.qso.login(flow.get('qrzuser'), flow.get('qrzpass'));\nif (!request) return null;\nObject.assign(msg, request);\nreturn msg;",
+        "func": "const dx = global.get('dx');\n// 登录失败按指数退避（1→5→30 分钟）跳过，重连定时器不会反复撞接口；降级链不受影响。\nif (dx.qso.loginBlocked()) {\n    const st = dx.qso.loginStatus();\n    node.status({fill: 'red', shape: 'ring', text: 'backoff ' + Math.ceil(st.waitMs / 1000) + 's'});\n    return null;\n}\nconst request = dx.qso.login(flow.get('qrzuser'), flow.get('qrzpass'));\nif (!request) { node.status({fill: 'grey', shape: 'ring', text: 'no creds'}); return null; }\nnode.status({});\nObject.assign(msg, request);\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -7752,5 +7689,667 @@
         "x": 640,
         "y": 2720,
         "wires": []
+    },
+    {
+        "id": "dxsy0000000000",
+        "type": "tab",
+        "z": "dxsy0000000000",
+        "label": "Log Sync",
+        "disabled": false,
+        "info": "QSO 上传到外部日志平台（Club Log / QRZ Logbook / eQSL / HRDLog / LoTW / 自定义 ADIF 接收端）。\n状态存在 qso_sync 表（状态即队列），配置与口令存在 var/sync.json(0600)，\n编排全部在 lib/sync/* —— 这里的 function 节点只是薄适配器。\nUI 在设置页的「数据源」页签内，每平台独立开关。",
+        "env": []
+    },
+    {
+        "id": "dxsy0000000001",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "GET /api/sync/status",
+        "url": "/api/sync/status",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 200,
+        "wires": [
+            [
+                "dxsy0000000002"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000002",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync status query",
+        "func": "const dx = global.get('dx');\nmsg.topic = dx.sync.api.summarySql();\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 200,
+        "wires": [
+            [
+                "dxsy0000000003"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000003",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Sync stats read",
+        "x": 500,
+        "y": 200,
+        "wires": [
+            [
+                "dxsy0000000004"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000004",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync status reply",
+        "func": "const dx = global.get('dx');\nmsg.payload = dx.sync.api.rememberStatus(global, msg.payload);\nmsg.statusCode = 200;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 200,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000005",
+        "type": "http response",
+        "z": "dxsy0000000000",
+        "name": "",
+        "statusCode": "",
+        "headers": {},
+        "x": 880,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "dxsy0000000006",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "POST /api/sync/config",
+        "url": "/api/sync/config",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 280,
+        "wires": [
+            [
+                "dxsy0000000007"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000007",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync save config",
+        "func": "const dx = global.get('dx');\nconst r = dx.sync.api.saveConfig(global, msg.payload);\nmsg.statusCode = r.statusCode || 200;\nmsg.payload = r.payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 280,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000008",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "POST /api/sync/credentials",
+        "url": "/api/sync/credentials",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 360,
+        "wires": [
+            [
+                "dxsy0000000009"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000009",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync save credentials",
+        "func": "const dx = global.get('dx');\nconst r = dx.sync.api.saveCredentials(global, msg.payload);\nmsg.statusCode = r.statusCode || 200;\nmsg.payload = r.payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 360,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000a",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "POST /api/sync/action",
+        "url": "/api/sync/action",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 450,
+        "wires": [
+            [
+                "dxsy000000000b"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000b",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync action",
+        "func": "const dx = global.get('dx');\nconst r = dx.sync.api.action(global, msg.payload);\nif (r.statusCode) {\n    msg.statusCode = r.statusCode;\n    msg.payload = r.payload;\n    return [null, msg];\n}\nmsg.statusCode = 200;\nif (!r.sql) return [null, Object.assign({}, msg, {payload: r.payload})];\nreturn [{topic: r.sql, syncAction: r.payload}, null];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 450,
+        "wires": [
+            [
+                "dxsy000000000c"
+            ],
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000c",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Sync apply action",
+        "x": 520,
+        "y": 430,
+        "wires": [
+            [
+                "dxsy000000000d"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000d",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync action done",
+        "func": "msg.statusCode = 200;\nmsg.payload = msg.syncAction || {ok: true};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 430,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000e",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "POST /api/sync/export",
+        "url": "/api/sync/export",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 140,
+        "y": 540,
+        "wires": [
+            [
+                "dxsy000000000f"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy000000000f",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync export query",
+        "func": "const dx = global.get('dx');\nconst body = msg.payload || {};\nconst topic = dx.sync.api.exportSql(global, body);\nif (!topic) { msg.statusCode = 400; msg.payload = {ok: false, error: 'invalid-body'}; return [null, msg]; }\nreturn [{topic, exportBody: body}];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 540,
+        "wires": [
+            [
+                "dxsy0000000010"
+            ],
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000010",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Sync export read",
+        "x": 540,
+        "y": 540,
+        "wires": [
+            [
+                "dxsy0000000011"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000011",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync build ADIF",
+        "func": "const dx = global.get('dx');\nmsg.statusCode = 200;\nmsg.payload = dx.sync.api.exportAdif(global, msg.payload, msg.exportBody);\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 540,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000012",
+        "type": "inject",
+        "z": "dxsy0000000000",
+        "name": "Sync tick",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "8",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000013"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000013",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync plan",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\n// 关掉同步时不入队，但表还是得建：设置页一读统计就 SELECT qso_sync，缺表会让请求挂住。\nconst ensure = () => {\n    if (flow.get('syncEnsured')) return null;\n    flow.set('syncEnsured', true);\n    return {topic: dx.sync.api.ensureSql()};\n};\nif (!dx.sync.api.tickGate(global)) return ensure();\nconst topic = dx.sync.api.enqueueSql(global);\nif (!topic) return ensure();\nflow.set('syncEnsured', true);\nreturn {topic};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000014"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000014",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Sync enqueue",
+        "x": 500,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000015"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000015",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync due platforms",
+        "func": "const dx = global.get('dx');\nconst out = [];\nfor (const item of dx.sync.api.dueList(global)) {\n    const topic = dx.sync.api.pendingSql(global, item.provider, item.limit);\n    if (!topic) continue;\n    out.push({topic, syncProvider: item.provider, syncReason: item.reason});\n}\nif (!out.length) return null;\nreturn [out];",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000016"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000016",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Sync fetch pending",
+        "x": 890,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000017"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000017",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync dispatch",
+        "func": "const dx = global.get('dx');\nconst provider = msg.syncProvider;\nif (!provider) return null;\nconst r = await dx.sync.api.dispatch(global, provider, msg.payload);\nnode.status({fill: r.blocked ? 'red' : (r.failed ? 'yellow' : 'green'), shape: 'dot',\n    text: provider + ' ok ' + r.ok + ' / bad ' + r.failed});\nif (!r.sent || !r.sql) return null;\nreturn {topic: r.sql};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1100,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000018"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000018",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "Sync commit results",
+        "x": 1300,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000019"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000019",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync stats query",
+        "func": "const dx = global.get('dx');\nreturn {topic: dx.sync.api.summarySql()};",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1500,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000020"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000020",
+        "type": "sqlite",
+        "z": "dxsy0000000000",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "Sync stats after tick",
+        "x": 1700,
+        "y": 80,
+        "wires": [
+            [
+                "dxsy0000000021"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000021",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync remember status",
+        "func": "const dx = global.get('dx');\nconst view = dx.sync.api.rememberStatus(global, msg.payload);\nlet pending = 0;\nfor (const id of Object.keys(view.summary || {})) pending += view.summary[id].pending || 0;\nconst on = Object.keys(view.targets || {}).filter(id => view.targets[id].enabled).length;\nnode.status({fill: view.enabled ? 'green' : 'grey', shape: 'dot', text: (view.enabled ? 'on ' : 'off ') + on + ' / pending ' + pending});\nreturn null;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1910,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dxsy0000000022",
+        "type": "catch",
+        "z": "dxsy0000000000",
+        "name": "Catch sync errors",
+        "scope": [
+            "dxsy0000000003",
+            "dxsy000000000c",
+            "dxsy0000000010",
+            "dxsy0000000014",
+            "dxsy0000000016",
+            "dxsy0000000018",
+            "dxsy0000000020",
+            "dxsy0000000013",
+            "dxsy0000000015",
+            "dxsy0000000017",
+            "dxsy0000000019",
+            "dxsy0000000021",
+            "dxsy0000000002",
+            "dxsy0000000004",
+            "dxsy0000000007",
+            "dxsy0000000009",
+            "dxsy000000000b",
+            "dxsy000000000d",
+            "dxsy000000000f",
+            "dxsy0000000011"
+        ],
+        "uncaught": false,
+        "x": 140,
+        "y": 640,
+        "wires": [
+            [
+                "dxsy0000000023"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000023",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync error reply",
+        "func": "const dx = global.get('dx');\nif (dx && dx.logger) dx.logger.error('sync', String((msg.error && msg.error.message) || msg.error || 'unknown'));\n// tick 链路上的错误没有 msg.req，只记日志，别把它塞进 http response 节点。\nif (!msg.req) return null;\nmsg.statusCode = 500;\nmsg.payload = {ok: false, error: 'sync-failed'};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 640,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
+        "id": "dxpos0000000001",
+        "type": "function",
+        "z": "dxc0000000000090",
+        "name": "Position fallback chain",
+        "func": "const dx = global.get('dx');\nconst qso = msg.qso;\nif (!qso) return null;\nconst ctx = {\n    settings: dx.settings.runtime(global),\n    creds: {hamqthUser: flow.get('hamqthuser'), hamqthPass: flow.get('hamqthpass')},\n    now: Date.now()\n};\nconst chain = dx.qso.position;\nlet step;\ntry {\n    if (msg.step === 'spots') step = chain.onSpots(qso, msg.payload, ctx);\n    else if (msg.step === 'history') step = chain.onHistory(qso, msg.payload, ctx);\n    else if (msg.step === 'callbook') {\n        // http-request 只有一个出口：超时/DNS/非 2xx 也回到这里，只是 statusCode 与 payload 变了形。\n        const code = Number(msg.statusCode);\n        const body = msg.payload;\n        if (msg.error || !(code >= 200 && code < 300) || !body || typeof body !== 'object') {\n            step = chain.onCallbookError(qso, msg.pos,\n                String(msg.error || (typeof body === 'string' ? body : '') || ('HTTP ' + (msg.statusCode || '?'))), ctx);\n        } else {\n            step = chain.onCallbook(qso, msg.pos, body, ctx);\n        }\n    }\n    else step = chain.start(qso, ctx);\n} catch (err) {\n    // 降级链本身出错绝不能吞掉 QSO：照原样广播，地图顶多少画一个点。\n    node.warn('position chain: ' + err.message);\n    return [null, {qso, payload: qso}, null, null, null, null];\n}\nconst pos = step.pos || {stage: 'done', source: null, accuracy: null};\nconst base = {qso, pos, posSource: pos.source || null, posAccuracy: pos.accuracy || null};\n// 位置一定格就给黑匣子记一条，事后能回看这个点是按哪一顺位定下来的。\nlet event = null;\nif (pos.stage === 'done' && pos.source) {\n    try { event = chain.positionEvent(qso, pos); } catch (err) { node.warn('position event: ' + err.message); }\n}\nconst out = [null, null, null, null, null, null];\nnode.status({fill: pos.source ? 'green' : 'yellow', shape: 'dot',\n    text: (qso.call || '?') + ' ' + (pos.source || 'none') + '/' + (pos.stage || '?')});\nif (step.action === 'update' && step.topic) {\n    // 回写节点是单语句模式，黑匣子那条另走批量节点，免得被 db.all 丢掉。\n    out[0] = Object.assign({}, base, {topic: step.topic});\n} else if (step.action === 'callbook' && step.request) {\n    // S4：URL 与 UA 交给 HTTP 节点，成败在回到这里时按 statusCode 分。\n    out[4] = Object.assign({}, base, {url: step.request.url, headers: step.request.headers, step: 'callbook'});\n} else if (step.topic && step.action === 'spots') {\n    out[2] = Object.assign({}, base, {topic: step.topic, step: 'spots'});\n} else if (step.topic && step.action === 'history') {\n    out[3] = Object.assign({}, base, {topic: step.topic, step: 'history'});\n} else {\n    out[1] = Object.assign({}, base, {payload: qso});\n}\nif (event) out[5] = {topic: event};\nreturn out;",
+        "outputs": 6,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 2140,
+        "y": 420,
+        "wires": [
+            [
+                "dxc00000000000c5"
+            ],
+            [
+                "dxc00000000000a5"
+            ],
+            [
+                "dxc00000000000a4"
+            ],
+            [
+                "dxpos0000000002"
+            ],
+            [
+                "dxpos0000000003"
+            ],
+            [
+                "dxhis0000000012"
+            ]
+        ]
+    },
+    {
+        "id": "dxpos0000000002",
+        "type": "sqlite",
+        "z": "dxc0000000000090",
+        "name": "S3 history coords",
+        "mydb": "dxc0000000000027",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "bindparams": [],
+        "rowlimit": "",
+        "outputs": 1,
+        "x": 2140,
+        "y": 500,
+        "wires": [
+            [
+                "dxpos0000000001"
+            ]
+        ]
+    },
+    {
+        "id": "dxpos0000000003",
+        "type": "http request",
+        "z": "dxc0000000000090",
+        "name": "S4 callbook",
+        "method": "GET",
+        "ret": "xml",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "proxy": "",
+        "auth": "",
+        "senderr": false,
+        "cookie": "",
+        "persist": false,
+        "insecureSSL": false,
+        "timeout": "8",
+        "x": 2140,
+        "y": 560,
+        "wires": [
+            [
+                "dxpos0000000001"
+            ]
+        ]
+    },
+    {
+        "id": "dxpos0000000005",
+        "type": "inject",
+        "z": "dxc0000000000090",
+        "name": "QRZ login retry",
+        "props": [],
+        "repeat": "300",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 600,
+        "y": 840,
+        "wires": [
+            [
+                "dxc00000000000c9"
+            ]
+        ]
     }
 ]

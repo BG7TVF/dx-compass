@@ -160,11 +160,22 @@ export function createQsoPage(ctx) {
         state._fitTimer = setTimeout(fitQsoMap, 150);
     }
 
+    /* 位置来源提示段：后端降级链（QRZ 订阅 → SPOT 网格 → 本台历史坐标 →
+     * 免费 Callbook → DXCC 参考点）把出处写进 coordSource，coordAccuracy 为
+     * approximate 的再补一段「近似位置」。老数据两个键都为空时返回空数组，
+     * 提示里不会出现多余的分隔符。 */
+    function posSourceParts(qso) {
+        const parts = [];
+        if (qso.coordSource) parts.push(ctx.t('posSource.' + qso.coordSource));
+        if (qso.coordAccuracy === 'approximate') parts.push(ctx.t('posSource.approximate'));
+        return parts;
+    }
+
     function qsoTooltip(qso) {
         const timestamp = new Date(qso.ts);
         return [qso.call, [bandLabel(qso.band, qso.freqKhz), qso.mode].filter(Boolean).join(' '),
             Number.isNaN(timestamp.getTime()) ? '' : timeAgo(ctx, timestamp),
-            qso.isMult ? 'MULT' : ''].filter(Boolean).join(' · ');
+            qso.isMult ? 'MULT' : '', ...posSourceParts(qso)].filter(Boolean).join(' · ');
     }
 
     function removeQsoMarker(id) {
@@ -207,10 +218,16 @@ export function createQsoPage(ctx) {
             layers.push(...track);
             lines.push(...track);
         }
+        /* 近似位置的点画成同色虚线描边的空心环并加一层光晕，精确点仍是实心圆；
+         * 坐标、尺寸、isMult 角标与波段配色映射一律不动。 */
+        const approx = qso.coordAccuracy === 'approximate';
+        const dotStyle = approx
+            ? `color:${hex};border-color:${hex};background:transparent`
+            : `background:${hex}`;
         const marker = L.marker([qso.lat, qso.lon], {
             icon: L.divIcon({
                 className: 'qso-dot-wrap',
-                html: `<div class="qso-dot" style="background:${hex}">${qso.isMult ? '<span class="qso-mult-badge">M</span>' : ''}</div>`,
+                html: `<div class="qso-dot${approx ? ' qso-dot-approx' : ''}" style="${dotStyle}">${qso.isMult ? '<span class="qso-mult-badge">M</span>' : ''}</div>`,
                 iconSize: [12, 12], iconAnchor: [6, 6]
             })
         }).addTo(state.map);

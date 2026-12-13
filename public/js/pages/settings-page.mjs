@@ -10,6 +10,7 @@ import {
     validateSettingsPatch, writeLocalExtras
 } from '../settings-model.mjs';
 import {$, $$, showConfirm, showToast} from '../ui.mjs';
+import {createSyncPanel} from './settings-sync.mjs';
 import {
     channelErrorKey, checkForUpdate, getUpdateProgress, getUpdateStatus,
     startUpdateInstall, startUpdateRollback, updatePhaseKey
@@ -107,6 +108,7 @@ const LEGACY_ROW_KEYS = {
 /* Controls whose tooltip lives outside the schema (settings.desc.<name>). */
 const CUSTOM_DESC_KEYS = {
     setQrzUser: 'qrzUser', setQrzPass: 'qrzPass',
+    setHamqthUser: 'hamqthUser', setHamqthPass: 'hamqthPass',
     setWallWeather: 'wallWeather',
     setWallQso: 'wallQso', setWallMySpot: 'wallMySpot', setWallDxSpot: 'wallDxSpot'
 };
@@ -132,6 +134,10 @@ export function createSettingsPage(ctx) {
     let syncedSettings = null;
 
     const cloneSettings = value => SETTINGS_SCHEMA.clone(value);
+
+    /* 日志平台同步面板：不进 uiSettings（11 语 schema 铁律），自己的
+     * /api/sync/* + var/sync.json，卡片由 catalog 驱动。 */
+    const sync = createSyncPanel(ctx);
 
     function applyTheme(name) {
         ctx.settings.theme = THEMES.includes(name) ? name : 'dark';
@@ -1504,6 +1510,7 @@ export function createSettingsPage(ctx) {
             '#mySpotPopupLabel': 'mySpotPopup', '#mySpotVoiceLabel': 'mySpotVoice',
             '#ttlTitle': 'ttlTitle', '#bandTitle': 'bandTitle', '#gridLabel': 'myGrid',
             '#qrzUserLabel': 'qrzUser', '#qrzPassLabel': 'qrzPass',
+            '#hamqthUserLabel': 'hamqthUser', '#hamqthPassLabel': 'hamqthPass',
             '#spotSectionTitle': 'setSpot',
             '#qsoSectionTitle': 'setQso', '#qsoAutoFitLabel': 'qsoAutoFit',
             '#qsoLinesLabel': 'qsoLines', '#qsoDoubleLabel': 'qsoMaxMarkers',
@@ -1618,6 +1625,7 @@ export function createSettingsPage(ctx) {
         ctx.opComp?.applyLang();
         ctx.bandStats?.applyLang();
         ctx.radioInfo?.applyLang();
+        sync.applyLang();
     }
 
     function setValue(selector, value) {
@@ -2029,24 +2037,50 @@ export function createSettingsPage(ctx) {
             }
         });
 
+        /* QRZ.com 与 HamQTH 共用 /api/qrz/config：GET 只回「是否已配置」与 QRZ 用户名，
+         * 口令永不回传，所以 HamQTH 已配置时只在输入框里留一句占位提示。保存沿用
+         * 既有触发方式（口令框 change），把页面上所有非空字段一次提交。 */
         const username = $('#setQrzUser'), password = $('#setQrzPass');
+        const hamqthUser = $('#setHamqthUser'), hamqthPass = $('#setHamqthPass');
+        const hamqthStoredHint = () => ctx.t('settings.hamqth.configured');
+        function showHamqthStored() {
+            if (!hamqthUser || !hamqthPass) return;
+            hamqthUser.placeholder = hamqthStoredHint();
+            hamqthPass.placeholder = hamqthStoredHint();
+        }
         getJson('/api/qrz/config').then(config => {
-            if (config && config.configured) username.value = config.username || '';
+            if (!config) return;
+            if (config.configured) username.value = config.username || '';
+            if (config.hamqthConfigured) showHamqthStored();
         }).catch(() => {});
-        password.addEventListener('change', async () => {
-            if (!username.value.trim() || !password.value.trim()) return;
+        async function saveCredentials() {
+            /* 后端已放宽：QRZ 与 HamQTH 两组凭据互相独立，只要求填了的那一组成对提交。
+             * 所以这里只带页面上非空的字段，四个框全空才跳过（没有 QRZ 订阅的用户
+             * 也能单存 HamQTH 账号）。 */
+            const qrzName = username.value.trim(), qrzPass = password.value.trim();
+            const hName = hamqthUser ? hamqthUser.value.trim() : '';
+            const hPass = hamqthPass ? hamqthPass.value.trim() : '';
+            if (!qrzName && !qrzPass && !hName && !hPass) return;
+            const payload = {};
+            if (qrzName) payload.username = qrzName;
+            if (qrzPass) payload.password = qrzPass;
+            if (hName) payload.hamqthUser = hName;
+            if (hPass) payload.hamqthPass = hPass;
             try {
-                const result = await postJson('/api/qrz/config', {
-                    username: username.value.trim(), password: password.value.trim()
-                });
+                const result = await postJson('/api/qrz/config', payload);
                 if (result && result.ok) {
                     password.value = '';
+                    if (hamqthPass) hamqthPass.value = '';
+                    showHamqthStored();
                     showToast(ctx.t('saved'));
                 } else showToast(ctx.t('saveFail'));
             } catch {
                 showToast(ctx.t('saveFail'));
             }
-        });
+        }
+        password.addEventListener('change', saveCredentials);
+        if (hamqthUser) hamqthUser.addEventListener('change', saveCredentials);
+        if (hamqthPass) hamqthPass.addEventListener('change', saveCredentials);
         for (const [id, mode] of [['ttlCw', 'CW'], ['ttlSsb', 'SSB'], ['ttlDigi', 'DIGI']]) {
             const input = $(`#${id}`);
             input.value = ctx.settings.ttl[mode];
@@ -2061,11 +2095,12 @@ export function createSettingsPage(ctx) {
         }
         buildBandColorInputs();
         renderSchemaFields();
+        sync.bind();
     }
 
     return {
         bind, pull, save, flush: flushAll, applyRemote, applyLang, applyTheme,
         openConfig, closeConfig, closeAppMenu, loadConfig, buildBandColorInputs,
-        exportSettings, importSettings, resetDomainSettings, filterSettings
+        exportSettings, importSettings, resetDomainSettings, filterSettings, sync
     };
 }

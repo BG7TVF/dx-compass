@@ -225,6 +225,11 @@
             label: 'N1MM HTTP ingest token', zh: 'N1MM HTTP 接入令牌',
             desc: 'Required by POST /api/n1mm/ingest (X-DX-Token header). Empty disables HTTP ingest; UDP is unaffected.'
         }),
+        field('loggerCoexistMode', 'qso', 'enum', 'exclusive', {
+            values: ['exclusive', 'alert'], wired: true,
+            label: 'Multi-logger coexistence', zh: '多日志软件共存',
+            desc: 'exclusive: only the first logger keeps flowing in, other vendors\' UDP packets are dropped with a banner. alert: keep everything, warn only.'
+        }),
         field('qsoLines', 'qso', 'bool', true, {
             label: 'Home -> QSO lines', zh: '本台→QSO 连线', desc: 'Draw great-circle lines from home to each QSO.'
         }),
@@ -313,6 +318,13 @@
         field('opSuspiciousQrz', 'qso', 'bool', true, {
             label: 'OP view: allow QRZ review', zh: 'OP 视图：允许 QRZ 复核',
             desc: 'Only called when SCP misses; off = the call stays unconfirmed.'
+        }),
+        /* 呼号位置降级链的 S4：免费 Callbook（Callook / HamQTH）。默认关闭，
+         * 因为两者都没有正式的商用许可，只在操作员自己认领流量后才启用；
+         * Callook 只有美国实体，HamQTH 需要在设置里另存账号。 */
+        field('callbookS4Enabled', 'qso', 'bool', false, {
+            scope: 'server', label: 'QSO map: free callbook fallback (S4)', zh: 'QSO 地图：免费 Callbook 兜底（S4）',
+            desc: 'Query Callook (US entities) and HamQTH when QRZ/SPOT/history miss.'
         }),
         /* Calls the operator marked 「无误」 in the OP view. Server-side so every
          * seat shares one memory; the OP card owns the only control, so the key

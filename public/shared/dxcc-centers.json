@@ -1,0 +1,5037 @@
+{
+  "source": "GridTracker2 resources/data/dxcc-base.json (gitlab.com/gridtracker.org/gridtracker2, MIT) + public/shared/dxcc 前缀表",
+  "fetched": "2026-12-13",
+  "note": "S5 位置降级链的离线参考点快照：拿不到精确坐标时，先用 prefixes 做最长前缀匹配得到 DXCC 实体，再用 centers 里该实体的参考点出点，并标记 approximate。prefixes 已按 p 长度倒序 + 字典序排列，字头统一去掉斜杠（与 lib/qsos/position.js 的归一口径一致），实体编号取自 public/shared/dxcc resolveCall 的判定。本文件由 scripts/build-dxcc-centers.mjs 在构建期人工生成，运行时不自动下载。GridTracker2 数据署名 Stephen Loomis (N0TTL) / Henry Forte (N2VFL), MIT。",
+  "centers": {
+    "1": {
+      "name": "Canada",
+      "lat": 55.9325,
+      "lon": -100.6481
+    },
+    "3": {
+      "name": "Afghanistan",
+      "lat": 34.3592,
+      "lon": 65.6379
+    },
+    "4": {
+      "name": "Agalega & St. Brandon",
+      "lat": -16.397,
+      "lon": 59.4513
+    },
+    "5": {
+      "name": "Aland Is.",
+      "lat": 60.2953,
+      "lon": 19.8148
+    },
+    "6": {
+      "name": "Alaska",
+      "lat": 64.9143,
+      "lon": -151.9444
+    },
+    "7": {
+      "name": "Albania",
+      "lat": 41.2136,
+      "lon": 19.8872
+    },
+    "9": {
+      "name": "American Samoa",
+      "lat": -14.121,
+      "lon": -169.6205
+    },
+    "10": {
+      "name": "Amsterdam & St. Paul Is.",
+      "lat": -38.2513,
+      "lon": 77.5105
+    },
+    "11": {
+      "name": "Andaman & Nicobar Is.",
+      "lat": 10.7188,
+      "lon": 92.4691
+    },
+    "12": {
+      "name": "Anguilla",
+      "lat": 18.3808,
+      "lon": -63.1733
+    },
+    "13": {
+      "name": "Antarctica",
+      "lat": -75.1808,
+      "lon": 29.6875
+    },
+    "14": {
+      "name": "Armenia",
+      "lat": 40.5592,
+      "lon": 44.6502
+    },
+    "15": {
+      "name": "Asiatic Russia",
+      "lat": 64.0367,
+      "lon": 116.3889
+    },
+    "16": {
+      "name": "Campbell Is.",
+      "lat": -50.6757,
+      "lon": 165.9808
+    },
+    "17": {
+      "name": "Aves I.",
+      "lat": 15.6685,
+      "lon": -63.6225
+    },
+    "18": {
+      "name": "Azerbaijan",
+      "lat": 40.434,
+      "lon": 47.6955
+    },
+    "20": {
+      "name": "Baker & Howland Is.",
+      "lat": 0.4838,
+      "lon": -176.5491
+    },
+    "21": {
+      "name": "Balearic Is.",
+      "lat": 39.7202,
+      "lon": 2.8258
+    },
+    "22": {
+      "name": "Palau",
+      "lat": 7.409,
+      "lon": 134.4754
+    },
+    "24": {
+      "name": "Bouvet",
+      "lat": -54.4102,
+      "lon": 3.3958
+    },
+    "27": {
+      "name": "Belarus",
+      "lat": 53.6556,
+      "lon": 27.716
+    },
+    "29": {
+      "name": "Canary Is.",
+      "lat": 28.3185,
+      "lon": -15.7613
+    },
+    "31": {
+      "name": "Central Kiribati",
+      "lat": -3.5095,
+      "lon": -171.5226
+    },
+    "32": {
+      "name": "Ceuta & Melilla",
+      "lat": 35.8883,
+      "lon": -5.3156
+    },
+    "33": {
+      "name": "Chagos Is.",
+      "lat": -6.3518,
+      "lon": 71.5775
+    },
+    "34": {
+      "name": "Chatham Is.",
+      "lat": -43.7908,
+      "lon": -176.749
+    },
+    "35": {
+      "name": "Christmas I.",
+      "lat": -10.4042,
+      "lon": 105.6241
+    },
+    "36": {
+      "name": "Clipperton I.",
+      "lat": 10.2602,
+      "lon": -109.273
+    },
+    "37": {
+      "name": "Cocos I.",
+      "lat": 5.5514,
+      "lon": -87.0477
+    },
+    "38": {
+      "name": "Cocos (Keeling) Is.",
+      "lat": -12.1552,
+      "lon": 96.847
+    },
+    "40": {
+      "name": "Crete",
+      "lat": 35.2029,
+      "lon": 24.7645
+    },
+    "41": {
+      "name": "Crozet I.",
+      "lat": -46.3274,
+      "lon": 50.9861
+    },
+    "43": {
+      "name": "Desecheo I.",
+      "lat": 18.4502,
+      "lon": -67.4653
+    },
+    "45": {
+      "name": "Dodecanese",
+      "lat": 36.4681,
+      "lon": 27.0081
+    },
+    "46": {
+      "name": "East Malaysia",
+      "lat": 2.7424,
+      "lon": 113.3333
+    },
+    "47": {
+      "name": "Easter I.",
+      "lat": -27.1937,
+      "lon": -109.3187
+    },
+    "48": {
+      "name": "East Kiribati",
+      "lat": 4.6861,
+      "lon": -160.4527
+    },
+    "49": {
+      "name": "Equatorial Guinea",
+      "lat": 1.6824,
+      "lon": 10.1875
+    },
+    "50": {
+      "name": "Mexico",
+      "lat": 23.9044,
+      "lon": -102.1296
+    },
+    "51": {
+      "name": "Eritrea",
+      "lat": 15.8699,
+      "lon": 38.2167
+    },
+    "52": {
+      "name": "Estonia",
+      "lat": 58.7938,
+      "lon": 25.6173
+    },
+    "53": {
+      "name": "Ethiopia",
+      "lat": 8.8534,
+      "lon": 38.1944
+    },
+    "54": {
+      "name": "European Russia",
+      "lat": 55.5852,
+      "lon": 39.1975
+    },
+    "56": {
+      "name": "Fernando de Noronha",
+      "lat": -3.838,
+      "lon": -32.428
+    },
+    "60": {
+      "name": "Bahamas",
+      "lat": 24.3363,
+      "lon": -76.6667
+    },
+    "61": {
+      "name": "Franz Josef Land",
+      "lat": 80.8976,
+      "lon": 55.9722
+    },
+    "62": {
+      "name": "Barbados",
+      "lat": 13.2056,
+      "lon": -59.6079
+    },
+    "63": {
+      "name": "French Guiana",
+      "lat": 4.1117,
+      "lon": -53.1276
+    },
+    "64": {
+      "name": "Bermuda",
+      "lat": 32.4894,
+      "lon": -64.8011
+    },
+    "65": {
+      "name": "British Virgin Is.",
+      "lat": 18.5659,
+      "lon": -64.3682
+    },
+    "66": {
+      "name": "Belize",
+      "lat": 17.0568,
+      "lon": -88.6328
+    },
+    "69": {
+      "name": "Cayman Is.",
+      "lat": 19.5799,
+      "lon": -80.6767
+    },
+    "70": {
+      "name": "Cuba",
+      "lat": 21.6682,
+      "lon": -78.3356
+    },
+    "71": {
+      "name": "Galapagos Is.",
+      "lat": -0.1852,
+      "lon": -91.2037
+    },
+    "72": {
+      "name": "Dominican Republic",
+      "lat": 18.9276,
+      "lon": -70.3578
+    },
+    "74": {
+      "name": "El Salvador",
+      "lat": 13.7422,
+      "lon": -88.8523
+    },
+    "75": {
+      "name": "Georgia",
+      "lat": 42.043,
+      "lon": 43.7449
+    },
+    "76": {
+      "name": "Guatemala",
+      "lat": 15.6059,
+      "lon": -90.2667
+    },
+    "77": {
+      "name": "Grenada",
+      "lat": 12.1499,
+      "lon": -61.7589
+    },
+    "78": {
+      "name": "Haiti",
+      "lat": 18.9584,
+      "lon": -72.3088
+    },
+    "79": {
+      "name": "Guadeloupe",
+      "lat": 16.1844,
+      "lon": -61.5109
+    },
+    "80": {
+      "name": "Honduras",
+      "lat": 14.8647,
+      "lon": -87.0508
+    },
+    "82": {
+      "name": "Jamaica",
+      "lat": 18.1956,
+      "lon": -77.3114
+    },
+    "84": {
+      "name": "Martinique",
+      "lat": 14.6572,
+      "lon": -61.0097
+    },
+    "86": {
+      "name": "Nicaragua",
+      "lat": 12.8939,
+      "lon": -85.1852
+    },
+    "88": {
+      "name": "Panama",
+      "lat": 8.745,
+      "lon": -80.2469
+    },
+    "89": {
+      "name": "Turks & Caicos Is.",
+      "lat": 21.6216,
+      "lon": -71.7126
+    },
+    "90": {
+      "name": "Trinidad & Tobago",
+      "lat": 10.6439,
+      "lon": -61.5394
+    },
+    "91": {
+      "name": "Aruba",
+      "lat": 12.6025,
+      "lon": -70.0259
+    },
+    "94": {
+      "name": "Antigua & Barbuda",
+      "lat": 17.6482,
+      "lon": -61.7912
+    },
+    "95": {
+      "name": "Dominica",
+      "lat": 15.4962,
+      "lon": -61.3646
+    },
+    "96": {
+      "name": "Montserrat",
+      "lat": 16.7768,
+      "lon": -62.1775
+    },
+    "97": {
+      "name": "St. Lucia",
+      "lat": 13.901,
+      "lon": -60.988
+    },
+    "98": {
+      "name": "St. Vincent",
+      "lat": 13.2408,
+      "lon": -61.2048
+    },
+    "99": {
+      "name": "Glorioso Is.",
+      "lat": -11.5294,
+      "lon": 47.2245
+    },
+    "100": {
+      "name": "Argentina",
+      "lat": -33.9505,
+      "lon": -64.321
+    },
+    "103": {
+      "name": "Guam",
+      "lat": 13.4727,
+      "lon": 144.7982
+    },
+    "104": {
+      "name": "Bolivia",
+      "lat": -16.9489,
+      "lon": -64.321
+    },
+    "105": {
+      "name": "Guantanamo Bay",
+      "lat": 19.9293,
+      "lon": -75.1593
+    },
+    "106": {
+      "name": "Guernsey",
+      "lat": 49.6328,
+      "lon": -2.4417
+    },
+    "107": {
+      "name": "Guinea",
+      "lat": 11.069,
+      "lon": -10.9465
+    },
+    "108": {
+      "name": "Brazil",
+      "lat": -9.402,
+      "lon": -50.8333
+    },
+    "109": {
+      "name": "Guinea-Bissau",
+      "lat": 12.0903,
+      "lon": -15.5007
+    },
+    "110": {
+      "name": "Hawaii",
+      "lat": 20.8386,
+      "lon": -156.4396
+    },
+    "111": {
+      "name": "Heard I.",
+      "lat": -52.959,
+      "lon": 73.4979
+    },
+    "112": {
+      "name": "Chile",
+      "lat": -33.8822,
+      "lon": -71.1523
+    },
+    "114": {
+      "name": "Isle of Man",
+      "lat": 54.293,
+      "lon": -4.6365
+    },
+    "116": {
+      "name": "Colombia",
+      "lat": 3.838,
+      "lon": -73.2785
+    },
+    "117": {
+      "name": "ITU HQ Geneva",
+      "lat": 46.221,
+      "lon": 6.1376
+    },
+    "118": {
+      "name": "Jan Mayen",
+      "lat": 70.9731,
+      "lon": -8.4568
+    },
+    "120": {
+      "name": "Ecuador",
+      "lat": -0.5555,
+      "lon": -78.6111
+    },
+    "122": {
+      "name": "Jersey",
+      "lat": 49.1686,
+      "lon": -2.332
+    },
+    "123": {
+      "name": "Johnston I.",
+      "lat": 16.7126,
+      "lon": -169.4102
+    },
+    "124": {
+      "name": "Juan de Nova I.",
+      "lat": -16.9635,
+      "lon": 42.6398
+    },
+    "125": {
+      "name": "Juan Fernandez Is.",
+      "lat": -33.6085,
+      "lon": -79.7942
+    },
+    "126": {
+      "name": "Kaliningrad",
+      "lat": 54.6438,
+      "lon": 21.0425
+    },
+    "129": {
+      "name": "Guyana",
+      "lat": 5.0961,
+      "lon": -58.9712
+    },
+    "130": {
+      "name": "Kazakhstan",
+      "lat": 48.0944,
+      "lon": 67.8704
+    },
+    "131": {
+      "name": "Kerguelen Is.",
+      "lat": -38.2513,
+      "lon": 77.5105
+    },
+    "132": {
+      "name": "Paraguay",
+      "lat": -23.2065,
+      "lon": -58.1481
+    },
+    "133": {
+      "name": "Kermadec Is.",
+      "lat": -30.3276,
+      "lon": -178.3951
+    },
+    "135": {
+      "name": "Kyrgyzstan",
+      "lat": 41.6752,
+      "lon": 74.7599
+    },
+    "136": {
+      "name": "Peru",
+      "lat": -7.9375,
+      "lon": -76.0185
+    },
+    "137": {
+      "name": "South Korea",
+      "lat": 36.7691,
+      "lon": 127.9424
+    },
+    "138": {
+      "name": "Kure Atoll",
+      "lat": 28.3898,
+      "lon": -178.2977
+    },
+    "140": {
+      "name": "Suriname",
+      "lat": 4.44,
+      "lon": -55.7613
+    },
+    "141": {
+      "name": "Falkland Is. (Malvinas)",
+      "lat": -51.6506,
+      "lon": -59.4513
+    },
+    "142": {
+      "name": "Lakshadweep Is.",
+      "lat": 9.828,
+      "lon": 72.6543
+    },
+    "143": {
+      "name": "Laos",
+      "lat": 19.6833,
+      "lon": 102.4417
+    },
+    "144": {
+      "name": "Uruguay",
+      "lat": -33.0584,
+      "lon": -56.1728
+    },
+    "145": {
+      "name": "Latvia",
+      "lat": 57.0904,
+      "lon": 25.2469
+    },
+    "146": {
+      "name": "Lithuania",
+      "lat": 55.4454,
+      "lon": 23.5185
+    },
+    "147": {
+      "name": "Lord Howe I.",
+      "lat": -31.4966,
+      "lon": 159.0672
+    },
+    "148": {
+      "name": "Venezuela",
+      "lat": 7.3929,
+      "lon": -66.0509
+    },
+    "149": {
+      "name": "Azores",
+      "lat": 38.6714,
+      "lon": -27.8555
+    },
+    "150": {
+      "name": "Australia",
+      "lat": -23.9044,
+      "lon": 133.9815
+    },
+    "152": {
+      "name": "Macao",
+      "lat": 22.1932,
+      "lon": 113.5424
+    },
+    "153": {
+      "name": "Macquarie I.",
+      "lat": -54.6014,
+      "lon": 158.8477
+    },
+    "157": {
+      "name": "Nauru",
+      "lat": -0.4227,
+      "lon": 166.9095
+    },
+    "158": {
+      "name": "Vanuatu",
+      "lat": -15.0502,
+      "lon": 166.8724
+    },
+    "159": {
+      "name": "Maldives",
+      "lat": 3.8243,
+      "lon": 73.1481
+    },
+    "160": {
+      "name": "Tonga",
+      "lat": -19.8382,
+      "lon": -175.0206
+    },
+    "161": {
+      "name": "Malpelo I.",
+      "lat": 3.9961,
+      "lon": -81.6339
+    },
+    "162": {
+      "name": "New Caledonia",
+      "lat": -21.072,
+      "lon": 165.4733
+    },
+    "163": {
+      "name": "Papua New Guinea",
+      "lat": -7.0603,
+      "lon": 145.4733
+    },
+    "165": {
+      "name": "Mauritius",
+      "lat": -20.2506,
+      "lon": 57.7503
+    },
+    "166": {
+      "name": "Mariana Is.",
+      "lat": 16.4847,
+      "lon": 145.679
+    },
+    "167": {
+      "name": "Market Reef",
+      "lat": 60.3008,
+      "lon": 19.1314
+    },
+    "168": {
+      "name": "Marshall Is.",
+      "lat": 9.9091,
+      "lon": 167.7778
+    },
+    "169": {
+      "name": "Mayotte",
+      "lat": -12.6977,
+      "lon": 45.0785
+    },
+    "170": {
+      "name": "New Zealand",
+      "lat": -41.4905,
+      "lon": 173.6214
+    },
+    "171": {
+      "name": "Mellish Reef",
+      "lat": -17.2898,
+      "lon": 155.8116
+    },
+    "172": {
+      "name": "Pitcairn I.",
+      "lat": -25.0591,
+      "lon": -130.1021
+    },
+    "173": {
+      "name": "Micronesia",
+      "lat": 7.2236,
+      "lon": 142.2039
+    },
+    "174": {
+      "name": "Midway I.",
+      "lat": 28.2598,
+      "lon": -177.3883
+    },
+    "175": {
+      "name": "French Polynesia",
+      "lat": -18.2043,
+      "lon": -142.428
+    },
+    "176": {
+      "name": "Fiji",
+      "lat": -17.6387,
+      "lon": 177.979
+    },
+    "177": {
+      "name": "Minami Torishima",
+      "lat": 24.2827,
+      "lon": 153.9759
+    },
+    "179": {
+      "name": "Moldova",
+      "lat": 47.2927,
+      "lon": 28.5871
+    },
+    "180": {
+      "name": "Mount Athos",
+      "lat": 40.3272,
+      "lon": 24.1792
+    },
+    "181": {
+      "name": "Mozambique",
+      "lat": -18.5557,
+      "lon": 33.8889
+    },
+    "182": {
+      "name": "Navassa I.",
+      "lat": 18.3937,
+      "lon": -75.0509
+    },
+    "185": {
+      "name": "Solomon Is.",
+      "lat": -9.3337,
+      "lon": 159.7859
+    },
+    "187": {
+      "name": "Niger",
+      "lat": 17.6169,
+      "lon": 8.5802
+    },
+    "188": {
+      "name": "Niue",
+      "lat": -18.9584,
+      "lon": -169.9131
+    },
+    "189": {
+      "name": "Norfolk I.",
+      "lat": -28.9366,
+      "lon": 167.8464
+    },
+    "190": {
+      "name": "Samoa",
+      "lat": -13.8015,
+      "lon": -172.1079
+    },
+    "191": {
+      "name": "North Cook Is.",
+      "lat": -9.9901,
+      "lon": -161.0288
+    },
+    "192": {
+      "name": "Ogasawara",
+      "lat": 27.1033,
+      "lon": 142.1653
+    },
+    "195": {
+      "name": "Annobon I.",
+      "lat": -1.4265,
+      "lon": 5.615
+    },
+    "197": {
+      "name": "Palmyra & Jarvis Is.",
+      "lat": -0.2469,
+      "lon": -160.0412
+    },
+    "199": {
+      "name": "Peter 1 I.",
+      "lat": -68.8402,
+      "lon": -90.5533
+    },
+    "201": {
+      "name": "Prince Edward & Marion I.",
+      "lat": -46.9044,
+      "lon": 37.7334
+    },
+    "202": {
+      "name": "Puerto Rico",
+      "lat": 18.2882,
+      "lon": -66.4899
+    },
+    "203": {
+      "name": "Andorra",
+      "lat": 42.565,
+      "lon": 1.6222
+    },
+    "204": {
+      "name": "Revillagigedo",
+      "lat": 19.0103,
+      "lon": -112.2359
+    },
+    "205": {
+      "name": "Ascension I.",
+      "lat": -7.9488,
+      "lon": -14.4673
+    },
+    "206": {
+      "name": "Austria",
+      "lat": 47.722,
+      "lon": 14.2593
+    },
+    "207": {
+      "name": "Rodriguez I.",
+      "lat": -19.735,
+      "lon": 63.3471
+    },
+    "209": {
+      "name": "Belgium",
+      "lat": 50.6873,
+      "lon": 4.7462
+    },
+    "211": {
+      "name": "Sable I.",
+      "lat": 43.9688,
+      "lon": -59.8994
+    },
+    "212": {
+      "name": "Bulgaria",
+      "lat": 42.6289,
+      "lon": 25.2035
+    },
+    "213": {
+      "name": "Saint Martin",
+      "lat": 18.0908,
+      "lon": -63.0397
+    },
+    "214": {
+      "name": "Corsica",
+      "lat": 42.3276,
+      "lon": 9.0261
+    },
+    "215": {
+      "name": "Cyprus",
+      "lat": 34.9435,
+      "lon": 32.7633
+    },
+    "216": {
+      "name": "San Andres & Providencia",
+      "lat": 14.8765,
+      "lon": -80.634
+    },
+    "217": {
+      "name": "San Felix",
+      "lat": -26.3445,
+      "lon": -80.1235
+    },
+    "219": {
+      "name": "Sao Tome & Principe",
+      "lat": 0.8047,
+      "lon": 6.8953
+    },
+    "221": {
+      "name": "Denmark",
+      "lat": 56.3832,
+      "lon": 9.1907
+    },
+    "222": {
+      "name": "Faroe Is.",
+      "lat": 62.0219,
+      "lon": -6.7284
+    },
+    "223": {
+      "name": "England",
+      "lat": 52.6188,
+      "lon": -0.9259
+    },
+    "224": {
+      "name": "Finland",
+      "lat": 63.3805,
+      "lon": 26.6049
+    },
+    "225": {
+      "name": "Sardinia",
+      "lat": 40.099,
+      "lon": 8.9163
+    },
+    "227": {
+      "name": "France",
+      "lat": 46.8848,
+      "lon": 2.4074
+    },
+    "230": {
+      "name": "Germany",
+      "lat": 51.2746,
+      "lon": 9.7394
+    },
+    "232": {
+      "name": "Somalia",
+      "lat": 4.3306,
+      "lon": 45.8436
+    },
+    "233": {
+      "name": "Gibraltar",
+      "lat": 36.1333,
+      "lon": -5.35
+    },
+    "234": {
+      "name": "South Cook Is.",
+      "lat": -19.9156,
+      "lon": -158.2305
+    },
+    "235": {
+      "name": "South Georgia I.",
+      "lat": -54.345,
+      "lon": -36.7593
+    },
+    "236": {
+      "name": "Greece",
+      "lat": 39.3724,
+      "lon": 21.7406
+    },
+    "237": {
+      "name": "Greenland",
+      "lat": 73.4695,
+      "lon": -40.6996
+    },
+    "238": {
+      "name": "South Orkney Is.",
+      "lat": -60.593,
+      "lon": -45.3498
+    },
+    "239": {
+      "name": "Hungary",
+      "lat": 47.1374,
+      "lon": 18.8272
+    },
+    "240": {
+      "name": "South Sandwich Is.",
+      "lat": -57.9522,
+      "lon": -26.5741
+    },
+    "241": {
+      "name": "South Shetland Is.",
+      "lat": -62.6019,
+      "lon": -60.8779
+    },
+    "242": {
+      "name": "Iceland",
+      "lat": 64.8357,
+      "lon": -18.5802
+    },
+    "245": {
+      "name": "Ireland",
+      "lat": 53.5824,
+      "lon": -8.3333
+    },
+    "246": {
+      "name": "SMO Malta",
+      "lat": 41.9052,
+      "lon": 12.4806
+    },
+    "247": {
+      "name": "Spratly Is.",
+      "lat": 9.7469,
+      "lon": 114.4444
+    },
+    "248": {
+      "name": "Italy",
+      "lat": 43.2137,
+      "lon": 12.0439
+    },
+    "249": {
+      "name": "St. Kitts & Nevis",
+      "lat": 17.2622,
+      "lon": -62.6439
+    },
+    "250": {
+      "name": "St. Helena",
+      "lat": -15.8875,
+      "lon": -5.7613
+    },
+    "251": {
+      "name": "Liechtenstein",
+      "lat": 47.1474,
+      "lon": 9.5354
+    },
+    "252": {
+      "name": "St Paul I.",
+      "lat": 57.125,
+      "lon": -170.2842
+    },
+    "253": {
+      "name": "St Peter & St Paul Rocks",
+      "lat": 0.9145,
+      "lon": -29.3553
+    },
+    "254": {
+      "name": "Luxembourg",
+      "lat": 49.8023,
+      "lon": 5.9381
+    },
+    "256": {
+      "name": "Madeira Is.",
+      "lat": 32.9203,
+      "lon": -16.9959
+    },
+    "257": {
+      "name": "Malta",
+      "lat": 35.9368,
+      "lon": 14.2478
+    },
+    "259": {
+      "name": "Svalbard",
+      "lat": 78.9073,
+      "lon": 14.3056
+    },
+    "260": {
+      "name": "Monaco",
+      "lat": 47.722,
+      "lon": 14.2593
+    },
+    "262": {
+      "name": "Tajikistan",
+      "lat": 38.757,
+      "lon": 69.4833
+    },
+    "263": {
+      "name": "Netherlands",
+      "lat": 52.4269,
+      "lon": 5.4595
+    },
+    "265": {
+      "name": "Northern Ireland",
+      "lat": 54.5802,
+      "lon": -6.7215
+    },
+    "266": {
+      "name": "Norway",
+      "lat": 61.7893,
+      "lon": 8.4568
+    },
+    "269": {
+      "name": "Poland",
+      "lat": 52.3934,
+      "lon": 18.8272
+    },
+    "270": {
+      "name": "Tokelau Is.",
+      "lat": -8.998,
+      "lon": -171.8884
+    },
+    "272": {
+      "name": "Portugal",
+      "lat": 40.0885,
+      "lon": -8.0864
+    },
+    "273": {
+      "name": "Trindade & Martim Vaz Is.",
+      "lat": -20.4392,
+      "lon": -29.3187
+    },
+    "274": {
+      "name": "Tristan da Cunha & Gough I.",
+      "lat": -40.2248,
+      "lon": -10.0137
+    },
+    "275": {
+      "name": "Romania",
+      "lat": 45.9486,
+      "lon": 24.6296
+    },
+    "276": {
+      "name": "Tromelin I.",
+      "lat": -15.8699,
+      "lon": 54.4582
+    },
+    "277": {
+      "name": "St Pierre & Miquelon",
+      "lat": 47.044,
+      "lon": -56.3146
+    },
+    "278": {
+      "name": "San Marino",
+      "lat": 43.9333,
+      "lon": 12.4333
+    },
+    "279": {
+      "name": "Scotland",
+      "lat": 56.7159,
+      "lon": -4.4719
+    },
+    "280": {
+      "name": "Turkmenistan",
+      "lat": 39.1056,
+      "lon": 59.9588
+    },
+    "281": {
+      "name": "Spain",
+      "lat": 40.5592,
+      "lon": -4.0123
+    },
+    "282": {
+      "name": "Tuvalu",
+      "lat": -7.9578,
+      "lon": 178.3951
+    },
+    "283": {
+      "name": "Cyprus SBA",
+      "lat": 34.9881,
+      "lon": 33.7796
+    },
+    "284": {
+      "name": "Sweden",
+      "lat": 62.9345,
+      "lon": 15.3704
+    },
+    "285": {
+      "name": "US Virgin Is.",
+      "lat": 17.7549,
+      "lon": -64.7828
+    },
+    "286": {
+      "name": "Uganda",
+      "lat": 1.7556,
+      "lon": 32.1811
+    },
+    "287": {
+      "name": "Switzerland",
+      "lat": 46.9317,
+      "lon": 8.203
+    },
+    "288": {
+      "name": "Ukraine",
+      "lat": 49.1955,
+      "lon": 30.8025
+    },
+    "289": {
+      "name": "United Nations HQ",
+      "lat": 40.7503,
+      "lon": -73.9676
+    },
+    "291": {
+      "name": "United States",
+      "lat": 40.1358,
+      "lon": -99.537
+    },
+    "292": {
+      "name": "Uzbekistan",
+      "lat": 41.9819,
+      "lon": 62.2634
+    },
+    "293": {
+      "name": "Viet Nam",
+      "lat": 10.9613,
+      "lon": 106.7901
+    },
+    "294": {
+      "name": "Wales",
+      "lat": 52.6937,
+      "lon": -4.3827
+    },
+    "295": {
+      "name": "Vatican City",
+      "lat": 41.9033,
+      "lon": 12.4533
+    },
+    "296": {
+      "name": "Serbia",
+      "lat": 44.1353,
+      "lon": 20.9358
+    },
+    "297": {
+      "name": "Wake I.",
+      "lat": 19.3372,
+      "lon": 166.6142
+    },
+    "298": {
+      "name": "Wallis & Futuna Is.",
+      "lat": -13.908,
+      "lon": -177.6315
+    },
+    "299": {
+      "name": "West Malaysia",
+      "lat": 4.6041,
+      "lon": 102.0165
+    },
+    "301": {
+      "name": "Kiribati",
+      "lat": 0.2469,
+      "lon": 173.786
+    },
+    "302": {
+      "name": "Western Sahara",
+      "lat": 24.036,
+      "lon": -12.2222
+    },
+    "303": {
+      "name": "Willis Is.",
+      "lat": -16.0985,
+      "lon": 149.9588
+    },
+    "304": {
+      "name": "Bahrain",
+      "lat": 26.1805,
+      "lon": 50.6081
+    },
+    "305": {
+      "name": "Bangladesh",
+      "lat": 24.6608,
+      "lon": 89.8217
+    },
+    "306": {
+      "name": "Bhutan",
+      "lat": 27.3887,
+      "lon": 90.3704
+    },
+    "308": {
+      "name": "Costa Rica",
+      "lat": 10.0982,
+      "lon": -83.9781
+    },
+    "309": {
+      "name": "Burma",
+      "lat": 21.2937,
+      "lon": 95.8208
+    },
+    "312": {
+      "name": "Cambodia",
+      "lat": 13.1345,
+      "lon": 104.7325
+    },
+    "315": {
+      "name": "Sri Lanka",
+      "lat": 7.7676,
+      "lon": 80.6859
+    },
+    "318": {
+      "name": "China",
+      "lat": 34.3931,
+      "lon": 103.9815
+    },
+    "321": {
+      "name": "Hong Kong",
+      "lat": 22.4141,
+      "lon": 114.1838
+    },
+    "324": {
+      "name": "India",
+      "lat": 22.9415,
+      "lon": 78.5802
+    },
+    "327": {
+      "name": "Indonesia",
+      "lat": 0.0823,
+      "lon": 101.358
+    },
+    "330": {
+      "name": "Iran",
+      "lat": 33.4026,
+      "lon": 53.5391
+    },
+    "333": {
+      "name": "Iraq",
+      "lat": 33.3339,
+      "lon": 43.5391
+    },
+    "336": {
+      "name": "Israel",
+      "lat": 31.0659,
+      "lon": 34.8809
+    },
+    "339": {
+      "name": "Japan",
+      "lat": 36.3062,
+      "lon": 138.8066
+    },
+    "342": {
+      "name": "Jordan",
+      "lat": 31.7147,
+      "lon": 36.406
+    },
+    "344": {
+      "name": "North Korea",
+      "lat": 39.994,
+      "lon": 126.3786
+    },
+    "345": {
+      "name": "Brunei",
+      "lat": 4.731,
+      "lon": 114.9147
+    },
+    "348": {
+      "name": "Kuwait",
+      "lat": 29.3838,
+      "lon": 47.6452
+    },
+    "354": {
+      "name": "Lebanon",
+      "lat": 33.8637,
+      "lon": 35.6937
+    },
+    "363": {
+      "name": "Mongolia",
+      "lat": 46.5887,
+      "lon": 103.4259
+    },
+    "369": {
+      "name": "Nepal",
+      "lat": 28.0687,
+      "lon": 83.3105
+    },
+    "370": {
+      "name": "Oman",
+      "lat": 21.4981,
+      "lon": 57.3022
+    },
+    "372": {
+      "name": "Pakistan",
+      "lat": 30.1143,
+      "lon": 69.6708
+    },
+    "375": {
+      "name": "Philippines",
+      "lat": 9.9721,
+      "lon": 118.6465
+    },
+    "376": {
+      "name": "Qatar",
+      "lat": 25.4231,
+      "lon": 51.1568
+    },
+    "378": {
+      "name": "Saudi Arabia",
+      "lat": 23.3577,
+      "lon": 45.487
+    },
+    "379": {
+      "name": "Seychelles",
+      "lat": -9.3952,
+      "lon": 50.8916
+    },
+    "381": {
+      "name": "Singapore",
+      "lat": 1.333,
+      "lon": 103.7972
+    },
+    "382": {
+      "name": "Djibouti",
+      "lat": 11.7682,
+      "lon": 42.332
+    },
+    "384": {
+      "name": "Syria",
+      "lat": 35.2378,
+      "lon": 38.4362
+    },
+    "386": {
+      "name": "Taiwan",
+      "lat": 23.9608,
+      "lon": 120.7316
+    },
+    "387": {
+      "name": "Thailand",
+      "lat": 15.7643,
+      "lon": 101.4403
+    },
+    "390": {
+      "name": "Turkey",
+      "lat": 41.3968,
+      "lon": 27.2276
+    },
+    "391": {
+      "name": "United Arab Emirates",
+      "lat": 23.4584,
+      "lon": 54.0466
+    },
+    "400": {
+      "name": "Algeria",
+      "lat": 28.391,
+      "lon": 3.2716
+    },
+    "401": {
+      "name": "Angola",
+      "lat": -12.4924,
+      "lon": 16.9753
+    },
+    "402": {
+      "name": "Botswana",
+      "lat": -21.1104,
+      "lon": 23.5185
+    },
+    "404": {
+      "name": "Burundi",
+      "lat": -3.2356,
+      "lon": 29.7668
+    },
+    "406": {
+      "name": "Cameroon",
+      "lat": 4.9322,
+      "lon": 11.7901
+    },
+    "408": {
+      "name": "Central African Republic",
+      "lat": 6.9513,
+      "lon": 20.6036
+    },
+    "409": {
+      "name": "Cape Verde",
+      "lat": 16.1336,
+      "lon": -24.0604
+    },
+    "410": {
+      "name": "Chad",
+      "lat": 14.6524,
+      "lon": 18.5802
+    },
+    "411": {
+      "name": "Comoros",
+      "lat": -12.2691,
+      "lon": 43.6885
+    },
+    "412": {
+      "name": "Congo",
+      "lat": -1.6047,
+      "lon": 15.2469
+    },
+    "414": {
+      "name": "DRC",
+      "lat": -1.111,
+      "lon": 24.3056
+    },
+    "416": {
+      "name": "Benin",
+      "lat": 9.9001,
+      "lon": 2.5423
+    },
+    "420": {
+      "name": "Gabon",
+      "lat": -0.3704,
+      "lon": 11.5432
+    },
+    "422": {
+      "name": "Gambia",
+      "lat": 13.5349,
+      "lon": -15.6653
+    },
+    "424": {
+      "name": "Ghana",
+      "lat": 7.8038,
+      "lon": -1.1523
+    },
+    "428": {
+      "name": "Cote d'Ivorie",
+      "lat": 7.5138,
+      "lon": -5.6516
+    },
+    "430": {
+      "name": "Kenya",
+      "lat": 0.4938,
+      "lon": 38.2167
+    },
+    "432": {
+      "name": "Lesotho",
+      "lat": -29.5789,
+      "lon": 28.3333
+    },
+    "434": {
+      "name": "Liberia",
+      "lat": 6.3518,
+      "lon": -9.4559
+    },
+    "436": {
+      "name": "Libya",
+      "lat": 26.7495,
+      "lon": 17.963
+    },
+    "438": {
+      "name": "Madagascar",
+      "lat": -19.8898,
+      "lon": 46.2277
+    },
+    "440": {
+      "name": "Malawi",
+      "lat": -13.1612,
+      "lon": 33.7723
+    },
+    "442": {
+      "name": "Mali",
+      "lat": 16.9227,
+      "lon": -1.7833
+    },
+    "444": {
+      "name": "Mauritania",
+      "lat": 19.6833,
+      "lon": -10.5624
+    },
+    "446": {
+      "name": "Morocco",
+      "lat": 28.6802,
+      "lon": -10.0823
+    },
+    "450": {
+      "name": "Nigeria",
+      "lat": 9.828,
+      "lon": 8.8272
+    },
+    "452": {
+      "name": "Zimbabwe",
+      "lat": -18.2043,
+      "lon": 29.321
+    },
+    "453": {
+      "name": "Reunion Is.",
+      "lat": -21.0208,
+      "lon": 55.5007
+    },
+    "454": {
+      "name": "Rwanda",
+      "lat": -1.8652,
+      "lon": 29.8217
+    },
+    "456": {
+      "name": "Senegal",
+      "lat": 14.7586,
+      "lon": -14.4582
+    },
+    "458": {
+      "name": "Sierra Leone",
+      "lat": 8.4556,
+      "lon": -11.797
+    },
+    "460": {
+      "name": "Rotuma",
+      "lat": -12.4121,
+      "lon": 177.0782
+    },
+    "462": {
+      "name": "South Africa",
+      "lat": -30.0074,
+      "lon": 21.7901
+    },
+    "464": {
+      "name": "Namibia",
+      "lat": -22.2576,
+      "lon": 16.6049
+    },
+    "466": {
+      "name": "Sudan",
+      "lat": 17.4992,
+      "lon": 30.9722
+    },
+    "468": {
+      "name": "Eswatini",
+      "lat": -26.492,
+      "lon": 31.3032
+    },
+    "470": {
+      "name": "Tanzania",
+      "lat": -6.5154,
+      "lon": 34.4856
+    },
+    "474": {
+      "name": "Tunisia",
+      "lat": 34.3931,
+      "lon": 9.321
+    },
+    "478": {
+      "name": "Egypt",
+      "lat": 26.5738,
+      "lon": 30.0137
+    },
+    "480": {
+      "name": "Burkina Faso",
+      "lat": 12.6798,
+      "lon": -1.7284
+    },
+    "482": {
+      "name": "Zambia",
+      "lat": -15.4869,
+      "lon": 25.9877
+    },
+    "483": {
+      "name": "Togo",
+      "lat": 8.7811,
+      "lon": 1.0425
+    },
+    "489": {
+      "name": "Conway Reef",
+      "lat": -21.7616,
+      "lon": 174.6091
+    },
+    "490": {
+      "name": "Banaba Is.",
+      "lat": -0.8291,
+      "lon": 169.5107
+    },
+    "492": {
+      "name": "Yemen",
+      "lat": 15.9227,
+      "lon": 47.9012
+    },
+    "497": {
+      "name": "Croatia",
+      "lat": 45.553,
+      "lon": 16.3268
+    },
+    "499": {
+      "name": "Slovenia",
+      "lat": 46.1137,
+      "lon": 14.8148
+    },
+    "501": {
+      "name": "Bosnia-Herzegovina",
+      "lat": 44.4321,
+      "lon": 17.8144
+    },
+    "502": {
+      "name": "N. Macedonia",
+      "lat": 41.616,
+      "lon": 21.6674
+    },
+    "503": {
+      "name": "Czech Republic",
+      "lat": 49.9163,
+      "lon": 15.2469
+    },
+    "504": {
+      "name": "Slovak Republic",
+      "lat": 48.7905,
+      "lon": 19.4444
+    },
+    "505": {
+      "name": "Pratas I.",
+      "lat": 20.7816,
+      "lon": 116.7444
+    },
+    "506": {
+      "name": "Scarborough Reef",
+      "lat": 15.2885,
+      "lon": 117.7686
+    },
+    "507": {
+      "name": "Temotu",
+      "lat": -10.6379,
+      "lon": 166.4609
+    },
+    "508": {
+      "name": "Austral Is & Tubuai",
+      "lat": -22.2957,
+      "lon": -151.4815
+    },
+    "509": {
+      "name": "Marquesas Is.",
+      "lat": -9.0161,
+      "lon": -139.9588
+    },
+    "510": {
+      "name": "Palestine",
+      "lat": 32.0357,
+      "lon": 35.271
+    },
+    "511": {
+      "name": "Timor-Leste",
+      "lat": -8.7611,
+      "lon": 125.7776
+    },
+    "512": {
+      "name": "Chesterfield Is.",
+      "lat": -19.6058,
+      "lon": 158.2305
+    },
+    "513": {
+      "name": "Ducie I.",
+      "lat": -24.6904,
+      "lon": -124.7859
+    },
+    "514": {
+      "name": "Montenegro",
+      "lat": 42.8259,
+      "lon": 19.1556
+    },
+    "515": {
+      "name": "Swains I.",
+      "lat": -11.0511,
+      "lon": -171.1934
+    },
+    "516": {
+      "name": "St Barthelemy",
+      "lat": 17.8994,
+      "lon": -62.8127
+    },
+    "517": {
+      "name": "Curacao",
+      "lat": 12.1261,
+      "lon": -68.8797
+    },
+    "518": {
+      "name": "St Maarten",
+      "lat": 18.0284,
+      "lon": -63.0511
+    },
+    "519": {
+      "name": "Saba & St Eustatius",
+      "lat": 17.5786,
+      "lon": -63.0996
+    },
+    "520": {
+      "name": "Bonaire",
+      "lat": 12.1738,
+      "lon": -68.2945
+    },
+    "521": {
+      "name": "South Sudan",
+      "lat": 7.2032,
+      "lon": 30.4167
+    },
+    "522": {
+      "name": "Kosovo",
+      "lat": 42.648,
+      "lon": 21.006
+    }
+  },
+  "prefixes": [
+    {
+      "p": "3D2C",
+      "dxcc": "489"
+    },
+    {
+      "p": "3D2R",
+      "dxcc": "460"
+    },
+    {
+      "p": "4U1I",
+      "dxcc": "117"
+    },
+    {
+      "p": "4U1U",
+      "dxcc": "289"
+    },
+    {
+      "p": "BV9P",
+      "dxcc": "505"
+    },
+    {
+      "p": "CE0X",
+      "dxcc": "217"
+    },
+    {
+      "p": "CE0Y",
+      "dxcc": "47"
+    },
+    {
+      "p": "CE0Z",
+      "dxcc": "125"
+    },
+    {
+      "p": "FT5W",
+      "dxcc": "41"
+    },
+    {
+      "p": "FT5X",
+      "dxcc": "131"
+    },
+    {
+      "p": "FT5Z",
+      "dxcc": "10"
+    },
+    {
+      "p": "HK0A",
+      "dxcc": "216"
+    },
+    {
+      "p": "HK0M",
+      "dxcc": "161"
+    },
+    {
+      "p": "KH7K",
+      "dxcc": "138"
+    },
+    {
+      "p": "KH8S",
+      "dxcc": "515"
+    },
+    {
+      "p": "PP0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PP0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PP0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PQ0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PQ0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PQ0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PR0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PR0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PR0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PS0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PS0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PS0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PT0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PT0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PT0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PU0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PU0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PU0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PV0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PV0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PV0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PW0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PW0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PW0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PX0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PX0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PX0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "PY0F",
+      "dxcc": "56"
+    },
+    {
+      "p": "PY0S",
+      "dxcc": "253"
+    },
+    {
+      "p": "PY0T",
+      "dxcc": "273"
+    },
+    {
+      "p": "R1FJ",
+      "dxcc": "61"
+    },
+    {
+      "p": "VK0H",
+      "dxcc": "111"
+    },
+    {
+      "p": "VK0M",
+      "dxcc": "153"
+    },
+    {
+      "p": "VK9C",
+      "dxcc": "38"
+    },
+    {
+      "p": "VK9L",
+      "dxcc": "147"
+    },
+    {
+      "p": "VK9M",
+      "dxcc": "171"
+    },
+    {
+      "p": "VK9N",
+      "dxcc": "189"
+    },
+    {
+      "p": "VK9W",
+      "dxcc": "303"
+    },
+    {
+      "p": "VK9X",
+      "dxcc": "35"
+    },
+    {
+      "p": "VP2E",
+      "dxcc": "12"
+    },
+    {
+      "p": "VP2M",
+      "dxcc": "96"
+    },
+    {
+      "p": "VP2V",
+      "dxcc": "65"
+    },
+    {
+      "p": "VP8G",
+      "dxcc": "235"
+    },
+    {
+      "p": "VP8H",
+      "dxcc": "241"
+    },
+    {
+      "p": "VP8O",
+      "dxcc": "238"
+    },
+    {
+      "p": "VP8S",
+      "dxcc": "240"
+    },
+    {
+      "p": "3B6",
+      "dxcc": "4"
+    },
+    {
+      "p": "3B7",
+      "dxcc": "4"
+    },
+    {
+      "p": "3B8",
+      "dxcc": "165"
+    },
+    {
+      "p": "3B9",
+      "dxcc": "207"
+    },
+    {
+      "p": "3C0",
+      "dxcc": "195"
+    },
+    {
+      "p": "3D2",
+      "dxcc": "176"
+    },
+    {
+      "p": "3DA",
+      "dxcc": "468"
+    },
+    {
+      "p": "3YB",
+      "dxcc": "24"
+    },
+    {
+      "p": "3YP",
+      "dxcc": "199"
+    },
+    {
+      "p": "4K1",
+      "dxcc": "241"
+    },
+    {
+      "p": "9M2",
+      "dxcc": "299"
+    },
+    {
+      "p": "9M4",
+      "dxcc": "299"
+    },
+    {
+      "p": "9M6",
+      "dxcc": "46"
+    },
+    {
+      "p": "9M8",
+      "dxcc": "46"
+    },
+    {
+      "p": "BS7",
+      "dxcc": "506"
+    },
+    {
+      "p": "CE0",
+      "dxcc": "47"
+    },
+    {
+      "p": "CE9",
+      "dxcc": "13"
+    },
+    {
+      "p": "CT3",
+      "dxcc": "256"
+    },
+    {
+      "p": "CY0",
+      "dxcc": "211"
+    },
+    {
+      "p": "CY9",
+      "dxcc": "252"
+    },
+    {
+      "p": "E5N",
+      "dxcc": "191"
+    },
+    {
+      "p": "E5S",
+      "dxcc": "234"
+    },
+    {
+      "p": "EA6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EA8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EA9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EB6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EB8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EB9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EC6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EC8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EC9",
+      "dxcc": "32"
+    },
+    {
+      "p": "ED6",
+      "dxcc": "21"
+    },
+    {
+      "p": "ED8",
+      "dxcc": "29"
+    },
+    {
+      "p": "ED9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EE6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EE8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EE9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EF6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EF8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EF9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EG6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EG8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EG9",
+      "dxcc": "32"
+    },
+    {
+      "p": "EH6",
+      "dxcc": "21"
+    },
+    {
+      "p": "EH8",
+      "dxcc": "29"
+    },
+    {
+      "p": "EH9",
+      "dxcc": "32"
+    },
+    {
+      "p": "FOC",
+      "dxcc": "36"
+    },
+    {
+      "p": "FTE",
+      "dxcc": "124"
+    },
+    {
+      "p": "FTG",
+      "dxcc": "99"
+    },
+    {
+      "p": "FTJ",
+      "dxcc": "124"
+    },
+    {
+      "p": "FTT",
+      "dxcc": "276"
+    },
+    {
+      "p": "FTW",
+      "dxcc": "41"
+    },
+    {
+      "p": "FTX",
+      "dxcc": "131"
+    },
+    {
+      "p": "FTZ",
+      "dxcc": "10"
+    },
+    {
+      "p": "H40",
+      "dxcc": "507"
+    },
+    {
+      "p": "HB0",
+      "dxcc": "251"
+    },
+    {
+      "p": "HC8",
+      "dxcc": "71"
+    },
+    {
+      "p": "HD8",
+      "dxcc": "71"
+    },
+    {
+      "p": "HF0",
+      "dxcc": "241"
+    },
+    {
+      "p": "HK0",
+      "dxcc": "161"
+    },
+    {
+      "p": "IM0",
+      "dxcc": "225"
+    },
+    {
+      "p": "IS0",
+      "dxcc": "225"
+    },
+    {
+      "p": "J45",
+      "dxcc": "45"
+    },
+    {
+      "p": "J49",
+      "dxcc": "40"
+    },
+    {
+      "p": "JD1",
+      "dxcc": "177"
+    },
+    {
+      "p": "JDM",
+      "dxcc": "177"
+    },
+    {
+      "p": "JDO",
+      "dxcc": "192"
+    },
+    {
+      "p": "KC4",
+      "dxcc": "13"
+    },
+    {
+      "p": "KG4",
+      "dxcc": "105"
+    },
+    {
+      "p": "KH0",
+      "dxcc": "166"
+    },
+    {
+      "p": "KH1",
+      "dxcc": "20"
+    },
+    {
+      "p": "KH2",
+      "dxcc": "103"
+    },
+    {
+      "p": "KH3",
+      "dxcc": "123"
+    },
+    {
+      "p": "KH4",
+      "dxcc": "174"
+    },
+    {
+      "p": "KH5",
+      "dxcc": "197"
+    },
+    {
+      "p": "KH6",
+      "dxcc": "110"
+    },
+    {
+      "p": "KH7",
+      "dxcc": "110"
+    },
+    {
+      "p": "KH8",
+      "dxcc": "9"
+    },
+    {
+      "p": "KH9",
+      "dxcc": "297"
+    },
+    {
+      "p": "KP1",
+      "dxcc": "182"
+    },
+    {
+      "p": "KP2",
+      "dxcc": "285"
+    },
+    {
+      "p": "KP3",
+      "dxcc": "202"
+    },
+    {
+      "p": "KP4",
+      "dxcc": "202"
+    },
+    {
+      "p": "KP5",
+      "dxcc": "43"
+    },
+    {
+      "p": "OH0",
+      "dxcc": "5"
+    },
+    {
+      "p": "OJ0",
+      "dxcc": "167"
+    },
+    {
+      "p": "PJ2",
+      "dxcc": "517"
+    },
+    {
+      "p": "PJ4",
+      "dxcc": "520"
+    },
+    {
+      "p": "PJ5",
+      "dxcc": "519"
+    },
+    {
+      "p": "PJ6",
+      "dxcc": "519"
+    },
+    {
+      "p": "PJ7",
+      "dxcc": "518"
+    },
+    {
+      "p": "R1F",
+      "dxcc": "61"
+    },
+    {
+      "p": "RA2",
+      "dxcc": "126"
+    },
+    {
+      "p": "SV5",
+      "dxcc": "45"
+    },
+    {
+      "p": "SV9",
+      "dxcc": "40"
+    },
+    {
+      "p": "SVA",
+      "dxcc": "180"
+    },
+    {
+      "p": "T30",
+      "dxcc": "301"
+    },
+    {
+      "p": "T31",
+      "dxcc": "31"
+    },
+    {
+      "p": "T32",
+      "dxcc": "48"
+    },
+    {
+      "p": "T33",
+      "dxcc": "490"
+    },
+    {
+      "p": "TI9",
+      "dxcc": "37"
+    },
+    {
+      "p": "UA0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UA1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UA8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UA9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UB0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UB1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UB8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UB9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UC0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UC1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UC8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UC9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UD0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UD1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UD8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UD9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UE0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UE1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UE8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UE9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UF0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UF1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UF8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UF9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UG0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UG1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UG8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UG9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UH0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UH1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UH8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UH9",
+      "dxcc": "15"
+    },
+    {
+      "p": "UI0",
+      "dxcc": "15"
+    },
+    {
+      "p": "UI1",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI2",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI3",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI4",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI5",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI6",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI7",
+      "dxcc": "54"
+    },
+    {
+      "p": "UI8",
+      "dxcc": "15"
+    },
+    {
+      "p": "UI9",
+      "dxcc": "15"
+    },
+    {
+      "p": "VK0",
+      "dxcc": "111"
+    },
+    {
+      "p": "VK7",
+      "dxcc": "153"
+    },
+    {
+      "p": "VP0",
+      "dxcc": "235"
+    },
+    {
+      "p": "VP5",
+      "dxcc": "89"
+    },
+    {
+      "p": "VP6",
+      "dxcc": "172"
+    },
+    {
+      "p": "VP8",
+      "dxcc": "141"
+    },
+    {
+      "p": "VP9",
+      "dxcc": "64"
+    },
+    {
+      "p": "VQ9",
+      "dxcc": "33"
+    },
+    {
+      "p": "VU4",
+      "dxcc": "11"
+    },
+    {
+      "p": "VU7",
+      "dxcc": "142"
+    },
+    {
+      "p": "XA4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XB4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XC4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XD4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XE4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XF4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XG4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XH4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XI4",
+      "dxcc": "204"
+    },
+    {
+      "p": "XX9",
+      "dxcc": "152"
+    },
+    {
+      "p": "YV0",
+      "dxcc": "17"
+    },
+    {
+      "p": "ZB2",
+      "dxcc": "233"
+    },
+    {
+      "p": "ZC4",
+      "dxcc": "283"
+    },
+    {
+      "p": "ZD7",
+      "dxcc": "250"
+    },
+    {
+      "p": "ZD8",
+      "dxcc": "205"
+    },
+    {
+      "p": "ZD9",
+      "dxcc": "274"
+    },
+    {
+      "p": "ZK3",
+      "dxcc": "270"
+    },
+    {
+      "p": "ZL7",
+      "dxcc": "34"
+    },
+    {
+      "p": "ZL8",
+      "dxcc": "133"
+    },
+    {
+      "p": "ZL9",
+      "dxcc": "16"
+    },
+    {
+      "p": "ZS8",
+      "dxcc": "201"
+    },
+    {
+      "p": "1A",
+      "dxcc": "246"
+    },
+    {
+      "p": "3A",
+      "dxcc": "260"
+    },
+    {
+      "p": "3C",
+      "dxcc": "49"
+    },
+    {
+      "p": "3V",
+      "dxcc": "474"
+    },
+    {
+      "p": "3W",
+      "dxcc": "293"
+    },
+    {
+      "p": "3X",
+      "dxcc": "107"
+    },
+    {
+      "p": "3Y",
+      "dxcc": "24"
+    },
+    {
+      "p": "4D",
+      "dxcc": "375"
+    },
+    {
+      "p": "4E",
+      "dxcc": "375"
+    },
+    {
+      "p": "4F",
+      "dxcc": "375"
+    },
+    {
+      "p": "4G",
+      "dxcc": "375"
+    },
+    {
+      "p": "4H",
+      "dxcc": "375"
+    },
+    {
+      "p": "4I",
+      "dxcc": "375"
+    },
+    {
+      "p": "4J",
+      "dxcc": "18"
+    },
+    {
+      "p": "4K",
+      "dxcc": "18"
+    },
+    {
+      "p": "4L",
+      "dxcc": "75"
+    },
+    {
+      "p": "4M",
+      "dxcc": "148"
+    },
+    {
+      "p": "4O",
+      "dxcc": "514"
+    },
+    {
+      "p": "4P",
+      "dxcc": "315"
+    },
+    {
+      "p": "4Q",
+      "dxcc": "315"
+    },
+    {
+      "p": "4R",
+      "dxcc": "315"
+    },
+    {
+      "p": "4S",
+      "dxcc": "315"
+    },
+    {
+      "p": "4U",
+      "dxcc": "117"
+    },
+    {
+      "p": "4W",
+      "dxcc": "511"
+    },
+    {
+      "p": "4X",
+      "dxcc": "336"
+    },
+    {
+      "p": "4Z",
+      "dxcc": "336"
+    },
+    {
+      "p": "5A",
+      "dxcc": "436"
+    },
+    {
+      "p": "5B",
+      "dxcc": "215"
+    },
+    {
+      "p": "5C",
+      "dxcc": "446"
+    },
+    {
+      "p": "5D",
+      "dxcc": "446"
+    },
+    {
+      "p": "5E",
+      "dxcc": "446"
+    },
+    {
+      "p": "5F",
+      "dxcc": "446"
+    },
+    {
+      "p": "5G",
+      "dxcc": "446"
+    },
+    {
+      "p": "5H",
+      "dxcc": "470"
+    },
+    {
+      "p": "5I",
+      "dxcc": "470"
+    },
+    {
+      "p": "5J",
+      "dxcc": "116"
+    },
+    {
+      "p": "5K",
+      "dxcc": "116"
+    },
+    {
+      "p": "5N",
+      "dxcc": "450"
+    },
+    {
+      "p": "5R",
+      "dxcc": "438"
+    },
+    {
+      "p": "5T",
+      "dxcc": "444"
+    },
+    {
+      "p": "5U",
+      "dxcc": "187"
+    },
+    {
+      "p": "5V",
+      "dxcc": "483"
+    },
+    {
+      "p": "5W",
+      "dxcc": "190"
+    },
+    {
+      "p": "5X",
+      "dxcc": "286"
+    },
+    {
+      "p": "5Y",
+      "dxcc": "430"
+    },
+    {
+      "p": "5Z",
+      "dxcc": "430"
+    },
+    {
+      "p": "6K",
+      "dxcc": "137"
+    },
+    {
+      "p": "6L",
+      "dxcc": "137"
+    },
+    {
+      "p": "6M",
+      "dxcc": "137"
+    },
+    {
+      "p": "6N",
+      "dxcc": "137"
+    },
+    {
+      "p": "6O",
+      "dxcc": "232"
+    },
+    {
+      "p": "6V",
+      "dxcc": "456"
+    },
+    {
+      "p": "6W",
+      "dxcc": "456"
+    },
+    {
+      "p": "6Y",
+      "dxcc": "82"
+    },
+    {
+      "p": "7J",
+      "dxcc": "339"
+    },
+    {
+      "p": "7K",
+      "dxcc": "339"
+    },
+    {
+      "p": "7L",
+      "dxcc": "339"
+    },
+    {
+      "p": "7M",
+      "dxcc": "339"
+    },
+    {
+      "p": "7N",
+      "dxcc": "339"
+    },
+    {
+      "p": "7O",
+      "dxcc": "492"
+    },
+    {
+      "p": "7P",
+      "dxcc": "432"
+    },
+    {
+      "p": "7Q",
+      "dxcc": "440"
+    },
+    {
+      "p": "7R",
+      "dxcc": "400"
+    },
+    {
+      "p": "7S",
+      "dxcc": "284"
+    },
+    {
+      "p": "7T",
+      "dxcc": "400"
+    },
+    {
+      "p": "7U",
+      "dxcc": "400"
+    },
+    {
+      "p": "7V",
+      "dxcc": "400"
+    },
+    {
+      "p": "7W",
+      "dxcc": "400"
+    },
+    {
+      "p": "7X",
+      "dxcc": "400"
+    },
+    {
+      "p": "7Y",
+      "dxcc": "400"
+    },
+    {
+      "p": "8O",
+      "dxcc": "402"
+    },
+    {
+      "p": "8P",
+      "dxcc": "62"
+    },
+    {
+      "p": "8Q",
+      "dxcc": "159"
+    },
+    {
+      "p": "8R",
+      "dxcc": "129"
+    },
+    {
+      "p": "8S",
+      "dxcc": "284"
+    },
+    {
+      "p": "9A",
+      "dxcc": "497"
+    },
+    {
+      "p": "9G",
+      "dxcc": "424"
+    },
+    {
+      "p": "9H",
+      "dxcc": "257"
+    },
+    {
+      "p": "9I",
+      "dxcc": "482"
+    },
+    {
+      "p": "9J",
+      "dxcc": "482"
+    },
+    {
+      "p": "9K",
+      "dxcc": "348"
+    },
+    {
+      "p": "9L",
+      "dxcc": "458"
+    },
+    {
+      "p": "9N",
+      "dxcc": "369"
+    },
+    {
+      "p": "9O",
+      "dxcc": "414"
+    },
+    {
+      "p": "9P",
+      "dxcc": "414"
+    },
+    {
+      "p": "9Q",
+      "dxcc": "414"
+    },
+    {
+      "p": "9R",
+      "dxcc": "414"
+    },
+    {
+      "p": "9S",
+      "dxcc": "414"
+    },
+    {
+      "p": "9T",
+      "dxcc": "414"
+    },
+    {
+      "p": "9U",
+      "dxcc": "404"
+    },
+    {
+      "p": "9V",
+      "dxcc": "381"
+    },
+    {
+      "p": "9X",
+      "dxcc": "454"
+    },
+    {
+      "p": "9Y",
+      "dxcc": "90"
+    },
+    {
+      "p": "9Z",
+      "dxcc": "90"
+    },
+    {
+      "p": "A2",
+      "dxcc": "402"
+    },
+    {
+      "p": "A3",
+      "dxcc": "160"
+    },
+    {
+      "p": "A4",
+      "dxcc": "370"
+    },
+    {
+      "p": "A5",
+      "dxcc": "306"
+    },
+    {
+      "p": "A6",
+      "dxcc": "391"
+    },
+    {
+      "p": "A7",
+      "dxcc": "376"
+    },
+    {
+      "p": "A9",
+      "dxcc": "304"
+    },
+    {
+      "p": "AA",
+      "dxcc": "291"
+    },
+    {
+      "p": "AB",
+      "dxcc": "291"
+    },
+    {
+      "p": "AC",
+      "dxcc": "291"
+    },
+    {
+      "p": "AD",
+      "dxcc": "291"
+    },
+    {
+      "p": "AE",
+      "dxcc": "291"
+    },
+    {
+      "p": "AF",
+      "dxcc": "291"
+    },
+    {
+      "p": "AG",
+      "dxcc": "291"
+    },
+    {
+      "p": "AH",
+      "dxcc": "291"
+    },
+    {
+      "p": "AI",
+      "dxcc": "291"
+    },
+    {
+      "p": "AJ",
+      "dxcc": "291"
+    },
+    {
+      "p": "AK",
+      "dxcc": "291"
+    },
+    {
+      "p": "AL",
+      "dxcc": "6"
+    },
+    {
+      "p": "AP",
+      "dxcc": "372"
+    },
+    {
+      "p": "AQ",
+      "dxcc": "372"
+    },
+    {
+      "p": "AR",
+      "dxcc": "372"
+    },
+    {
+      "p": "AS",
+      "dxcc": "372"
+    },
+    {
+      "p": "AX",
+      "dxcc": "150"
+    },
+    {
+      "p": "BU",
+      "dxcc": "386"
+    },
+    {
+      "p": "BV",
+      "dxcc": "386"
+    },
+    {
+      "p": "BW",
+      "dxcc": "386"
+    },
+    {
+      "p": "BX",
+      "dxcc": "386"
+    },
+    {
+      "p": "BY",
+      "dxcc": "318"
+    },
+    {
+      "p": "C2",
+      "dxcc": "157"
+    },
+    {
+      "p": "C3",
+      "dxcc": "203"
+    },
+    {
+      "p": "C4",
+      "dxcc": "215"
+    },
+    {
+      "p": "C5",
+      "dxcc": "422"
+    },
+    {
+      "p": "C6",
+      "dxcc": "60"
+    },
+    {
+      "p": "C8",
+      "dxcc": "181"
+    },
+    {
+      "p": "C9",
+      "dxcc": "181"
+    },
+    {
+      "p": "CA",
+      "dxcc": "112"
+    },
+    {
+      "p": "CB",
+      "dxcc": "112"
+    },
+    {
+      "p": "CC",
+      "dxcc": "112"
+    },
+    {
+      "p": "CD",
+      "dxcc": "112"
+    },
+    {
+      "p": "CE",
+      "dxcc": "112"
+    },
+    {
+      "p": "CL",
+      "dxcc": "70"
+    },
+    {
+      "p": "CM",
+      "dxcc": "70"
+    },
+    {
+      "p": "CN",
+      "dxcc": "446"
+    },
+    {
+      "p": "CO",
+      "dxcc": "70"
+    },
+    {
+      "p": "CP",
+      "dxcc": "104"
+    },
+    {
+      "p": "CQ",
+      "dxcc": "272"
+    },
+    {
+      "p": "CR",
+      "dxcc": "272"
+    },
+    {
+      "p": "CS",
+      "dxcc": "272"
+    },
+    {
+      "p": "CT",
+      "dxcc": "272"
+    },
+    {
+      "p": "CU",
+      "dxcc": "149"
+    },
+    {
+      "p": "CV",
+      "dxcc": "144"
+    },
+    {
+      "p": "CW",
+      "dxcc": "144"
+    },
+    {
+      "p": "CX",
+      "dxcc": "144"
+    },
+    {
+      "p": "D2",
+      "dxcc": "401"
+    },
+    {
+      "p": "D3",
+      "dxcc": "401"
+    },
+    {
+      "p": "D4",
+      "dxcc": "409"
+    },
+    {
+      "p": "D6",
+      "dxcc": "411"
+    },
+    {
+      "p": "DA",
+      "dxcc": "230"
+    },
+    {
+      "p": "DB",
+      "dxcc": "230"
+    },
+    {
+      "p": "DC",
+      "dxcc": "230"
+    },
+    {
+      "p": "DD",
+      "dxcc": "230"
+    },
+    {
+      "p": "DE",
+      "dxcc": "230"
+    },
+    {
+      "p": "DF",
+      "dxcc": "230"
+    },
+    {
+      "p": "DG",
+      "dxcc": "230"
+    },
+    {
+      "p": "DH",
+      "dxcc": "230"
+    },
+    {
+      "p": "DI",
+      "dxcc": "230"
+    },
+    {
+      "p": "DJ",
+      "dxcc": "230"
+    },
+    {
+      "p": "DK",
+      "dxcc": "230"
+    },
+    {
+      "p": "DL",
+      "dxcc": "230"
+    },
+    {
+      "p": "DM",
+      "dxcc": "230"
+    },
+    {
+      "p": "DN",
+      "dxcc": "230"
+    },
+    {
+      "p": "DO",
+      "dxcc": "230"
+    },
+    {
+      "p": "DP",
+      "dxcc": "230"
+    },
+    {
+      "p": "DQ",
+      "dxcc": "230"
+    },
+    {
+      "p": "DR",
+      "dxcc": "230"
+    },
+    {
+      "p": "DU",
+      "dxcc": "375"
+    },
+    {
+      "p": "DV",
+      "dxcc": "375"
+    },
+    {
+      "p": "DW",
+      "dxcc": "375"
+    },
+    {
+      "p": "DX",
+      "dxcc": "375"
+    },
+    {
+      "p": "DY",
+      "dxcc": "375"
+    },
+    {
+      "p": "DZ",
+      "dxcc": "375"
+    },
+    {
+      "p": "E2",
+      "dxcc": "387"
+    },
+    {
+      "p": "E3",
+      "dxcc": "51"
+    },
+    {
+      "p": "E4",
+      "dxcc": "510"
+    },
+    {
+      "p": "E5",
+      "dxcc": "191"
+    },
+    {
+      "p": "E6",
+      "dxcc": "188"
+    },
+    {
+      "p": "E7",
+      "dxcc": "501"
+    },
+    {
+      "p": "EA",
+      "dxcc": "281"
+    },
+    {
+      "p": "EB",
+      "dxcc": "281"
+    },
+    {
+      "p": "EC",
+      "dxcc": "281"
+    },
+    {
+      "p": "ED",
+      "dxcc": "281"
+    },
+    {
+      "p": "EE",
+      "dxcc": "281"
+    },
+    {
+      "p": "EF",
+      "dxcc": "281"
+    },
+    {
+      "p": "EG",
+      "dxcc": "281"
+    },
+    {
+      "p": "EH",
+      "dxcc": "281"
+    },
+    {
+      "p": "EI",
+      "dxcc": "245"
+    },
+    {
+      "p": "EJ",
+      "dxcc": "245"
+    },
+    {
+      "p": "EK",
+      "dxcc": "14"
+    },
+    {
+      "p": "EL",
+      "dxcc": "434"
+    },
+    {
+      "p": "EM",
+      "dxcc": "288"
+    },
+    {
+      "p": "EN",
+      "dxcc": "288"
+    },
+    {
+      "p": "EO",
+      "dxcc": "288"
+    },
+    {
+      "p": "EP",
+      "dxcc": "330"
+    },
+    {
+      "p": "EQ",
+      "dxcc": "330"
+    },
+    {
+      "p": "ER",
+      "dxcc": "179"
+    },
+    {
+      "p": "ES",
+      "dxcc": "52"
+    },
+    {
+      "p": "ET",
+      "dxcc": "53"
+    },
+    {
+      "p": "EU",
+      "dxcc": "27"
+    },
+    {
+      "p": "EV",
+      "dxcc": "27"
+    },
+    {
+      "p": "EW",
+      "dxcc": "27"
+    },
+    {
+      "p": "EX",
+      "dxcc": "135"
+    },
+    {
+      "p": "EY",
+      "dxcc": "262"
+    },
+    {
+      "p": "EZ",
+      "dxcc": "280"
+    },
+    {
+      "p": "FG",
+      "dxcc": "79"
+    },
+    {
+      "p": "FH",
+      "dxcc": "169"
+    },
+    {
+      "p": "FJ",
+      "dxcc": "516"
+    },
+    {
+      "p": "FK",
+      "dxcc": "162"
+    },
+    {
+      "p": "FM",
+      "dxcc": "84"
+    },
+    {
+      "p": "FO",
+      "dxcc": "36"
+    },
+    {
+      "p": "FP",
+      "dxcc": "277"
+    },
+    {
+      "p": "FR",
+      "dxcc": "453"
+    },
+    {
+      "p": "FS",
+      "dxcc": "213"
+    },
+    {
+      "p": "FW",
+      "dxcc": "298"
+    },
+    {
+      "p": "FY",
+      "dxcc": "63"
+    },
+    {
+      "p": "GC",
+      "dxcc": "294"
+    },
+    {
+      "p": "GD",
+      "dxcc": "114"
+    },
+    {
+      "p": "GH",
+      "dxcc": "122"
+    },
+    {
+      "p": "GI",
+      "dxcc": "265"
+    },
+    {
+      "p": "GJ",
+      "dxcc": "122"
+    },
+    {
+      "p": "GM",
+      "dxcc": "279"
+    },
+    {
+      "p": "GN",
+      "dxcc": "265"
+    },
+    {
+      "p": "GP",
+      "dxcc": "106"
+    },
+    {
+      "p": "GS",
+      "dxcc": "279"
+    },
+    {
+      "p": "GT",
+      "dxcc": "114"
+    },
+    {
+      "p": "GU",
+      "dxcc": "106"
+    },
+    {
+      "p": "GW",
+      "dxcc": "294"
+    },
+    {
+      "p": "GX",
+      "dxcc": "223"
+    },
+    {
+      "p": "H4",
+      "dxcc": "185"
+    },
+    {
+      "p": "H6",
+      "dxcc": "86"
+    },
+    {
+      "p": "H7",
+      "dxcc": "86"
+    },
+    {
+      "p": "HA",
+      "dxcc": "239"
+    },
+    {
+      "p": "HB",
+      "dxcc": "287"
+    },
+    {
+      "p": "HC",
+      "dxcc": "120"
+    },
+    {
+      "p": "HD",
+      "dxcc": "120"
+    },
+    {
+      "p": "HG",
+      "dxcc": "239"
+    },
+    {
+      "p": "HH",
+      "dxcc": "78"
+    },
+    {
+      "p": "HI",
+      "dxcc": "72"
+    },
+    {
+      "p": "HJ",
+      "dxcc": "116"
+    },
+    {
+      "p": "HK",
+      "dxcc": "116"
+    },
+    {
+      "p": "HL",
+      "dxcc": "137"
+    },
+    {
+      "p": "HO",
+      "dxcc": "88"
+    },
+    {
+      "p": "HP",
+      "dxcc": "88"
+    },
+    {
+      "p": "HQ",
+      "dxcc": "80"
+    },
+    {
+      "p": "HR",
+      "dxcc": "80"
+    },
+    {
+      "p": "HS",
+      "dxcc": "387"
+    },
+    {
+      "p": "HT",
+      "dxcc": "86"
+    },
+    {
+      "p": "HU",
+      "dxcc": "74"
+    },
+    {
+      "p": "HV",
+      "dxcc": "295"
+    },
+    {
+      "p": "HZ",
+      "dxcc": "378"
+    },
+    {
+      "p": "IS",
+      "dxcc": "225"
+    },
+    {
+      "p": "J2",
+      "dxcc": "382"
+    },
+    {
+      "p": "J3",
+      "dxcc": "77"
+    },
+    {
+      "p": "J4",
+      "dxcc": "236"
+    },
+    {
+      "p": "J5",
+      "dxcc": "109"
+    },
+    {
+      "p": "J6",
+      "dxcc": "97"
+    },
+    {
+      "p": "J7",
+      "dxcc": "95"
+    },
+    {
+      "p": "J8",
+      "dxcc": "98"
+    },
+    {
+      "p": "JA",
+      "dxcc": "339"
+    },
+    {
+      "p": "JB",
+      "dxcc": "339"
+    },
+    {
+      "p": "JC",
+      "dxcc": "339"
+    },
+    {
+      "p": "JD",
+      "dxcc": "339"
+    },
+    {
+      "p": "JE",
+      "dxcc": "339"
+    },
+    {
+      "p": "JF",
+      "dxcc": "339"
+    },
+    {
+      "p": "JG",
+      "dxcc": "339"
+    },
+    {
+      "p": "JH",
+      "dxcc": "339"
+    },
+    {
+      "p": "JI",
+      "dxcc": "339"
+    },
+    {
+      "p": "JJ",
+      "dxcc": "339"
+    },
+    {
+      "p": "JK",
+      "dxcc": "339"
+    },
+    {
+      "p": "JL",
+      "dxcc": "339"
+    },
+    {
+      "p": "JM",
+      "dxcc": "339"
+    },
+    {
+      "p": "JN",
+      "dxcc": "339"
+    },
+    {
+      "p": "JO",
+      "dxcc": "339"
+    },
+    {
+      "p": "JP",
+      "dxcc": "339"
+    },
+    {
+      "p": "JQ",
+      "dxcc": "339"
+    },
+    {
+      "p": "JR",
+      "dxcc": "339"
+    },
+    {
+      "p": "JS",
+      "dxcc": "339"
+    },
+    {
+      "p": "JT",
+      "dxcc": "363"
+    },
+    {
+      "p": "JU",
+      "dxcc": "363"
+    },
+    {
+      "p": "JV",
+      "dxcc": "363"
+    },
+    {
+      "p": "JW",
+      "dxcc": "259"
+    },
+    {
+      "p": "JX",
+      "dxcc": "118"
+    },
+    {
+      "p": "JY",
+      "dxcc": "342"
+    },
+    {
+      "p": "KL",
+      "dxcc": "6"
+    },
+    {
+      "p": "LA",
+      "dxcc": "266"
+    },
+    {
+      "p": "LB",
+      "dxcc": "266"
+    },
+    {
+      "p": "LC",
+      "dxcc": "266"
+    },
+    {
+      "p": "LD",
+      "dxcc": "266"
+    },
+    {
+      "p": "LE",
+      "dxcc": "266"
+    },
+    {
+      "p": "LF",
+      "dxcc": "266"
+    },
+    {
+      "p": "LG",
+      "dxcc": "266"
+    },
+    {
+      "p": "LH",
+      "dxcc": "266"
+    },
+    {
+      "p": "LI",
+      "dxcc": "266"
+    },
+    {
+      "p": "LJ",
+      "dxcc": "266"
+    },
+    {
+      "p": "LK",
+      "dxcc": "266"
+    },
+    {
+      "p": "LL",
+      "dxcc": "266"
+    },
+    {
+      "p": "LM",
+      "dxcc": "266"
+    },
+    {
+      "p": "LN",
+      "dxcc": "266"
+    },
+    {
+      "p": "LO",
+      "dxcc": "100"
+    },
+    {
+      "p": "LP",
+      "dxcc": "100"
+    },
+    {
+      "p": "LQ",
+      "dxcc": "100"
+    },
+    {
+      "p": "LR",
+      "dxcc": "100"
+    },
+    {
+      "p": "LS",
+      "dxcc": "100"
+    },
+    {
+      "p": "LT",
+      "dxcc": "100"
+    },
+    {
+      "p": "LU",
+      "dxcc": "100"
+    },
+    {
+      "p": "LV",
+      "dxcc": "100"
+    },
+    {
+      "p": "LW",
+      "dxcc": "100"
+    },
+    {
+      "p": "LX",
+      "dxcc": "254"
+    },
+    {
+      "p": "LY",
+      "dxcc": "146"
+    },
+    {
+      "p": "LZ",
+      "dxcc": "212"
+    },
+    {
+      "p": "NL",
+      "dxcc": "6"
+    },
+    {
+      "p": "OA",
+      "dxcc": "136"
+    },
+    {
+      "p": "OB",
+      "dxcc": "136"
+    },
+    {
+      "p": "OC",
+      "dxcc": "136"
+    },
+    {
+      "p": "OD",
+      "dxcc": "354"
+    },
+    {
+      "p": "OE",
+      "dxcc": "206"
+    },
+    {
+      "p": "OF",
+      "dxcc": "224"
+    },
+    {
+      "p": "OG",
+      "dxcc": "224"
+    },
+    {
+      "p": "OH",
+      "dxcc": "224"
+    },
+    {
+      "p": "OI",
+      "dxcc": "224"
+    },
+    {
+      "p": "OK",
+      "dxcc": "503"
+    },
+    {
+      "p": "OL",
+      "dxcc": "503"
+    },
+    {
+      "p": "OM",
+      "dxcc": "504"
+    },
+    {
+      "p": "ON",
+      "dxcc": "209"
+    },
+    {
+      "p": "OO",
+      "dxcc": "209"
+    },
+    {
+      "p": "OP",
+      "dxcc": "209"
+    },
+    {
+      "p": "OQ",
+      "dxcc": "209"
+    },
+    {
+      "p": "OR",
+      "dxcc": "209"
+    },
+    {
+      "p": "OS",
+      "dxcc": "209"
+    },
+    {
+      "p": "OT",
+      "dxcc": "209"
+    },
+    {
+      "p": "OU",
+      "dxcc": "221"
+    },
+    {
+      "p": "OV",
+      "dxcc": "221"
+    },
+    {
+      "p": "OW",
+      "dxcc": "221"
+    },
+    {
+      "p": "OX",
+      "dxcc": "237"
+    },
+    {
+      "p": "OY",
+      "dxcc": "222"
+    },
+    {
+      "p": "OZ",
+      "dxcc": "221"
+    },
+    {
+      "p": "P2",
+      "dxcc": "163"
+    },
+    {
+      "p": "P3",
+      "dxcc": "215"
+    },
+    {
+      "p": "P4",
+      "dxcc": "91"
+    },
+    {
+      "p": "P5",
+      "dxcc": "344"
+    },
+    {
+      "p": "PA",
+      "dxcc": "263"
+    },
+    {
+      "p": "PB",
+      "dxcc": "263"
+    },
+    {
+      "p": "PC",
+      "dxcc": "263"
+    },
+    {
+      "p": "PD",
+      "dxcc": "263"
+    },
+    {
+      "p": "PE",
+      "dxcc": "263"
+    },
+    {
+      "p": "PF",
+      "dxcc": "263"
+    },
+    {
+      "p": "PG",
+      "dxcc": "263"
+    },
+    {
+      "p": "PH",
+      "dxcc": "263"
+    },
+    {
+      "p": "PI",
+      "dxcc": "263"
+    },
+    {
+      "p": "PP",
+      "dxcc": "108"
+    },
+    {
+      "p": "PQ",
+      "dxcc": "108"
+    },
+    {
+      "p": "PR",
+      "dxcc": "108"
+    },
+    {
+      "p": "PS",
+      "dxcc": "108"
+    },
+    {
+      "p": "PT",
+      "dxcc": "108"
+    },
+    {
+      "p": "PU",
+      "dxcc": "108"
+    },
+    {
+      "p": "PV",
+      "dxcc": "108"
+    },
+    {
+      "p": "PW",
+      "dxcc": "108"
+    },
+    {
+      "p": "PX",
+      "dxcc": "108"
+    },
+    {
+      "p": "PY",
+      "dxcc": "108"
+    },
+    {
+      "p": "PZ",
+      "dxcc": "140"
+    },
+    {
+      "p": "RA",
+      "dxcc": "15"
+    },
+    {
+      "p": "RB",
+      "dxcc": "15"
+    },
+    {
+      "p": "RC",
+      "dxcc": "15"
+    },
+    {
+      "p": "RD",
+      "dxcc": "15"
+    },
+    {
+      "p": "RE",
+      "dxcc": "15"
+    },
+    {
+      "p": "RF",
+      "dxcc": "15"
+    },
+    {
+      "p": "RG",
+      "dxcc": "15"
+    },
+    {
+      "p": "RH",
+      "dxcc": "15"
+    },
+    {
+      "p": "RI",
+      "dxcc": "15"
+    },
+    {
+      "p": "RJ",
+      "dxcc": "15"
+    },
+    {
+      "p": "RK",
+      "dxcc": "15"
+    },
+    {
+      "p": "RL",
+      "dxcc": "15"
+    },
+    {
+      "p": "RM",
+      "dxcc": "15"
+    },
+    {
+      "p": "RN",
+      "dxcc": "15"
+    },
+    {
+      "p": "RO",
+      "dxcc": "15"
+    },
+    {
+      "p": "RP",
+      "dxcc": "15"
+    },
+    {
+      "p": "RQ",
+      "dxcc": "15"
+    },
+    {
+      "p": "RR",
+      "dxcc": "15"
+    },
+    {
+      "p": "RS",
+      "dxcc": "15"
+    },
+    {
+      "p": "RT",
+      "dxcc": "15"
+    },
+    {
+      "p": "RU",
+      "dxcc": "15"
+    },
+    {
+      "p": "RV",
+      "dxcc": "15"
+    },
+    {
+      "p": "RW",
+      "dxcc": "15"
+    },
+    {
+      "p": "RX",
+      "dxcc": "15"
+    },
+    {
+      "p": "RY",
+      "dxcc": "15"
+    },
+    {
+      "p": "RZ",
+      "dxcc": "15"
+    },
+    {
+      "p": "S0",
+      "dxcc": "302"
+    },
+    {
+      "p": "S2",
+      "dxcc": "305"
+    },
+    {
+      "p": "S5",
+      "dxcc": "499"
+    },
+    {
+      "p": "S7",
+      "dxcc": "379"
+    },
+    {
+      "p": "S9",
+      "dxcc": "219"
+    },
+    {
+      "p": "SA",
+      "dxcc": "284"
+    },
+    {
+      "p": "SB",
+      "dxcc": "284"
+    },
+    {
+      "p": "SC",
+      "dxcc": "284"
+    },
+    {
+      "p": "SD",
+      "dxcc": "284"
+    },
+    {
+      "p": "SE",
+      "dxcc": "284"
+    },
+    {
+      "p": "SF",
+      "dxcc": "284"
+    },
+    {
+      "p": "SG",
+      "dxcc": "284"
+    },
+    {
+      "p": "SH",
+      "dxcc": "284"
+    },
+    {
+      "p": "SI",
+      "dxcc": "284"
+    },
+    {
+      "p": "SJ",
+      "dxcc": "284"
+    },
+    {
+      "p": "SK",
+      "dxcc": "284"
+    },
+    {
+      "p": "SL",
+      "dxcc": "284"
+    },
+    {
+      "p": "SM",
+      "dxcc": "284"
+    },
+    {
+      "p": "SN",
+      "dxcc": "269"
+    },
+    {
+      "p": "SO",
+      "dxcc": "269"
+    },
+    {
+      "p": "SP",
+      "dxcc": "269"
+    },
+    {
+      "p": "SQ",
+      "dxcc": "269"
+    },
+    {
+      "p": "SR",
+      "dxcc": "269"
+    },
+    {
+      "p": "ST",
+      "dxcc": "466"
+    },
+    {
+      "p": "SU",
+      "dxcc": "478"
+    },
+    {
+      "p": "SV",
+      "dxcc": "236"
+    },
+    {
+      "p": "SW",
+      "dxcc": "236"
+    },
+    {
+      "p": "SX",
+      "dxcc": "236"
+    },
+    {
+      "p": "SY",
+      "dxcc": "236"
+    },
+    {
+      "p": "SZ",
+      "dxcc": "236"
+    },
+    {
+      "p": "T2",
+      "dxcc": "282"
+    },
+    {
+      "p": "T5",
+      "dxcc": "232"
+    },
+    {
+      "p": "T6",
+      "dxcc": "3"
+    },
+    {
+      "p": "T7",
+      "dxcc": "278"
+    },
+    {
+      "p": "T8",
+      "dxcc": "22"
+    },
+    {
+      "p": "TA",
+      "dxcc": "390"
+    },
+    {
+      "p": "TB",
+      "dxcc": "390"
+    },
+    {
+      "p": "TC",
+      "dxcc": "390"
+    },
+    {
+      "p": "TD",
+      "dxcc": "76"
+    },
+    {
+      "p": "TE",
+      "dxcc": "308"
+    },
+    {
+      "p": "TF",
+      "dxcc": "242"
+    },
+    {
+      "p": "TG",
+      "dxcc": "76"
+    },
+    {
+      "p": "TI",
+      "dxcc": "308"
+    },
+    {
+      "p": "TJ",
+      "dxcc": "406"
+    },
+    {
+      "p": "TK",
+      "dxcc": "214"
+    },
+    {
+      "p": "TL",
+      "dxcc": "408"
+    },
+    {
+      "p": "TN",
+      "dxcc": "412"
+    },
+    {
+      "p": "TO",
+      "dxcc": "79"
+    },
+    {
+      "p": "TR",
+      "dxcc": "420"
+    },
+    {
+      "p": "TT",
+      "dxcc": "410"
+    },
+    {
+      "p": "TU",
+      "dxcc": "428"
+    },
+    {
+      "p": "TX",
+      "dxcc": "36"
+    },
+    {
+      "p": "TY",
+      "dxcc": "416"
+    },
+    {
+      "p": "TZ",
+      "dxcc": "442"
+    },
+    {
+      "p": "UA",
+      "dxcc": "54"
+    },
+    {
+      "p": "UJ",
+      "dxcc": "292"
+    },
+    {
+      "p": "UK",
+      "dxcc": "292"
+    },
+    {
+      "p": "UL",
+      "dxcc": "292"
+    },
+    {
+      "p": "UM",
+      "dxcc": "292"
+    },
+    {
+      "p": "UN",
+      "dxcc": "130"
+    },
+    {
+      "p": "UO",
+      "dxcc": "130"
+    },
+    {
+      "p": "UP",
+      "dxcc": "130"
+    },
+    {
+      "p": "UQ",
+      "dxcc": "130"
+    },
+    {
+      "p": "UR",
+      "dxcc": "288"
+    },
+    {
+      "p": "US",
+      "dxcc": "288"
+    },
+    {
+      "p": "UT",
+      "dxcc": "288"
+    },
+    {
+      "p": "UU",
+      "dxcc": "288"
+    },
+    {
+      "p": "UV",
+      "dxcc": "288"
+    },
+    {
+      "p": "UW",
+      "dxcc": "288"
+    },
+    {
+      "p": "UX",
+      "dxcc": "288"
+    },
+    {
+      "p": "UY",
+      "dxcc": "288"
+    },
+    {
+      "p": "UZ",
+      "dxcc": "288"
+    },
+    {
+      "p": "V2",
+      "dxcc": "94"
+    },
+    {
+      "p": "V3",
+      "dxcc": "66"
+    },
+    {
+      "p": "V4",
+      "dxcc": "249"
+    },
+    {
+      "p": "V5",
+      "dxcc": "464"
+    },
+    {
+      "p": "V6",
+      "dxcc": "173"
+    },
+    {
+      "p": "V7",
+      "dxcc": "168"
+    },
+    {
+      "p": "V8",
+      "dxcc": "345"
+    },
+    {
+      "p": "VA",
+      "dxcc": "1"
+    },
+    {
+      "p": "VB",
+      "dxcc": "1"
+    },
+    {
+      "p": "VC",
+      "dxcc": "1"
+    },
+    {
+      "p": "VD",
+      "dxcc": "1"
+    },
+    {
+      "p": "VE",
+      "dxcc": "1"
+    },
+    {
+      "p": "VF",
+      "dxcc": "1"
+    },
+    {
+      "p": "VG",
+      "dxcc": "1"
+    },
+    {
+      "p": "VK",
+      "dxcc": "150"
+    },
+    {
+      "p": "VO",
+      "dxcc": "1"
+    },
+    {
+      "p": "VR",
+      "dxcc": "321"
+    },
+    {
+      "p": "VU",
+      "dxcc": "324"
+    },
+    {
+      "p": "VY",
+      "dxcc": "1"
+    },
+    {
+      "p": "WL",
+      "dxcc": "6"
+    },
+    {
+      "p": "XA",
+      "dxcc": "50"
+    },
+    {
+      "p": "XB",
+      "dxcc": "50"
+    },
+    {
+      "p": "XC",
+      "dxcc": "50"
+    },
+    {
+      "p": "XD",
+      "dxcc": "50"
+    },
+    {
+      "p": "XE",
+      "dxcc": "50"
+    },
+    {
+      "p": "XF",
+      "dxcc": "50"
+    },
+    {
+      "p": "XG",
+      "dxcc": "50"
+    },
+    {
+      "p": "XH",
+      "dxcc": "50"
+    },
+    {
+      "p": "XI",
+      "dxcc": "50"
+    },
+    {
+      "p": "XT",
+      "dxcc": "480"
+    },
+    {
+      "p": "XU",
+      "dxcc": "312"
+    },
+    {
+      "p": "XV",
+      "dxcc": "293"
+    },
+    {
+      "p": "XW",
+      "dxcc": "143"
+    },
+    {
+      "p": "XY",
+      "dxcc": "309"
+    },
+    {
+      "p": "XZ",
+      "dxcc": "309"
+    },
+    {
+      "p": "YA",
+      "dxcc": "3"
+    },
+    {
+      "p": "YB",
+      "dxcc": "327"
+    },
+    {
+      "p": "YC",
+      "dxcc": "327"
+    },
+    {
+      "p": "YD",
+      "dxcc": "327"
+    },
+    {
+      "p": "YE",
+      "dxcc": "327"
+    },
+    {
+      "p": "YF",
+      "dxcc": "327"
+    },
+    {
+      "p": "YG",
+      "dxcc": "327"
+    },
+    {
+      "p": "YH",
+      "dxcc": "327"
+    },
+    {
+      "p": "YI",
+      "dxcc": "333"
+    },
+    {
+      "p": "YJ",
+      "dxcc": "158"
+    },
+    {
+      "p": "YK",
+      "dxcc": "384"
+    },
+    {
+      "p": "YL",
+      "dxcc": "145"
+    },
+    {
+      "p": "YN",
+      "dxcc": "86"
+    },
+    {
+      "p": "YO",
+      "dxcc": "275"
+    },
+    {
+      "p": "YP",
+      "dxcc": "275"
+    },
+    {
+      "p": "YQ",
+      "dxcc": "275"
+    },
+    {
+      "p": "YR",
+      "dxcc": "275"
+    },
+    {
+      "p": "YS",
+      "dxcc": "74"
+    },
+    {
+      "p": "YT",
+      "dxcc": "296"
+    },
+    {
+      "p": "YU",
+      "dxcc": "296"
+    },
+    {
+      "p": "YV",
+      "dxcc": "148"
+    },
+    {
+      "p": "YW",
+      "dxcc": "148"
+    },
+    {
+      "p": "YX",
+      "dxcc": "148"
+    },
+    {
+      "p": "YY",
+      "dxcc": "148"
+    },
+    {
+      "p": "Z2",
+      "dxcc": "452"
+    },
+    {
+      "p": "Z3",
+      "dxcc": "502"
+    },
+    {
+      "p": "Z6",
+      "dxcc": "522"
+    },
+    {
+      "p": "Z8",
+      "dxcc": "521"
+    },
+    {
+      "p": "ZA",
+      "dxcc": "7"
+    },
+    {
+      "p": "ZB",
+      "dxcc": "233"
+    },
+    {
+      "p": "ZF",
+      "dxcc": "69"
+    },
+    {
+      "p": "ZK",
+      "dxcc": "170"
+    },
+    {
+      "p": "ZL",
+      "dxcc": "170"
+    },
+    {
+      "p": "ZM",
+      "dxcc": "170"
+    },
+    {
+      "p": "ZP",
+      "dxcc": "132"
+    },
+    {
+      "p": "ZR",
+      "dxcc": "462"
+    },
+    {
+      "p": "ZS",
+      "dxcc": "462"
+    },
+    {
+      "p": "ZT",
+      "dxcc": "462"
+    },
+    {
+      "p": "ZU",
+      "dxcc": "462"
+    },
+    {
+      "p": "ZV",
+      "dxcc": "108"
+    },
+    {
+      "p": "ZW",
+      "dxcc": "108"
+    },
+    {
+      "p": "ZX",
+      "dxcc": "108"
+    },
+    {
+      "p": "ZY",
+      "dxcc": "108"
+    },
+    {
+      "p": "ZZ",
+      "dxcc": "108"
+    },
+    {
+      "p": "B",
+      "dxcc": "318"
+    },
+    {
+      "p": "F",
+      "dxcc": "227"
+    },
+    {
+      "p": "G",
+      "dxcc": "223"
+    },
+    {
+      "p": "I",
+      "dxcc": "248"
+    },
+    {
+      "p": "K",
+      "dxcc": "291"
+    },
+    {
+      "p": "M",
+      "dxcc": "223"
+    },
+    {
+      "p": "N",
+      "dxcc": "291"
+    },
+    {
+      "p": "W",
+      "dxcc": "291"
+    }
+  ]
+}

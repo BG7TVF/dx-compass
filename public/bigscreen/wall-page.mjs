@@ -502,6 +502,8 @@ export async function startWallPage() {
         {types: ['radio', 'score', 'frequencyClaims'], wait: 250, run: () => stationPoller.run()},
         {types: ['devices'], wait: 500, run: () => devicesPoller.run()},
         {types: ['settings'], wait: 500, run: () => settingsPoller.run()},
+        // 共存冲突横幅只在主界面渲染；大屏认出这个类型只为不吃兜底那一路的 SPOT 重读。
+        {types: ['loggerCoexist'], wait: 0, run: () => {}},
         /* types 为 null = 兜底那一路。上游把 SPOT 广播成各种形状（主视图也是走
          * switch 的 default 分支接的），认不出类型的报文一律重读 SPOT。 */
         {types: null, wait: 1500, run: () => spotPoller.run()}

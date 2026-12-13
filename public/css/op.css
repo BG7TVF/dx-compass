@@ -928,6 +928,15 @@ body[data-theme="light"] {
 .op-map-dot.own.r4 i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-r4) 30%, transparent); }
 .op-map-dot.own.r5 i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-r5) 30%, transparent); }
 .op-map-dot.own.r6 i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-r6) 30%, transparent); }
+/* 近似位置的 QSO 点（后端降级链推出来的坐标）：保留本泳道配色与光晕，只把实心
+ * 点改成空心虚线环，和精确落点区分开。坐标、尺寸与 rN 配色映射都不受影响。
+ * 必须排在泳道规则之后：同优先级靠顺序取胜，rN 那几条靠 border-color 覆盖默认色。 */
+.op-map-dot.approx i { background: transparent; border: 1px dashed var(--op-r1); }
+.op-map-dot.approx.r2 i { border-color: var(--op-r2); }
+.op-map-dot.approx.r3 i { border-color: var(--op-r3); }
+.op-map-dot.approx.r4 i { border-color: var(--op-r4); }
+.op-map-dot.approx.r5 i { border-color: var(--op-r5); }
+.op-map-dot.approx.r6 i { border-color: var(--op-r6); }
 .op-map-legend span.own { color: var(--text); font-weight: 600; }
 
 /* Right rail */

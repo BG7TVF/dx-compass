@@ -163,6 +163,29 @@ test('neighbors schema is delivered as one batch statement', () => {
     assert.equal(apply.sqlquery, 'batch');
 });
 
+test('http request 节点只有一根出线，成败必须在下游判定', () => {
+    /* @node-red/nodes 3.1 的 http-request outputs 固定是 1：senderr:false 时超时、DNS 失败、
+     * 非 2xx 也从同一根线出来（payload 变成 "错误串 : url"、statusCode 变成错误码）。
+     * 多接一根「报错分支」等于接了个永远收不到消息的死节点，熔断计数也就不会触发。 */
+    const flow = JSON.parse(read('flow.json'));
+    const http = flow.filter(node => node.type === 'http request');
+    assert.ok(http.length >= 7, 'expected the fetch/QRZ/callbook http nodes');
+    for (const node of http) {
+        assert.ok((node.wires || []).length <= 1, node.name + ' cannot fan out on extra outputs');
+    }
+    const chain = flow.find(node => node.id === 'dxpos0000000001');
+    const callbook = flow.find(node => node.name === 'S4 callbook');
+    assert.ok(chain && callbook);
+    assert.deepEqual(callbook.wires, [[chain.id]], 'S4 response must return to the chain');
+    assert.match(chain.func, /msg\.statusCode/, 'the chain must split success from transport failure');
+    assert.doesNotMatch(chain.func, /msg\.step === 'callbookError'/,
+        "nothing can ever deliver step='callbookError'");
+    const branch = (/else if \(msg\.step === 'callbook'\)[\s\S]*?\n    \}/.exec(chain.func) || [''])[0];
+    assert.ok(branch, 'callbook dispatch must be a block');
+    assert.match(branch, /chain\.onCallbook\(qso, msg\.pos, body, ctx\)/);
+    assert.match(branch, /chain\.onCallbookError\(qso, msg\.pos,/);
+});
+
 test('DB startup migrates columns and creates neighbor schema in independent branches', () => {
     const flow = JSON.parse(read('flow.json'));
     const byName = name => flow.find(node => node.name === name);

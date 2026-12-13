@@ -1928,6 +1928,14 @@ body.qso-mode .status-group .sep { display: none; }
     box-shadow: 0 0 6px rgba(0,0,0,.6);
     position: relative;
 }
+/* 近似位置的 QSO 点：坐标来自后端降级链的推算（免费 Callbook、DXCC 参考点等），
+ * 画成同色虚线描边的空心环并加一层光晕，和实心精确点一眼可分。
+ * 颜色仍由内联的 currentColor / border-color 提供，波段配色映射不变。 */
+.qso-dot.qso-dot-approx {
+    border-style: dashed;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent),
+                0 0 8px color-mix(in srgb, currentColor 55%, transparent);
+}
 .qso-mult-badge {
     position: absolute;
     top: -8px; right: -10px;
@@ -2786,4 +2794,84 @@ body.prop-mode .status-group .sep { display: none; }
     font-size: 11px;
     color: var(--yellow);
 }
+
+/* ---- 日志平台同步（设置 → 数据源）：每个平台一张独立卡片 ---- */
+#syncSection .btn-row { border-top: 0; padding-left: 10px; padding-right: 10px; }
+#syncHint.sync-bad { color: var(--red); }
+.sync-providers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 10px 12px;
+}
+.sync-card {
+    border: 1px solid var(--st-hair);
+    border-radius: 12px;
+    background: var(--panel-2);
+    box-shadow: var(--st-shadow);
+    opacity: .72;
+    transition: opacity .15s;
+}
+.sync-card.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 42%, var(--st-hair)); }
+.sync-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--st-hair);
+}
+.sync-name { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.sync-badges { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.sync-badge {
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: .02em;
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: var(--text-dim);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    white-space: nowrap;
+}
+.sync-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.sync-badge.warn { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
+.sync-badge.bad { color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); }
+.sync-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    cursor: pointer;
+}
+.sync-doc { font-size: 11.5px; color: var(--accent); text-decoration: none; }
+.sync-doc:hover { text-decoration: underline; }
+.sync-card-body { display: flex; flex-direction: column; gap: 0; }
+.sync-fields {
+    display: flex;
+    flex-direction: column;
+    margin: 4px 10px 6px;
+    border: 1px dashed var(--st-hair);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--well) 45%, transparent);
+}
+.sync-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0 12px 6px;
+}
+.sync-error {
+    margin: 0 12px 8px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    word-break: break-word;
+}
+.sync-card .btn-row { border-top: 1px solid var(--st-hair); border-radius: 0 0 12px 12px; }
+body.lang-ar .sync-switch { margin-left: 0; margin-right: auto; }
 

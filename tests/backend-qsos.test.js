@@ -36,35 +36,36 @@ test('representative N1MM contactreplace XML object preserves UTC, multiplier an
     assert.deepEqual({lat: qso.lat, lon: qso.lon}, {lat: 40, lon: 149});
 });
 
-test('QSO coordinate lookup keeps QRZ, grid then spots priority', () => {
+test('位置顺位由降级链决定：QRZ 优先，报文自带网格不再重复回写', () => {
     const withGrid = qsoApi.parseContact(contact(), NOW);
-    assert.equal(qsoApi.coordinateRoute(withGrid, true), 'qrz');
-    assert.equal(qsoApi.coordinateRoute(withGrid, false), 'broadcast');
-    const noGrid = {...withGrid, lat: null, lon: null};
-    assert.equal(qsoApi.coordinateRoute(noGrid, false), 'spots');
-    assert.match(qsoApi.coordinateTopic(noGrid), /spot_call = 'K1ABC'/);
-    qsoApi.applySpotCoords(noGrid, [{dx_lat: 12.5, dx_lon: -45}]);
-    assert.equal(noGrid.lat, 12.5);
-    assert.equal(noGrid.lon, -45);
-    assert.equal(qsoApi.coordinateRoute({type: 'qsoDelete'}, true), 'broadcast');
+    const chainCtx = {settings: {}, creds: {}, now: +NOW};
+    // upsert 已经把经纬度和来源一起写进去了，起链只需要广播。
+    const routed = qsoApi.position.start(withGrid, chainCtx);
+    assert.equal(routed.action, 'broadcast');
+    assert.equal(routed.pos.source, 'grid');
+    // 没有坐标才去查播报（S2）。
+    const noGrid = {...withGrid, lat: null, lon: null, coordSource: null, coordAccuracy: null};
+    const spots = qsoApi.position.start(noGrid, chainCtx);
+    assert.equal(spots.action, 'spots');
+    assert.match(spots.topic, /spot_call = 'K1ABC'/);
+    // 删除事件不进链。
+    assert.equal(qsoApi.position.start({type: 'qsoDelete', call: 'K1ABC'}, chainCtx).action, 'broadcast');
 });
 
-test('spots fallback coordinates are persisted for the live QSO chain', () => {
+test('S2 播报命中的坐标要落库并标来源', () => {
     const hit = {n1mmId: 'DXI|REMOTE|{ABC-1}', call: 'K1ABC', lat: null, lon: null};
-    assert.match(qsoApi.spotCoordsUpdate(hit, [{dx_lat: 12.5, dx_lon: -45}]),
-        /UPDATE qsos SET lat=12\.5, lon=-45 WHERE n1mm_id='DXI\|REMOTE\|\{ABC-1\}';/);
-    // 数据库已有坐标时绝不覆盖（QRZ / 网格反算优先）。
-    assert.equal(qsoApi.spotCoordsUpdate({...hit, lat: 40, lon: 149}, [{dx_lat: 12.5, dx_lon: -45}]), null);
-    // 没有 n1mm_id 无法定位行。
-    assert.equal(qsoApi.spotCoordsUpdate({call: 'K1ABC', lat: null}, [{dx_lat: 12.5, dx_lon: -45}]), null);
-    assert.equal(qsoApi.spotCoordsUpdate(hit, []), null);
-    assert.equal(qsoApi.spotCoordsUpdate(hit, undefined), null);
-    assert.equal(qsoApi.spotCoordsUpdate(hit, [{dx_lat: null, dx_lon: null}]), null);
-    // 只有一半坐标时不落库，否则会写出一行永远画不出来的记录。
-    assert.equal(qsoApi.spotCoordsUpdate(hit, [{dx_lat: 12.5, dx_lon: null}]), null);
-    assert.equal(qsoApi.spotCoordsUpdate(null, [{dx_lat: 12.5}]), null);
-    // 只生成 SQL，不改动内存对象，广播仍由 applySpotCoords 负责。
-    assert.equal(hit.lat, null);
+    const out = qsoApi.position.onSpots(hit, [{dx_lat: 12.5, dx_lon: -45}], {now: +NOW});
+    assert.match(out.topic,
+        /UPDATE qsos SET lat=12\.5, lon=-45, coord_source='spot', coord_accuracy='approximate' WHERE n1mm_id='DXI\|REMOTE\|\{ABC-1\}';/);
+    // 内存对象同步更新，广播出去的就是补好位置的这一条。
+    assert.deepEqual({lat: hit.lat, lon: hit.lon, coordSource: hit.coordSource},
+        {lat: 12.5, lon: -45, coordSource: 'spot'});
+    // 播报只有一半经纬度不算命中，继续往 S3 走。
+    assert.equal(qsoApi.position.onSpots({...hit, lat: null, lon: null},
+        [{dx_lat: 12.5, dx_lon: null}], {}).action, 'history');
+    assert.equal(qsoApi.position.onSpots(hit, [], {}).action, 'history');
+    assert.equal(qsoApi.position.onSpots(hit, undefined, {}).action, 'history');
+    assert.equal(qsoApi.position.onSpots(null, [{dx_lat: 12.5}], {}).action, 'broadcast');
 });
 
 test('historical coord backfill only touches NULL rows that spots can resolve', () => {
@@ -179,7 +180,7 @@ test('QRZ conclusion is stored as one statement and never for transient errors',
     // sqlite 节点的 msg.topic 模式走 db.all，只能喂一条语句。
     assert.equal(sql.split(';').filter(part => part.trim()).length, 1);
     // 经纬度写成数值，空字段写 NULL，qslmgr 为空不落成空串。
-    assert.match(sql, /41\.7, -72\.6, NULL, '2026/);
+    assert.match(sql, /41\.7, -72\.6, NULL, NULL, '2026/);
     assert.doesNotMatch(sql, /'', '2026-11-28/);
 
     const missing = storage.qrz.upsert('VE3XYZ', {status: 'not-found', error: 'Callsign not found'});
@@ -237,13 +238,20 @@ test('stored QRZ rows prime the cache so a band change costs no extra lookup', (
     const applied = qsoApi.applyCached(qso, dl);
     assert.equal(applied.kind, 'coords');
     assert.equal(qso.lat, 52.4);
-    assert.match(applied.topic, /UPDATE qsos SET lat=52\.4, lon=13\.4 WHERE n1mm_id='DXI\|SHACK\|\{D1\}';/);
+    assert.match(applied.topic,
+        /UPDATE qsos SET lat=52\.4, lon=13\.4, coord_source='qrz', coord_accuracy='exact' WHERE n1mm_id='DXI\|SHACK\|\{D1\}';/);
     // 复用结论同样生成入库语句，把 last_seen 推到本次比赛。
     assert.match(qsoApi.upsertSql('DL1ABC', dl), /ON CONFLICT\(call\) DO UPDATE/);
     const gone = {call: 'EA9ABC', lat: null, lon: null};
-    assert.deepEqual(qsoApi.applyCached(gone, qsoApi.cachedLookup('EA9ABC')), {kind: 'fallback', qso: gone});
-    // found 但没有可用坐标时不猜测，交给调用方继续走网格/spots。
-    assert.equal(qsoApi.applyCached({call: 'XX1Y'}, {status: 'found', callsign: {lat: '', lon: ''}}), null);
+    const goneOut = qsoApi.applyCached(gone, qsoApi.cachedLookup('EA9ABC'));
+    assert.equal(goneOut.kind, 'fallback');
+    assert.equal(goneOut.qso, gone);
+    // found 但没有可用坐标：记成 nocoords 交给降级链，而不是回退去再打一次接口。
+    const noCoords = {call: 'XX1Y', lat: null, lon: null};
+    const noCoordsOut = qsoApi.applyCached(noCoords, {status: 'found', coords: null, callsign: {lat: '', lon: ''}});
+    assert.equal(noCoordsOut.kind, 'nocoords');
+    assert.equal(noCoordsOut.qso, noCoords);
+    assert.equal(noCoords.lat, null);
     assert.equal(qsoApi.applyCached(null, dl), null);
     assert.equal(qsoApi.applyCached({call: 'XX1Y'}, null), null);
     assert.equal(qsoApi.upsertSql('XX1Y', {status: 'error'}), null);
