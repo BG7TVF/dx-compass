@@ -1054,6 +1054,8 @@ export function createOpPage(ctx) {
         const select = $('#opMapSource');
         if (!select) return;
         select.setAttribute('aria-label', t('settings.field.tiles.label'));
+        /* 头部放不下额外的标签文字，悬停时用同一条「底图」文案点明这是切换器。 */
+        select.setAttribute('title', t('settings.field.tiles.label'));
         select.innerHTML = OP_MAP_SOURCES.map(key => '<option value="' + esc(key) + '">' +
             esc(t('settings.field.tiles.option.' + key)) + '</option>').join('');
         select.value = state.map ? state.map.provider : preferredMapSource();

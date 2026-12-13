@@ -1039,7 +1039,16 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
     assert.match(map, /setProvider\(key\) \{\n\s*const next = OP_MAP_SOURCES\.includes\(key\)/);
 
     // 切换入口：地图标题栏上的下拉，选择只落在本地，不改服务端设置。
-    assert.match(html, /<select id="opMapSource" class="op-map-source"><\/select>/);
+    assert.match(html, /<span class="op-map-source"><select id="opMapSource" class="op-map-source-select"><\/select><\/span>/);
+    // 切换器不能长得像一行说明文字：自绘箭头、正文字色、22px 控件高度都是「可点」的线索。
+    const opCss = read('public', 'css', 'op.css');
+    assert.match(opCss, /\.op-map-source::after \{[\s\S]*?border-right: 1\.5px solid var\(--accent\);/);
+    const sourceRule = (/\.op-map-source-select \{([\s\S]*?)\n\}/.exec(opCss) || ['', ''])[1];
+    assert.ok(sourceRule, '.op-map-source-select 样式必须存在');
+    assert.match(sourceRule, /appearance: none;/);
+    assert.match(sourceRule, /height: 22px;/);
+    assert.match(sourceRule, /font-size: 11px;/);
+    assert.match(sourceRule, /color: var\(--text\);/);
     assert.match(op, /provider: preferredMapSource\(\)/);
     assert.match(op, /\$\('#opMapSource'\)\?\.addEventListener\('change'/);
     assert.match(op, /saveMapSource\(state\.map\.provider\)/);

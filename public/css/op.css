@@ -755,7 +755,7 @@ body[data-theme="light"] {
 .op-empty { color: var(--text-dim); font-size: 11px; text-align: center; padding: 18px 8px; }
 
 .op-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-.op-map-head { flex: 0 0 auto; display: flex; align-items: baseline; gap: 10px; }
+.op-map-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
 .op-map-head h3 { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
 .op-map-wrap {
     position: relative;
@@ -806,20 +806,43 @@ body[data-theme="light"] {
  * bottom-right corner would sit on the Antarctic band and hide QSO/SPOT dots;
  * the legend keeps the bottom-left because it has to read against the map. */
 .op-map-credit { margin-left: auto; flex: 0 0 auto; font-size: 8px; color: var(--text-dim); white-space: nowrap; }
-/* 图源切换器与地图标题同排，尺寸跟随设备卡上的控件，不额外撑高头部。 */
-.op-map-source {
-    flex: 0 0 auto;
-    max-width: 108px;
-    height: 18px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--well);
-    color: var(--text-dim);
-    font-family: inherit;
-    font-size: 9px;
-    padding: 0 4px;
+/* 图源切换器得让人一眼看出是「可以点的下拉」：跟设备卡上的控件同高（22px），
+ * 文字用正文字色而不是次要灰，边框掺一点强调色，箭头自己画（跟着主题变量走，
+ * 不用位图，浅色皮肤也不会变糊）。头部只有 26px 高，所以宽度收紧、不换行。 */
+.op-map-source { position: relative; display: inline-flex; flex: 0 0 auto; }
+.op-map-source::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -4px;
+    border-right: 1.5px solid var(--accent);
+    border-bottom: 1.5px solid var(--accent);
+    transform: rotate(45deg);
+    pointer-events: none;
 }
-.op-map-source:hover { color: var(--text); border-color: var(--border-strong, var(--border)); }
+.op-map-source-select {
+    height: 22px;
+    max-width: 150px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    border-radius: var(--r-sm);
+    background: var(--panel-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 0 22px 0 7px;
+    cursor: pointer;
+}
+.op-map-source-select:hover { color: var(--accent); border-color: var(--accent); }
+.op-map-source-select:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+}
 /* 视频画面：黑底等比居中，卡片高度完全跟着第 2 行走（与 .op-center 齐平），
  * 所以这里绝不写死高度；object-fit: contain 保证 4:3 的枪机画面不被拉扁。 */
 .op-camera-body {
