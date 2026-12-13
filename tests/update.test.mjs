@@ -518,9 +518,56 @@ test('environment probes are cached until a guard forces a fresh look', t => {
     });
     apply.environment(Date.now());
     apply.environment(Date.now());
-    assert.equal(calls, 3, 'git/systemctl/systemd-run 各探一次，systemctl 成功就不再看 --user');
+    assert.equal(calls, 3, 'git/systemctl/systemd-run 各探一次，而且只探命令在不在，不问 systemd 健康不健康');
     apply.environment(Date.now(), {force: true});
     assert.equal(calls, 6);
+});
+
+/* 现场误报的根源：`systemctl is-system-running` 只要有一个 unit 失败就返回 degraded
+ * 且退出码非 0（云机上极其常见），拿它当判据会把一台完全能升级的机器说成「装不了」，
+ * 而面板只有一句「缺 scripts/apply-update.sh」。判据改成存在性探测。 */
+test('systemd health never blocks an in-page install', t => {
+    const seen = [];
+    withFakeRepo(t, {run: args => {
+        seen.push(args.join(' '));
+        return {ok: true, stdout: ''};
+    }});
+    withLinux(t);
+    const view = apply.publicState();
+    assert.equal(view.updaterAvailable, true, JSON.stringify(view.updaterReasons));
+    assert.deepEqual(view.updaterReasons, []);
+    assert.deepEqual(seen.sort(), ['git --version', 'systemctl --version', 'systemd-run --version']);
+    assert.equal(seen.some(cmd => cmd.includes('is-system-running')), false,
+        '健康度探测必须彻底移除，否则 degraded 主机永远被误判');
+});
+
+test('unavailable reasons name the piece that is actually missing', t => {
+    withFakeRepo(t, {run: args => ({ok: args[0] !== 'systemctl', stdout: ''})});
+    withLinux(t);
+    const view = apply.publicState();
+    assert.equal(view.updaterAvailable, false);
+    assert.deepEqual(view.updaterReasons, ['systemd'],
+        '服务进程里调用不到 systemctl 不能报成「缺 updater 脚本」');
+});
+
+test('every failing probe is listed, the updater script included', t => {
+    withFakeRepo(t, {script: false, run: args => ({ok: args[0] !== 'systemd-run', stdout: ''})});
+    withLinux(t);
+    const view = apply.publicState();
+    assert.equal(view.updaterAvailable, false);
+    assert.deepEqual(view.updaterReasons, ['systemd-run', 'script']);
+});
+
+/* 只给一个布尔，面板就只能永远喊同一句话；原因码要能被前端逐条翻译。 */
+test('the panel shows the real blocker instead of blaming the updater script', () => {
+    const page = readRepo('public', 'js', 'pages', 'settings-page.mjs');
+    assert.match(page, /updaterReasons/, '面板必须读后端给出的原因码');
+    assert.match(page, /settings\.update\.unavailable\./, '每种阻塞要有独立文案');
+    const i18n = readRepo('public', 'js', 'i18n.js');
+    for (const reason of ['script', 'git', 'systemd', 'systemd-run', 'platform']) {
+        const key = `'settings.update.unavailable.${reason}'`;
+        assert.equal(i18n.split(key).length - 1, 2, `${key} 必须同时有 zh 与 en`);
+    }
 });
 
 test('update repository posts the install contract only', async () => {

@@ -1000,6 +1000,18 @@ export function createSettingsPage(ctx) {
         if (wasOpen) renderUpdate();
     }
 
+    /* updaterAvailable 只是最终结论，必须把「到底是哪一项没过」说出来。以前一律喊
+     * 「缺 scripts/apply-update.sh」，可现场最常见的原因其实是服务进程里探测不到
+     * systemd（degraded 主机、单元 PATH 不含 /usr/bin），脚本其实好端端在那。 */
+    function updateUnavailableText() {
+        const reasons = (updateState.install || {}).updaterReasons;
+        if (!Array.isArray(reasons) || !reasons.length) {
+            return ctx.t('settings.update.install.unavailable');
+        }
+        return reasons.map(reason => ctx.t('settings.update.unavailable.' + reason))
+            .filter(Boolean).join(' · ');
+    }
+
     /** 任务没能跑起来：把原因落到弹窗里，免得只剩一条转瞬即逝的 toast。 */
     function failUpdateModal(message) {
         updateModalOpen = true;
@@ -1051,7 +1063,7 @@ export function createSettingsPage(ctx) {
             setText('#updateModalHint', ctx.t('settings.update.modal.hint.failed',
                 {message: updateModalMessage}));
         } else if (updateModalOverride === 'blocked') {
-            setText('#updateModalHint', ctx.t('settings.update.install.unavailable'));
+            setText('#updateModalHint', updateUnavailableText());
         } else if (updateModalOverride && !phase) {
             setText('#updateModalHint', ctx.t('settings.update.modal.hint.' + updateModalOverride));
         } else if (phase) {
@@ -1193,7 +1205,7 @@ export function createSettingsPage(ctx) {
         }
         if (hint && noUpdater) {
             hint.textContent = (hint.textContent ? hint.textContent + ' ' : '')
-                + ctx.t('settings.update.install.unavailable');
+                + updateUnavailableText();
         }
         // 弹窗被收起（或跑完后回到面板）时的重开入口：有阶段可看、且弹窗没开着才显示。
         const progressBtn = $('#btnUpdateProgress');
