@@ -29,3 +29,6 @@ flows_*.json
 # Local build/debug outputs
 artifacts/
 .screenshots/
+# 本地调试草稿/浏览器 profile 与静态站导出，不进仓库也不进发布包
+.tmp/
+site/
