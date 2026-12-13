@@ -868,11 +868,15 @@ export function createSettingsPage(ctx) {
     const UPDATE_POLL_MS = 3000;
     /* 观察上限要比后端 systemd-run 的 TimeoutStartSec 松一点，否则页面先放弃。 */
     const UPDATE_WATCH_MS = 50 * 60 * 1000;
+    /* 成功之后弹窗与绿框自己收场前给的停留时间：太短看不见「完成」，太长就成了
+     * 一直挂着的绿框——用户会以为还有事没做完，甚至以为装坏了。 */
+    const UPDATE_DONE_DWELL_MS = 6 * 1000;
     /* 阶段顺序必须和 scripts/apply-update.sh 写的 phase 文件一致；restart 是页面侧补的
      * 一步——服务重启后旧进程读不到新 phase，只能靠版本号收敛。 */
     const UPDATE_STEPS = ['prepare', 'backup', 'fetch', 'reset', 'install', 'verify', 'restart'];
     let updateState = {busy: false, busyInstall: false, current: null, result: null, install: null};
     let updateDetail = null;      // POST /api/update/progress 的细节（有会话时才拿得到）
+    let updateSettle = null;      // 成功后自动收起绿框的定时器
     let updatePoll = null;        // 轮询句柄
     let updateWatchKind = null;   // 'update' | 'rollback'
     let updateTarget = null;      // 本次目标版本号，重启后靠它判定成败
@@ -1001,9 +1005,22 @@ export function createSettingsPage(ctx) {
         updateModalOpen = false;
         updateModalOverride = null;
         updateModalMessage = null;
+        /* 弹窗一收就得把终态一起清掉：updateDetail 留着 status:'success'，面板上那圈绿框
+         * 和「完成」日志会永远挂着，看着像还有事没做完。任务真在跑时不清，回来接着显示进度。 */
+        let cleared = false;
+        if (!updateJobRunning()) {
+            updateDetail = null;
+            clearUpdateSettle();
+            cleared = true;
+        }
         const overlay = $('#updateModal');
         if (overlay) overlay.classList.add('hidden');
-        if (wasOpen) renderUpdate();
+        // 弹窗本来就没开（用户中途手动收起来过）时也要重画，否则绿框留在面板上。
+        if (wasOpen || cleared) renderUpdate();
+    }
+
+    function clearUpdateSettle() {
+        if (updateSettle !== null) { clearTimeout(updateSettle); updateSettle = null; }
     }
 
     /* updaterAvailable 只是最终结论，必须把「到底是哪一项没过」说出来。以前一律喊
@@ -1284,6 +1301,8 @@ export function createSettingsPage(ctx) {
         updateDetail = null;
         updateDetailDenied = false;
         updateOffline = false;
+        // 上一轮成功后的自动收尾还排着的话必须掐掉，否则它会把这一轮刚出现的进度面板关掉。
+        clearUpdateSettle();
         updateDeadline = Date.now() + UPDATE_WATCH_MS;
         if (updatePoll === null) {
             void pollUpdateProgress();
@@ -1351,6 +1370,14 @@ export function createSettingsPage(ctx) {
             updateState = {...updateState, current: {version: installed}, result: null};
             showToast(ctx.t('settings.update.toast.done',
                 {version: installed || '—', kind: ctx.t('settings.update.kind.' + kind)}));
+            /* 成功的终态是「一次性」的：停留几秒让人看清「完成」，然后自己收场。
+             * 不清的话 updateDetail 一直是 status:'success'，updateCurrentPhase() 就永远
+             * 返回 'done'，绿框和完成日志会一直挂着。失败态不收，留着给人看卡在哪一步。 */
+            clearUpdateSettle();
+            updateSettle = setTimeout(() => {
+                updateSettle = null;
+                closeUpdateModal();
+            }, UPDATE_DONE_DWELL_MS);
         } else {
             updateState = {...updateState, current: {version: installed}};
             showToast(ctx.t('settings.update.toast.fail-install',

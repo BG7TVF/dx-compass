@@ -692,13 +692,19 @@
                                     <label id="syncEnableLabel" for="setSyncEnabled">Enable sync</label>
                                     <input type="checkbox" id="setSyncEnabled" class="set-check">
                                 </div>
-                                <div class="set-grid" id="syncGlobal"></div>
+                                <!-- 平台卡片排在最前：用户进来第一眼要看到六个平台各自的开关与凭据。 -->
+                                <div id="syncProviders"></div>
                                 <div class="btn-row">
-                                    <button type="button" class="mini-btn" id="btnSyncSaveGlobal">Save</button>
                                     <button type="button" class="mini-btn" id="btnSyncRunAll">Upload now</button>
                                     <button type="button" class="mini-btn" id="btnSyncRefresh">Refresh</button>
                                 </div>
-                                <div id="syncProviders"></div>
+                            </div>
+                            <div class="form-section" id="syncAdvancedSection">
+                                <div class="section-title" id="syncAdvancedTitle">Sync pacing</div>
+                                <div class="set-grid" id="syncGlobal"></div>
+                                <div class="btn-row">
+                                    <button type="button" class="mini-btn" id="btnSyncSaveGlobal">Save</button>
+                                </div>
                             </div>
                         </div>
                     </div>

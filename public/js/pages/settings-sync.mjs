@@ -94,6 +94,9 @@ export function createSyncPanel(ctx) {
 
     /* #syncHint 两种用途：平时是 sync.hint 的说明文字，操作反馈时临时换成状态消息。
        statusNote 记住当前显示的是不是反馈，语言切换与刷新据此决定要不要写回说明文字。 */
+    /* 记住用户手动展开过哪些平台卡片：刷新/切语言重渲染后不要把它们收回去。 */
+    const openCards = new Set();
+
     let statusNote = false;
 
     function note(text, tone) {
@@ -108,7 +111,11 @@ export function createSyncPanel(ctx) {
         const hint = $('#syncHint');
         if (!hint) return;
         statusNote = false;
-        hint.textContent = t('sync.hint');
+        let text = t('sync.hint');
+        /* 需要证书的平台要单独说一句：没有 .p12 就永远传不上去。 */
+        const signed = (catalog && catalog.list ? catalog.list : []).filter(p => p.signed).map(p => p.name);
+        if (signed.length) text += ' ' + t('sync.hintCert', {name: signed.join(' / ')});
+        hint.textContent = text;
         hint.classList.remove('sync-bad');
     }
 
@@ -160,7 +167,63 @@ export function createSyncPanel(ctx) {
     }
 
     /* ---------------- 平台卡片 ---------------- */
+    const DAY_MS = 86400000;
+
+    /**
+     * 证书摘要行。后端只回传「谁的证书、到什么时候」，私钥与原始 .p12 都不出服务器，
+     * 所以这里能显示的全部内容也就是这些。
+     */
+    function certInfo(p) {
+        const cert = p.cert || {};
+        const box = el('div', 'sync-cert-info');
+        if (!cert.imported) {
+            box.appendChild(badge(t('sync.certNone'), 'warn'));
+            return box;
+        }
+        box.appendChild(badge(cert.callsign || t('sync.certShort'), cert.usable ? 'ok' : 'bad'));
+        if (cert.bits) box.appendChild(badge(cert.bits + ' bit', 'dim'));
+        if (cert.serial) box.appendChild(badge('#' + String(cert.serial).slice(-8), 'dim'));
+        const until = String(cert.notAfter || '').slice(0, 10);
+        if (until) {
+            const days = Math.ceil((Date.parse(cert.notAfter) - Date.now()) / DAY_MS);
+            const span = Number.isFinite(days) ? ' · ' + t('sync.certDays', {n: Math.max(days, 0)}) : '';
+            box.appendChild(badge(t('sync.certUntil') + ' ' + until + span,
+                !Number.isFinite(days) || days > 60 ? 'dim' : 'warn'));
+        }
+        if (!cert.usable && cert.reason) box.appendChild(el('p', 'sync-cert-note', cert.reason));
+        return box;
+    }
+
+    /**
+     * 证书字段：不是文本框，而是「选文件 + 口令 + 导入」三个控件一次提交。
+     * 口令只在这一次请求里出现，服务端解出 PEM 束后就丢，不回显也不常驻。
+     */
+    function certRow(field, provider) {
+        const ctl = el('div', 'sync-cert');
+        const line = el('div', 'sync-cert-ctl');
+        const file = el('input', 'set-input sync-cert-file');
+        file.type = 'file';
+        file.accept = '.p12,.pfx,application/x-pkcs12';
+        file.dataset.certFile = field.key;
+        const pass = el('input', 'set-input sync-cert-pass');
+        pass.type = 'password';
+        pass.autocomplete = 'new-password';
+        pass.placeholder = t('sync.certPassPh');
+        pass.dataset.certPass = field.key;
+        const btn = el('button', 'mini-btn');
+        btn.type = 'button';
+        btn.dataset.action = 'cert';
+        btn.textContent = t('sync.certImport');
+        line.appendChild(file);
+        line.appendChild(pass);
+        line.appendChild(btn);
+        ctl.appendChild(line);
+        ctl.appendChild(certInfo(provider));
+        return row(field.label, ctl, (provider.hints || {})[field.key]);
+    }
+
     function fieldRow(field, provider) {
+        if (field.type === 'certificate') return certRow(field, provider);
         let input;
         if (field.type === 'enum') {
             input = selectControl((field.values || []).map(value => [value, value || '—']));
@@ -199,6 +262,12 @@ export function createSyncPanel(ctx) {
         else if (ready.reason === 'credentials') badges.appendChild(badge(t('sync.needCreds'), 'warn'));
         else badges.appendChild(badge(t('sync.disabled'), 'dim'));
         if (p.exportOnly) badges.appendChild(badge(t('sync.exportOnly'), 'warn'));
+        if (p.signed) {
+            const c = p.cert || {};
+            if (!c.imported) badges.appendChild(badge(t('sync.certNeed'), 'warn'));
+            else if (c.usable) badges.appendChild(badge(t('sync.certOk'), 'ok'));
+            else badges.appendChild(badge(t('sync.certBad'), 'bad'));
+        }
         if (p.experimental) badges.appendChild(badge(t('sync.experimental'), 'warn'));
         head.appendChild(badges);
         const enable = el('input', 'sync-enabled set-check');
@@ -216,6 +285,35 @@ export function createSyncPanel(ctx) {
             head.appendChild(link);
         }
         card.appendChild(head);
+
+        /* 卡片默认收起：六个平台一屏可见，点开才展开该平台的开关与凭据。
+           已启用或被熔断的平台保持展开，免得问题被藏起来。 */
+        const openInit = openCards.size ? openCards.has(p.id) : (!!p.settings.enabled || blocked);
+        if (openInit) openCards.add(p.id);
+        else openCards.delete(p.id);
+        card.classList.toggle('folded', !openInit);
+        head.setAttribute('role', 'button');
+        head.tabIndex = 0;
+        head.setAttribute('aria-expanded', openInit ? 'true' : 'false');
+        const caret = el('span', 'sync-caret', openInit ? '\u25be' : '\u25b8');
+        head.insertBefore(caret, head.firstChild);
+        const toggleCard = () => {
+            const folded = card.classList.toggle('folded');
+            head.setAttribute('aria-expanded', folded ? 'false' : 'true');
+            caret.textContent = folded ? '\u25b8' : '\u25be';
+            if (folded) openCards.delete(p.id);
+            else openCards.add(p.id);
+        };
+        head.addEventListener('click', (ev) => {
+            if (ev.target.closest('a, button, input, label')) return;
+            toggleCard();
+        });
+        head.addEventListener('keydown', (ev) => {
+            if (ev.target !== head) return;
+            if (ev.key !== 'Enter' && ev.key !== ' ') return;
+            ev.preventDefault();
+            toggleCard();
+        });
 
         const body = el('div', 'sync-card-body');
         const modeValues = MODES
@@ -273,6 +371,7 @@ export function createSyncPanel(ctx) {
         if (!p.exportOnly) button('run', t('sync.run'));
         if (!p.exportOnly) button('retry', t('sync.retry'));
         button('export', t('sync.export'));
+        if (p.signed) button('tq8', t('sync.exportTq8'));
         if (p.exportOnly && s.pending) button('mark', t('sync.mark'));
         if (s.blocked) button('unblock', t('sync.unblock'));
         button('clear', t('sync.clear'));
@@ -371,8 +470,9 @@ export function createSyncPanel(ctx) {
         }
     }
 
-    async function exportAdif(provider) {
+    async function exportAdif(provider, format) {
         const body = {provider, scope: 'pending', limit: 20000};
+        if (format) body.format = format;
         let data = null;
         let error = null;
         try {
@@ -393,6 +493,53 @@ export function createSyncPanel(ctx) {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
         note(t('sync.exported', {n: data.count}), null);
+        if (data.skipped) showToast(t('sync.exportSkipped', {n: data.skipped}));
+    }
+
+    function readAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(String(fr.result || ''));
+            fr.onerror = () => reject(fr.error || new Error('read-failed'));
+            fr.readAsDataURL(file);
+        });
+    }
+
+    /**
+     * 导入 LoTW 呼号证书：浏览器把 .p12 转 base64 交给后端解析，口令随请求一次性提交。
+     * 后端解出 PEM 束存进 0600 的配置文件，同时按证书里的呼号回填平台设置并解除熔断。
+     */
+    async function importCert(card, btn) {
+        const id = card.dataset.provider;
+        const fileBox = card.querySelector('[data-cert-file]');
+        const picked = fileBox && fileBox.files && fileBox.files[0];
+        if (!picked) {
+            note(t('sync.certPick'), 'bad');
+            return;
+        }
+        if (picked.size > 256 * 1024) {
+            note(t('sync.certTooBig'), 'bad');
+            return;
+        }
+        const passBox = card.querySelector('[data-cert-pass]');
+        const passphrase = passBox ? passBox.value : '';
+        /* 口令只用来解这一次，绝不留在 DOM 里等下一次刷新顺手带上。 */
+        if (passBox) passBox.value = '';
+        let payload = null;
+        try {
+            payload = await readAsDataURL(picked);
+        } catch (e) {
+            note(t('sync.certReadFail'), 'bad');
+            return;
+        }
+        btn.disabled = true;
+        try {
+            const data = await post('/api/sync/certificate',
+                {provider: id, p12: payload, passphrase}, t('sync.certDone'));
+            if (data && data.usable === false && data.reason) note(data.reason, 'bad');
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     async function markUploaded(provider) {
@@ -446,6 +593,8 @@ export function createSyncPanel(ctx) {
             try {
                 if (action === 'save') await saveCard(card);
                 else if (action === 'export') await exportAdif(id);
+                else if (action === 'tq8') await exportAdif(id, 'tq8');
+                else if (action === 'cert') await importCert(card, btn);
                 else if (action === 'mark') await markUploaded(id);
                 else await post('/api/sync/action', {action, provider: id},
                     action === 'run' ? t('sync.ranNow') : t('sync.saved'));
@@ -457,6 +606,7 @@ export function createSyncPanel(ctx) {
 
     function applyLang() {
         setText('#syncTitle', 'sync.title');
+        setText('#syncAdvancedTitle', 'sync.advancedTitle');
         setText('#syncEnableLabel', 'sync.enable');
         setText('#btnSyncSaveGlobal', 'sync.saveGlobal');
         setText('#btnSyncRunAll', 'sync.runAll');

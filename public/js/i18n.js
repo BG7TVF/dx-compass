@@ -8815,7 +8815,8 @@ for (const l of LANGS) Object.assign(I18N[l], UPDATE_I18N[l] || UPDATE_I18N.en);
 const SYNC_I18N = {
     zh: {
         'sync.title': '日志平台同步',
-        'sync.hint': '把本机记录的 QSO 上传到外部日志平台。每个平台独立开关、独立凭据；口令只写入服务器本地 var/sync.json（0600），永不回传到浏览器。',
+        'sync.advancedTitle': '同步节拍与台站参数',
+        'sync.hint': '把本机记录的 QSO 上传到外部日志平台。下面每个平台一张卡片：卡片标题行就是该平台的独立开关，点开卡片填该平台自己的用户名 / 密码 / API key / token。口令只写入服务器本地 var/sync.json（0600），永不回传到浏览器。',
         'sync.enable': '启用同步',
         'sync.onLabel': '启用',
         'sync.doc': '接口说明',
@@ -8874,11 +8875,28 @@ const SYNC_I18N = {
         'sync.marked': '已标记为上传完成',
         'sync.cleared': '已清除',
         'sync.confirmClear': '清除 {name} 的凭据并重置它的上传队列？QSO 本身不会被删除。',
-        'sync.confirmMark': '确认已经在外部网站完成上传，把该平台所有待推行标记为已上传？'
+        'sync.confirmMark': '确认已经在外部网站完成上传，把该平台所有待推行标记为已上传？',
+        'sync.exportSkipped': '另有 {n} 条因缺关键字段被跳过',
+        'sync.hintCert': '其中 {name} 要先在卡片里导入 ARRL 网页导出的 .p12 呼号证书；导入后本机自行签名并直接上传，不需要安装 TQSL。',
+        'sync.certShort': '证书',
+        'sync.certNone': '未导入证书',
+        'sync.certNeed': '需要呼号证书',
+        'sync.certOk': '证书就绪',
+        'sync.certBad': '证书不可用',
+        'sync.certImport': '导入 .p12',
+        'sync.certPassPh': '证书口令（无则留空）',
+        'sync.certUntil': '有效期至',
+        'sync.certDays': '剩 {n} 天',
+        'sync.certPick': '请先选择 ARRL 导出的 .p12 证书文件',
+        'sync.certTooBig': '证书文件超过 256KB，确认选的是 .p12 而不是别的文件',
+        'sync.certReadFail': '读取证书文件失败',
+        'sync.certDone': '证书已导入，私钥只留在服务器',
+        'sync.exportTq8': '导出已签名 .tq8'
     },
     en: {
         'sync.title': 'Log platform sync',
-        'sync.hint': 'Upload the QSOs logged here to external logbook services. Every platform has its own switch and its own credentials; secrets are written only to var/sync.json (0600) on the server and never sent back to the browser.',
+        'sync.advancedTitle': 'Sync pacing & station',
+        'sync.hint': 'Upload the QSOs logged here to external logbook services. Each platform below is its own card: the card header holds that platform\'s switch, and opening the card reveals its own username / password / API key / token. Secrets are written only to var/sync.json (0600) on the server and never sent back to the browser.',
         'sync.enable': 'Enable sync',
         'sync.onLabel': 'On',
         'sync.doc': 'API docs',
@@ -8937,7 +8955,23 @@ const SYNC_I18N = {
         'sync.marked': 'Marked as uploaded',
         'sync.cleared': 'Cleared',
         'sync.confirmClear': 'Remove the credentials of {name} and reset its upload queue? The QSOs themselves are not deleted.',
-        'sync.confirmMark': 'Confirm the pending rows of this platform were uploaded by hand and mark them as done?'
+        'sync.confirmMark': 'Confirm the pending rows of this platform were uploaded by hand and mark them as done?',
+        'sync.exportSkipped': '{n} rows were skipped for missing key fields',
+        'sync.hintCert': 'For {name} you must first import the callsign certificate exported from the ARRL site as a .p12 file; once it is in, DX-Compass signs and uploads by itself — no TQSL install needed.',
+        'sync.certShort': 'certificate',
+        'sync.certNone': 'No certificate',
+        'sync.certNeed': 'Callsign certificate required',
+        'sync.certOk': 'Certificate ready',
+        'sync.certBad': 'Certificate unusable',
+        'sync.certImport': 'Import .p12',
+        'sync.certPassPh': 'Certificate passphrase (blank if none)',
+        'sync.certUntil': 'valid to',
+        'sync.certDays': '{n} days left',
+        'sync.certPick': 'Pick the .p12 certificate exported from the ARRL site first',
+        'sync.certTooBig': 'The certificate file is over 256KB — make sure it is the .p12 and not something else',
+        'sync.certReadFail': 'Could not read the certificate file',
+        'sync.certDone': 'Certificate imported — the private key stays on the server',
+        'sync.exportTq8': 'Export signed .tq8'
     }
 };
 for (const l of LANGS) Object.assign(I18N[l], SYNC_I18N[l] || SYNC_I18N.en);

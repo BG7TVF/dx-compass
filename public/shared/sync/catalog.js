@@ -115,15 +115,38 @@
             }
         },
         {
-            id: 'lotw', name: 'ARRL LoTW', realtime: false, adif: true, exportOnly: true,
+            id: 'lotw', name: 'ARRL LoTW', realtime: false, adif: true, signed: true,
             doc: 'https://lotw.arrl.org/',
+            endpoint: 'https://lotw.arrl.org/lotw/upload',
             fields: [
-                {key: 'callsign', label: 'LoTW uploader callsign', type: 'text', required: true, upper: true}
+                {key: 'callsign', label: 'LoTW uploader callsign', type: 'text', required: true, upper: true},
+                /* 证书是「一次导入、长期有效」的密钥材料：前端选 .p12 + 口令，
+                 * 后端立刻转成 PEM 存进 0600 的 secrets，原始 p12 与口令都不落盘。 */
+                {key: 'cert', label: 'Callsign certificate (.p12)', type: 'certificate', secret: true, required: true},
+                {key: 'gridsquare', label: 'Station grid locator', type: 'text', upper: true},
+                {key: 'dxcc', label: 'DXCC entity code', type: 'text'},
+                {key: 'cqz', label: 'CQ zone', type: 'text'},
+                {key: 'ituz', label: 'ITU zone', type: 'text'},
+                {key: 'iota', label: 'IOTA reference', type: 'text', upper: true},
+                {key: 'state', label: 'State / province', type: 'text', upper: true},
+                {key: 'county', label: 'US county / JA gun', type: 'text', upper: true},
+                {key: 'prop_mode', label: 'PROP_MODE (blank = none)', type: 'text', upper: true},
+                {key: 'sat_name', label: 'SAT_NAME (blank = none)', type: 'text', upper: true},
+                {key: 'url', label: 'Upload endpoint', type: 'url',
+                    default: 'https://lotw.arrl.org/lotw/upload'}
             ],
             hints: {
-                callsign: 'Machine upload to LoTW needs a TQ8 file signed with your .p12k certificate, which '
-                    + 'this build cannot do without extra native deps. The queue still tracks every QSO: export '
-                    + 'the pending ones as an ADIF file, upload it on lotw.arrl.org, then mark them uploaded.'
+                cert: 'Export the callsign certificate from lotw.arrl.org as a PKCS#12 (.p12) file. DX-Compass '
+                    + 'signs each QSO itself (RSA-SHA1, the same scheme TQSL uses) and posts the .tq8 straight '
+                    + 'to LoTW — no TQSL needed. Only the decrypted key pair is kept, in the 0600 secrets file; '
+                    + 'the .p12 and its passphrase are never stored.',
+                callsign: 'Taken from the certificate when it is imported. LoTW rejects a batch whose station '
+                    + 'call does not match the certificate, so this field is display/validation only.',
+                state: 'LoTW wants its own names, not ADIF codes: “California”, not “CA”. The DXCC code decides '
+                    + 'which field the value lands in (US_STATE / CA_PROVINCE / CN_PROVINCE / …).',
+                county: 'US counties (needed for some LoTW credit types) or the Japanese gun/city.',
+                url: 'Set to “-” to keep the queue for manual upload; you can still export a signed .tq8 file '
+                    + 'and drop it on the LoTW site yourself.'
             }
         },
         {
@@ -304,11 +327,13 @@
                 adif: !!p.adif,
                 exportOnly: !!p.exportOnly,
                 experimental: !!p.experimental,
+                /* signed = 上传前要先用本地证书签名（LoTW），前端据此显示证书状态徽章。 */
+                signed: !!p.signed,
                 caps: {
                     realtime: !!p.realtime && !p.exportOnly,
                     batch: !p.exportOnly,
                     manual: !p.exportOnly,
-                    export: !!p.exportOnly
+                    export: !!p.exportOnly || !!p.adif
                 },
                 hints: p.hints || {},
                 fields: p.fields.map(f => Object.assign({}, f, {

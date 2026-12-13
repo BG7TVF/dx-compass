@@ -2847,6 +2847,19 @@ body.prop-mode .status-group .sep { display: none; }
 }
 .sync-doc { font-size: 11.5px; color: var(--accent); text-decoration: none; }
 .sync-doc:hover { text-decoration: underline; }
+/* 平台卡片默认只露标题行（名称+状态徽章+独立开关），点开才展开该平台的设置与凭据，
+   这样六个平台在同一屏里都能看见，不必先滚过一屏全局参数。 */
+.sync-card-head { cursor: pointer; }
+.sync-card-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sync-caret { flex: none; width: 10px; font-size: 10px; color: var(--text-dim); }
+body.lang-ar .sync-caret { transform: scaleX(-1); }
+.sync-card.folded .sync-card-body,
+.sync-card.folded .sync-fields,
+.sync-card.folded .sync-stats,
+.sync-card.folded .sync-actions,
+.sync-card.folded .sync-error { display: none; }
+.sync-card.folded .sync-card-head { border-radius: 12px; }
+
 .sync-card-body { display: flex; flex-direction: column; gap: 0; }
 .sync-fields {
     display: flex;
@@ -2872,6 +2885,64 @@ body.prop-mode .status-group .sep { display: none; }
     background: color-mix(in srgb, var(--red) 12%, transparent);
     word-break: break-word;
 }
+
+/* LoTW 的呼号证书：选文件 + 口令 + 导入一次提交，之后只剩摘要可看。
+   私钥与原始 .p12 都不出服务器，所以这里显示的全是后端回传的信息。 */
+.sync-cert {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.sync-cert-ctl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.sync-cert-file {
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: 11.5px;
+    /* 原生 file input 在深色主题下是刺眼的浅色控件，按 .set-input 的配色压回去。 */
+    color: var(--text-dim);
+    background: var(--st-ctl);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px;
+}
+.sync-cert-file::file-selector-button {
+    font: inherit;
+    font-size: 11.5px;
+    height: 26px;
+    padding: 0 10px;
+    margin-right: 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--text) 12%, var(--st-ctl));
+    color: var(--text);
+    cursor: pointer;
+}
+.sync-cert-pass {
+    flex: 1 1 150px;
+    min-width: 0;
+}
+.sync-cert-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--text-dim);
+}
+.sync-cert-note {
+    width: 100%;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--red);
+    word-break: break-word;
+}
 .sync-card .btn-row { border-top: 1px solid var(--st-hair); border-radius: 0 0 12px 12px; }
 body.lang-ar .sync-switch { margin-left: 0; margin-right: auto; }
+body.lang-ar .sync-cert-file::file-selector-button { margin-right: 0; margin-left: 8px; }
 
