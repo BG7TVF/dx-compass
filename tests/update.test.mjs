@@ -471,6 +471,78 @@ test('status turns the on-disk contract into a verdict', t => {
     assert.equal(view.message, 'no-progress');
 });
 
+/* 第一次点击必失败的根源：startedAt 是 Date.now()（毫秒），而 scripts/apply-update.sh 用
+ * `date +%s` 写 epoch（整秒）。updater 的第一个 phase 几乎必然和启动落在同一自然秒里，
+ * 按 epoch * 1000 >= startedAt 比较就把它当成上一轮的残留 —— 首次轮询读到 running=false，
+ * 前端立刻判失败、界面停在准备阶段；launch() 的 busy 守卫同样被绕过。 */
+test('a phase written in the launch second still belongs to this round', t => {
+    const repo = withFakeRepo(t);
+    const startedAt = Date.now();
+    const sameSecond = Math.floor(startedAt / 1000);
+    writeState(repo.files, {jobId: 'update-s1', kind: 'update', startedAt, from: {}});
+    writePhase(repo.files, 'prepare', sameSecond, 'git status');
+
+    const view = apply.status({now: startedAt + 1200});
+    assert.equal(view.status, 'running', '同一秒里写下的阶段不能被读成上一轮的残留');
+    assert.equal(view.phase, 'prepare');
+
+    // 同一份判据也必须管住 busy 守卫，否则第二次点击会再起一个 updater。
+    withLinux(t);
+    apply.setLaunchFactory(() => ({ok: true}));
+    const second = apply.start({confirm: true});
+    assert.equal(second.error, 'busy');
+    assert.equal(second.progress.status, 'running');
+});
+
+test('a verdict written in the launch second is this round outcome, not residue', t => {
+    const repo = withFakeRepo(t);
+    const startedAt = Date.now();
+    writeState(repo.files, {jobId: 'update-s2', kind: 'update', startedAt, from: {}});
+    writeResult(repo.files, 'ok', Math.floor(startedAt / 1000), '9.9.9');
+    const view = apply.status({now: startedAt + 900});
+    assert.equal(view.status, 'success');
+    assert.equal(view.phase, 'done');
+    assert.equal(view.to, '9.9.9');
+});
+
+/* systemd-run 把 unit 跑起来、脚本落到第一个 phase 之间有空档；这段没有 phase 文件，
+ * 但任务确实已经交出去了，必须报运行中，否则页面第一轮询就判死。 */
+test('the gap between launch and the first phase counts as running', t => {
+    const repo = withFakeRepo(t);
+    const startedAt = Date.now() - 8000;
+    writeState(repo.files, {jobId: 'update-s3', kind: 'update', startedAt, from: {}});
+
+    const view = apply.status({now: startedAt + 8000});
+    assert.equal(view.status, 'running');
+    assert.equal(view.phase, 'prepare', 'phase 还没落盘也要报第一步，别让页面以为已经跑过去了');
+    assert.equal(apply.publicState().running, true, '公开投影的判据必须和 status() 一致');
+
+    // 宽限期之外仍要判 stale，不能让卡死的任务永远装作在跑。
+    const stalled = startedAt - 10 * 60 * 1000;
+    writeState(repo.files, {jobId: 'update-s4', kind: 'update', startedAt: stalled, from: {}});
+    const stale = apply.status({now: stalled + 10 * 60 * 1000});
+    assert.equal(stale.status, 'stale');
+    assert.equal(apply.publicState().running, false);
+});
+
+/* 成功之后绿框和「完成」日志永不消失：updateDetail 一直留着 status:'success'。 */
+test('a finished update settles instead of parking a green box on the panel', () => {
+    const page = readRepo('public', 'js', 'pages', 'settings-page.mjs');
+    assert.match(page, /const UPDATE_DONE_DWELL_MS = \d+ \* 1000;/,
+        '成功终态要有一个明确的停留时长，而不是常驻');
+    const finish = page.slice(page.indexOf('function finishUpdateWatch()'));
+    const body = finish.slice(0, finish.indexOf('\n    }'));
+    assert.match(body, /updateSettle = setTimeout\(/, '成功分支要排定自动收尾');
+    assert.match(body, /closeUpdateModal\(\)/);
+    const close = page.slice(page.indexOf('function closeUpdateModal()'));
+    const closeBody = close.slice(0, close.indexOf('\n    }'));
+    assert.match(closeBody, /updateDetail = null;/, '收起弹窗必须清掉终态缓存');
+    assert.match(closeBody, /wasOpen \|\| cleared/);
+    const start = page.slice(page.indexOf('function startUpdateWatch('));
+    assert.match(start.slice(0, start.indexOf('\n    }')), /clearUpdateSettle\(\);/,
+        '新任务不能被上一轮待触发的自动收尾抹掉');
+});
+
 test('public status leaks no paths, logs or git internals', t => {
     const repo = withFakeRepo(t);
     const now = Math.floor(Date.now() / 1000);
