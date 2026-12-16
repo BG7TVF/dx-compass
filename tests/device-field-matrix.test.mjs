@@ -323,18 +323,21 @@ test('T4 连接项前后端闭环：界面能填的，后端 normalizeConnection
 
 /* ======================================== T8：分组语义与「不产出 DOM」的门禁 */
 
-test('T8 分组可见性真值表（§2）：report 手动仍保留，vendor/custom 只看接入方式', () => {
+test('T8 分组可见性真值表（§2）：只看接入方式，mode 维度已删除不得影响任何一格', () => {
     const ctxs = [
         {method: '', mode: 'auto'}, {method: 'none', mode: 'auto'}, {method: 'none', mode: 'manual'},
         {method: 'vendor', mode: 'auto'}, {method: 'vendor', mode: 'manual'},
         {method: 'custom', mode: 'auto'}, {method: 'custom', mode: 'manual'},
         {method: 'n1mm', mode: 'auto'}
     ];
+    /* conn / report 同进同退：只有真的建链路（原厂、自定义）才产出连接项与入站上报项。
+     * 「手动」不再是独立一维（= none），所以 vendor+manual 与 vendor+auto 必须同格；
+     * 电台的 n1mm 是报文来源，不在控制链路取值域内，两组都不产出。 */
     const expected = {
         identity: [true, true, true, true, true, true, true, true],
         physical: [true, true, true, true, true, true, true, true],
-        conn: [false, false, false, true, false, true, false, true],
-        report: [false, false, false, true, true, true, true, true],
+        conn: [false, false, false, true, true, true, true, false],
+        report: [false, false, false, true, true, true, true, false],
         vendor: [false, false, false, true, true, false, false, false],
         custom: [false, false, false, false, false, true, true, false]
     };
@@ -458,7 +461,8 @@ test('T13 界面不得再产出「接入模式（自动/手动）」控件，也
     assert.equal(matrix.deriveAccessMode('custom'), 'auto');
     assert.equal(matrix.deriveAccessMode(''), 'auto');
     assert.equal(matrix.deriveAccessMode(undefined), 'auto');
-    assert.ok(code.includes('deriveAccessMode(method)'), '门控上下文未按接入方式派生接入模式');
+    assert.ok(code.includes('deriveAccessMode('), '界面仍按 access_mode 判定手动，未由接入方式派生');
+    assert.equal(/const ctx = \{[^}]*\bmode:/.test(code), false, '门控上下文仍携带 mode 维度');
 });
 
 /* 接入方式只有一个下拉：控制件三选、电台四选（报文来源折进同一控件，消除双真值源）。 */
@@ -479,18 +483,23 @@ test('T13 接入方式回原位单控件：控制件三选 + 电台四选，不�
 /* 不接入（== 旧的手动）时除身份项外不产出任何接入设置项，靠「不产出 DOM」而非隐藏实现。 */
 test('T13 不接入时 conn/report/vendor/custom 四组一律不产出 DOM', () => {
     for (const group of ['conn', 'report', 'vendor', 'custom']) {
-        assert.equal(matrix.groupVisible(group, {method: 'none', mode: matrix.deriveAccessMode('none')}), false,
+        assert.equal(matrix.groupVisible(group, {method: 'none'}), false,
             `不接入仍产出 ${group} 组控件`);
     }
     for (const group of ['identity', 'physical']) {
-        assert.equal(matrix.groupVisible(group, {method: 'none', mode: 'manual'}), true,
+        assert.equal(matrix.groupVisible(group, {method: 'none'}), true,
             `不接入把 ${group} 组也摘掉了（名称/波段无法维护）`);
     }
     // 有链路时 conn/report 一起恢复，杜绝「出上报项但后端 409」那对矛盾。
     for (const method of ['vendor', 'custom']) {
-        const ctx = {method, mode: matrix.deriveAccessMode(method)};
-        assert.equal(matrix.groupVisible('report', ctx), true, `${method} 仍收不到上报项`);
-        assert.equal(matrix.groupVisible('conn', ctx), true, `${method} 仍不产出连接项`);
+        assert.equal(matrix.groupVisible('report', {method}), true, `${method} 仍收不到上报项`);
+        assert.equal(matrix.groupVisible('conn', {method}), true, `${method} 仍不产出连接项`);
+    }
+    /* mode 维度已从分组里删掉：传一个自相矛盾的 mode（原厂 + 手动）也不得改变结果，
+     * 否则「界面出控件、后端 409 拒收」那对矛盾会随第二个下拉一起回来。 */
+    for (const mode of ['manual', 'auto', '']) {
+        assert.equal(matrix.groupVisible('conn', {method: 'vendor', mode}), true, `conn 仍被 mode=${mode} 左右`);
+        assert.equal(matrix.groupVisible('report', {method: 'none', mode}), false, `report 仍被 mode=${mode} 左右`);
     }
     // 后端同样按 none 收口：409 的判定与界面一致（service.js / commands.js 走 isManual 口径）。
     assert.equal(access.forcesManual('none', 'tower'), true);
@@ -535,13 +544,19 @@ test('T11 divider 已从可新增枚举摘除，但保留只读渲染链（§8 /
 });
 
 // #3 tower 六个继电器项：留在 conn，不得迁到 custom（翻案，理由见 §2.1）。
-test('T11 tower 继电器六项归 conn 而非 custom：custom 组不看 mode（§2.1 / 拍板 #10）', () => {
-    // custom 的显示条件只含 method，把它当"接入参数收起"的载体会让手动态重新产出这些控件。
-    assert.equal(matrix.groupVisible('custom', {method: 'custom', mode: 'manual'}), true,
-        '前提失效：custom 已按 mode 收口，可重新评估 #3');
-    assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'manual'}), false,
-        '前提失效：conn 不再按 mode 收口');
-    assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'auto'}), true);
+test('T11 tower 继电器六项归 conn 而非 custom：conn 按接入方式收口（§2.1 / 拍板 #3、#10）', () => {
+    /* 拍板 #10 当初要求 conn 按 mode 收口，是为了让「手动」也能摘掉这六项。
+     * 接入模式退成纯派生列后，手动 == method='none' 是同一条规则，mode 维度已从
+     * groupVisible 删除（§12.1 #10 随之作废），收口改由 method 独立承担——
+     * 结论不变：这六项仍归 conn，且 custom 组不看任何模式维度。 */
+    assert.equal(matrix.groupVisible('custom', {method: 'custom'}), true,
+        '前提失效：custom 组不再只看接入方式');
+    assert.equal(matrix.groupVisible('conn', {method: 'none'}), false,
+        '前提失效：不接入仍产出 conn，塔控六项无法摘除');
+    assert.equal(matrix.groupVisible('conn', {method: 'none', mode: 'auto'}), false,
+        'mode 维度未删除：none + auto 仍被翻成可见');
+    assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'manual'}), true,
+        'mode 维度未删除：原厂/自定义 + 手动仍在左右 conn');
     const towerBranch = stripComments(branch(read(PAGE), "if (RELAY_TYPES.includes(value.type))"));
     for (const name of ['cfg_relay_url', 'cfg_relay_token', 'cfg_pulse_ms',
         'cfg_up_channel', 'cfg_down_channel', 'cfg_limit_switch_type']) {

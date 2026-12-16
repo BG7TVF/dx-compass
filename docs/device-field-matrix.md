@@ -27,14 +27,19 @@
 |---|---|
 | `identity` | 恒显示 |
 | `physical` | 恒显示（设备自身物理属性，与是否接入无关） |
-| `conn` | `method !== 'none' && mode !== 'manual'` |
-| `report` | `method !== 'none'`（入站过滤参数，与轮询无关，manual 也需保留） |
+| `conn` | `method === 'vendor' \|\| method === 'custom'` |
+| `report` | `method === 'vendor' \|\| method === 'custom'`（与 `conn` 同进同退，见下） |
 | `vendor` | `method === 'vendor'` |
 | `custom` | `method === 'custom'` |
 
+> **`mode` 维度已从 `groupVisible` 删除**（§12.1 #10 作废）：接入模式不再是用户可选项，
+> `manual ⟺ method='none'` 是同一条规则的两个名字。留着它就有「原厂/自定义 + 手动」这种
+> 界面出控件、后端 409 拒收的组合；`report` 也由此从「manual 仍保留」改成按接入方式收口，
+> 与 `service.js` 的 `acceptReport` 判定（走 `access.isManual()`）严格一致。
+>
 > 关键修正：现有实现只有 `.dev-form.is-manual [data-conn]` 一条隐藏规则（devices.css:223），
 > 且 `configFields(value)` 在 2226 行**无条件调用**、`access_method` 根本没传进来 → 这就是 U1。
-> 新机制：`configFields(value, ctx)` 接收 `{method, mode}`，按 `showWhen` 决定是否**产出**该字段；
+> 新机制：`configFields(value, ctx)` 接收 `{type, method}`，按 `showWhen` 决定是否**产出**该字段；
 > `data-conn` / `data-method` 降级为视觉辅助，不再承担门控正确性。
 
 ### 2.1 实现裁定（2026-12-16 收口，代码以本节为准）
@@ -44,24 +49,25 @@
 | **门控靠"不产出 DOM"**：`groupVisible(group, ctx)`（`device-field-matrix.mjs:85`）判真伪，`pruneFieldGroups(html, ctx)`（`devices-page.mjs:1580`）把不成立的 `[data-group]` 控件整块摘除。CSS 不承担正确性。 | E1（门禁 T8 第 2 条断言"标注的分组只允许六个值且确实交给 `pruneFieldGroups` 剔除"）+ E3（rot-1 切「不接入」后品牌/型号/协议节点数实测 **0**，非 `display:none`） |
 | **`data-conn` 只允许贴在接入参数上**，身份类（`cfg_computer` / `cfg_model` / `radio_source` / `cfg_seat` / `notes`）与目录类（`cfg_*_brand` / `cfg_*_model`）**一律不标**。理由：`vendor` 组的显示条件是 `method === 'vendor'`（只看接入方式），与 `mode` 无关；若把品牌/型号标成 `data-conn`，切「手动」时会被连带收起，与本表 §2/§6 矛盾。 | 现存 `data-conn` 共 **8 处**（`devices-page.mjs` 383/384/487/576/583/589/616/2174），全部落在 `data-group="vendor"` 的接入参数或自定义协议区；身份/目录控件 **0 处** |
 | **CSS 仅作视觉收起**：`devices.css:225` `.dev-form.is-manual [data-conn]`（手动时收起接入参数，值仍在 DOM，切回自动即恢复）、`devices.css:227` `.dev-form.is-noaccess .dev-custom-block`。 | 已 grep 确认 `devices.css` 内 `[data-method]` 规则**已删除**（见下行） |
-| **`接入方式 = 不接入` 时连「自动/手动」控件也不产出**（E3 新发现的同类缺陷）：原先靠 `.dev-form.is-noaccess [data-method] { display:none }` 只藏 label，`select[name=access_mode]` 仍在 DOM 里被提交 —— 与事故根因「隐藏 ≠ 不产出」同一类。改为门控 `accessSupported && !noAccess`（`devices-page.mjs:2430`）。 | E1（新增门禁 T8 两条）+ E3（rot-1 实测 none 时文档内该控件计数 **0**，切回 vendor 恢复为 **1**） |
-| **「自动/手动」的 `selected` 取草稿态 `mode`，不取 `value.access_mode`**（`devices-page.mjs:2416` 取草稿 `mode`、`2430-2432` 的 `selected` 判 `mode`）。否则用户改选后局部重绘会弹回库里那份，而分组已按新值收起 —— 与 §7「渲染期回写」是同一机理的第二个实例。 | E3（rot-1 改「手动」重绘后 `option:checked` 仍为「手动」，并出现手动专属提示块） |
-| **分组门控上下文 `ctx.mode` 与 CSS 类 `is-manual` 也必须取同一个草稿态 `mode`**（`devices-page.mjs:2450-2453`：`const manual = noAccess || (accessSupported && mode === 'manual')` → 同时驱动 `ctx` 与 `<form class="dev-form is-manual">`）。上一行只修了下拉的选中态，门控仍读 `value.access_mode`，于是「改选手动 → 重绘」这条路径上 `dev-form` 不加 `is-manual`（接入参数不收起）、`conn` 组也不摘除 —— 是同一处取值不一致的第三个实例。 | E1（新增门禁 T8 第 3 条：断言门控用的 `manual` 来自 `mode`）+ E3（`swr-1 / pa-1 / rot-1 / tw-1 / sw-2 / mx-1` 六型改选「手动」重绘后 className 全部为 `dev-form is-manual`；修复前实测为 `dev-form`） |
+| **「自动/手动」下拉已整体删除（A1/A4，2026-12-16 追加裁定，取代本表原第 4~6 行）**：v0.4.11 那个控件的名字就叫「接入方式」，给的是「自动 / 手动（人工操作，系统不接入）」，其中**手动 == 今天的「不接入」**（i18n `accessManual` 原文），两者不是正交的两维，是同一件事的两套控件。现在只留一个三选（控制件 `不接入/原厂/自定义`，电台 `N1MM/HRD/DXLog/TR4W`），`access_mode` 退化为服务端派生列：control 域内 `none→manual`、其余 `→auto`，非 control 域恒 `auto`。落点：`model.js:normalizeDevice`（一律忽略请求体的 `access_mode`）、`access.isManual()`（下游唯一判定）、`device-field-matrix.mjs:groupVisible`（不再有 `mode` 维度）。 | E1（门禁 T8/T13 断言 `groupVisible` 传入自相矛盾的 `mode` 不改变任何一格、界面不再构造 `ctx.mode`）+ E3（`rotator × none` 文档内 `select[name=access_mode]` 计数 **0**，且整张表单不含「接入模式」字样） |
+| **存量 `access_mode='manual'` 的读出口径统一是「不接入」**：`devices-sql.js:toDevice` 把写着 vendor/custom 的 manual 行读成 `access_method='none'`；`access.inferLegacy` 对 `access_method=''` 的 manual 控制行短路成 `none`（先于协议痕迹判定，否则一次改名保存就把人工登记的设备接回轮询）；`config_json` 一律不动，切回原厂时参数还在。不需要一次性写库迁移。 | E1（`tests/device-access.test.js`「存量手动行读出即不接入」逐档断言 `''/vendor/custom/none` 四种存量写法） |
+| **`data-conn` 只允许贴在接入参数上**，身份类（`cfg_computer` / `cfg_model` / `radio_source` / `cfg_seat` / `notes`）与目录类（`cfg_*_brand` / `cfg_*_model`）**一律不标**。理由：`vendor` 组的显示条件是 `method === 'vendor'`（只看接入方式）；若把品牌/型号标成 `data-conn`，切「不接入」时会被连带收起，与本表 §2/§6 矛盾。 | 现存 `data-conn` 全部落在 `data-group="vendor"` 的接入参数或自定义协议区；身份/目录控件 **0 处** |
+| **CSS 仅作视觉收起**：`devices.css` `.dev-form.is-manual [data-conn]`、`.dev-form.is-noaccess .dev-custom-block`。`is-manual` 类现在由 `controlHtml` 按 `deriveAccessMode(access_method)`（未回填的行退回 `access_mode`）打上，只影响观感。 | 已 grep 确认 `devices.css` 内 `[data-method]` 规则**已删除** |
 | **`conn` 组与 `vendor` 组内带 `data-conn` 的接入参数，在「手动」下行为不同且均有意为之**：标 `data-group="conn"` 的（tower 继电器 6 项、`travel_timeout_sec`）**不产出 DOM**；标 `data-group="vendor"` + `data-conn` 的（rotator/amp/switch 的 `cfg_host` / `cfg_port` / `cfg_link_access` / `cfg_serial_port`）**保留在 DOM，仅由 CSS 视觉收起**，切回自动即恢复、无需重填。提交侧对前者一律 `readInput(...) !== null` 才写键（`:3125-3142`、`:2969-2973`），故手动态保存不会清掉库值。 | E4（真机往返实测：tower 先 auto 落 5 继电器键 + `travel_timeout_sec=180`，再以手动提交体重存（`config:{}`）→ 键值与 `travel_timeout_sec` 全部保留，`access_mode` 确实变 `manual`；日志 `/root/dx-sim/e4-manual-save.log`）+ E3（`tw-1 × custom × 手动`：6 项 relay 控件 + `travel_timeout_sec` 从 name 列表消失；`rot-1 × vendor × 手动`：4 项接入参数仍在 name 列表、包裹 label `display:none`）+ E0（`:3107-3112` 空值守卫） |
 
 ## 3. 类型 × 可用接入方式（修 U2 / 问题 1）
 
-| type | 接入方式取值域 | 接入模式(auto/manual) | 理由 |
+| type | 接入方式取值域（**唯一控件**） | `access_mode`（纯派生列，无控件） | 理由 |
 |---|---|---|---|
-| `radio` | `n1mm` \| `hrd` \| `dxlog` \| `tr4w`（= 报文来源） | **移除选择器** | 电台不做 CAT；全 `lib/qsos/**`、`lib/radio/**` 内 `access_mode` **0 消费者**，选了无任何效果 |
-| `swr` | `none` \| `custom` | 保留 | **无型号表**，`vendor` 是死选项 |
-| `tower` | `none` \| `custom` | 保留 | 同上（`relay_*` 是自定义继电器板，不是厂商型号表） |
-| `amp` | `none` \| `vendor` \| `custom` | 保留 | 有 `amp_models` |
-| `rotator` | `none` \| `vendor` \| `custom` | 保留 | 有 `rotator_models` |
-| `switch` | `none` \| `vendor` \| `custom` | 保留 | 有 `switch_models` |
-| `matrix` | `none` \| `vendor` \| `custom` | 保留 | 有 `switch_models`（type 参数区分） |
-| `serial` | 不产出 | **移除选择器** | 串口服务器既不被轮询也不被下发（U6） |
-| `bpf` | 不产出 | **移除选择器** | 属 `NO_ACCESS_TYPES` 却出现在 `ACCESS_MODE_TYPES` → 选项无对象 |
+| `radio` | `n1mm` \| `hrd` \| `dxlog` \| `tr4w`（= 报文来源） | 恒 `auto` | 电台不做 CAT；全 `lib/qsos/**`、`lib/radio/**` 内 `access_mode` **0 消费者**，存量 manual 行读出即投影为 auto |
+| `swr` | `none` \| `custom` | `none→manual`，其余 `auto` | **无型号表**，`vendor` 是死选项 |
+| `tower` | `none` \| `custom` | `none→manual`，其余 `auto` | 同上（`relay_*` 是自定义继电器板，不是厂商型号表） |
+| `amp` | `none` \| `vendor` \| `custom` | `none→manual`，其余 `auto` | 有 `amp_models` |
+| `rotator` | `none` \| `vendor` \| `custom` | `none→manual`，其余 `auto` | 有 `rotator_models` |
+| `switch` | `none` \| `vendor` \| `custom` | `none→manual`，其余 `auto` | 有 `switch_models` |
+| `matrix` | `none` \| `vendor` \| `custom` | `none→manual`，其余 `auto` | 有 `switch_models`（type 参数区分） |
+| `serial` | 不产出 | 恒 `auto` | 串口服务器既不被轮询也不被下发（U6） |
+| `bpf` | 不产出 | 恒 `auto` | 属 `NO_ACCESS_TYPES` 却出现在 `ACCESS_MODE_TYPES` → 选项无对象 |
 | `antenna` / `combiner` / `divider` | 不产出 | 不产出 | 无源结构 |
 | `camera` | 不产出 | 不产出 | 纯输入设备（符合既有决议） |
 
@@ -324,19 +330,19 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 12 | T4 描述符自洽：name 前缀、必填来自 req、端口标签按协议取键、秘钥项标 secret | T4 / T3 | §7 |
 | 13 | T4 未知协议回落而不是抛错 | T4 | §7 |
 | 14 | T4 连接项前后端闭环：界面能填的，后端 normalizeConnection 一定收得到 | T4 / T7 | §7 |
-| 15 | T8 分组可见性真值表（§2）：report 手动仍保留，vendor/custom 只看接入方式 | T8 | §2 |
+| 15 | T8 分组可见性真值表（§2）：六组只看接入方式，传入矛盾的 `mode` 不得改变任何一格 | T8 | §2 |
 | 16 | T8 界面标注的分组只允许矩阵里的六个值，且确实交给 pruneFieldGroups 剔除 | T8 / T3 | §2 / §2.1 |
 | 17 | T8 无消费者的字段不得出现在界面上 | T8 / T6 | §5 §8 §9 |
 | 18 | T8 电台不再产出 auto/manual，且身份字段落在 access.identity | T8 | §3 §4 |
-| 19 | T8 不接入时不产出接入模式控件，也不得再用 CSS 兜隐藏（**E3 回归，本轮新增**） | T8 | §2.1 |
-| 20 | T8 重画后接入模式的选中态取草稿覆盖而不是库里的旧值（**E3 回归，本轮新增**） | T8 | §2.1 |
-| 21 | T8 分组门控上下文与接入模式选中态同源：`manual` 取草稿 `mode` 而不是 `value.access_mode`（**E3 回归，本轮新增**） | T8 | §2.1 |
+| 19 | T8 界面不再产出「自动/手动」控件（DOM 计数 **0**），提交体也不带 `access_mode`（**A1 回归**） | T8 / T9 | §2.1 / §3 |
+| 20 | T8 后端一律忽略请求体的 `access_mode`，只按接入方式派生（none→manual，其余→auto，仅 control 域）（**A4**） | T9 | §2.1 / §3 |
+| 21 | T8 门控上下文不再携带 `mode` 维度，派生算法只有 `deriveAccessMode` 一处（**A4**） | T8 / T13 | §2.1 |
 | 22 | T5 设备页代码（非注释）里不再出现写死的日志软件名 | T5 | §9 |
 | 23 | T5 i18n 的 dev.*/settings.* 文案只允许两种 N1MM 出现形态 | T5 | §9 |
 | 24 | T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设备族 | T5 / T3 | §6 §10 |
 | 25 | T8 共享矩阵是纯数据模块（不碰 DOM、不含样式） | T3 | §7.1 唯一真值源 |
 | 26 | T11 divider 已从可新增枚举摘除，但保留只读渲染链 | T11 / T1 | §8 U7 / §12.1 #2 |
-| 27 | T11 tower 继电器六项归 conn 而非 custom（custom 不看 mode） | T11 / T8 | §2.1 / §12.1 #10 |
+| 27 | T11 tower 继电器六项归 conn 而非 custom（conn 按接入方式收口，custom 不看模式） | T11 / T8 | §2.1 / §12.1 #10 |
 | 28 | T11 `cfg_preferred` 取消勾选必须显式提交 `false` | T11 / T3 | §12.1 #5 |
 | 29 | T11 amp 品牌控件改名 `cfg_amp_brand`，落库键仍是 `config.brand` | T11 | §6 / §12.1 #8 |
 | 30 | T11 combiner 波段落 bands 列，前后端 `BAND_TYPES` 同表 | T11 / T9 | §8 / §12.1 #4 |
@@ -366,7 +372,7 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 7 | `tools/i18n-gap-gen.mjs` 未入库 | **入库**（SOP 3.4 的依赖）：从 `.tmp/` 落库为 [tools/i18n-gap-gen.mjs](../tools/i18n-gap-gen.mjs)，并补 `dev.error.transport-not-configured` 的 9 语言 `STALE` 条目；文件内无任何主机/口令/密钥串 | `tools/i18n-gap-gen.mjs`（188 行，用法 `node tools/i18n-gap-gen.mjs --check` 干跑 / 无参写入） | E1（T11 第 7 条：目标路径 + `--check` 模式 + 敏感串扫描 0 命中） |
 | 8 | 品牌控件命名不对称（`cfg_brand` vs `cfg_rotator_brand`） | **统一为 `cfg_<type>_brand`**：`cfg_brand` → **`cfg_amp_brand`**，改名三处同步（渲染 `:613`、提交 `:3020`、联动监听 `:4147`）+ 品牌→型号联动 `:630`。**落库键仍是 `config.brand`**（`CONFIG_ALLOWED.amp` 未动），故**无数据迁移、无旧键兼容问题** —— 纯界面侧控件名 | `devices-page.mjs:613/630/3020/4147` | E1（T11 第 4 条：`name="cfg_brand"` 0 命中、`cfg_amp_brand` ≥3 处、后端 amp 白名单仍含 `'brand'`） |
 | 9 | camera 的 brand/model | **维持删除**（上一轮已执行，无消费者） | §8 U5 | E1（T8 第 17 条） |
-| 10 | tower 六项连接参数归 `conn` 还是 `custom` | **保持 `conn`（原推荐 `custom` 已翻案）**。翻案理由：`groupVisible('custom', ctx)` 的判定是 `method === 'custom'`，**完全不看 `mode`**（`device-field-matrix.mjs:98-99`）；把 6 项迁到 `custom` 会让它们在「手动」下重新产出 —— 正是本轮 §2.1 第 7 行已修并经 E3/E4 验过的回归。`conn` 才是唯一能表达"接入参数在手动下收起"的分组 | `devices-page.mjs:1668/1669/1672/1677/1678/1679`（不动）；理由登记在 §2.1 第 7 行 | E1（T11 第 2 条：`groupVisible('custom',{method:'custom',mode:'manual'})===true` 作为前提锁 + 6 项 `data-group="conn"` 逐个断言）+ E3 + E4 |
+| 10 | tower 六项连接参数归 `conn` 还是 `custom` | **保持 `conn`（原推荐 `custom` 已翻案）**。翻案理由：`groupVisible('custom', ctx)` 的判定是 `method === 'custom'`，**完全不看 `mode`**（`device-field-matrix.mjs:98-99`）；把 6 项迁到 `custom` 会让它们在「手动」下重新产出 —— 正是本轮 §2.1 第 7 行已修并经 E3/E4 验过的回归。`conn` 才是唯一能表达"接入参数在手动下收起"的分组 | `devices-page.mjs:1668/1669/1672/1677/1678/1679`（不动）；理由登记在 §2.1 第 7 行 | E1（T11 第 2 条：`groupVisible('custom',{method:'custom',mode:'manual'})===true` 作为前提锁 + 6 项 `data-group="conn"` 逐个断言）+ E3 + E4。**（2026-12-16 追加：`mode` 维度已从 `groupVisible` 整体删除，见 §2.1 第 4 行；本条的结论不变——六项仍归 `conn`，只是收口改由 `method` 独立承担，前提锁 `groupVisible('custom',{method:'custom',mode:'manual'})===true` 已改为「传入矛盾的 mode 不改变结果」。）** |
 | 11 | 9 个回落语言的回落目标 | **已核实，且原推荐口径需更正**：实际回落链是 **当前语言 → `en` → 原键**，**不是** `zh → en → 原键`。两条实现路径同口径：`public/js/legacy-i18n.mjs:4-7`（`dictionary(lang)` → `dictionary('en')` → 返回 key）、`public/shared/core/i18n.mjs:16-22`（`fallback` 参数默认 `'en'`）。非中文界面缺键时落**英文**而非中文。`i18n-gap.js` 的作用正是把缺键**在本语言内补齐**，让回落链基本走不到 `en`（生成器报告仍剩 7256 条回落英文） | 文档更正（无代码改动）；`i18n-gap.js` 头部注释 `// Fallback language: en` | E1（T11 第 8 条：两条路径的顺序各自断言 + gap 表内 0 条 zh 串） |
 | 12 | 模块链缓存击穿（本轮新发现，非原清单） | `index.html` 的 `js/main.mjs?v=` **只能 bust `main.mjs` 自身**：ES module 的裸导入 `./pages/devices-page.mjs` 是独立缓存键，改了这个文件部署后浏览器仍跑旧的那一份 —— 上一轮的"部署核验"因此存在假通过风险。改为**逐级带版本位**：`main.mjs?v=2.4.6` → `devices-page.mjs?v=2.4.6` → `device-field-matrix.mjs?v=2.4.6`，并同步 `i18n.js?v=2.4.10`、`i18n-gap.js?v=2.4.4` | `index.html:990/991/1000`、`main.mjs:15`、`devices-page.mjs:47` | E1（T12 第 34 条：三处版本位均须 > 2.4.5 + `main.mjs` 不得再有裸导入） |
 

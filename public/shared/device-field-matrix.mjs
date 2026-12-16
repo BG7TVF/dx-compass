@@ -97,20 +97,18 @@ export function resolveMethod(type, stored) {
  *   report 入站上报参数（同样只在有链路时产出，手动=不接入时后端 409 拒收，
  *   旧版「report 手动仍保留」与后端自相矛盾，已随 access_mode 纯派生一并收口）/
  *   vendor 仅原厂 / custom 仅自定义。
- * `ctx.mode` 由调用方按 `deriveAccessMode(method)` 传入，因此 manual 恒等于 method='none'，
- * 不再存在「原厂/自定义 + 手动」这种界面能选、后端拒收的组合。
+ * `ctx.mode` 维度已删除：接入模式不再是用户可选项，manual ⟺ method='none' 是同一条规则的
+ * 两个名字，留在上下文里只会让「原厂/自定义 + 手动」这类界面能选、后端拒收的组合有藏身之处。
  */
 export function groupVisible(group, ctx) {
     const method = ctx && ctx.method ? String(ctx.method) : '';
-    const mode = ctx && ctx.mode ? String(ctx.mode) : 'auto';
     switch (group) {
         case 'identity':
         case 'physical':
             return true;
         case 'conn':
-            return method !== 'none' && method !== '' && mode !== 'manual';
         case 'report':
-            return method !== 'none' && method !== '';
+            return method === 'vendor' || method === 'custom';
         case 'vendor':
             return method === 'vendor';
         case 'custom':

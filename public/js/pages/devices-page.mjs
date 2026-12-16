@@ -1222,7 +1222,6 @@ export function createDevicesPage(ctx) {
                 parent_id: null,
                 bands: [],
                 install_offset_deg: 0,
-                access_mode: 'auto',
                 travel_timeout_sec: TRAVEL_TYPES.includes(type) ? 120 : 0,
                 notes: '',
                 // 摄像头按 ONVIF/80/2fps 起草，属性面板立刻可改，不用先填一遍再存。
@@ -2429,7 +2428,7 @@ export function createDevicesPage(ctx) {
          * 不能读 `value.access_mode`，否则改下拉重绘后分组已收起而控件值还留在 DOM 里。 */
         const manual = noAccess;
         // 门控上下文交给 configFields / customAccessHtml：分组不成立就根本不产出 DOM（§2）。
-        const ctx = {type: value.type, method, mode: deriveAccessMode(method)};
+        const ctx = {type: value.type, method};
         return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (['vendor', 'custom'].includes(method) ? method : 'auto'))}">
             <h3>${t(isDraft ? 'dev.form.new' : 'dev.form.edit')}</h3>
             <div class="dev-form-type"><span class="dev-node-badge">${esc(TYPE_BADGE[value.type] || 'O')}</span>${esc(typeLabel(value.type))}</div>
@@ -2500,7 +2499,10 @@ export function createDevicesPage(ctx) {
         const seat = `<label>${t('dev.control.seat')}<select id="devCtrlSeat">${commandSeatOptions()}</select></label>`;
         /* 手动设备的按钮照常可点：点下去不是“下发给设备”，而是把人工操作
          * 登记为已生效，服务端直接写状态并广播给所有席位，所以不置灰。 */
-        const manual = device.access_mode === 'manual';
+        /* 手动 == 接入方式「不接入」。真值源是 access_method，access_mode 只是它在服务端的
+         * 派生列；接入方式还没回填（''）的存量行退回读 access_mode，与 access.isManual() 同口径。 */
+        const manual = device.access_method ? deriveAccessMode(device.access_method) === 'manual'
+            : device.access_mode === 'manual';
         const manualHint = manual
             ? `<p class="dev-note dev-warn">${esc(t('dev.control.manualHint'))}</p>` : '';
         /* 自定义设备：命令表决定按钮，参数名就是命令绑定里的 arg（§7.1）。
@@ -2681,8 +2683,9 @@ export function createDevicesPage(ctx) {
             ctrlSignature = null;
             return;
         }
-        // access_mode 决定按钮是否可用、access_method 决定面板是否存在，两者都必须参与签名。
-        const signature = [value.id, value.type, value.access_mode || 'auto', value.access_method || '',
+        // 面板按接入方式重画；接入方式是它的派生列，存量未回填的行还要靠 access_mode 兜底，
+        // 所以两列都进签名，避免服务端派生后按钮区停在旧口径。
+        const signature = [value.id, value.type, value.access_method || '', value.access_mode || 'auto',
             (value.config && value.config.brand) || '', (value.config && value.config.model) || ''].join('|');
         if (signature !== ctrlSignature) {
             container.innerHTML = controlHtml(value);

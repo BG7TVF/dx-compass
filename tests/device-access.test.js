@@ -96,6 +96,84 @@ test('only a control device switched to none is forced to manual', () => {
     assert.equal(access.forcesManual('none', 'radio'), false);
 });
 
+/* ---------------------------------------------------- 手动 == 不接入（矩阵 §3 A4/A5） */
+
+test('isManual 是下游唯一判定入口：接入方式优先，access_mode 只作存量兜底', () => {
+    // 有接入方式：manual ⟺ none，库里残留的 access_mode 不得翻转它。
+    assert.equal(access.isManual({type: 'switch', access_method: 'none', access_mode: 'auto'}), true);
+    assert.equal(access.isManual({type: 'amp', access_method: 'vendor', access_mode: 'manual'}), false);
+    assert.equal(access.isManual({type: 'swr', access_method: 'custom', access_mode: 'manual'}), false);
+    assert.equal(access.isManual({type: 'tower', access_method: 'vendor', access_mode: 'manual'}), false);
+    // 接入方式还没回填（''）的存量行：退回读旧的 access_mode，升级前后行为一致。
+    assert.equal(access.isManual({type: 'tower', access_method: '', access_mode: 'manual'}), true);
+    assert.equal(access.isManual({type: 'tower', access_method: '', access_mode: 'auto'}), false);
+    assert.equal(access.isManual({type: 'tower'}), false);
+    // 非 control 域没有接入通道：库里写着 manual 也不算手动，与 publicDevice 的投影同口径。
+    for (const type of ['radio', 'antenna', 'bpf', 'combiner', 'camera', 'serial', 'divider']) {
+        assert.equal(access.isManual({type, access_method: '', access_mode: 'manual'}), false, type);
+    }
+    for (const type of ['radio', 'camera']) {
+        assert.equal(access.isManual({type, access_method: 'none', access_mode: 'manual'}), false, type);
+    }
+    assert.equal(access.isManual(null), false);
+    assert.equal(access.isManual(undefined), false);
+});
+
+test('存量手动行读出即「不接入」：不按 config 痕迹推成原厂/自定义，config_json 不动', () => {
+    const config = {brand: 'yaesu', model: 'g-2800dxa', host: '10.0.0.9', port: 4001, protocol: 'rotctld'};
+    for (const stored of ['', 'vendor', 'custom', 'none']) {
+        const row = storage.devices.toDevice({
+            kind: 'device', id: 'rot-m', type: 'rotator', name: '手动塔',
+            access_mode: 'manual', access_method: stored, config_json: JSON.stringify(config)
+        });
+        // 读取投影：接入模式仍是 manual，接入方式统一收成 none（'' 由回填/读取兜底补齐）。
+        assert.equal(row.access_mode, 'manual', stored);
+        if (stored) assert.equal(row.access_method, 'none', stored);
+        const inferred = access.inferLegacy(row);
+        assert.equal(inferred.access_method, 'none', `inferLegacy 把 ${stored} 的手动行接回去了`);
+        assert.deepEqual(inferred.access_json, {});
+        // 迁移只改这两列的口径，配置原样保留，切回 vendor 时参数还在。
+        assert.deepEqual(row.config, config, stored);
+        assert.equal(access.isManual(Object.assign({}, row, {access_method: inferred.access_method})), true);
+    }
+    // 对照：同一行改成 auto，回填仍按协议痕迹推 vendor（旧行为不变）。
+    const auto = storage.devices.toDevice({
+        kind: 'device', id: 'rot-a', type: 'rotator', name: '自动塔',
+        access_mode: 'auto', access_method: '', config_json: JSON.stringify(config)
+    });
+    assert.equal(access.inferLegacy(auto).access_method, 'vendor');
+    assert.equal(access.isManual(auto), false);
+});
+
+test('保存时 access_mode 不可由请求体指定，存量手动行落库即规范化为不接入', () => {
+    const amp = (overrides) => Object.assign({
+        id: 'amp-1', type: 'amp', name: 'PA', access_mode: 'auto', access_method: 'vendor',
+        config: {brand: 'elecraft', model: 'kpa500'}
+    }, overrides || {});
+
+    // 请求体自相矛盾（vendor + manual）：以接入方式为准，派生出 auto。
+    const conflict = model.normalizeDevice({id: 'amp-1', name: 'PA', access_method: 'vendor', access_mode: 'manual'},
+        {devices: [amp({access_mode: 'manual'})]});
+    assert.equal(conflict.ok, true);
+    assert.equal(conflict.device.access_method, 'vendor');
+    assert.equal(conflict.device.access_mode, 'auto');
+
+    // 未提交接入方式的存量手动行（接入方式还没回填）：保存即写 none，不会被推回 vendor。
+    const legacy = model.normalizeDevice({id: 'amp-1', name: 'PA'},
+        {devices: [amp({access_mode: 'manual', access_method: ''})]});
+    assert.equal(legacy.ok, true);
+    assert.equal(legacy.device.access_method, 'none');
+    assert.equal(legacy.device.access_mode, 'manual');
+    assert.equal(legacy.device.config.brand, 'elecraft', '规范化不该丢掉原厂参数');
+
+    // 非 control 域不因 manual 变成 none，也不产出 manual。
+    const radio = model.normalizeDevice({id: 'rad-1', name: 'TR', type: 'radio'},
+        {devices: [{id: 'rad-1', type: 'radio', name: 'TR', access_mode: 'manual', access_method: 'n1mm', config: {}}]});
+    assert.equal(radio.ok, true);
+    assert.equal(radio.device.access_method, 'n1mm');
+    assert.equal(radio.device.access_mode, 'auto');
+});
+
 /* ------------------------------------------------------------ 旧配置推断 */
 
 test('inferLegacy reproduces the pre-migration behaviour for every type', () => {
