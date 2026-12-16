@@ -2304,8 +2304,15 @@ test('combiner and BPF require bands; radio stores only its addressing identity'
     }, {devices: []});
     assert.equal(radio.ok, true);
     assert.equal(radio.device.seat, undefined);
-    assert.equal(radio.device.config.computer, 'PC-A');
-    assert.equal(radio.device.config.model, 'IC-7610');
+    /*
+     * 依据 docs/device-field-matrix.md §4（消除 identity 双真值源）：
+     * config.computer / config.model 不再入库（CONFIG_ALLOWED.radio = ['seat']），
+     * 旧客户端提交的这两个键在保存时被抬进 access_json.identity，身份只有一个真值源。
+     */
+    assert.equal(radio.device.config.computer, undefined);
+    assert.equal(radio.device.config.model, undefined);
+    assert.equal(radio.device.access_json.identity.computer, 'PC-A');
+    assert.equal(radio.device.access_json.identity.radio_name, 'IC-7610');
 
     // 不属于电台的字段即使提交也不落库。
     const stray = model.normalizeDevice({
@@ -4196,7 +4203,17 @@ test('接入方式范围：天线与合路器忽略该字段，手动电台仍�
     assert.equal(combiner.device.access_mode, 'auto');
     assert.equal(model.supportsAccessMode('antenna'), false);
     assert.equal(model.supportsAccessMode('combiner'), false);
-    assert.equal(model.supportsAccessMode('radio'), true);
+    // 电台不做 CAT、串口服务器既不被轮询也不被下发、带通滤波器属无源件：
+    // 三者都不再有“手动 / 自动”之分（矩阵 §3 §8，修缺陷 U6），传 manual 一律忽略。
+    assert.equal(model.supportsAccessMode('radio'), false);
+    assert.equal(model.supportsAccessMode('serial'), false);
+    assert.equal(model.supportsAccessMode('bpf'), false);
+    const radioManual = model.normalizeDevice({
+        id: 'radio-a', type: 'radio', name: 'A rig', access_mode: 'manual'
+    }, {devices: []});
+    assert.equal(radioManual.ok, true);
+    assert.equal(radioManual.device.access_mode, 'auto');
+    assert.equal(model.publicDevice(radioManual.device).access_mode, 'auto');
 
     // 存量数据里已经是 manual 的无源设备按“无状态源”展示，不能显示成手动。
     const rows = [

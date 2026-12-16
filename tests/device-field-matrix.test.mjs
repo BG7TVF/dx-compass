@@ -1,0 +1,643 @@
+'use strict';
+
+/**
+ * 设备字段矩阵门禁（docs/dev-sop.md 阶段 4 · T1/T4/T5/T8/T9/T10）。
+ *
+ * 存在的理由：本次事故（docs/incident-2026-12-16-device-settings.md）不是「某个字段写错」，
+ * 而是**表单产出的字段与后端消费、与用户所选接入方式都不对账**。人眼看不出「HTTP 有串口」
+ * 这种事，只有把这些单元格变成断言才不会再次跑偏。
+ *
+ * 因此本文件只做三件事：
+ *   T1 / T9  —— 13 个设备类型的「接入方式取值域 / 是否产出接入模式」在前端矩阵、后端
+ *               access.js、model.js、快照契约四处必须同表；
+ *   T4 / T8  —— 协议 × 接入通道的连接项键集（含三条用户质问的直接答案）与分组可见性语义；
+ *               以及界面确实以矩阵为唯一真值源（不出现第二份清单）。
+ *   T5       —— 用户可见文案里不得残留写死的日志软件名（白名单见下）。
+ *
+ * 证据等级：E1（纯函数 + 后端真实调用 + 源码静态扫描）。界面渲染与真机链路由
+ * docs/device-field-matrix.md §11 的阶段 6 验收补 E3/E4。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+
+import * as matrix from '../public/shared/device-field-matrix.mjs';
+
+const require = createRequire(import.meta.url);
+const access = require('../lib/devices/access.js');
+const model = require('../lib/devices/model.js');
+const service = require('../lib/devices/service.js');
+const schema = require('../lib/devices/custom/schema.js');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+const PAGE = 'public/js/pages/devices-page.mjs';
+const SHARED = 'public/shared/device-field-matrix.mjs';
+
+/** 取某个类型分支的源码片段：到下一个类型分支为止，避免把邻支的控件算进来。 */
+function branch(source, marker) {
+    const start = source.indexOf(marker);
+    assert.notEqual(start, -1, `界面里找不到分支 ${marker}`);
+    const next = source.indexOf('if (value.type ===', start + marker.length);
+    return source.slice(start, next === -1 ? start + 3000 : next);
+}
+
+/* ==================================================== T1：类型 × 取值域全表 */
+
+/** 矩阵 §3 的可执行副本 —— 这里是「期望值」，改动本表必须同时改文档并说明理由。 */
+const EXPECTED_METHOD_OPTIONS = {
+    radio: ['n1mm', 'hrd', 'dxlog', 'tr4w'],
+    swr: ['none', 'custom'],
+    tower: ['none', 'custom'],
+    amp: ['none', 'vendor', 'custom'],
+    rotator: ['none', 'vendor', 'custom'],
+    switch: ['none', 'vendor', 'custom'],
+    matrix: ['none', 'vendor', 'custom'],
+    serial: [],
+    camera: [],
+    antenna: [],
+    bpf: [],
+    combiner: [],
+    divider: [],
+    tuner: [],
+    notch: [],
+    other: []
+};
+
+test('T1 接入方式取值域：13 类型逐格对齐矩阵 §3（swr/tower 无 vendor，无源件不产出）', () => {
+    for (const type of Object.keys(EXPECTED_METHOD_OPTIONS)) {
+        assert.deepEqual(matrix.methodOptions(type), EXPECTED_METHOD_OPTIONS[type],
+            `methodOptions('${type}') 与矩阵 §3 不一致`);
+    }
+    // 大小写与空值健壮性：类型来源是数据库列，不能被格式差异绕过。
+    assert.deepEqual(matrix.methodOptions('SWR'), ['none', 'custom']);
+    assert.deepEqual(matrix.methodOptions(''), []);
+    assert.deepEqual(matrix.methodOptions(undefined), []);
+});
+
+test('T1 接入模式：只有真的存在接入通道的类型才产出 auto/manual（问题 1 / U6）', () => {
+    const expected = {
+        swr: true, amp: true, rotator: true, tower: true, switch: true, matrix: true,
+        radio: false, serial: false, camera: false, antenna: false, bpf: false,
+        combiner: false, divider: false, other: false
+    };
+    for (const type of Object.keys(expected)) {
+        assert.equal(matrix.hasAccessMode(type), expected[type], `hasAccessMode('${type}')`);
+    }
+    assert.deepEqual(matrix.ACCESS_MODE_TYPES.slice().sort(),
+        Object.keys(expected).filter(key => expected[key]).sort());
+});
+
+test('T1 越界取值回落默认而不是原样透出（存量脏行不得把界面搞崩）', () => {
+    assert.equal(matrix.resolveMethod('swr', 'vendor'), 'custom', 'swr 的 vendor 是死选项');
+    assert.equal(matrix.resolveMethod('tower', 'vendor'), 'custom');
+    assert.equal(matrix.resolveMethod('amp', 'n1mm'), 'vendor');
+    assert.equal(matrix.resolveMethod('radio', 'custom'), 'n1mm');
+    assert.equal(matrix.resolveMethod('rotator', ''), 'vendor');
+    assert.equal(matrix.resolveMethod('swr', 'none'), 'none', '取值域内的值必须原样保留');
+    assert.equal(matrix.resolveMethod('serial', 'vendor'), '', '不产出选择器的类型返回空');
+});
+
+test('T1 默认接入方式与 §3.3 一致：有型号表走 vendor，否则 custom', () => {
+    assert.deepEqual(matrix.METHOD_DEFAULTS, {
+        radio: 'n1mm', swr: 'custom', tower: 'custom',
+        amp: 'vendor', rotator: 'vendor', switch: 'vendor', matrix: 'vendor'
+    });
+    for (const [type, value] of Object.entries(matrix.METHOD_DEFAULTS)) {
+        assert.ok(matrix.methodOptions(type).includes(value), `${type} 的默认值必须在自己取值域内`);
+        assert.equal(access.defaultMethod(type), value, `access.defaultMethod('${type}')`);
+    }
+});
+
+/* ==================================== T9：后端与共享矩阵四处同源（防二次漂移） */
+
+test('T9 后端 access.methodOptions 与前端共享矩阵同表', () => {
+    for (const type of Object.keys(EXPECTED_METHOD_OPTIONS)) {
+        assert.deepEqual(access.methodOptions(type), matrix.methodOptions(type),
+            `access.methodOptions('${type}') 与 public/shared/device-field-matrix.mjs 不一致`);
+        assert.deepEqual(access.supportedMethods(type), matrix.methodOptions(type),
+            `access.supportedMethods('${type}')`);
+    }
+});
+
+test('T9 model.supportsAccessMode 必须委托同一份取值域（serial/bpf/radio 已移除）', () => {
+    for (const type of Object.keys(EXPECTED_METHOD_OPTIONS)) {
+        assert.equal(model.supportsAccessMode(type), matrix.hasAccessMode(type),
+            `supportsAccessMode('${type}') 与矩阵 §3 不一致`);
+    }
+});
+
+test('T9 型号表 / 仅自定义 / 无接入方式三份名单前后端一致', () => {
+    assert.deepEqual(access.VENDOR_CATALOG_TYPES.slice(), matrix.VENDOR_CATALOG_TYPES.slice());
+    assert.deepEqual(access.CUSTOM_TYPES.slice(), matrix.CUSTOM_ONLY_TYPES.slice());
+    assert.deepEqual(access.ACCESS_MODE_TYPES.slice(), matrix.ACCESS_MODE_TYPES.slice());
+    // 名单之间不得重叠：一个类型只能属于一种接入形态。
+    const overlap = matrix.VENDOR_CATALOG_TYPES.filter(type =>
+        matrix.CUSTOM_ONLY_TYPES.includes(type) || matrix.NO_METHOD_TYPES.includes(type));
+    assert.deepEqual(overlap, [], `类型归属重叠：${overlap.join(', ')}`);
+    // 有型号表 ⇒ 后端 catalog 里真的有型号，否则 vendor 又是一个死选项（本次事故的原始形态）。
+    const ampModels = require('../lib/devices/amp-models.js');
+    const rotatorModels = require('../lib/devices/rotator-models.js');
+    const switchModels = require('../lib/devices/switch-models.js');
+    const models = (catalog, type) => (catalog.brands || []).flatMap(brand => (brand.models || [])
+        .filter(item => !type || !item.type || item.type === type));
+    const catalogs = {
+        amp: models(ampModels.catalog()),
+        rotator: models(rotatorModels.catalog()),
+        switch: models(switchModels.catalog('switch'), 'switch'),
+        matrix: models(switchModels.catalog('matrix'), 'matrix')
+    };
+    for (const type of matrix.VENDOR_CATALOG_TYPES) {
+        assert.ok((catalogs[type] || []).length > 0, `${type} 提供 vendor 取值却没有任何原厂型号`);
+    }
+});
+
+/* ================================== T10：快照契约与前端读取点对账（修 U2 机理） */
+
+function makeContext(initial) {
+    const store = Object.assign({}, initial || {});
+    return {store, get(key) { return store[key]; }, set(key, value) { store[key] = value; }};
+}
+
+test('T10 快照 access 下发三项契约，且与共享矩阵同值', () => {
+    const snapshot = service.snapshot(makeContext(), [], new Date('2026-12-16T12:00:00.000Z'));
+    const contract = snapshot.access;
+    assert.ok(contract, 'snapshot.access 缺失');
+    for (const key of ['method_options', 'access_mode_types', 'vendor_catalog_types']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(contract, key), `snapshot.access.${key} 缺失`);
+    }
+    for (const type of Object.keys(EXPECTED_METHOD_OPTIONS)) {
+        if (!matrix.methodOptions(type).length) {
+            assert.equal(contract.method_options[type], undefined,
+                `不产出接入方式的类型 ${type} 不应出现在 method_options`);
+            continue;
+        }
+        assert.deepEqual(contract.method_options[type], matrix.methodOptions(type),
+            `snapshot.access.method_options.${type}`);
+    }
+    assert.deepEqual(contract.access_mode_types.slice().sort(), matrix.ACCESS_MODE_TYPES.slice().sort());
+    assert.deepEqual(contract.vendor_catalog_types.slice().sort(), matrix.VENDOR_CATALOG_TYPES.slice().sort());
+    // 既有键一个没动（U2 是新增契约，不是替换契约）。
+    for (const key of ['control_methods', 'radio_methods', 'protocols', 'protocol_defaults',
+        'field_types', 'command_modes', 'presence_modes', 'presets', 'vendor', 'logger_sources', 'serial']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(contract, key), `既有契约 snapshot.access.${key} 丢失`);
+    }
+});
+
+test('T10 前端只读快照契约，不再维护第二份类型/协议清单（U2 的机理）', () => {
+    const page = read(PAGE);
+    // 静态扫描只看代码：注释里「某某清单已删除」的说明不得被当成第二份清单命中。
+    const code = stripComments(page);
+    assert.match(page, /access\.method_options/, '前端未读取 method_options');
+    assert.match(page, /access\.access_mode_types/, '前端未读取 access_mode_types');
+    // 允许带缓存位（`?v=`）—— 模块裸导入无法被 index.html 的 ?v= 击穿，见 T12。
+    assert.match(page, /from '\.\.\/\.\.\/shared\/device-field-matrix\.mjs(\?v=[\d.]+)?'/, '前端未 import 共享矩阵');
+    // 第二份清单一旦出现，就会重演「界面一套、后端一套」。
+    assert.equal(code.includes('ACCESS_METHOD_TYPES'), false, '前端仍有自己的类型清单 ACCESS_METHOD_TYPES');
+    assert.equal(code.includes('ACCESS_METHOD_DEFAULTS'), false, '前端仍有自己的默认值清单 ACCESS_METHOD_DEFAULTS');
+    assert.match(code, /\bCUSTOM_PROTOCOLS\b/, '前端兜底未使用共享矩阵的协议清单');
+    assert.equal(/\[\s*'modbus-tcp'\s*,\s*'modbus-rtu'/.test(code), false, '前端自己列了协议清单');
+    assert.doesNotMatch(code, /\[\s*'none'\s*,\s*'vendor'\s*,\s*'custom'\s*\]/, '前端自己列了接入方式清单');
+});
+
+/* ============================ T4：协议 × 接入通道 → 连接项键集（问题 5.1/5.2） */
+
+const SERIAL_KEYS = ['serial_port', 'baud', 'data_bits', 'stop_bits', 'parity'];
+const NET_KEYS = ['host', 'port'];
+
+/** 用户三条质问的直接答案，任何一条失败都说明「协议区不随协议裁剪」复发。 */
+test('T4 硬断言：HTTP 不长串口项、modbus-tcp 不长串口项、modbus-rtu 走本机不长 IP/端口', () => {
+    for (const via of ['serial_server', 'local']) {
+        const http = matrix.customConnectionFields('http', via).map(item => item.key);
+        for (const banned of NET_KEYS.concat(SERIAL_KEYS, ['unit_id', 'byte_order', 'via'])) {
+            assert.equal(http.includes(banned), false, `http(via=${via}) 产出了 ${banned}`);
+        }
+        assert.ok(http.includes('url'), 'http 必须产出 base url');
+
+        const tcpModbus = matrix.customConnectionFields('modbus-tcp', via).map(item => item.key);
+        for (const banned of SERIAL_KEYS.concat(['via', 'serial_device_id', 'encoding', 'terminator'])) {
+            assert.equal(tcpModbus.includes(banned), false, `modbus-tcp(via=${via}) 产出了 ${banned}`);
+        }
+        assert.ok(tcpModbus.includes('host') && tcpModbus.includes('port'), 'modbus-tcp 必须产出 host/port');
+    }
+
+    const local = matrix.customConnectionFields('modbus-rtu', 'local').map(item => item.key);
+    for (const banned of NET_KEYS.concat(['serial_device_id'])) {
+        assert.equal(local.includes(banned), false, `modbus-rtu via=local 产出了 ${banned}`);
+    }
+    assert.ok(local.includes('serial_port'), 'modbus-rtu via=local 必须产出本机串口');
+});
+
+test('T4 串口项只在有串口形态的协议上出现，且本机串口与网络互斥', () => {
+    for (const protocol of matrix.CUSTOM_PROTOCOLS) {
+        const serialCapable = matrix.SERIAL_CAPABLE_PROTOCOLS.includes(protocol);
+        const net = matrix.customConnectionFields(protocol, 'serial_server').map(item => item.key);
+        const local = matrix.customConnectionFields(protocol, 'local').map(item => item.key);
+        assert.equal(local.includes('serial_port'), serialCapable, `${protocol} via=local 的 serial_port`);
+        assert.equal(net.includes('serial_port'), false, `${protocol} via=serial_server 不该有 serial_port`);
+        if (serialCapable) {
+            // 走本机就不再要网络地址；走串口服务器就不该出现本机串口号。
+            assert.equal(local.includes('host'), false, `${protocol} via=local 仍有 host`);
+            assert.equal(local.includes('port'), false, `${protocol} via=local 仍有 port`);
+            assert.equal(net.includes('serial_port'), false, `${protocol} via=serial_server 仍有 serial_port`);
+        } else {
+            // 无串口形态的协议：via 传什么都不该改变键集（modbus-tcp/mqtt/http 只有一种形态）。
+            assert.deepEqual(local, net, `${protocol} 不应受 via 影响`);
+        }
+    }
+});
+
+test('T4 描述符自洽：name 前缀、必填来自 req、端口标签按协议取键、秘钥项标 secret', () => {
+    for (const protocol of matrix.CUSTOM_PROTOCOLS) {
+        for (const via of ['serial_server', 'local']) {
+            for (const field of matrix.customConnectionFields(protocol, via)) {
+                assert.equal(field.name, 'custom_conn_' + field.key, `${protocol}/${field.key} 的 name`);
+                assert.ok(field.label, `${protocol}/${field.key} 缺 label 键`);
+                assert.equal(typeof field.required, 'boolean');
+                if (field.key === 'port') {
+                    assert.equal(field.label, matrix.portLabelKey(protocol), '端口标签未走 portLabelKey');
+                    if (protocol !== 'http') {
+                        // U3：modbus/mqtt/tcp/udp/串口服务器的端口都各有专名键，
+                        // 不得再落回被 rotctld 厂商表占用的通用 dev.config.port。
+                        assert.notEqual(field.label, 'dev.config.port',
+                            `${protocol} 的端口标签仍复用通用键`);
+                    }
+                }
+                if (field.input === 'select') assert.ok(Array.isArray(field.options) && field.options.length,
+                    `${protocol}/${field.key} select 没有候选值`);
+                if (field.secret) assert.ok(['password', 'token'].includes(field.key), `${field.key} 不该标 secret`);
+            }
+        }
+    }
+    // U3：五种端口各有专名键，杜绝「rotctld 端口」出现在 HTTP/串口服务器表单上。
+    const labels = ['modbus-tcp', 'modbus-rtu', 'mqtt', 'tcp', 'udp', 'serial-server'].map(matrix.portLabelKey);
+    assert.deepEqual(labels, ['dev.config.modbusPort', 'dev.config.modbusPort', 'dev.config.mqttPort',
+        'dev.config.tcpPort', 'dev.config.udpPort', 'dev.config.serialServerPort']);
+});
+
+test('T4 未知协议回落而不是抛错（后端取值域是协议真值源，前端只做兜底）', () => {
+    assert.deepEqual(matrix.customConnectionFields('rotctld', 'serial_server').map(item => item.key),
+        matrix.customConnectionFields('modbus-tcp', 'serial_server').map(item => item.key));
+    assert.deepEqual(matrix.CUSTOM_PROTOCOLS.slice(), schema.PROTOCOLS.slice(),
+        '前端协议清单与 lib/devices/custom/schema.js 不一致');
+});
+
+/** 每个 UI 产出的键，后端 schema 必须真的收下（否则用户填了被静默丢弃 = 本次事故的翻版）。 */
+test('T4 连接项前后端闭环：界面能填的，后端 normalizeConnection 一定收得到', () => {
+    const VALUES = {
+        url: 'http://10.0.0.5:8080', host: '10.0.0.5', port: 5020, via: 'serial_server',
+        serial_port: 'COM3', serial_device_id: 'dev-1', baud: 9600, data_bits: 8, stop_bits: 1,
+        parity: 'none', encoding: 'ascii', terminator: 'CR', unit_id: 3, byte_order: 'ABCD',
+        word_order: 'big', max_read_registers: 100, inter_frame_ms: 40, topic_prefix: 'custom/dev/state',
+        client_id: 'dx-compass', username: 'u', password: 'p', state_topic: 'custom/dev/state',
+        status_topic: 'custom/dev/status', qos: 1, retain: true, keepalive: 60, presence: 'lwt',
+        tls: false, auth: 'basic', token: 't', method: 'GET', poll_path: '/api/state',
+        verify_tls: true, reconnect_ms: 3000, local_port: 0, expect_reply: true, timeout_ms: 1500,
+        retries: 1, poll_interval_ms: 1000
+    };
+    for (const protocol of matrix.CUSTOM_PROTOCOLS) {
+        for (const via of ['serial_server', 'local']) {
+            const fields = matrix.customConnectionFields(protocol, via);
+            const raw = {};
+            for (const field of fields) {
+                if (field.key === 'via') raw.via = via; else raw[field.key] = VALUES[field.key];
+            }
+            const result = schema.normalizeConnection(protocol, raw);
+            assert.equal(result.ok, true,
+                `${protocol}/${via} 的界面连接项被后端拒绝：${result.error} ${result.detail || ''}`);
+            for (const field of fields) {
+                if (field.key === 'via' && !raw.via) continue;
+                assert.notEqual(result.connection[field.key], undefined,
+                    `${protocol}/${via}：界面产出 ${field.key}，后端 normalizeConnection 丢弃了它`);
+            }
+        }
+    }
+});
+
+/* ======================================== T8：分组语义与「不产出 DOM」的门禁 */
+
+test('T8 分组可见性真值表（§2）：report 手动仍保留，vendor/custom 只看接入方式', () => {
+    const ctxs = [
+        {method: '', mode: 'auto'}, {method: 'none', mode: 'auto'}, {method: 'none', mode: 'manual'},
+        {method: 'vendor', mode: 'auto'}, {method: 'vendor', mode: 'manual'},
+        {method: 'custom', mode: 'auto'}, {method: 'custom', mode: 'manual'},
+        {method: 'n1mm', mode: 'auto'}
+    ];
+    const expected = {
+        identity: [true, true, true, true, true, true, true, true],
+        physical: [true, true, true, true, true, true, true, true],
+        conn: [false, false, false, true, false, true, false, true],
+        report: [false, false, false, true, true, true, true, true],
+        vendor: [false, false, false, true, true, false, false, false],
+        custom: [false, false, false, false, false, true, true, false]
+    };
+    for (const [group, want] of Object.entries(expected)) {
+        ctxs.forEach((ctx, index) => {
+            assert.equal(matrix.groupVisible(group, ctx), want[index],
+                `groupVisible('${group}', method=${ctx.method} mode=${ctx.mode}) 第 ${index} 格`);
+        });
+    }
+    assert.equal(matrix.groupVisible('unknown', {method: 'custom', mode: 'auto'}), false,
+        '未知分组必须默认不产出，而不是默认显示');
+});
+
+test('T8 界面标注的分组只允许矩阵里的六个值，且确实交给 pruneFieldGroups 剔除', () => {
+    const page = read(PAGE);
+    const groups = Array.from(page.matchAll(/data-group="([a-z]+)"/g)).map(hit => hit[1]);
+    assert.ok(groups.length >= 40, `界面标注的分组过少（${groups.length}），可能漏标回退到全显`);
+    const allowed = ['identity', 'physical', 'conn', 'vendor', 'custom', 'report'];
+    const illegal = Array.from(new Set(groups)).filter(item => !allowed.includes(item));
+    assert.deepEqual(illegal, [], `界面出现了矩阵外的分组：${illegal.join(', ')}`);
+    assert.match(page, /configFields\(value, ctx\)[\s\S]{0,200}pruneFieldGroups/,
+        'configFields 未走「不产出 DOM」的剔除路径');
+    assert.match(page, /querySelectorAll\('\[data-group\]'\)|querySelectorAll\("\[data-group\]"\)/,
+        'pruneFieldGroups 未按 data-group 摘除节点');
+});
+
+test('T8 无消费者的字段不得出现在界面上（问题 4 / U5）', () => {
+    const code = stripComments(read(PAGE));
+    assert.equal(code.includes('custom_notes'), false, '界面仍产出无人消费的备注字段（问题 4）');
+    // swr 的 config.port 在 lib 内零消费者（§5 已查实），界面不得再产出该控件。
+    const swrBranch = stripComments(branch(read(PAGE), "value.type === 'swr'"));
+    assert.equal(swrBranch.includes('name="cfg_port"'), false, '驻波表仍产出端口输入框');
+    assert.match(swrBranch, /dev\.config\.reportHost/, '驻波表上报地址未改用域内标签（U4）');
+    // 摄像头品牌/型号无消费者（§8）；amp 的 cfg_amp_brand 是型号表入口，属合法控件（#8 已统一命名）。
+    const cameraBranch = stripComments(branch(read(PAGE), "value.type === 'camera'"));
+    assert.equal(cameraBranch.includes('cfg_brand'), false, '摄像头仍产出品牌');
+    assert.equal(cameraBranch.includes('cfg_amp_brand'), false, '摄像头仍产出品牌（改名后）');
+    assert.equal(cameraBranch.includes('cfg_model'), false, '摄像头仍产出型号');
+});
+
+test('T8 电台不再产出 auto/manual，且身份字段落在 access.identity', () => {
+    const page = read(PAGE);
+    // radio 的接入方式下拉由 radio_source 承载，不允许再出现同名 access_method 控件重复产出。
+    assert.match(page, /value\.type !== 'radio'/, 'radio 仍在产出 access_method 下拉（与报文来源双真值源）');
+    const radioBranch = page.slice(page.indexOf("if (value.type === 'radio')"),
+        page.indexOf("if (value.type === 'radio')") + 4000);
+    assert.match(radioBranch, /name="radio_callsign"/, '电台身份覆盖控件缺失');
+    assert.match(radioBranch, /source === 'n1mm'/, '电台序号未按来源收口（问题 2）');
+    // 双真值源消除：config.computer / config.model 不再入库，身份只走 access_json.identity，
+    // radio 的 config 白名单只剩 seat。
+    const radio = model.normalizeDevice({
+        id: 'radio-cfg', type: 'radio', name: 'A rig',
+        config: {computer: 'PC1', model: 'FTDX101', radio_nr: 3}
+    }, {devices: []});
+    assert.equal(radio.ok, true, radio.error);
+    assert.equal(radio.device.config.computer, undefined, 'config.computer 仍在入库（双真值源未消除）');
+    assert.equal(radio.device.config.model, undefined, 'config.model 仍在入库（双真值源未消除）');
+    assert.equal(radio.device.config.radio_nr, undefined, 'config.radio_nr 仍在入库（问题 2）');
+});
+
+/* ============================================== T5：用户可见文案的中性化白名单 */
+
+/** 剥掉注释后的代码；注释里提 N1MM 是允许的（协议名本身要写清楚）。 */
+function stripComments(source) {
+    return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+test('T5 设备页代码（非注释）里不再出现写死的日志软件名', () => {
+    const code = stripComments(read(PAGE));
+    const hits = code.split('\n').filter(line => /\bN1MM\b/.test(line));
+    assert.deepEqual(hits, [], `设备页仍有写死 N1MM 的用户可见文案：\n${hits.join('\n')}`);
+});
+
+test('T5 i18n 的 dev.*/settings.* 文案只允许两种 N1MM 出现形态', () => {
+    // 1) 报文来源的产品名选项本身（dev.logger.n1mm）；
+    // 2) 同时列出四种来源的中性枚举文案（如 settings.field.n1mmPorts.label）。
+    // 其余「等待 N1MM 报文」一类把单一软件写死成系统前提的文案，一律 fail（问题 3）。
+    for (const file of ['public/js/i18n.js', 'public/js/i18n-gap.js']) {
+        for (const line of read(file).split('\n')) {
+            const hit = /^\s*'((?:dev|settings)\.[^']+)':/.exec(line);
+            if (!hit || !/\bN1MM\b/.test(line)) continue;
+            const key = hit[1];
+            const enumeration = /HRD/.test(line) && /DXLog/.test(line);
+            const productLabel = /^dev\.logger\./.test(key);
+            assert.ok(enumeration || productLabel,
+                `${file} 的 ${key} 把 N1MM 写死成系统前提：${line.trim()}`);
+        }
+    }
+});
+
+test('T8 共享矩阵是纯数据模块（不碰 DOM、不含样式），可被 node --test 直接断言', () => {
+    const source = read(SHARED);
+    for (const forbidden of ['document.', 'querySelector', 'display: none', 'window.']) {
+        assert.equal(source.includes(forbidden), false, `共享矩阵出现了 ${forbidden}`);
+    }
+});
+
+test('T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设备族（U3）', () => {
+    const zh = read('public/js/i18n.js');
+    const portLine = /^\s*'dev\.config\.port':\s*'([^']*)',/gm.exec(zh);
+    assert.ok(portLine, '找不到 dev.config.port');
+    const values = zh.split('\n').filter(line => /^\s*'dev\.config\.(host|port)':/.test(line));
+    for (const line of values) {
+        assert.equal(/rotctld/.test(line), false, `通用键仍带厂商专名：${line.trim()}`);
+    }
+});
+
+/* E3 真机验收（103.82.54.63:5758）回归：接入方式=不接入时，「自动/手动」控件必须不产出，
+ * 而不是留在 DOM 里靠 CSS 把 label 藏掉——那正是本次事故的根因形态。 */
+test('T8 不接入时不产出接入模式控件，也不得再用 CSS 兜隐藏（E3 回归）', () => {
+    const css = read('public/css/devices.css');
+    assert.equal(/\[data-method\]/.test(css), false, 'devices.css 仍用 CSS 隐藏接入模式控件');
+    const code = stripComments(read(PAGE));
+    assert.ok(code.includes('(accessSupported && !noAccess)'),
+        'access_mode 控件必须同时受 noAccess 门控，而不是只看类型');
+});
+
+/* 改下拉后整张表单重画：选中态必须取草稿覆盖的 mode，否则控件显示库里的值、
+ * 分组却按新值收起，界面自相矛盾（事故 0a 的同一机理）。 */
+test('T8 重画后接入模式的选中态取草稿覆盖而不是库里的旧值', () => {
+    const code = stripComments(read(PAGE));
+    assert.ok(code.includes('<option value="auto"${mode !== '),
+        'auto 选项的 selected 必须来自 mode（含 draft 覆盖）');
+    assert.ok(code.includes('<option value="manual"${mode === '),
+        'manual 选项的 selected 必须来自 mode（含 draft 覆盖）');
+    assert.equal(code.includes('<option value="auto"${value.access_mode'), false,
+        '仍按 value.access_mode 渲染选中态，重画后会弹回库里那份');
+});
+
+/* 同一处重画里，分组门控上下文（ctx.mode）与 CSS 类（is-manual）必须和下拉选中态同源。
+ * 若 ctx 仍读 value.access_mode，用户改选「手动」后 conn 组控件照常产出且可见
+ * （tower×custom×手动 的 relay_* / rotator×vendor×手动 的 cfg_host+cfg_port，E3 实测），
+ * 即 §2 的 conn 语义只在整页渲染时生效、改下拉后即失效。 */
+test('T8 分组门控上下文与接入模式选中态同源：manual 取 mode 而不是 value.access_mode', () => {
+    const code = stripComments(read(PAGE));
+    assert.ok(code.includes('const manual = noAccess || (accessSupported && mode === '),
+        '门控用的 manual 必须来自草稿感知的 mode');
+    assert.equal(code.includes('accessSupported && value.access_mode === '), false,
+        'ctx/CSS 类仍按 value.access_mode 判定，改选手动后 conn 组不会收起');
+});
+
+/* ============ T11：2026-12-16 十一条残留待拍板项的落地（§12.1 裁定表） */
+
+// #2 divider：新建路径封死（不在可拖出枚举），但存量行必须仍能只读渲染。
+test('T11 divider 已从可新增枚举摘除，但保留只读渲染链（§8 / 拍板 #2）', () => {
+    const page = read(PAGE);
+    const palette = page.match(/const PALETTE_TYPES = \[([^\]]*)\]/);
+    assert.ok(palette, '找不到 PALETTE_TYPES 枚举');
+    assert.equal(palette[1].includes("'divider'"), false, 'divider 仍可被拖出新建（§8 要求只能只读）');
+    const badge = page.match(/const TYPE_BADGE = \{([\s\S]*?)\};/);
+    assert.ok(badge && /divider:\s*'DV'/.test(badge[1]), 'TYPE_BADGE 丢了 divider，存量 divider 行会没有徽标');
+    assert.ok(matrix.NO_METHOD_TYPES.includes('divider'), 'divider 必须仍在不产出接入方式的枚举里');
+    assert.deepEqual(matrix.methodOptions('divider'), [], 'divider 仍会产出接入方式选择器');
+    assert.equal(matrix.hasAccessMode('divider'), false, 'divider 仍会产出接入模式选择器');
+    // 服务端类型表保留 divider —— 存量行读取不得报错（§12.1 #2 兼容口径）。
+    const legacy = model.normalizeDevice({id: 'div-1', type: 'divider', name: '存量合路器'});
+    assert.equal(legacy.ok, true, `存量 divider 行读取失败：${legacy.error}`);
+    // i18n 主字典 zh + en 齐备，否则存量行显示成原始键。
+    const i18n = read('public/js/i18n.js');
+    assert.equal((i18n.match(/'dev\.type\.divider'/g) || []).length, 2,
+        'dev.type.divider 必须在 zh 与 en 两个主字典块各有一次定义');
+});
+
+// #3 tower 六个继电器项：留在 conn，不得迁到 custom（翻案，理由见 §2.1）。
+test('T11 tower 继电器六项归 conn 而非 custom：custom 组不看 mode（§2.1 / 拍板 #10）', () => {
+    // custom 的显示条件只含 method，把它当"接入参数收起"的载体会让手动态重新产出这些控件。
+    assert.equal(matrix.groupVisible('custom', {method: 'custom', mode: 'manual'}), true,
+        '前提失效：custom 已按 mode 收口，可重新评估 #3');
+    assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'manual'}), false,
+        '前提失效：conn 不再按 mode 收口');
+    assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'auto'}), true);
+    const towerBranch = stripComments(branch(read(PAGE), "if (RELAY_TYPES.includes(value.type))"));
+    for (const name of ['cfg_relay_url', 'cfg_relay_token', 'cfg_pulse_ms',
+        'cfg_up_channel', 'cfg_down_channel', 'cfg_limit_switch_type']) {
+        const at = towerBranch.indexOf(`name="${name}"`);
+        assert.notEqual(at, -1, `塔控分支缺少 ${name}`);
+        const head = towerBranch.slice(Math.max(0, at - 160), at);
+        assert.match(head, /data-group="conn"/, `${name} 未标在 conn 组（手动态将无法摘除）`);
+    }
+});
+
+// #4 优先天线取消勾选 = 显式清除，而不是"FormData 没带键"导致旧值粘住。
+test('T11 cfg_preferred 取消勾选必须显式提交 false（U5 / 拍板 #5）', () => {
+    const code = stripComments(read(PAGE));
+    assert.match(code, /readFlag\(form, 'cfg_preferred'\)/, '仍按 FormData 判勾选，取消勾选不会清库');
+    assert.equal(code.includes("if (data.get('cfg_preferred')) config.preferred = true"), false,
+        '仍只在勾选时写 true（取消勾选后库里 preferred 永久粘住）');
+    assert.match(code, /device\.config = formConfig\(data, type, form\)/, 'formConfig 未拿到 form，无法判定控件是否存在');
+    // 服务端语义：false 走 delete，键不会落库；true 保留。
+    const on = model.normalizeDevice(
+        {id: 'an-on', type: 'antenna', name: 'A', bands: ['20m'], config: {preferred: true}});
+    assert.equal(on.ok, true, on.error);
+    assert.equal(on.device.config.preferred, true);
+    const off = model.normalizeDevice(
+        {id: 'an-off', type: 'antenna', name: 'A', bands: ['20m'], config: {preferred: false}});
+    assert.equal(off.ok, true, off.error);
+    assert.equal('preferred' in off.device.config, false, '服务端未把 preferred:false 收敛为清除');
+});
+
+// #8 品牌控件命名统一为 cfg_<type>_brand（amp 是唯一例外，纯界面侧键名）。
+test('T11 amp 品牌控件改名 cfg_amp_brand，落库键仍是 config.brand（§12.1 #8）', () => {
+    const code = stripComments(read(PAGE));
+    assert.equal(/name="cfg_brand"/.test(code), false, '界面仍产出无设备族的 cfg_brand');
+    assert.ok((code.match(/cfg_amp_brand/g) || []).length >= 3,
+        'cfg_amp_brand 的渲染/提交/联动三处未同时改名');
+    // 落库键仍是 config.brand（服务端白名单），改名只影响界面控件名。
+    const src = read('lib/devices/model.js');
+    const ampAllow = src.match(/const CONFIG_ALLOWED = \{([\s\S]*?)\n\};/);
+    assert.ok(ampAllow, '找不到 CONFIG_ALLOWED');
+    const ampLine = ampAllow[1].match(/\n\s*amp:\s*\[([^\]]*)\]/);
+    assert.ok(ampLine && /'brand'/.test(ampLine[1]), '服务端 amp 白名单丢了 brand（落库键被误改）');
+});
+
+// #10 combiner 波段必须落 devices.bands 独立列；服务端对 combiner 强制非空。
+test('T11 combiner 波段落库到 bands 列，前后端 BAND_TYPES 同表（§8 / 拍板 #4）', () => {
+    assert.ok(matrix.BAND_TYPES.includes('combiner'), '共享矩阵的 BAND_TYPES 缺 combiner');
+    const src = read('lib/devices/model.js');
+    const backend = src.match(/const BAND_TYPES = \[([^\]]*)\]/);
+    assert.ok(backend, '找不到后端 BAND_TYPES');
+    const backendList = backend[1].split(',').map(item => item.trim().replace(/'/g, '')).filter(Boolean);
+    assert.deepEqual(matrix.BAND_TYPES, backendList, '前后端波段类型表不同源');
+    const page = read(PAGE);
+    assert.match(page, /import \{[\s\S]*?BAND_TYPES[\s\S]*?\} from '\.\.\/\.\.\/shared\/device-field-matrix\.mjs(\?v=[\d.]+)?'/,
+        '界面仍在自建波段类型表（第二真值源）');
+    assert.equal(page.includes("const BAND_TYPES = ['"), false, '界面仍保留本地 BAND_TYPES 常量');
+    assert.match(page, /device\.bands = checkedBands\(form\)/, '界面未按 BAND_TYPES 产出 bands 列');
+    const ok = model.normalizeDevice({id: 'cb-1', type: 'combiner', name: '合路器', bands: ['20m', '15m']});
+    assert.equal(ok.ok, true, ok.error);
+    assert.deepEqual(ok.device.bands, ['20m', '15m'], 'combiner 波段未落 bands 列');
+    const missing = model.normalizeDevice({id: 'cb-2', type: 'combiner', name: '合路器', bands: []});
+    assert.equal(missing.ok, false, 'combiner 缺波段竟被接受');
+    assert.equal(missing.error, 'combiner-band-required', `combiner 缺波段的错误码异常：${missing.error}`);
+});
+
+// #6 transport-not-configured 的文案口径必须覆盖全部触发点（不止"设备地址"）。
+test('T11 dev.error.transport-not-configured 文案已按真实触发点改写，11 语言齐备（§9 / 拍板 #6）', () => {
+    const main = read('public/js/i18n.js');
+    assert.match(main, /'dev\.error\.transport-not-configured': '该设备尚未配置接入通道，无法下发命令'/,
+        'zh 主字典仍是旧文案（触发点不止设备地址）');
+    assert.match(main, /'dev\.error\.transport-not-configured': 'No access channel is configured/,
+        'en 主字典仍是旧文案');
+    assert.equal(main.includes("'未配置设备地址'"), false, '旧 zh 文案仍残留');
+    assert.equal(main.includes("'Device address is not configured'"), false, '旧 en 文案仍残留');
+    const gap = read('public/js/i18n-gap.js');
+    assert.equal((gap.match(/"dev\.error\.transport-not-configured"/g) || []).length, 9,
+        '回落语言缺口条目不足 9 个（须与 GAP_LANGS 同数）');
+    assert.equal(gap.includes('Не настроен адрес устройства'), false, 'ru 仍是旧译文，未随主字典重生成');
+    assert.match(gap, /не настроен канал доступа/, 'ru 未改成「接入通道」口径');
+});
+
+// #7 i18n 缺口生成器已入库，且不含任何环境口令。
+test('T11 tools/i18n-gap-gen.mjs 已落库且无敏感串（§12.1 #7）', () => {
+    const gen = read('tools/i18n-gap-gen.mjs');
+    assert.ok(gen.includes("path.join(ROOT, 'public/js/i18n-gap.js')"), '生成器目标文件不是 i18n-gap.js');
+    assert.ok(gen.includes("path.join(ROOT, 'public/js/i18n.js')"), '生成器主字典路径异常');
+    assert.ok(gen.includes("process.argv.includes('--check')"), '生成器缺少 --check 干跑模式（SOP 3.4 要求先查再写）');
+    for (const needle of ['dxctest', 'passwd', 'StrictHostKeyChecking', '103.82.54.63', 'BEGIN OPENSSH']) {
+        assert.equal(gen.includes(needle), false, `生成器含环境相关串：${needle}`);
+    }
+});
+
+// #11 回落链是「当前语言 → en → 原键」，不是「zh → en → 原键」（本条为翻案）。
+test('T11 i18n 回落链 = 当前语言 → en → 原键（§12.1 #11 更正）', () => {
+    const legacy = read('public/js/legacy-i18n.mjs');
+    assert.match(legacy, /const fallback = i18n\.dictionary\('en'\) \|\| \{\};/, '旧 i18n 路径没有英文回落表');
+    assert.match(legacy, /current\[key\] !== undefined \? current\[key\] : fallback\[key\]/, '旧 i18n 路径回落顺序异常');
+    assert.match(legacy, /if \(value === undefined\) return key;/, '旧 i18n 路径未以原键收尾');
+    const core = read('public/shared/core/i18n.mjs');
+    assert.match(core, /fallback = 'en',/, '共享核心默认回落语言不是 en');
+    assert.match(core, /let value = table\[key\];/, '共享核心先查当前语言表——顺序须为 当前 → 回落 → 原键');
+    assert.match(core, /if \(value === undefined\) value = fallbackTable\[key\];/, '共享核心缺少回落表兜底');
+    assert.match(core, /if \(value === undefined\) return key;/, '共享核心未以原键收尾');
+    // 回落链不经过 zh，所以缺口表里不应出现 zh 串。
+    assert.equal(read('public/js/i18n-gap.js').includes('未配置设备地址'), false,
+        '缺口表回填了 zh 串（§12.1 #11 记录的现象）');
+});
+
+/* 缓存击穿链：`index.html` 的 `main.mjs?v=` 只能 bust main.mjs 本身，
+ * ES module 的裸导入是独立缓存键，所以页面模块必须自带 `?v=`，
+ * 否则改了 devices-page.mjs 部署后浏览器仍在跑旧的那一份。 */
+test('T12 模块链缓存位必须逐级递增（index.html → main.mjs → devices-page → 共享矩阵）', () => {
+    const html = stripComments(read('public/index.html'));
+    const main = stripComments(read('public/js/main.mjs'));
+    const page = stripComments(read(PAGE));
+    const vOf = (src, re) => {
+        const m = src.match(re);
+        assert.ok(m, `找不到版本位：${re}`);
+        return m[1];
+    };
+    const htmlV = vOf(html, /js\/main\.mjs\?v=([\d.]+)/);
+    const mainV = vOf(main, /pages\/devices-page\.mjs\?v=([\d.]+)/);
+    const pageV = vOf(page, /shared\/device-field-matrix\.mjs\?v=([\d.]+)/);
+    const semver = v => v.split('.').map(Number);
+    const notOlder = (a, b) => {
+        const x = semver(a), y = semver(b);
+        for (let i = 0; i < 3; i += 1) {
+            if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+        }
+        return false;
+    };
+    // 共享矩阵是设备页的地基：它变则设备页缓存位必须一起变，设备页变则 main 必须一起变。
+    assert.equal(notOlder(mainV, '2.4.5'), true, `devices-page 缓存位未递增：?v=${mainV}`);
+    assert.equal(notOlder(pageV, '2.4.5'), true, `共享矩阵缓存位未递增：?v=${pageV}`);
+    assert.equal(notOlder(htmlV, '2.4.5'), true, `index.html 的 main.mjs 缓存位未递增：?v=${htmlV}`);
+    assert.equal(main.match(/\.\/pages\/devices-page\.mjs(?!\?v=)/), null,
+        'main.mjs 仍有裸导入 devices-page（旧模块会被浏览器复用）');
+});

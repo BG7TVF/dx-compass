@@ -665,7 +665,9 @@ test('OP 地图：连线一律大圆绘制，换日线处打断重画', () => {
 test('摄像头设备：白名单只放行取流地址，天线绑定摄像头 id', () => {
     const model = read('lib', 'devices', 'model.js');
     assert.match(model, /antenna: \['preferred', 'camera'\]/);
-    assert.match(model, /camera: \['brand', 'model', 'host', 'port', 'protocol', 'username', 'password',/);
+    // 白名单已删 brand / model（docs/device-field-matrix.md §8 U5：全 lib 无消费者，
+    // config.brand 的消费者只有 amp / rotator / switch）。
+    assert.match(model, /camera: \['host', 'port', 'protocol', 'username', 'password',/);
     assert.match(model, /camera: \['onvif', 'snapshot', 'rtsp'\]/);
     // 口令只存 username / password 一份：URL 里的 userinfo 落库前剥掉。
     assert.match(model, /function scrubUrlAuth\(value\)/);

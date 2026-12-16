@@ -5,8 +5,8 @@
     inset: var(--toolbar-h) 0 0 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 18px 12px;
+    gap: 12px;
+    padding: 16px 20px 12px;
     background: var(--bg);
     overflow: hidden;
     z-index: 5;
@@ -23,13 +23,13 @@
 .dev-top-id {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .dev-kicker {
     font-size: 10px;
-    letter-spacing: .18em;
+    letter-spacing: 0;
     color: var(--text-dim);
 }
 
@@ -60,7 +60,7 @@
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    padding: 6px 12px;
+    padding: 8px 12px;
     font-size: 12px;
     cursor: pointer;
 }
@@ -98,7 +98,7 @@
 .dev-node {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
+    gap: 4px;
     padding: 7px 10px 7px calc(10px + var(--depth, 0) * 18px);
     border-radius: var(--r-sm);
     border: 1px solid transparent;
@@ -127,8 +127,8 @@
 
 .dev-node-type {
     font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: .08em;
+
+    letter-spacing: 0;
     color: var(--text-dim);
 }
 
@@ -141,7 +141,7 @@
 .dev-node-status {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: 11px;
     color: var(--text-dim);
     flex-wrap: wrap;
@@ -171,8 +171,8 @@
 
 .dev-chip {
     display: inline-block;
-    padding: 1px 7px;
-    border-radius: 999px;
+    padding: 1px 8px;
+    border-radius: var(--r-xs);
     font-size: 10px;
     border: 1px solid var(--border);
     color: var(--text);
@@ -193,36 +193,36 @@
 }
 
 .dev-card {
-    padding: 12px 14px;
+    padding: 12px 16px;
 }
 
 .dev-card h3 {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
     font-size: 13px;
     font-weight: 600;
 }
 
 .dev-empty {
-    margin: 6px 0;
+    margin: 8px 0;
     color: var(--text-dim);
     font-size: 12px;
 }
 
-.dev-form h3 { margin: 0 0 10px; }
+.dev-form h3 { margin: 0 0 12px; }
 
 .dev-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 10px;
+    gap: 12px;
 }
 
 /* 型号字段容器用 display:contents 保持原有栅格；说明行独占整行。 */
 .dev-config-fields { display: contents; }
 .dev-config-fields > .dev-note { grid-column: 1 / -1; margin: 0; }
-/* 手动设备只隐藏接入字段，输入值仍在 DOM 里，切回自动立即恢复。 */
+/* 分组是否出现由 devices-page.mjs 的 groupVisible 决定（矩阵 §2：不产出 DOM）。
+ * 下面三条只是「接入参数类」控件在手动/不接入时的视觉收起 —— 节点仍在 DOM 里，
+ * 取值与保存不受影响；不承担门控正确性，也不该用来隐藏品牌/型号一类的身份字段。 */
 .dev-form.is-manual [data-conn] { display: none; }
-/* 不接入固定按手动处理（连接字段已随 is-manual 收起），这里再收掉「自动/手动」本身。 */
-.dev-form.is-noaccess [data-method] { display: none; }
 /* 不接入不建链路，协议定义整块收起；保存时自定义定义会被清空（见 dev.access.noneHint），切回需重填。 */
 .dev-form.is-noaccess .dev-custom-block { display: none; }
 
@@ -244,7 +244,7 @@
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    padding: 6px 8px;
+    padding: 8px 8px;
     font-size: 12px;
     width: 100%;
     font-family: inherit;
@@ -252,14 +252,14 @@
 
 .dev-form textarea {
     resize: vertical;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--mono);
 }
 
 .dev-form-type {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     font-size: 12px;
     color: var(--text-dim);
 }
@@ -268,10 +268,10 @@
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    gap: 8px 12px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
-    padding: 8px 10px;
+    padding: 8px 12px;
     margin: 0;
 }
 
@@ -320,7 +320,7 @@
 .dev-table th,
 .dev-table td {
     text-align: left;
-    padding: 5px 8px;
+    padding: 4px 8px;
     border-bottom: 1px solid var(--row-border);
     vertical-align: top;
 }
@@ -335,7 +335,7 @@
 .dev-table tbody tr { cursor: pointer; }
 
 .dev-note {
-    margin: 6px 0 0;
+    margin: 8px 0 0;
     color: var(--text-dim);
     font-size: 11px;
 }
@@ -367,14 +367,14 @@
 .dev-custom-block {
     grid-column: 1 / -1;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
+    ;
+    padding: 12px 12px;
     margin-top: 4px;
     background: var(--panel-2, rgba(255, 255, 255, 0.02));
 }
 
 .dev-custom-block h4 {
-    margin: 10px 0 6px;
+    margin: 12px 0 8px;
     font-size: 12px;
     font-weight: 600;
     color: var(--text);
@@ -387,7 +387,7 @@
 .dev-custom-row {
     display: grid;
     grid-template-columns: repeat(9, minmax(0, 1fr));
-    gap: 6px;
+    gap: 8px;
     align-items: center;
 }
 
@@ -399,13 +399,13 @@
 
 .dev-custom-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.dev-custom-row { margin-bottom: 6px; }
+.dev-custom-row { margin-bottom: 8px; }
 
 .dev-custom-row input,
 .dev-custom-row select {
     min-width: 0;
     font-size: 11px;
-    padding: 3px 5px;
+    padding: 4px 4px;
 }
 
 .dev-custom-rows { max-height: 240px; overflow: auto; }
@@ -423,7 +423,7 @@
 
 /* 脚本与备注折叠在「高级设置」里：默认不占篇幅，需要的人再展开。 */
 .dev-advanced {
-    margin-top: 10px;
+    margin-top: 12px;
     border-top: 1px dashed var(--border);
     padding-top: 8px;
 }
@@ -436,9 +436,29 @@
 
 .dev-advanced textarea {
     width: 100%;
-    font-family: var(--mono, ui-monospace, monospace);
+    font-family: var(--mono);
     font-size: 11px;
     resize: vertical;
+}
+
+/* 自定义设备「高级」连接项（轮询间隔 / 超时 / 重试 …）折叠区：
+ * 默认收起，避免 7 个协议 × 全量字段把表单撑爆（矩阵 §7.1）。
+ * 折叠只影响可见性，控件始终在 DOM 里，取值/回填不受影响。 */
+.dev-custom-adv {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+}
+
+.dev-custom-adv summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.dev-custom-adv .dev-grid {
+    padding-top: 8px;
 }
 
 .dev-tx-headline {
@@ -456,7 +476,7 @@
 }
 
 .dev-ctrl-status {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
     font-size: 12px;
     color: var(--text-dim);
 }
@@ -484,7 +504,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 186px minmax(0, 1fr) 330px;
-    gap: 10px;
+    gap: 12px;
 }
 
 .dev-palette,
@@ -495,28 +515,28 @@
 }
 
 .dev-palette {
-    padding: 10px;
+    padding: 12px;
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
 .dev-palette h3,
 .dev-inspector h3 {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font-size: 12px;
     font-weight: 600;
     color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: .08em;
+
+    letter-spacing: 0;
 }
 
 .dev-palette-item {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 9px;
+    padding: 8px 8px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
     background: var(--well);
@@ -540,7 +560,7 @@
 .dev-palette-tx-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: 11px;
     color: var(--text-dim);
 }
@@ -598,7 +618,7 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 3px 5px;
+    padding: 4px 4px;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: color-mix(in srgb, var(--panel) 88%, transparent);
@@ -608,9 +628,9 @@
 .dev-zoom-btn {
     min-width: 24px;
     height: 24px;
-    padding: 0 6px;
+    padding: 0 8px;
     border: 1px solid transparent;
-    border-radius: 5px;
+    ;
     background: transparent;
     color: var(--text);
     font-size: 13px;
@@ -620,7 +640,7 @@
 
 .dev-zoom-btn:hover { border-color: var(--border); background: var(--row-hover, rgba(255, 255, 255, .06)); }
 .dev-zoom-btn:active { background: var(--accent-weak, rgba(255, 255, 255, .12)); }
-.dev-zoom-text { font-size: 11px; letter-spacing: .02em; }
+.dev-zoom-text { font-size: 11px; letter-spacing: 0; }
 .dev-zoom-value {
     min-width: 44px;
     text-align: center;
@@ -628,7 +648,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--muted);
 }
-.dev-zoom-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
+.dev-zoom-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--border); }
 .dev-canvas-wrap.panning { cursor: grabbing; user-select: none; }
 
 .dev-wires {
@@ -673,8 +693,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 8px 12px;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
@@ -686,14 +706,14 @@
 }
 
 .dev-canvas-node:hover { border-color: var(--accent); }
-.dev-canvas-node.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.dev-canvas-node.active { border-color: var(--accent); }
 .dev-canvas-node.draft { border-style: dashed; opacity: .9; }
 .dev-canvas-node:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
 
 .dev-node-head {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
 }
 
@@ -704,12 +724,12 @@
     justify-content: center;
     width: 24px;
     height: 20px;
-    border-radius: 5px;
+    ;
     background: var(--well);
     border: 1px solid var(--border);
     color: var(--text);
     font-size: 9px;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .dev-node-name {
@@ -725,7 +745,7 @@
 .dev-node-foot {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: 10px;
     color: var(--text-dim);
     flex-wrap: wrap;
@@ -745,7 +765,7 @@
     top: 50%;
     width: 12px;
     height: 12px;
-    margin-top: -6px;
+    margin-top: -8px;
     border-radius: 50%;
     border: 2px dashed var(--text-dim);
     background: var(--well);
@@ -766,7 +786,7 @@
     position: absolute;
     width: 12px;
     height: 12px;
-    margin-left: -6px;
+    margin-left: -8px;
     border-radius: 2px;
     border: 2px solid #f0a020;
     background: var(--well);
@@ -852,13 +872,13 @@
     cursor: pointer;
 }
 
-.dev-rf-wire-hit:hover { stroke: rgba(240, 160, 32, .35); }
+.dev-rf-wire-hit:hover { stroke: rgba(215, 168, 60, .35); }
 
 /* 选中的连线：加粗并换成醒目的选中色，Delete 删除。 */
 .dev-wire.dev-wire-selected,
 .dev-rf-wire.dev-wire-selected,
 .dev-ctl-wire.dev-wire-selected {
-    stroke: #ffb020;
+    stroke: var(--yellow);
     stroke-width: 3.5;
     opacity: 1;
 }
@@ -885,7 +905,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 12px 12px;
     border-bottom: 1px solid var(--row-border);
 }
 
@@ -893,7 +913,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 10px 12px 14px;
+    padding: 12px 12px 16px;
 }
 
 .dev-inspector-body h3 { margin: 0 0 8px; }

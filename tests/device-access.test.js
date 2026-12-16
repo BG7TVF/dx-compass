@@ -54,10 +54,25 @@ test('access domains split radio, passive, control and no-choice types', () => {
     assert.equal(access.domainOf('antenna'), 'passive');
     assert.equal(access.domainOf('combiner'), 'passive');
     assert.equal(access.domainOf('bpf'), 'passive');
-    assert.deepEqual(access.supportedMethods('antenna'), ['none']);
-    for (const type of ['swr', 'amp', 'rotator', 'tower', 'switch', 'matrix']) {
+    /*
+     * 取值域按 docs/device-field-matrix.md §3 表（修缺陷 U2）：
+     * - 无源件（antenna/combiner/bpf）不产出接入方式选择器 → 空数组；
+     * - swr / tower 没有原厂型号表，`vendor` 是死选项，只剩 none|custom；
+     * - 只有 amp / rotator / switch / matrix 有型号表，才是完整三选。
+     */
+    for (const type of ['antenna', 'combiner', 'bpf']) {
+        assert.deepEqual(access.supportedMethods(type), [], type);
+    }
+    for (const type of ['swr', 'tower']) {
+        assert.deepEqual(access.supportedMethods(type), ['none', 'custom'], type);
+    }
+    for (const type of ['amp', 'rotator', 'switch', 'matrix']) {
         assert.deepEqual(access.supportedMethods(type), ['none', 'vendor', 'custom'], type);
     }
+    // supportedMethods 已改为委托这张新表，两个名字同源。
+    assert.deepEqual(access.methodOptions('swr'), access.supportedMethods('swr'));
+    assert.deepEqual(access.VENDOR_CATALOG_TYPES, ['amp', 'rotator', 'switch', 'matrix']);
+    assert.deepEqual(access.ACCESS_MODE_TYPES, ['swr', 'amp', 'rotator', 'tower', 'switch', 'matrix']);
     // 摄像头与串口服务器不参与本次改动：不显示选择器，服务端也不写值。
     for (const type of ['camera', 'serial', 'divider', 'other']) {
         assert.deepEqual(access.supportedMethods(type), [], type);
