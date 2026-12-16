@@ -35,6 +35,115 @@ export const ACCESS_MODE_TYPES = ['swr', 'amp', 'rotator', 'tower', 'switch', 'm
  * （缺 → `combiner-band-required`），界面不产出勾选框就无法合法保存。
  */
 export const BAND_TYPES = ['amp', 'bpf', 'antenna', 'combiner', 'tuner', 'notch'];
+
+/**
+ * `devices` 表独立列（store='col'）的字段登记表（B3，修 §12.1 #12）。
+ * 这些键不进 `config_json`，因此 `CONFIG_ALLOWED` 看不到它们，此前也没进本矩阵，
+ * 于是 `model.js:30-31` 的 `OFFSET_TYPES` / `TRAVEL_TYPES` 与前端
+ * `devices-page.mjs` 的 `TRAVEL_TYPES` / `type === 'antenna'` 各自写死一份，
+ * 没有任何地方断言它们同表 —— 加一类型时必然漂移。
+ * 现在这张表是唯一真值源：界面按 `showFor` 决定是否产出控件，
+ * 后端 `model.js` 的三组类型常量由门禁 T14 逐格对账。
+ *
+ * consumer 只登记真实读它的地方（填不出消费者的字段不得出现在界面上）。
+ * editor 声明这一列在界面上**怎么改**：
+ *   'form'   —— 设置面板产出 `name="<key>"` 的控件；
+ *   'canvas' —— 不在表单里产出控件，由画布连线改（界面只出一行只读说明）。
+ * 没有 editor 就等于宣称「这一列由表单编辑」，而 parent_id 恰恰不是，
+ * 所以必须由门禁按 editor 分别取证，而不是笼统要求每个键都有控件。
+ */
+/** 该类型是否拥有「安装偏移」这一物理属性（与后端 model.js OFFSET_TYPES 逐格同表）。 */
+export const OFFSET_TYPES = ['antenna'];
+/** 该类型是否拥有「行程超时」这一物理属性（与后端 model.js TRAVEL_TYPES 逐格同表）。 */
+export const TRAVEL_TYPES = ['tower', 'rotator'];
+
+export const COL_FIELDS = [
+    {
+        key: 'name',
+        label: 'dev.form.name',
+        group: 'identity',
+        showFor: null, // null = 全类型
+        required: true,
+        unit: '',
+        limits: {maxLen: 60},
+        editor: 'form',
+        consumers: ['lib/storage/devices-sql.js 全链路', 'docs/device-field-matrix.md §4']
+    },
+    {
+        key: 'parent_id',
+        label: 'dev.form.parentFixed',
+        group: 'identity',
+        showFor: null,
+        required: false,
+        unit: '',
+        // 单父关系由画布连线决定（connectNodes → saveDevice({id, parent_id})），
+        // 设置面板只出「父节点由连线决定」+ 只读名称，不产出可编辑控件。
+        editor: 'canvas',
+        consumers: ['lib/devices/model.js wouldCycle/childrenOf', 'lib/devices/rf.js 馈链解析',
+            'public/js/pages/devices-page.mjs:3340 connectNodes → :3350 saveDevice({id, parent_id})']
+    },
+    {
+        key: 'bands',
+        label: 'dev.form.bands',
+        group: 'physical',
+        showFor: BAND_TYPES,
+        required: false,
+        unit: '',
+        // 后端 model.js 对 antenna / bpf / combiner 缺波段直接 400（antenna-band-required、
+        // bpf-band-required、combiner-band-required），这三类在界面上就是必填。
+        requiredFor: ['antenna', 'bpf', 'combiner'],
+        editor: 'form',
+        consumers: ['lib/devices/model.js parseBands', 'lib/radio/bands.js', 'public/js/pages/op-page.mjs']
+    },
+    {
+        key: 'install_offset_deg',
+        label: 'dev.form.offset',
+        group: 'physical',
+        showFor: OFFSET_TYPES,
+        required: false,
+        unit: '°',
+        limits: {min: 0, max: 359, step: 1},
+        editor: 'form',
+        consumers: ['lib/devices/ownership.js:303 实际方位 = 旋转器角度 + 天线安装偏移',
+            'lib/devices/ownership.js:327 席位归属判定', 'lib/devices/batch.js:50 批量编辑']
+    },
+    {
+        key: 'travel_timeout_sec',
+        label: 'dev.form.travel',
+        group: 'physical',
+        showFor: TRAVEL_TYPES,
+        required: false,
+        unit: 's',
+        limits: {min: 5, max: 3600, step: 1, fallback: 120},
+        editor: 'form',
+        consumers: ['lib/devices/commands.js:36 转向超时看门狗',
+            'lib/devices/tower.js:75 行程状态机', 'lib/devices/service.js:362 行程投影']
+    },
+    {
+        key: 'notes',
+        label: 'dev.form.notes',
+        group: 'identity',
+        showFor: null,
+        required: false,
+        unit: '',
+        limits: {maxLen: 200},
+        editor: 'form',
+        consumers: ['public/js/pages/devices-page.mjs:1029 节点卡片 title',
+            'public/js/pages/devices-page.mjs:2457 详情面板备注行',
+            'lib/storage/devices-sql.js:445 读回', 'lib/devices/batch.js:52 批量编辑写入']
+    }
+];
+
+/** 取某类型在 `devices` 独立列上真正拥有的字段；`showFor=null` 表示全类型恒有。 */
+export function colFieldsFor(type) {
+    return COL_FIELDS.filter(field => field.showFor === null || field.showFor.includes(type));
+}
+
+/** 该列字段在此类型下是否必填：优先看 requiredFor 的按类型例外，再看 required。 */
+export function colFieldRequired(field, type) {
+    if (field.requiredFor && field.requiredFor.includes(type)) return true;
+    return Boolean(field.required);
+}
 /**
  * divider 只在 `NO_METHOD_TYPES` 出现（存量行只读渲染），不在界面的可拖出枚举
  * `PALETTE_TYPES`（devices-page.mjs:60）里 —— 新建路径已封死；

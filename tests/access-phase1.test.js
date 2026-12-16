@@ -149,8 +149,13 @@ test('rotator catalog exposes official, native-local and Hamlib proxy models', (
     const g5500 = rotatorModels.resolve('yaesu', 'g-5500');
     // G-5500 的原生帧与 GS-232 不同：本平台只登记 rotctld 代理，不猜二进制帧。
     assert.equal(g5500.protocol, 'rotctld');
-    assert.equal(g5500.hamlib_model, 20001);
-    assert.equal(g5500.support_level, 'hamlib');
+    // C1 实测更正：Hamlib 4.3.1 的 `rotctl -l` 里没有 G-5500 后端，
+    // 原先登记的 hamlib_model=20001 属凭印象填写（`rotctl -m 20001` 报 Unknown rot num），
+    // 现改为不登记编号 + support_level=unverified，避免产出跑不通的 rotctld 命令。
+    assert.equal(g5500.hamlib_model, undefined);
+    assert.equal(g5500.support_level, 'unverified');
+    // GS-232B 的编号 603 有出处，但后端模块名实测是 gs232a（603 由该模块注册）。
+    assert.equal(gs232b.hamlib_backend, 'gs232a');
 });
 
 test('snapshot exposes the access contract and custom runtime', () => {

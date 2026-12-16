@@ -38,13 +38,15 @@ import {
     NO_METHOD_TYPES,
     CUSTOM_PROTOCOLS,
     BAND_TYPES,
+    OFFSET_TYPES,
+    TRAVEL_TYPES,
     methodOptions,
     resolveMethod,
     deriveAccessMode,
     groupVisible,
     protocolKind,
     customConnectionFields
-} from '../../shared/device-field-matrix.mjs?v=2.4.7';
+} from '../../shared/device-field-matrix.mjs?v=2.4.9';
 
 const POLL_MS = 2000;
 // 弱网优化：轮询读超时收紧（默认 15s 会让 busy 卡死太久、连接被占满），失败后指数退避，
@@ -72,8 +74,8 @@ const SERIAL_BAUD = ['1200', '2400', '4800', '9600', '19200', '38400', '57600', 
 const CAMERA_PROTOCOLS = ['onvif', 'snapshot', 'rtsp'];
 // 唯一波段来源与 lib/radio/bands.js 保持一致；一律勾选，不允许手输。
 const BAND_OPTIONS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '2m', '70cm'];
-// 哪些类型有波段 = 共享矩阵的 BAND_TYPES（唯一真值源，与后端 model.js 同表）。
-const TRAVEL_TYPES = ['tower', 'rotator'];
+// 哪些类型有波段 / 安装偏移 / 行程超时 = 共享矩阵的 BAND_TYPES / OFFSET_TYPES / TRAVEL_TYPES
+// （唯一真值源，与后端 model.js 同表，由门禁 T14 对账；本文件不再自持副本）。
 const RELAY_TYPES = ['switch', 'matrix', 'tower'];
 const STATUS_KEYS = {
     online: 'dev.status.online',
@@ -2392,7 +2394,11 @@ export function createDevicesPage(ctx) {
         const key = selectedKeys.size === 1 ? [...selectedKeys][0] : '';
         const isDraft = !!draftByKey(key);
         const bands = BAND_TYPES.includes(value.type) ? bandPicker(value) : '';
-        const offset = value.type === 'antenna'
+        /* 独立列字段（name/parent_id/bands/install_offset_deg/travel_timeout_sec/notes）
+         * 一律按共享矩阵 COL_FIELDS 的 showFor 决定是否产出控件（B3）：
+         * 此前 offset 写死 `type === 'antenna'`、travel 写死本地 TRAVEL_TYPES，
+         * 与后端 model.js 的 OFFSET_TYPES/TRAVEL_TYPES 各存一份、无对账。 */
+        const offset = OFFSET_TYPES.includes(value.type)
             ? `<label>${t('dev.form.offset')}<input name="install_offset_deg" type="number" min="0" max="359" step="1" value="${esc(value.install_offset_deg || 0)}"></label>`
             : '';
         const travel = TRAVEL_TYPES.includes(value.type)
@@ -2944,7 +2950,13 @@ export function createDevicesPage(ctx) {
             if (custom) device.access = custom;
         }
         if (BAND_TYPES.includes(type)) device.bands = checkedBands(form);
-        if (type === 'antenna') device.install_offset_deg = String(data.get('install_offset_deg') || '0');
+        // 安装偏移属于 COL_FIELDS 的 physical 分组（渲染处按 OFFSET_TYPES 裁剪）：
+        // 类型改到没有这个属性时控件不产出，此时不提交该键，交后端 model.js 按类型清零，
+        // 与上面 bands / travel 同一条「控件不产出就不写键」的规矩。
+        if (OFFSET_TYPES.includes(type)) {
+            const offsetDeg = readInput(data, 'install_offset_deg');
+            if (offsetDeg !== null) device.install_offset_deg = offsetDeg;
+        }
         /* 行程超时的控件属于 conn 分组（渲染处已按 groupVisible 裁剪），不产出时绝不能提交：
          * 写死的 '120' 兜底会在一次保存里把库里已设的超时清回默认值。 */
         const travelSec = readInput(data, 'travel_timeout_sec');

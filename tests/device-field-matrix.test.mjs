@@ -663,6 +663,169 @@ test('T11 i18n 回落链 = 当前语言 → en → 原键（§12.1 #11 更正）
         '缺口表回填了 zh 串（§12.1 #11 记录的现象）');
 });
 
+/* ============================ T14：`devices` 独立列字段登记表（B3，修 §12.1 #12） */
+
+/**
+ * `travel_timeout_sec` / `install_offset_deg` 这类不进 `config_json` 的列，
+ * 此前只在 `model.js:30-31` 与界面里各写死一份类型清单，没有任何对账：
+ * 加一个拥有行程超时的类型，两侧就会静默漂移。
+ * 现在两侧必须来自同一张表，且界面真的按表产出控件。
+ */
+
+/** `devices` 表的真实列名（唯一能落库的独立列），从建表语句里取。 */
+function deviceColumns() {
+    const sql = read('lib/storage/devices-sql.js');
+    const block = /CREATE TABLE IF NOT EXISTS devices \(([\s\S]*?)\);/.exec(sql);
+    assert.ok(block, '找不到 devices 建表语句');
+    return block[1].split('\n')
+        .map(line => /^\s*([a-z_]+)\s+[A-Z]/.exec(line.trim()))
+        .filter(Boolean)
+        .map(match => match[1]);
+}
+
+test('T14.1 COL_FIELDS 每个键都是 devices 表的真实列，且分组/消费者/单位齐备', () => {
+    const columns = deviceColumns();
+    const groups = ['identity', 'physical', 'conn', 'vendor', 'custom', 'report'];
+    for (const field of matrix.COL_FIELDS) {
+        assert.ok(columns.includes(field.key), `${field.key} 不是 devices 表的列（store=col 却不落库）`);
+        assert.ok(groups.includes(field.group), `${field.key} 分组越界：${field.group}`);
+        assert.ok(field.consumers.length > 0, `${field.key} 填不出消费者，不得出现在界面上`);
+        assert.ok(typeof field.label === 'string' && field.label.includes('.'),
+            `${field.key} 的 label 必须是 i18n 键`);
+        // label 写了就必须真存在于 zh 文案表里，否则界面渲染出的是键名本身（§12.1 #11 的同族病）。
+        assert.ok(read('public/js/i18n.js').includes(`'${field.label}':`),
+            `${field.key} 的 label ${field.label} 不在 i18n.js 里`);
+        // editor 声明这一列在界面上怎么改：不登记就等于宣称由表单编辑，必须能取证。
+        assert.ok(['form', 'canvas'].includes(field.editor),
+            `${field.key} 的 editor 只能是 form / canvas（实际：${field.editor}）`);
+        assert.ok(typeof field.unit === 'string', `${field.key} 缺单位声明`);
+        assert.ok(field.showFor === null || Array.isArray(field.showFor),
+            `${field.key} 的 showFor 只能是 null 或类型数组`);
+        for (const type of field.showFor || []) {
+            assert.ok(model.TYPE_PATTERN.test(type), `${field.key} 引用了非法类型名 ${type}`);
+        }
+    }
+    // 每张表都要有出处：consumer 写成 `文件:行/说明`，防止退化成凭描述填空。
+    const travel = matrix.COL_FIELDS.find(field => field.key === 'travel_timeout_sec');
+    const offset = matrix.COL_FIELDS.find(field => field.key === 'install_offset_deg');
+    assert.ok(travel && offset, 'B3 要求的两个独立列字段必须登记进矩阵');
+    assert.ok(travel.consumers.some(item => /commands\.js|tower\.js|service\.js/.test(item)));
+    assert.ok(offset.consumers.some(item => /ownership\.js/.test(item)));
+});
+
+test('T14.2 类型归属与后端 model.js 逐格同表（波段/偏移/行程三组常量不再各存副本）', () => {
+    assert.deepEqual(matrix.BAND_TYPES, model.BAND_TYPES, 'BAND_TYPES 前后端不同表');
+    assert.deepEqual(matrix.OFFSET_TYPES, model.OFFSET_TYPES, 'OFFSET_TYPES 前后端不同表');
+    assert.deepEqual(matrix.TRAVEL_TYPES, model.TRAVEL_TYPES, 'TRAVEL_TYPES 前后端不同表');
+    // 界面不得再自持这三组常量的第二份副本（§12.1 #12 的病根）。
+    const page = read(PAGE);
+    assert.equal(/^const\s+(BAND_TYPES|OFFSET_TYPES|TRAVEL_TYPES)\s*=\s*\[/m.test(page), false,
+        '界面里还有独立的类型常量副本，说明它没有按共享矩阵产出控件');
+    assert.match(page, /import\s*\{[\s\S]*?OFFSET_TYPES[\s\S]*?TRAVEL_TYPES[\s\S]*?\}\s*from\s*'\.\.\/\.\.\/shared\/device-field-matrix\.mjs/);
+});
+
+test('T14.3 按类型取列字段：每格的期望集合逐格写死', () => {
+    const keysOfType = type => matrix.colFieldsFor(type).map(field => field.key);
+    // 恒有：name / parent_id / notes；bands 只在波段类型；offset 只在天线；travel 只在塔与旋转器。
+    // 顺序即 COL_FIELDS 的登记顺序，界面按它排控件。
+    const base = ['name', 'parent_id', 'notes'];
+    assert.deepEqual(keysOfType('radio'), base);
+    assert.deepEqual(keysOfType('serial'), base);
+    assert.deepEqual(keysOfType('camera'), base);
+    assert.deepEqual(keysOfType('switch'), base);
+    assert.deepEqual(keysOfType('matrix'), base);
+    assert.deepEqual(keysOfType('swr'), base);
+    assert.deepEqual(keysOfType('amp'), ['name', 'parent_id', 'bands', 'notes']);
+    assert.deepEqual(keysOfType('bpf'), ['name', 'parent_id', 'bands', 'notes']);
+    assert.deepEqual(keysOfType('combiner'), ['name', 'parent_id', 'bands', 'notes']);
+    assert.deepEqual(keysOfType('antenna'),
+        ['name', 'parent_id', 'bands', 'install_offset_deg', 'notes']);
+    assert.deepEqual(keysOfType('tower'), ['name', 'parent_id', 'travel_timeout_sec', 'notes']);
+    assert.deepEqual(keysOfType('rotator'), ['name', 'parent_id', 'travel_timeout_sec', 'notes']);
+});
+
+test('T14.4 必填口径与后端拒绝码一致：波段对 antenna/bpf/combiner 必填，其余不必填', () => {
+    const bands = matrix.COL_FIELDS.find(field => field.key === 'bands');
+    const modelSource = read('lib/devices/model.js');
+    // 后端每一个 `xxx-band-required` 拒绝码，都必须在矩阵里被声明为该类型必填。
+    const rejected = [...modelSource.matchAll(/'([a-z]+)-band-required'/g)].map(match => match[1]);
+    assert.deepEqual([...new Set(rejected)].sort(), ['antenna', 'bpf', 'combiner']);
+    for (const type of rejected) {
+        assert.equal(matrix.colFieldRequired(bands, type), true,
+            `后端对 ${type} 缺波段返回 400，界面却把它标成选填`);
+    }
+    for (const type of ['amp', 'tuner', 'notch']) {
+        assert.equal(matrix.colFieldRequired(bands, type), false, `${type} 的波段不该变成必填`);
+    }
+    // name 恒必填；其余列字段一律选填（避免界面拦人而后端不拦）。
+    assert.equal(matrix.colFieldRequired(matrix.COL_FIELDS.find(f => f.key === 'name'), 'amp'), true);
+    for (const field of matrix.COL_FIELDS) {
+        if (['name'].includes(field.key)) continue;
+        if (field.key === 'bands') continue;
+        assert.equal(matrix.colFieldRequired(field, field.showFor?.[0] || 'radio'), false,
+            `${field.key} 在后端没有对应的必填拒绝码，界面不得拦人`);
+    }
+});
+
+test('T14.5 数值边界与后端校验常量同值（矩阵写了就必须是后端真会用的数）', () => {
+    const field = key => matrix.COL_FIELDS.find(item => item.key === key);
+    assert.equal(field('name').limits.maxLen, 60);
+    assert.equal(field('notes').limits.maxLen, 200);
+    assert.equal(field('install_offset_deg').limits.min, 0);
+    assert.equal(field('install_offset_deg').limits.max, 359);
+    assert.equal(field('travel_timeout_sec').limits.min, 5);
+    assert.equal(field('travel_timeout_sec').limits.max, 3600);
+    assert.equal(field('travel_timeout_sec').limits.fallback, model.DEFAULT_TRAVEL_TIMEOUT_SEC);
+    // 后端源码里的同值常量（改了后端忘了改表，这里就红）。
+    const modelSource = read('lib/devices/model.js');
+    assert.match(modelSource, /const MAX_NAME = 60;/);
+    assert.match(modelSource, /const MAX_NOTES = 200;/);
+    assert.match(modelSource, /const DEFAULT_TRAVEL_TIMEOUT_SEC = 120;/);
+    assert.match(modelSource, /travel < 5 \|\| travel > 3600/);
+});
+
+test('T14.6 界面确实按表产出这些控件，且不再有写死的类型判断（DOM 级）', () => {
+    const page = read(PAGE);
+    /* COL_FIELDS 的类型归属只能来自共享矩阵：安装偏移此前在渲染处写死 `value.type === 'antenna'`、
+     * 提交处写死 `type === 'antenna'`，行程超时此前用本地 TRAVEL_TYPES 常量，两侧都必须改为按表判定。
+     * 但「整页不得出现 === 'antenna'」是错的断言 —— config_json 的字段（cfg_preferred / cfg_camera、
+     * 节点角标的实际方位）本来就只属于天线，那些分支由 CONFIG_ALLOWED 管辖，不在 COL_FIELDS 范围内。
+     * 因此按位置取证：只看产出这两个控件的那两处判定窗口。 */
+    const code = stripComments(page);
+    const windowBefore = (anchor, size) => {
+        const at = code.indexOf(anchor);
+        assert.notEqual(at, -1, `界面里找不到锚点 ${anchor}`);
+        return code.slice(Math.max(0, at - size), at);
+    };
+    assert.equal(windowBefore('<input name="install_offset_deg"', 300).includes("=== 'antenna'"), false,
+        '渲染安装偏移仍写死 === \'antenna\'（应改用 OFFSET_TYPES.includes）');
+    assert.equal(windowBefore('device.install_offset_deg = offsetDeg', 300).includes("=== 'antenna'"), false,
+        '提交安装偏移仍写死 === \'antenna\'（应改用 OFFSET_TYPES.includes）');
+    // 类型常量必须是共享矩阵的导入，界面不得再自持副本。
+    assert.equal(/^const (OFFSET|TRAVEL|BAND)_TYPES\s*=/m.test(page), false, '界面仍有本地类型常量副本');
+    assert.match(page, /OFFSET_TYPES\.includes\(value\.type\)/);
+    assert.match(page, /OFFSET_TYPES\.includes\(type\)/);
+    assert.match(page, /TRAVEL_TYPES\.includes\(value\.type\)/);
+    assert.match(page, /BAND_TYPES\.includes\(value\.type\)/);
+    assert.match(page, /BAND_TYPES\.includes\(type\)/);
+    // 控件名必须与表里的列名一字不差（提交体直接按 name 读键）；editor=canvas 的列不产出控件。
+    for (const field of matrix.COL_FIELDS) {
+        if (field.editor !== 'form') continue;
+        assert.ok(new RegExp(`name="${field.key}"`).test(page), `界面没有产出 ${field.key} 控件`);
+    }
+    // canvas 编辑的列：界面只出只读说明，改值走连线保存，不得凭空多出一个可编辑控件。
+    for (const field of matrix.COL_FIELDS.filter(item => item.editor === 'canvas')) {
+        assert.equal(page.includes(`name="${field.key}"`), false,
+            `${field.key} 由画布连线编辑，表单里不该出现同名控件`);
+        assert.match(page, new RegExp(`t\\('${field.label}'\\)`), `${field.key} 的只读说明没渲染`);
+        assert.match(page, new RegExp(`saveDevice\\(\\{id: childId, ${field.key}: parentId\\}\\)`),
+            `${field.key} 没有连线保存路径`);
+    }
+    // 控件不产出时不得写键（否则一次保存就把库里的列清回 0）。
+    assert.match(page, /const offsetDeg = readInput\(data, 'install_offset_deg'\);/);
+    assert.match(page, /if \(travelSec !== null\) device\.travel_timeout_sec = travelSec;/);
+});
+
 /* 缓存击穿链：`index.html` 的 `main.mjs?v=` 只能 bust main.mjs 本身，
  * ES module 的裸导入是独立缓存键，所以页面模块必须自带 `?v=`，
  * 否则改了 devices-page.mjs 部署后浏览器仍在跑旧的那一份。 */

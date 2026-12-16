@@ -535,7 +535,11 @@ test('a device switched to "no access" only records the operator action', async 
 
 test('supports metadata stays internal and Hamlib proxies expose stable numbers', () => {
     const catalog = vendor.catalog();
-    assert.ok(catalog.entries.some(entry => entry.kind === 'rotator' && entry.model === 20001));
+    // C1 实测更正：20001/20002 是凭印象造的编号，`rotctl -m 20001` 返回 Unknown rot num，
+    // 已从型号表撤下（见 tests/hamlib-model-map.test.js）；有出处的是 601 GS-232A。
+    assert.ok(catalog.entries.some(entry => entry.kind === 'rotator' && entry.hamlib_model === 601));
+    assert.equal(catalog.entries.some(entry => entry.hamlib_model === 20001 || entry.hamlib_model === 20002), false,
+        '没有实测出处的 hamlib 编号不得下发');
     assert.ok(catalog.entries.every(entry => vendor.SUPPORT_LEVELS.includes(entry.support_level)));
     assert.equal(catalog.amp_proxy.daemon, 'ampctld');
     assert.equal(catalog.amp_proxy.port, 4531);

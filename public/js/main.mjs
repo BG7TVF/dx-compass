@@ -12,7 +12,7 @@ import {createRecordsPage} from './pages/records-page.mjs';
 import {createSettingsPage} from './pages/settings-page.mjs';
 import {createPropagationPage} from './pages/propagation-page.mjs';
 import {createOpPage} from './pages/op-page.mjs';
-import {createDevicesPage} from './pages/devices-page.mjs?v=2.4.7';
+import {createDevicesPage} from './pages/devices-page.mjs?v=2.4.9';
 import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
 import {createBandStatsPage} from './pages/band-stats-page.mjs';
 import {createRadioInfoPage} from './pages/radio-info-page.mjs';

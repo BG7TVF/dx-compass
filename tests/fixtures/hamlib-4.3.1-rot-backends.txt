@@ -1,0 +1,22 @@
+403|403 Hy-Gain DCU-1/DCU-1X 20100823.0 Stable ROT_MODEL_DCU|rotorez|DCU-1/DCU-1X
+404|404 DF9GR ERC 20100823.2 Alpha ROT_MODEL_ERC|rotorez|ERC
+405|405 Green Heron RT-21 20210801.0 Stable ROT_MODEL_RT21|rotorez|None
+601|601 Yaesu GS-232A 20201203.0 Beta ROT_MODEL_GS232A|gs232a|None
+602|602 Various GS-232 Generic 20200424.0 Beta ROT_MODEL_GS232_GENERIC|gs232a|None
+603|603 Yaesu GS-232B 20201203.0 Stable ROT_MODEL_GS232B|gs232a|None
+605|605 Yaesu/Kenpro GS-23 20201203.0 Stable ROT_MODEL_GS23|gs232a|None
+606|606 Yaesu/Kenpro GS-232 20201203.0 Stable ROT_MODEL_GS232|gs232a|None
+901|901 SPID Rot2Prog 20191208.0 Stable ROT_MODEL_SPID_ROT2PROG|spid|None
+902|902 SPID Rot1Prog 20191208.0 Stable ROT_MODEL_SPID_ROT1PROG|spid|None
+903|903 SPID MD-01/02 (ROT2 mode) 20191208.0 Stable ROT_MODEL_SPID_MD01_ROT2PROG|spid|rot_open: error = Invalid configuration
+1001|1001 M2 RC2800 20210129 Stable ROT_MODEL_RC2800|m2|None
+1301|1301 LA7LKA ts7400 20200113.0 Beta ROT_MODEL_TS7400|ts7400|ts7400 rotator
+1701|1701 Prosistel D azimuth 20201215.0 Stable ROT_MODEL_PROSISTEL_D_AZ|prosistel|rot_open: error = Communication timed out
+1702|1702 Prosistel D elevation 20201215.0 Stable ROT_MODEL_PROSISTEL_D_EL|prosistel|rot_open: error = Communication timed out
+1703|1703 Prosistel Combi-Track az+el 20201215.0 Stable ROT_MODEL_PROSISTEL_COMBI_TRACK|prosistel|rot_open: error = Communication timed out
+20001|||Unknown rot num 20001, or initialization error.
+20002|||Unknown rot num 20002, or initialization error.
+AMP 1|1 Hamlib Dummy 20200112.0 Stable AMP_MODEL_DUMMY||Dummy amplifier
+AMP 2|2 Hamlib NET ampctl 20200112.0 Stable AMP_MODEL_NETAMPCTL||amp_open: error = IO error
+AMP 201|201 Elecraft KPA1500 20200112.0 Alpha AMP_MODEL_ELECRAFT_KPA1500||amp_open: error = IO error
+AMP 202|||Unknown amp num 202, or initialization error.

@@ -21,6 +21,35 @@
 | `showWhen` | 可见条件表达式（见 §2） |
 | `req` | 该条件下是否必填 |
 
+### 1.1 `store=col` 独立列登记表（B3，2026-12-16 落地）
+
+`devices` 表不进 `config_json` 的列此前不在本表任何一节里：`install_offset_deg` /
+`travel_timeout_sec` 的类型归属在 `model.js:30-31` 与 `devices-page.mjs` 各写死一份，
+界面渲染处甚至直接写 `value.type === 'antenna'`，加一个拥有该属性的类型必然静默漂移。
+现在登记为 `public/shared/device-field-matrix.mjs` 的 **`COL_FIELDS`**，由门禁 T14.1–T14.6
+逐格对账（列名必须是建表语句里的真实列、消费者必须填得出、边界值必须等于后端常量）。
+
+| field | label | group | showFor | req | editor | 唯一消费者出处 |
+|---|---|---|---|---|---|---|
+| `name` | `dev.form.name` | identity | 全类型 | **必填** | form | `devices-sql.js` 全链路 |
+| `parent_id` | `dev.form.parentFixed` | identity | 全类型 | 否 | **canvas** | `model.js wouldCycle/childrenOf`、`rf.js` 馈链 |
+| `bands` | `dev.form.bands` | physical | `BAND_TYPES` | antenna/bpf/combiner 必填 | form | `model.js parseBands`、`radio/bands.js`、`op-page.mjs` |
+| `install_offset_deg` | `dev.form.offset` | physical | `OFFSET_TYPES` = `['antenna']` | 否 | form | `ownership.js:303/327`、`batch.js:50` |
+| `travel_timeout_sec` | `dev.form.travel` | physical | `TRAVEL_TYPES` = `['tower','rotator']` | 否 | form | `commands.js:36`、`tower.js:75`、`service.js:362` |
+| `notes` | `dev.form.notes` | identity | 全类型 | 否 | form | `devices-page.mjs:1029/2457`、`devices-sql.js:445` |
+
+三条口径：
+
+1. **`editor` 区分"表单控件"与"画布连线"**。`parent_id` 的真值来自连线
+   （`connectNodes → saveDevice({id, childId, parent_id})`），设置面板只出
+   「父节点由连线决定」的只读说明；表单里再放一个父节点下拉就是第二个真值源，
+   所以门禁反向断言它**不得**产出 `name="parent_id"` 控件。
+2. 界面按 `showFor` 决定是否产出控件（不产出 DOM）；提交侧同一判定，
+   **控件不在就不写该键**（`readInput` 返回 `null` 即跳过），交服务端 `model.js`
+   按类型清零 —— 写死兜底值会在一次保存里把库里的列清回 0/120。
+3. `OFFSET_TYPES` / `TRAVEL_TYPES` / `BAND_TYPES` 三组常量前端不再自持副本，
+   与后端 `model.js` 的同名导出由 T14.2 断言逐格同表。
+
 ## 2. 可见性分组语义（修 U1 / U4 的机制）
 
 | group | 显示条件（**不产出 DOM，而非 CSS 隐藏**） |
@@ -98,7 +127,7 @@
 |---|---|---|
 | `access.method_options` | `radio:[n1mm,hrd,dxlog,tr4w]`；`swr:[none,custom]`；`tower:[none,custom]`；`amp/rotator/switch/matrix:[none,vendor,custom]` | 与本表 §3 第 2 列逐格一致（E2） |
 | `access.access_mode_types` | `[swr, amp, rotator, tower, switch, matrix]` | `radio` / `serial` / `bpf` 已移除，符合 §3 + U6（E2） |
-| `access.vendor_catalog_types` | `[amp, rotator, switch, matrix]` | 三项契约由 `service.js:606 / 608 / 610` 下发；`snapshot.access.vendor.entries` 仅 5 条 rotator，**不能当型号表用**，型号表取 `*-models.js` 的 `catalog().brands[].models[]`（E2） |
+| `access.vendor_catalog_types` | `[amp, rotator, switch, matrix]` | 三项契约由 `service.js:606 / 608 / 610` 下发；`snapshot.access.vendor.entries` 仅 5 条 rotator，**不能当型号表用**，型号表取 `*-models.js` 的 `catalog().brands[].models[]`（E2）。<br>**C1 更正（2026-12-16）**：那 5 条里有 2 条编号是凭印象造的（见 §6.1），已按真机实测重建，`entries` 现为 **12 条**且每条都有 `rotctl -l` 出处；同时修掉 `hamlibOf()` 返回键名 `model` 覆盖本平台型号 id 的缺陷（现在 `model`=本平台 id、`hamlib_model`=Hamlib 编号）。型号表本身仍不作结构改动。 |
 | 存量 `serial` / `camera` 行的 `access_method` | `''`（空） | 无接入方式选择器，符合 §8（E2） |
 
 ## 4. 电台 radio（修问题 1 / 问题 2 / 问题 3）
@@ -168,6 +197,59 @@
 **标签域隔离规则（新增门禁 T3）**：`rotctld` 字样只允许出现在 `dev.config.rotctld*` 键值与
 rotator/amp 的 rotctld 协议上下文中；`gs232` / `ampctld` 同理。测试遍历 `dev.config.*` 全键，
 断言"含厂商专名的键必须带该专名后缀"。
+
+### 6.1 Hamlib 型号编号实测（C1，2026-12-16，测试服 `103.82.54.63`）
+
+出处（E1 级：原命令输出，存档于 `tests/fixtures/`，SHA256 见下）：
+`apt-get install -y libhamlib-utils`（Ubuntu 的包名是 **`libhamlib-utils`**，不是 `hamlib-utils`）
+→ `rotctl -l` / `ampctl -l` / `rotctl -vvvvv -m <编号>`（后端模块名取自实际加载的 `initrotsN_<backend>`）。
+
+| 存档 | 内容 |
+|---|---|
+| [hamlib-4.3.1-rotctl-list.txt](../tests/fixtures/hamlib-4.3.1-rotctl-list.txt) | `rotctl -l` 原样输出，47 行 = 表头 + **46 个旋转器型号** |
+| [hamlib-4.3.1-ampctl-list.txt](../tests/fixtures/hamlib-4.3.1-ampctl-list.txt) | `ampctl -l` 原样输出，**只有 3 条**：`1 Dummy` / `2 NET ampctl` / `201 Elecraft KPA1500` |
+| [hamlib-4.3.1-rot-backends.txt](../tests/fixtures/hamlib-4.3.1-rot-backends.txt) | 逐编号实测行：`编号|清单行|后端模块|rotctl -m N get_info` |
+
+SHA256（`Get-FileHash`，改动存档即与本文对不上）：
+
+| 存档 | SHA256 |
+|---|---|
+| `hamlib-4.3.1-rotctl-list.txt` | `d8f3ca31312bf96c3555575f2c402c1ba7c01ed26b4a87ae85edea3743bc337b` |
+| `hamlib-4.3.1-ampctl-list.txt` | `82061992b8acab793ae977b794f1bb1632e1ef7fe5a44c435b1a6c0350fe2fa8` |
+| `hamlib-4.3.1-rot-backends.txt` | `f1df994765b9674df29015eb1b6fb057242282397de88d45294bf78ac9c70bba` |
+
+对账结果（`tests/hamlib-model-map.test.js` 六条断言，编号不在清单即红）：
+
+| 本平台型号 | 原登记 | **实测更正** | 依据 |
+|---|---|---|---|
+| `yaesu/g-800dxa` | 601 / `gs232a` | 601 / `gs232a`（保留） | `601 Yaesu GS-232A Beta` |
+| `yaesu/g-1000dxa` | 602 / `gs232a` | 602 / `gs232a`（保留，602 名 "Various GS-232 Generic"） | `602 … Beta [gs232a]` |
+| `yaesu/gs-232b` | 603 / **`gs232b`** | 603 / **`gs232a`** | `rotctl -vvvvv -m 603` 加载的是 `initrots4_gs232a`，不存在 gs232b 后端目录 |
+| `yaesu/g-2800dxa` | **20002 / `yaesu`** | **606 / `gs232a`** | `rotctl -l` 无 20002；`rotctl -m 20002 get_info` → `Unknown rot num 20002, or initialization error.`。4.3.1 的 Yaesu 旋转器只有 gs232a 一族（601/602/603/605/606/609–612） |
+| `yaesu/g-450a` | 无编号 | 606 / `gs232a` | `606 Yaesu/Kenpro GS-232 Stable` |
+| `yaesu/g-5500` | **20001 / `yaesu`** | **撤下编号**，`support_level` → `unverified` | 同样 `Unknown rot num 20001`；原生二进制帧无对应后端，宁缺勿错（不给用户产出一条必然失败的 `rotctld -m` 命令） |
+| `k3ng/gs232` | 无编号 | 602 / `gs232a` | K3NG 固件即 GS-232 仿制 |
+| `greenheron/rt-21` | 无编号 | 405 / `rotorez` | `405 Green Heron RT-21 Stable [rotorez]` |
+| `m2/orion-2800` | 无编号 | 1001 / `m2` | `1001 M2 RC2800 Stable [m2]` |
+| `prosistel/d` · `/pro` | 无编号 | 1701 · 1703 / `prosistel` | `1701 D azimuth` / `1703 Combi-Track az+el`，均 Stable |
+| `alfaspid/ras` | 无编号 | 901 / `spid` | `901 SPID Rot2Prog Stable [spid]`（Rot1Prog=902、MD-01/02=903） |
+| `erc/erc-4` | 无编号 | 404 / `rotorez` | `404 DF9GR ERC Alpha [rotorez]` |
+| `hygain/ham-iv` · `t2x` | 无编号 | **仍不登记**，`unverified` | 4.3.1 无 HAM IV / T2X 后端；`403` 是 DCU-1，指令集不同，不能张冠李戴 |
+
+**功放侧结论（推翻旧稿）**：原 `vendor.js` 注释写"Expert 1.3K-FA / 1.5K-FA / 2K-FA 可经 ampctld 代理，
+编号以本机 `ampctld -l` 为准（离线无法核对）"。本次已在真机核对 ——
+**Hamlib 4.3.1 的 `ampctl -l` 全表只有 3 条，不含任何 SPE Expert 型号**，
+故 `amp_proxy.models` 改为只留实测存在的 `elecraft/kpa1500 → 201`，
+Expert 三型移入新增的 `amp_proxy.no_backend`（界面上要能解释"为什么没有代理提示"），
+本平台不再对外声称这三型可经 ampctld 代理。
+
+**顺带修掉的契约缺陷**：`vendor.js:hamlibOf()` 返回的键名原先叫 `model`，
+`entries()` 用 `Object.assign` 拼接时把本平台型号 id（`model: 'g-800dxa'`）覆盖成了
+`model: 601`，前端拿到的条目对不回型号表。现改为 `hamlib_model` / `hamlib_backend`，
+`snapshot.access.vendor.entries` 从 5 条（含 2 条废号）增至 **12 条全部有出处**。
+
+> 型号表（`rotator-models.js` / `amp-models.js` / `switch-models.js`）的**结构、品牌、型号清单原样不动**，
+> 本次只补/改 `hamlib_model` `hamlib_backend` `support_level` 三个描述字段。
 
 ## 7. 自定义设备：协议 × 连接项（修 U1 后半 / 问题 5 的"HTTP 要用串口吗"）
 
@@ -308,9 +390,10 @@ dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST �
 
 ### 11.1 门禁清单与结果（2026-12-16 收口）
 
-测试文件：`tests/device-field-matrix.test.mjs`。**共 34 条用例，34 pass / 0 fail**（E1，本轮在 Windows 侧单独跑过该文件）；
-全量 `node --test` 在 Windows（node v24.22.0）：**919 tests / 919 pass / 0 fail / 0 skipped**
-（上一轮基线 910 + 本轮 §12.1 落地的 T11 八条 + T12 一条 = 9 条）；
+测试文件：`tests/device-field-matrix.test.mjs`。**共 41 条用例，41 pass / 0 fail**（E1，Windows 侧单独跑该文件）；
+另有 `tests/hamlib-model-map.test.js` **6 条用例 / 6 pass**（C1 的 hamlib 编号对账，见 §6.1）。
+全量 `node --test` 在 Windows（node v24.22.0）：**936 tests / 936 pass / 0 fail / 0 skipped**
+（上一轮 924 = A 系列收口后基线，+ C1 的 6 条 + B3 的 6 条）；
 Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
 与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
 
@@ -334,22 +417,36 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 16 | T8 界面标注的分组只允许矩阵里的六个值，且确实交给 pruneFieldGroups 剔除 | T8 / T3 | §2 / §2.1 |
 | 17 | T8 无消费者的字段不得出现在界面上 | T8 / T6 | §5 §8 §9 |
 | 18 | T8 电台不再产出 auto/manual，且身份字段落在 access.identity | T8 | §3 §4 |
-| 19 | T8 界面不再产出「自动/手动」控件（DOM 计数 **0**），提交体也不带 `access_mode`（**A1 回归**） | T8 / T9 | §2.1 / §3 |
-| 20 | T8 后端一律忽略请求体的 `access_mode`，只按接入方式派生（none→manual，其余→auto，仅 control 域）（**A4**） | T9 | §2.1 / §3 |
-| 21 | T8 门控上下文不再携带 `mode` 维度，派生算法只有 `deriveAccessMode` 一处（**A4**） | T8 / T13 | §2.1 |
-| 22 | T5 设备页代码（非注释）里不再出现写死的日志软件名 | T5 | §9 |
-| 23 | T5 i18n 的 dev.*/settings.* 文案只允许两种 N1MM 出现形态 | T5 | §9 |
-| 24 | T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设备族 | T5 / T3 | §6 §10 |
-| 25 | T8 共享矩阵是纯数据模块（不碰 DOM、不含样式） | T3 | §7.1 唯一真值源 |
-| 26 | T11 divider 已从可新增枚举摘除，但保留只读渲染链 | T11 / T1 | §8 U7 / §12.1 #2 |
-| 27 | T11 tower 继电器六项归 conn 而非 custom（conn 按接入方式收口，custom 不看模式） | T11 / T8 | §2.1 / §12.1 #10 |
-| 28 | T11 `cfg_preferred` 取消勾选必须显式提交 `false` | T11 / T3 | §12.1 #5 |
-| 29 | T11 amp 品牌控件改名 `cfg_amp_brand`，落库键仍是 `config.brand` | T11 | §6 / §12.1 #8 |
-| 30 | T11 combiner 波段落 bands 列，前后端 `BAND_TYPES` 同表 | T11 / T9 | §8 / §12.1 #4 |
-| 31 | T11 `dev.error.transport-not-configured` 按真实触发点改文案，11 语言齐备 | T11 / T2 | §9 / §12.1 #6 |
-| 32 | T11 `tools/i18n-gap-gen.mjs` 已落库且无敏感串 | T11 | §12.1 #7 |
-| 33 | T11 i18n 回落链 = 当前语言 → en → 原键（非 zh → en） | T11 | §10 / §12.1 #11 |
-| 34 | T12 模块链缓存位逐级递增（index.html → main.mjs → devices-page → 共享矩阵） | T12 | §12.1 #12 |
+| 19 | T13 界面不得再产出「接入模式（自动/手动）」控件，也不得用 CSS 兜隐藏（**A1 回归**） | T13 | §2.1 / §3 |
+| 20 | T13 接入方式回原位单控件：控制件三选 + 电台四选，无第二个同义控件（**A2**） | T13 | §3 / §4 |
+| 21 | T13 不接入时 conn/report/vendor/custom 四组一律不产出 DOM（**A3**） | T13 / T8 | §2 |
+| 22 | T13 重画后接入方式选中态取草稿覆盖而非库里旧值（问题 5.4 的弹回） | T13 | §2.1 |
+| 23 | T5 设备页代码（非注释）里不再出现写死的日志软件名 | T5 | §9 |
+| 24 | T5 i18n 的 dev.*/settings.* 文案只允许两种 N1MM 出现形态 | T5 | §9 |
+| 25 | T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设备族 | T5 / T3 | §6 §10 |
+| 26 | T8 共享矩阵是纯数据模块（不碰 DOM、不含样式） | T3 | §7.1 唯一真值源 |
+| 27 | T11 divider 已从可新增枚举摘除，但保留只读渲染链 | T11 / T1 | §8 U7 / §12.1 #2 |
+| 28 | T11 tower 继电器六项归 conn 而非 custom（conn 按接入方式收口，custom 不看模式） | T11 / T8 | §2.1 / §12.1 #10 |
+| 29 | T11 `cfg_preferred` 取消勾选必须显式提交 `false` | T11 / T3 | §12.1 #5 |
+| 30 | T11 amp 品牌控件改名 `cfg_amp_brand`，落库键仍是 `config.brand` | T11 | §6 / §12.1 #8 |
+| 31 | T11 combiner 波段落 bands 列，前后端 `BAND_TYPES` 同表 | T11 / T9 | §8 / §12.1 #4 |
+| 32 | T11 `dev.error.transport-not-configured` 按真实触发点改文案，11 语言齐备 | T11 / T2 | §9 / §12.1 #6 |
+| 33 | T11 `tools/i18n-gap-gen.mjs` 已落库且无敏感串 | T11 | §12.1 #7 |
+| 34 | T11 i18n 回落链 = 当前语言 → en → 原键（非 zh → en） | T11 | §10 / §12.1 #11 |
+| 35 | T14.1 `COL_FIELDS` 每个键都是 `devices` 建表语句里的真实列；分组/消费者/单位/`editor` 齐备，label 必须真存在于 `i18n.js` | T14 | §1.1 |
+| 36 | T14.2 `BAND_TYPES` / `OFFSET_TYPES` / `TRAVEL_TYPES` 与后端 `model.js` 逐格同表，界面无第二份副本 | T14 / T9 | §1.1 |
+| 37 | T14.3 按类型取列字段：12 类型 × 6 列的期望集合逐格写死 | T14 | §1.1 |
+| 38 | T14.4 必填口径 = 后端 `xxx-band-required` 拒绝码集合（不多不少，界面不得拦后端不拦的） | T14 | §1.1 |
+| 39 | T14.5 数值边界与 `model.js` 校验常量同值（`MAX_NAME`/`MAX_NOTES`/行程 5–3600/默认 120） | T14 | §1.1 |
+| 40 | T14.6 渲染与提交两侧按表裁剪（按位置取证，不再写死 `=== 'antenna'`）；`editor=form` 必须有控件、`editor=canvas` 必须**没有**控件 | T14 / T3 | §1.1 / §2.1 |
+| 41 | T12 模块链缓存位逐级递增（index.html → main.mjs → devices-page → 共享矩阵） | T12 | §12.1 #12 |
+
+> **A4 的服务端断言不在本文件**：「提交的 `access_mode` 一律忽略、按接入方式纯派生」这条
+> 落在 [tests/devices.test.js](../tests/devices.test.js) 的 `接入模式纯派生：不接入→manual、
+> 原厂/自定义→auto，提交的 access_mode 一律忽略`（第 4049 行）；本文件第 19 条只锁前端
+> `deriveAccessMode` 是唯一派生算法。本表 41 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
+
+
 
 ## 12. 待你拍板 / 待核清单
 
