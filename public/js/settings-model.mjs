@@ -80,7 +80,7 @@ export {ttlForMode} from '../shared/map/marker-life.mjs';
 
 export function bandColorOf(settings, band) {
     const key = normalizeBand(band).toLowerCase();
-    return settings.bandColors[key] || '#00e5ff';
+    return settings.bandColors[key] || '#37b6c9';
 }
 
 /* 频率 → 米波名（kHz）。与后端 lib/radio/bands.js 保持同一张表。 */

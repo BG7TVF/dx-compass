@@ -136,8 +136,8 @@ export function createQsoPage(ctx) {
                 interactive: false,
                 icon: L.divIcon({
                     className: 'qso-home',
-                    html: '<span style="color:#00e5ff;font-size:16px;text-shadow:0 0 6px #00e5ff">✦</span>',
-                    iconSize: [16, 16], iconAnchor: [8, 8]
+                    html: '<div class="qso-home-dot"></div>',
+                    iconSize: [12, 12], iconAnchor: [6, 6]
                 })
             }).addTo(state.map);
         }

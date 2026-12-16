@@ -74,6 +74,12 @@ const STATIC = {
     '/index.html': ['index.html', 'text/html; charset=utf-8'],
     '/bigscreen.css': ['bigscreen.css', 'text/css; charset=utf-8'],
     '/css/brand-mark.css': ['css/brand-mark.css', 'text/css; charset=utf-8', 'public'],
+    /* 自托管字体（离线，无 CDN）：bigscreen.css 的 @font-face 走 /fonts/ 根。 */
+    '/fonts/ibm-plex-sans-latin-400-normal.woff2': ['fonts/ibm-plex-sans-latin-400-normal.woff2', 'font/woff2', 'public'],
+    '/fonts/ibm-plex-sans-latin-500-normal.woff2': ['fonts/ibm-plex-sans-latin-500-normal.woff2', 'font/woff2', 'public'],
+    '/fonts/ibm-plex-sans-latin-600-normal.woff2': ['fonts/ibm-plex-sans-latin-600-normal.woff2', 'font/woff2', 'public'],
+    '/fonts/ibm-plex-mono-latin-400-normal.woff2': ['fonts/ibm-plex-mono-latin-400-normal.woff2', 'font/woff2', 'public'],
+    '/fonts/ibm-plex-mono-latin-500-normal.woff2': ['fonts/ibm-plex-mono-latin-500-normal.woff2', 'font/woff2', 'public'],
     '/main.mjs': ['main.mjs', JS],
     '/wall-page.mjs': ['wall-page.mjs', JS],
     '/wall-globe.mjs': ['wall-globe.mjs', JS],

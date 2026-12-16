@@ -14,7 +14,7 @@ import {DEFAULT_BAND_COLORS, normalizeBand} from '../settings-model.mjs';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const FALLBACK = '#7aa8ff';
-const TOTAL_COLOR = '#35d6a4';
+const TOTAL_COLOR = '#4cc38a';
 
 /* 波段配色统一走 normalizeBand 归一化后再查表（与 bandColorOf 同一口径），
  * 兼容库里可能出现的「20」「20m」「14」等多种写法，避免未命中回落成蓝色。 */

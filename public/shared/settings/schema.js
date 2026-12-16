@@ -61,7 +61,7 @@
     const DEFAULT_TTL_MIN = {CW: 30, SSB: 30, DIGI: 30};
     const DEFAULT_BAND_COLORS = {
         '160m': '#b565d8', '80m': '#e67e22', '60m': '#fd79a8', '40m': '#f1c40f',
-        '30m': '#1abc9c', '20m': '#00e5ff', '17m': '#3498db', '15m': '#9b59b6',
+        '30m': '#1abc9c', '20m': '#37b6c9', '17m': '#3498db', '15m': '#9b59b6',
         '12m': '#e84393', '10m': '#e17055', '6m': '#dfe6e9', '2m': '#55efc4'
     };
     const BAND_METERS = [160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4, 2];

@@ -14,8 +14,8 @@
     margin-left: auto;
     font-style: normal;
     font-size: var(--fs-tiny, clamp(12px, 1.30vh, 24px));
-    letter-spacing: .5px;
-    color: var(--opp-ink, rgba(219, 230, 245, .72));
+    letter-spacing: 0;
+    color: var(--opp-ink, rgba(224, 227, 231, .78));
     white-space: nowrap;
 }
 
@@ -25,26 +25,26 @@
     container-type: inline-size;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     flex: 1 1 0;
     min-height: 0;
     padding-right: 2px;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--opp-scroll, rgba(122, 168, 255, .28)) transparent;
+    scrollbar-color: var(--opp-scroll, rgba(214, 219, 226, .22)) transparent;
 }
 .opp-rows::-webkit-scrollbar { width: 4px; }
-.opp-rows::-webkit-scrollbar-thumb { background: var(--opp-scroll, rgba(122, 168, 255, .28)); border-radius: 2px; }
+.opp-rows::-webkit-scrollbar-thumb { background: var(--opp-scroll, rgba(214, 219, 226, .22)); border-radius: 2px; }
 .opp-call-card {
     flex: 0 0 auto;
     min-width: 0;
-    padding: 5px 7px 7px;
-    background: var(--opp-face, rgba(6, 13, 22, .55));
-    border: 1px solid var(--opp-rule, rgba(122, 168, 255, .14));
+    padding: 4px 8px 8px;
+    background: var(--opp-face, rgba(24, 27, 31, .62));
+    border: 1px solid var(--opp-rule, rgba(214, 219, 226, .12));
     /* Same colour the rival's map markers use, so a card is identifiable at a
      * glance without changing the existing type scale or card height. */
-    border-inline-start: 4px solid var(--call-color, rgba(255, 107, 107, .4));
-    border-radius: 7px;
+    border-inline-start: 4px solid var(--call-color, rgba(217, 112, 122, .55));
+    border-radius: var(--r-sm);
 }
 /* Second encoding: the identical glyph the rival carries on the map. */
 .oc-shape {
@@ -57,10 +57,10 @@
 .oc-head {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
     padding-bottom: 4px;
-    border-bottom: 1px solid var(--opp-rule, rgba(122, 168, 255, .12));
+    border-bottom: 1px solid var(--opp-rule, rgba(214, 219, 226, .1));
 }
 /* Callsign as a filled pill: a block of colour large enough to match against
  * a map marker at wall distance, instead of a 7px dot. */
@@ -70,20 +70,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: 0 8px;
-    border-radius: 999px;
-    background: var(--call-color, #ff6b6b);
-    color: #071019;
+    border-radius: var(--r-xs);
+    background: var(--call-color, #d9707a);
+    color: #0d0f11;
     font-size: clamp(15px, 1.65vh, 32px);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.2;
-    letter-spacing: .5px;
 }
 .oc-head span {
     flex: 0 0 auto;
     margin-left: auto;
     font-size: var(--fs-micro, clamp(11px, 1.24vh, 22px));
-    letter-spacing: .3px;
-    color: var(--opp-dim, rgba(219, 230, 245, .6));
+    letter-spacing: 0;
+    color: var(--opp-dim, rgba(224, 227, 231, .6));
     white-space: nowrap;
 }
 .ob-bands {
@@ -92,24 +91,24 @@
      * truncate on a 2K/4K wall; the column count falls out of the rail width. */
     grid-template-columns: repeat(auto-fill, minmax(clamp(98px, 10.5vh, 220px), 1fr));
     gap: 4px;
-    margin-top: 5px;
+    margin-top: 4px;
 }
 .opp-band {
     display: flex;
     flex-direction: column;
     gap: 1px;
     min-width: 0;
-    padding: 3px 6px;
+    padding: 4px 8px;
     background: var(--panel-2);
     border-left: 2px solid var(--band-color, var(--accent));
-    border-radius: 4px;
+    border-radius: var(--r-xs);
 }
-.ob-line { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.ob-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .ob-line b {
     white-space: nowrap;
     font-size: clamp(11.5px, 1.32vh, 28px);
-    font-weight: 700;
-    letter-spacing: .3px;
+    font-weight: 600;
+    letter-spacing: 0;
     color: var(--band-color, var(--text));
 }
 .ob-line u {
@@ -117,16 +116,16 @@
     text-decoration: none;
     white-space: nowrap;
     font-size: clamp(11px, 1.30vh, 27px);
-    color: var(--dx, #ff6b6b);
+    color: var(--dx, #d9707a);
     font-variant-numeric: tabular-nums;
 }
 .ob-line u small {
     margin-left: 1px;
     font-size: var(--fs-micro, clamp(11px, 1.24vh, 22px));
     letter-spacing: 0;
-    color: var(--opp-dx-soft, rgba(255, 107, 107, .55));
+    color: var(--opp-dx-soft, rgba(217, 112, 122, .55));
 }
-.ob-dir { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.ob-dir { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ob-dir em {
     min-width: 0;
     overflow: hidden;
@@ -144,24 +143,24 @@
     color: var(--band-color, var(--accent));
 }
 /* A single bearing is shown for information but not sold as a main heading. */
-.opp-band.thin .ob-dir em { color: var(--dim, #7c8ca3); }
+.opp-band.thin .ob-dir em { color: var(--dim, #99a0aa); }
 /* Density fallback before the list is allowed to scroll: tighten type/padding
  * so as many rivals as possible stay on screen with no clipped text. */
-.opp-rows.dense .opp-call-card { padding: 3px 6px 5px; }
+.opp-rows.dense .opp-call-card { padding: 4px 8px 4px; }
 .opp-rows.dense .oc-head { padding-bottom: 2px; }
 .opp-rows.dense .oc-head b { font-size: clamp(14px, 1.5vh, 29px); }
-.opp-rows.dense .ob-bands { margin-top: 3px; gap: 3px; }
-.opp-rows.dense .opp-band { padding: 2px 5px; }
+.opp-rows.dense .ob-bands { margin-top: 4px; gap: 4px; }
+.opp-rows.dense .opp-band { padding: 2px 4px; }
 .opp-rows.dense .ob-line b { font-size: clamp(11.5px, 1.34vh, 26px); }
 .opp-rows.dense .ob-line u { font-size: clamp(11px, 1.32vh, 25px); }
 .opp-rows.dense .ob-dir em { font-size: clamp(11px, 1.32vh, 25px); }
 /* Second tier for short panels: spacing only, fonts stay at the dense size, so
  * every rival card fits with no clipped cell before scrolling is allowed. */
 .opp-rows.dense-2 { gap: 4px; }
-.opp-rows.dense-2 .opp-call-card { padding: 3px 5px 4px; }
+.opp-rows.dense-2 .opp-call-card { padding: 4px 4px 4px; }
 .opp-rows.dense-2 .oc-head { padding-bottom: 1px; }
 .opp-rows.dense-2 .ob-bands { margin-top: 2px; gap: 2px; }
-.opp-rows.dense-2 .opp-band { padding: 1px 5px; }
+.opp-rows.dense-2 .opp-band { padding: 1px 4px; }
 
 /* ---------- nine-rival compact grid ---------- */
 /* Five or more rivals switch to two columns of short cards so the full set
@@ -173,12 +172,12 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-content: start;
-    gap: 5px;
+    gap: 4px;
     padding-right: 0;
 }
-.opp-rows.compact .opp-call-card { padding: 3px 5px 4px; }
-.opp-rows.compact .oc-head { gap: 5px; padding-bottom: 2px; }
-.opp-rows.compact .oc-head b { padding: 0 6px; }
+.opp-rows.compact .opp-call-card { padding: 4px 4px 4px; }
+.opp-rows.compact .oc-head { gap: 4px; padding-bottom: 2px; }
+.opp-rows.compact .oc-head b { padding: 0 8px; }
 /* Per-rival band/SPOT counts are the only thing dropped in this mode: the
  * group header still totals them and each band has its own cell. */
 .opp-rows.compact .oc-head span { display: none; }
@@ -204,10 +203,10 @@
     /* Narrow rail (e.g. 1366x768): tighten gaps and card padding instead of
      * fonts, so the last card still lands inside the panel. */
     .opp-rows.compact { gap: 4px; }
-    .opp-rows.compact .opp-call-card { padding: 2px 4px 3px; }
+    .opp-rows.compact .opp-call-card { padding: 2px 4px 4px; }
     .opp-rows.compact .ob-compass { display: none; }
 }
 .opp-empty {
     font-size: var(--fs-small, clamp(12.5px, 1.36vh, 26px));
-    color: var(--dim, #7c8ca3);
+    color: var(--dim, #99a0aa);
 }

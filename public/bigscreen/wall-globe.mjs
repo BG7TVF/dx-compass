@@ -37,12 +37,12 @@ const ARC_TRANSITION_MS = 700;
 const HOME_ALTITUDE = 2.15;
 
 const COLORS = {
-    qso: '#35d6a4',
-    myspot: '#4cc9f0',
-    dxspot: '#ff6b6b',
-    arcDim: 'rgba(53, 214, 164, .34)',
-    label: 'rgba(226, 240, 255, .92)',
-    ring: '#7cf5c8'
+    qso: '#4cc38a',
+    myspot: '#4aa8c8',
+    dxspot: '#d9707a',
+    arcDim: 'rgba(76, 195, 138, .34)',
+    label: 'rgba(224, 227, 231, .92)',
+    ring: '#79d3a6'
 };
 
 /** 把纬度夹进 [-89,89]：球面上 ±90° 会让标签与点重合到极点，画面会抖。 */

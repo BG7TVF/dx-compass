@@ -24,7 +24,7 @@ export const OP_MAP_SOURCES = ['offline', ...Object.keys(TILE_PROVIDERS)];
 
 /* 席位泳道调色板：与 op.css 的 --op-r1..--op-r6 一一对应，
  * 序号由 OP 页按席位编号（seatLane）送进来，地图自己不再猜电台号。 */
-const RADIO_COLORS = ['#00e5ff', '#ffb020', '#7cf05a', '#c78bff', '#ff6f91', '#5ad1ff'];
+const RADIO_COLORS = ['#37b6c9', '#d99a4e', '#5ec78c', '#9d84c9', '#d9707a', '#6fb9d6'];
 const LANE_COUNT = RADIO_COLORS.length;
 /* Leaflet needs literal colours, so every draw resolves the active theme tokens
  * and falls back to the dark-console defaults when no theme is mounted. */
@@ -59,7 +59,7 @@ const COVERAGE_RADIUS_DEG = 55;
  * 经度跟随航线连续不折回，因此既能伸到目标又不会像大半径球面扇形那样自相交糊满半球。 */
 const COVERAGE_BEAM_START_DEG = 3;
 const COVERAGE_BEAM_END_DEG = 11;
-const COVERAGE_COLOR = '#ffb020';
+const COVERAGE_COLOR = '#d99a4e';
 const COVERAGE_EDGE = 84;
 const clampLat = value => Math.max(-COVERAGE_EDGE, Math.min(COVERAGE_EDGE, value));
 

@@ -484,7 +484,7 @@ export function createOpPage(ctx) {
         const rows = [...state.qsos.values()];
         /* The shared binner reads row.timestamp; QSO rows carry ts. */
         const timed = rows.map(qso => ({timestamp: qso.timestamp || qso.ts}));
-        if ($('#opRateChart')) drawBars('#opRateChart', perMinute(timed, 60), cssVar('--op-chart-rate', '#35d6a4'));
+        if ($('#opRateChart')) drawBars('#opRateChart', perMinute(timed, 60), cssVar('--op-chart-rate', '#4cc38a'));
         const note = $('#opRateNote');
         if (note) {
             /* No seat bound yet: do not invent a "seat 1" rate line. */
@@ -498,7 +498,7 @@ export function createOpPage(ctx) {
             if (key) bands.set(key, (bands.get(key) || 0) + 1);
         });
         const entries = [...bands.entries()].sort((a, b) => b[1] - a[1]);
-        if ($('#opBandChart')) drawBars('#opBandChart', entries.map(entry => entry[1]), cssVar('--op-chart-band', '#4cc9f0'));
+        if ($('#opBandChart')) drawBars('#opBandChart', entries.map(entry => entry[1]), cssVar('--op-chart-band', '#4aa8c8'));
         const labels = $('#opBandLabels');
         if (labels) {
             labels.innerHTML = entries.map(([band, count]) =>
