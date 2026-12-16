@@ -740,7 +740,7 @@ thead th {
     background: var(--head-1);
     color: var(--text-dim);
     text-align: left;
-    padding: 8px 8px;
+    padding: 8px 6px;
     border-bottom: 1px solid var(--border);
     font-size: 10px;
     font-weight: 600;
@@ -749,7 +749,7 @@ thead th {
     white-space: nowrap;
 }
 tbody td {
-    padding: 4px 8px;
+    padding: 4px 6px;
     border-bottom: 1px solid var(--row-border);
     white-space: nowrap;
 }
@@ -2846,7 +2846,7 @@ body.prop-mode .status-group .sep { display: none; }
     .modal-btns .modal-btn { flex: 1; }
 
     table { font-size: 11px; }
-    thead th, tbody td { padding-left: 8px; padding-right: 8px; }
+    thead th, tbody td { padding-left: 4px; padding-right: 4px; }
 }
 
 /* Touch: bump control hit targets */
