@@ -1,0 +1,548 @@
+﻿'use strict';
+
+/**
+ * 自定义设备内核的单元测试（Phase 2/3/5）。
+ *
+ * 覆盖的是「翻译链路」而不是真实网络：
+ *   expr       受限表达式的语法/白名单/上限
+ *   templates  文本与十六进制模板、CRC、未知占位符
+ *   convert    读写换算、enum、位打包、绑定取值
+ *   modbus     MBAP/PDU/CRC/32 位字节序/异常响应
+ *   schema     连接项默认值、字段命令表深校验、请求体探测
+ *   protokoll  MQTT/TCP/Modbus 的命令组装与读回（适配器全部用假实现）
+ *   poll       轮询的跳过条件、失败保留旧值与离线判定
+ *   ack        msg_id 等待、超时、重复回包
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const expr = require('../lib/devices/custom/expr.js');
+const templates = require('../lib/devices/custom/templates.js');
+const convert = require('../lib/devices/custom/convert.js');
+const modbus = require('../lib/devices/custom/modbus.js');
+const schema = require('../lib/devices/custom/schema.js');
+const presets = require('../lib/devices/custom/presets/index.js');
+const kernel = require('../lib/devices/custom/index.js');
+const registry = require('../lib/devices/custom/registry.js');
+const poll = require('../lib/devices/custom/poll.js');
+const ack = require('../lib/devices/custom/ack.js');
+const vendor = require('../lib/devices/custom/vendor.js');
+const access = require('../lib/devices/access.js');
+const storage = require('../lib/storage');
+const service = require('../lib/devices/service.js');
+
+function makeContext(initial) {
+    const store = Object.assign({}, initial || {});
+    return {
+        store,
+        get(key) { return store[key]; },
+        set(key, value) { store[key] = value; }
+    };
+}
+
+function rawRow(id, type, accessJson, config) {
+    return {
+        kind: 'device',
+        id,
+        type,
+        name: id,
+        parent_id: null,
+        bands: '',
+        install_offset_deg: 0,
+        travel_timeout_sec: 0,
+        notes: '',
+        access_method: 'custom',
+        access_json: JSON.stringify(accessJson || {}),
+        config_json: JSON.stringify(config || {}),
+        created_ts: '2026-01-01T00:00:00.000Z',
+        updated_ts: '2026-01-01T00:00:00.000Z'
+    };
+}
+
+function deviceOf(id, type, accessJson, config) {
+    return storage.devices.toDevice(rawRow(id, type, accessJson, config));
+}
+
+function fakeAdapter(responder) {
+    const calls = [];
+    return {
+        calls,
+        async send(connection, request) {
+            calls.push({connection, request});
+            return typeof responder === 'function' ? responder(connection, request) : responder;
+        },
+        async read(connection, spec) {
+            calls.push({connection, spec});
+            return typeof responder === 'function' ? responder(connection, spec) : responder;
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true, detail: 'fake'}; },
+        close() {},
+        closeAll() {}
+    };
+}
+
+test.afterEach(() => {
+    registry.resetForTests();
+    ack.resetTrackers();
+});
+
+/* ------------------------------------------------------------------ expr */
+
+test('restricted expressions evaluate arithmetic, tables and guards', () => {
+    assert.equal(expr.evaluate('1+2*3', {}).value, 7);
+    assert.equal(expr.evaluate('(1+2)*3', {}).value, 9);
+    assert.equal(expr.evaluate('2**3**2', {}).value, 512);
+    assert.equal(expr.evaluate('value > 100 ? 1 : 0', {value: 150}).value, 1);
+    assert.equal(expr.evaluate('value > 100 ? 1 : 0', {value: 50}).value, 0);
+    assert.equal(expr.evaluate('clamp(value, 1, 10)', {value: 42}).value, 10);
+    assert.equal(expr.evaluate('band(value, ["160m","80m","20m"], [1,2,3], 0)', {value: '20m'}).value, 3);
+    assert.equal(expr.evaluate('map(value, 0, "off", 1, "on")', {value: 1}).value, 'on');
+    assert.equal(expr.evaluate('hex(value, 4)', {value: 48879}).value, 'BEEF');
+    assert.equal(expr.evaluate('fields.swr * 10', {fields: {swr: 1.5}}).value, 15);
+    // 除零不抛，按 0 处理：设备读数缺失时不该把整条命令打成 500。
+    assert.equal(expr.evaluate('value / 0', {value: 9}).value, 0);
+});
+
+test('expressions refuse anything outside the whitelist', () => {
+    // 决议 11：不用 eval / new Function / node:vm，未知标识符保存期就拒。
+    for (const source of ['process.exit(1)', 'require("fs")', 'new Date()', 'value = 1',
+        '(() => 1)()', 'globalThis.x', 'value.constructor']) {
+        const result = expr.validate(source);
+        assert.equal(result.ok, false, source);
+    }
+    assert.equal(expr.validate('min(1,2)').ok, true);
+    assert.equal(expr.validate('').error, 'access-expr-empty');
+    assert.equal(expr.validate('x'.repeat(600)).error, 'access-expr-too-complex');
+    const long = Array.from({length: 200}, () => '1').join('+');
+    assert.equal(expr.validate(long).error, 'access-expr-too-complex');
+});
+
+/* ------------------------------------------------------------- templates */
+
+test('text templates render values, fields and escaping', () => {
+    const rendered = templates.renderText('{"power":{value:.1f},"id":"{field:callsign}","note":"a b"}',
+        {value: 12.34, fields: {callsign: 'BG7TV'}});
+    assert.equal(rendered.ok, true);
+    assert.equal(rendered.text, '{"power":12.3,"id":"BG7TV","note":"a b"}');
+    assert.equal(templates.renderText('{urlencode}', {value: 'a b/c'}).text, 'a%20b%2Fc');
+    assert.equal(templates.renderText('{json}', {value: 'a"b'}).text, 'a\\"b');
+    // CRC 没有字节边界，文本模板里必须拒绝，而不是算出一个看似合理的数。
+    assert.equal(templates.renderText('{crc16:modbus}', {}).error, 'access-template-unknown');
+    assert.equal(templates.renderText('{evil}', {}).error, 'access-template-unknown');
+    assert.equal(templates.validate('{hex:2:be}', 'text').ok, true);
+});
+
+test('hex templates build frames and append a correct CRC', () => {
+    const frame = templates.renderHex('AA 01 02 {hex:2:be} {crc16:modbus}', {value: 0x1234});
+    assert.equal(frame.ok, true);
+    assert.deepEqual([...frame.bytes.slice(0, 5)], [0xaa, 0x01, 0x02, 0x12, 0x34]);
+    const crc = templates.crc16Modbus([0xaa, 0x01, 0x02, 0x12, 0x34]);
+    // Modbus CRC 线上低字节在前。
+    assert.deepEqual([...frame.bytes.slice(5)], [crc & 0xff, (crc >> 8) & 0xff]);
+    assert.equal(frame.bytes.length, 7);
+    // 逗号分隔与 0x 前缀都认，方便用户从手册直接粘贴。
+    assert.deepEqual([...templates.renderHex('0x01,0x02', {}).bytes], [1, 2]);
+    // 奇数个十六进制字符无法成字节，保存期就该报错。
+    assert.equal(templates.renderHex('ABC', {}).error, 'access-template-invalid');
+    assert.equal(templates.renderHex('{crc16:ccitt}', {}).bytes.length, 2);
+});
+
+/* --------------------------------------------------------------- convert */
+
+test('field conversion covers scale, offset, enum and bits', () => {
+    const field = {id: 'swr', data_type: 'u16', scale: 10, offset: 0};
+    assert.equal(convert.decode(field, 15), 1.5);
+    assert.equal(convert.encode(field, 1.5), 15);
+    const enumField = {id: 'band', data_type: 'enum', enum: {0: 'off', 1: '20m'}};
+    assert.equal(convert.decode(enumField, 1), '20m');
+    assert.equal(convert.encode(enumField, '20m'), 1);
+    assert.equal(convert.encode({id: 'on', data_type: 'bool'}, true), 1);
+    assert.equal(convert.encode({id: 'on', data_type: 'bool'}, 'false'), 0);
+    assert.equal(convert.packBits([{index: 0, on: true}, {index: 3, on: true}]), 9);
+    assert.equal(convert.clamp(120, [0, 100]), 100);
+});
+
+test('command bindings resolve constants, args, transforms and scripts', () => {
+    const defs = {
+        outlet: {id: 'outlet', data_type: 'u8', writable: true},
+        band: {id: 'band', data_type: 'string', writable: true}
+    };
+    const command = {id: 'select', bindings: [
+        {field: 'outlet', arg: 'outlet', transform: {clamp: [1, 6]}},
+        {field: 'band', value: '20m'}
+    ]};
+    const resolved = convert.resolveBindings(command, {outlet: 9}, {defs});
+    assert.equal(resolved.ok, true);
+    assert.deepEqual(resolved.values, [{field: 'outlet', value: 6}, {field: 'band', value: '20m'}]);
+    // 参数缺失且没给常量 → 400 invalid-arg，不发半条命令出去。
+    assert.equal(convert.resolveBindings({id: 'x', bindings: [{field: 'outlet', arg: 'outlet'}]},
+        {}, {defs}).error, 'invalid-arg');
+    // 脚本优先于声明式 transform。
+    const scripted = convert.resolveBindings({id: 'x', bindings: [
+        {field: 'outlet', arg: 'outlet', expr: 'value * 2'}
+    ]}, {outlet: 3}, {defs});
+    assert.deepEqual(scripted.values, [{field: 'outlet', value: 6}]);
+});
+
+/* ---------------------------------------------------------------- modbus */
+
+test('modbus frames round-trip across TCP, RTU and byte orders', () => {
+    const read = modbus.buildTcpRequest({unitId: 3, fc: 3, addr: 0x006b, count: 2});
+    // 事务号由内核自增，不参与断言；协议号 0 + 长度 6 + 从站号 3 + PDU 是固定的。
+    assert.deepEqual([...read.buffer.slice(2, 12)], [0, 0, 0, 6, 3, 3, 0, 0x6b, 0, 2]);
+    assert.equal(read.buffer.length, 12);
+    const response = modbus.mbap(Buffer.from([3, 4, 0x00, 0x0a, 0x00, 0x0b]), 3, 1);
+    const parsed = modbus.parseTcpResponse(response);
+    assert.equal(parsed.ok, true);
+    const payload = modbus.parseRead(parsed.pdu, 2);
+    assert.deepEqual(payload.registers, [10, 11]);
+
+    const rtu = modbus.buildRtuRequest({unitId: 1, fc: 6, addr: 0x0010, value: 0x0005});
+    const rtuParsed = modbus.parseRtuResponse(modbus.rtu(modbus.writeSinglePdu(6, 0x0010, 5), 1));
+    assert.equal(rtu.ok, true);
+    assert.equal(rtuParsed.ok, true);
+    // 改一个字节就应判 CRC 错，不能当成有效回包。
+    const broken = Buffer.from(rtu.buffer);
+    broken[broken.length - 1] ^= 0xff;
+    assert.equal(modbus.parseRtuResponse(broken).error, 'modbus-crc');
+
+    assert.equal(modbus.assemble32([0x1234, 0x5678], 'ABCD'), 0x12345678);
+    assert.equal(modbus.assemble32([0x1234, 0x5678], 'CDAB'), 0x56781234);
+    assert.equal(modbus.assemble32([0x1234, 0x5678], 'BADC'), 0x34127856);
+    assert.equal(modbus.assemble32([0x1234, 0x5678], 'DCBA'), 0x78563412);
+    assert.deepEqual(modbus.disassemble32(0x12345678, 'CDAB'), [0x5678, 0x1234]);
+    assert.deepEqual(modbus.f32ToRegisters(1.5, 'ABCD'), modbus.disassemble32(0x3fc00000, 'ABCD'));
+
+    // 异常响应：功能码最高位置 1，后面跟异常码。
+    const exception = modbus.parseTcpResponse(modbus.mbap(Buffer.from([0x83, 0x02]), 1, 2));
+    assert.equal(exception.error, 'modbus-exception');
+});
+
+/* ---------------------------------------------------------------- schema */
+
+test('schema fills protocol defaults and rejects incomplete connections', () => {
+    const tcp = schema.normalize({protocol: 'modbus-tcp', connection: {host: '10.0.0.5'}});
+    assert.equal(tcp.ok, true);
+    assert.equal(tcp.value.connection.port, 502);
+    assert.equal(tcp.value.connection.unit_id, 1);
+    assert.equal(tcp.value.presence.mode, 'poll');
+
+    assert.equal(schema.normalize({protocol: 'modbus-tcp', connection: {}}).error, 'access-missing-host');
+    assert.equal(schema.normalize({protocol: 'http', connection: {}}).error, 'access-missing-host');
+    assert.equal(schema.normalize({protocol: 'http', connection: {url: 'https://h/api'}}).ok, true);
+    assert.equal(schema.normalize({protocol: 'udp', connection: {host: 'h'}, fields: [
+        {id: 'f', data_type: 'number'}]}).error, 'invalid-access-field');
+    assert.equal(schema.normalize({protocol: 'tcp', connection: {host: 'h'}, fields: [
+        {id: 'f', data_type: 'u16', read: {request: 'AA {evil}'}}]}).error, 'access-template-unknown');
+    // 本地 COM 不需要 host，但必须有 serial_port。
+    assert.equal(schema.normalize({protocol: 'serial-server', connection: {via: 'local'}})
+        .error, 'access-serial-port-required');
+    assert.equal(schema.normalize({protocol: 'serial-server',
+        connection: {via: 'local', serial_port: 'COM3'}}).ok, true);
+});
+
+test('switch port ranges are enforced at save time and at dispatch', () => {
+    const value = {
+        commands: [{id: 'select', bindings: [{field: 'out', arg: 'outlet'}]}]
+    };
+    const missing = schema.commandRangeErrors(value, {in_count: 1, out_count: 6}, 'switch');
+    assert.equal(missing[0].error, 'invalid-command-param');
+    const tooWide = {commands: [{id: 'select', bindings: [
+        {field: 'out', arg: 'outlet', transform: {clamp: [1, 12]}}]}]};
+    assert.equal(schema.commandRangeErrors(tooWide, {in_count: 1, out_count: 6}, 'switch')[0].error,
+        'invalid-command-param');
+    // 预设命令的区间由下发时按 port_plan 校验，保存期不拦。
+    const presetCommand = {commands: [{id: 'select', preset: true,
+        bindings: [{field: 'out', arg: 'outlet', transform: {clamp: [1, 64]}}]}]};
+    assert.deepEqual(schema.commandRangeErrors(presetCommand, {in_count: 1, out_count: 6}, 'switch'), []);
+});
+
+/* --------------------------------------------------------------- presets */
+
+test('official JSON presets reuse the MQTT kernel and keep the reserved namespace', () => {
+    const preset = presets.get('dx-json-switch');
+    assert.ok(preset, 'switch preset must exist');
+    assert.equal(preset.protocol, 'mqtt');
+    assert.equal(presets.forType('switch').length, 1);
+    assert.equal(presets.forType('matrix')[0].id, 'dx-json-matrix');
+    // swr 是纯上报设备：没有命令，控制面板不出现按钮。
+    assert.deepEqual(presets.get('dx-json-swr').commands, []);
+
+    const saved = access.normalizeAccess({
+        id: 'switch-1', type: 'switch', access_method: 'custom', config: {},
+        access: {protocol: 'mqtt', preset: 'dx-json-switch',
+            connection: {host: 'broker.local', port: 1883}}
+    }, {devices: [], existing: null, serialAvailable: true});
+    assert.equal(saved.ok, true, saved.error);
+    assert.equal(saved.access_json.preset, 'dx-json-switch');
+    // 预设自带 A 档命名空间，保留域检查只能对用户自定义前缀生效。
+    assert.equal(saved.access_json.connection.topic_prefix, 'switch/device/switch-1');
+    assert.ok(saved.access_json.fields.some(field => field.id === 'position'));
+    assert.ok(saved.access_json.commands.some(command => command.id === 'select'));
+    assert.equal(saved.access_json.presence.mode, 'lwt');
+    assert.equal(saved.access_json.ack.match, 'msg_id');
+
+    assert.equal(access.normalizeAccess({id: 'x', type: 'switch', access_method: 'custom', config: {},
+        access: {protocol: 'mqtt', preset: 'nope', connection: {host: 'h'}}},
+    {devices: [], serialAvailable: true}).error, 'invalid-access-preset');
+});
+
+/* ----------------------------------------------------------------- 内核 */
+
+test('the kernel turns a custom action into an MQTT publish', async () => {
+    const mqtt = fakeAdapter({ok: true});
+    registry.setAdapters({mqtt});
+    const accessJson = {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'amp/device/a1'},
+        fields: [
+            {id: 'band', data_type: 'enum', writable: true, enum: {0: '80m', 1: '20m'}},
+            {id: 'power', data_type: 'u16', writable: true}
+        ],
+        commands: [{id: 'set_band', bindings: [{field: 'band', arg: 'band'}]}],
+        presence: {mode: 'poll'}
+    };
+    const device = deviceOf('a1', 'amp', accessJson);
+    const result = await kernel.execute({device, action: 'set_band', args: {band: '20m'}});
+    assert.equal(result.ok, true, result.error);
+    assert.equal(result.dispatched, true);
+    assert.equal(mqtt.calls.length, 1);
+    assert.equal(mqtt.calls[0].request.topic, 'amp/device/a1/command');
+    // enum 写方向反查成协议里的原始码，而不是把中文/文本发给设备。
+    assert.equal(mqtt.calls[0].request.payload, '1');
+    assert.equal(result.values.band, '20m');
+
+    const unknown = await kernel.execute({device, action: 'nope', args: {}});
+    assert.equal(unknown.error, 'unknown-command');
+    // custom 但没有协议 = legacy fallback，内核不接。
+    assert.equal(kernel.isCustom(deviceOf('a2', 'amp', {})), false);
+    assert.equal((await kernel.execute({device: deviceOf('a2', 'amp', {}), action: 'x'})).error,
+        'access-not-custom');
+});
+
+test('the kernel writes Modbus registers with the configured byte order', async () => {
+    const tcp = fakeAdapter(() => ({ok: true, bytes: modbus.mbap(Buffer.from([16, 0, 0, 0, 2]), 1, 1)}));
+    registry.setAdapters({tcp});
+    const device = deviceOf('m1', 'swr', {
+        protocol: 'modbus-tcp',
+        connection: {host: '10.0.0.5', port: 502, unit_id: 1, byte_order: 'CDAB'},
+        fields: [{id: 'limit', data_type: 'u32', writable: true, write: {fc: 6, addr: 100}}],
+        commands: [{id: 'set_limit', bindings: [{field: 'limit', value: 0x12345678}]}]
+    });
+    const result = await kernel.execute({device, action: 'set_limit', args: {}});
+    assert.equal(result.ok, true, result.error);
+    // 32 位值写 FC6 会截断，内核自动升级成 FC16 写两个寄存器。
+    const sent = tcp.calls[0].request.bytes;
+    const transactionId = sent.readUInt16BE(0);
+    const parsed = modbus.parseTcpResponse(sent);
+    assert.equal(parsed.ok, true);
+    assert.ok(transactionId > 0);
+    assert.equal(parsed.pdu[0], 16);
+    // CDAB：C D 在前（低字），寄存器 0 是 0x5678、寄存器 1 是 0x1234。
+    assert.equal(parsed.pdu.readUInt16BE(6), 0x5678);
+    assert.equal(parsed.pdu.readUInt16BE(8), 0x1234);
+});
+
+test('the kernel reads fields back over MQTT and Modbus', async () => {
+    const mqtt = fakeAdapter({ok: true, raw: '{"data":{"swr":1.8,"freq_hz":14074000}}'});
+    registry.setAdapters({mqtt});
+    const swr = deviceOf('s1', 'swr', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'swr/device/s1'},
+        fields: [
+            {id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}},
+            {id: 'freq', data_type: 'u32', read: {state_topic: 'heartbeat', json_path: 'data.freq_hz'}}
+        ],
+        presence: {mode: 'lwt'}
+    });
+    const read = await kernel.read({device: swr});
+    assert.equal(read.ok, true);
+    assert.equal(read.values.swr, 1.8);
+    assert.equal(read.values.freq, 14074000);
+
+    const tcp = fakeAdapter(() => ({
+        ok: true,
+        bytes: modbus.mbap(Buffer.from([3, 2, 0x00, 0x64]), 1, 1)
+    }));
+    registry.setAdapters({tcp});
+    const analog = deviceOf('s2', 'swr', {
+        protocol: 'modbus-tcp',
+        connection: {host: '10.0.0.5', port: 502},
+        fields: [{id: 'swr', data_type: 'u16', scale: 10, read: {fc: 3, addr: 200, count: 1}}]
+    });
+    const scaled = await kernel.read({device: analog});
+    assert.equal(scaled.ok, true);
+    assert.equal(scaled.values.swr, 10, '100 / 10');
+});
+
+test('probe only reports connectivity and never writes', async () => {
+    const tcp = fakeAdapter({ok: true, raw: ''});
+    registry.setAdapters({tcp});
+    const device = deviceOf('s3', 'swr', {
+        protocol: 'tcp',
+        connection: {host: '10.0.0.7', port: 9000},
+        fields: []
+    });
+    const result = await kernel.probe({device});
+    assert.equal(result.ok, true);
+    assert.equal(tcp.calls.length, 0, 'probe 不应发出任何请求');
+});
+
+test('service probeAccess answers with a latency instead of throwing', async () => {
+    /* 真机回归：started 变量漏定义会让「测试连接」直接 ReferenceError，
+     * flow 的 function 节点抛错后不发响应，浏览器只能等到超时。 */
+    registry.setAdapters({tcp: fakeAdapter({ok: true, raw: 'PONG'})});
+    const device = deviceOf('p1', 'swr', {
+        protocol: 'tcp',
+        connection: {host: '10.0.0.9', port: 9000},
+        fields: [{id: 'ping', data_type: 'string', read: {frame: 'PING'}}]
+    });
+    const result = await service.probeAccess([device], 'p1',
+        {protocol: 'tcp', connection: {host: '10.0.0.9', port: 9000}},
+        new Date('2026-06-01T00:00:00.000Z'));
+    assert.equal(result.status, 200);
+    assert.equal(result.payload.ok, true);
+    assert.equal(Number.isFinite(result.payload.latency_ms), true,
+        'latency_ms must be a number, got ' + JSON.stringify(result.payload));
+    assert.equal(result.payload.latency_ms >= 0, true);
+
+    const missing = await service.probeAccess([device], 'nope', {}, new Date());
+    assert.equal(missing.status, 404);
+    assert.equal(missing.payload.error, 'unknown-device');
+});
+
+/* ----------------------------------------------------------------- 轮询 */
+
+test('polling skips report-only devices and keeps old values while offline', async () => {
+    const global = makeContext();
+    let mode = 'ok';
+    const mqtt = fakeAdapter(() => (mode === 'ok'
+        ? {ok: true, raw: '{"data":{"swr":1.2}}'}
+        : {ok: false, error: 'transport-timeout'}));
+    registry.setAdapters({mqtt});
+    const reporting = deviceOf('r1', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 200},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'lwt'}
+    });
+    const reportOnly = deviceOf('r2', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h'},
+        fields: [{id: 'state', data_type: 'string'}], presence: {mode: 'lwt'}
+    });
+    const start = new Date('2026-05-01T00:00:00.000Z');
+    const first = await poll.pollCustoms(global, [reporting, reportOnly], start);
+    assert.equal(first.polled, 1);
+    const entry = global.get('deviceRuntime')['r1'];
+    assert.equal(entry.custom.online, true);
+    assert.equal(entry.custom.values.swr, 1.2);
+    // 纯上报设备不轮询：字段表里没有 read 就没有请求。
+    assert.equal(global.get('deviceRuntime').r2, undefined);
+
+    mode = 'fail';
+    const later = new Date(start.getTime() + 1000);
+    await poll.pollCustoms(global, [reporting, reportOnly], later);
+    const afterOne = global.get('deviceRuntime').r1;
+    assert.equal(afterOne.custom.online, true, '一次失败还不算离线');
+    assert.equal(afterOne.custom.stale, true);
+    assert.equal(afterOne.custom.values.swr, 1.2, '旧值保留，读数断了不等于读数消失');
+    assert.equal(afterOne.comm_error, 'transport-timeout');
+
+    await poll.pollCustoms(global, [reporting], new Date(start.getTime() + 2000));
+    await poll.pollCustoms(global, [reporting], new Date(start.getTime() + 3000));
+    assert.equal(global.get('deviceRuntime').r1.custom.online, false, '连续三次失败判离线');
+});
+
+test('polling honours the per-device interval', async () => {
+    const global = makeContext();
+    const mqtt = fakeAdapter({ok: true, raw: '{"data":{"swr":1}}'});
+    registry.setAdapters({mqtt});
+    const device = deviceOf('r3', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 5000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'poll'}
+    });
+    const start = new Date('2026-05-01T00:00:00.000Z');
+    await poll.pollCustoms(global, [device], start);
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 1000));
+    assert.equal(mqtt.calls.length, 1, '间隔未到就不读');
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 6000));
+    assert.equal(mqtt.calls.length, 2);
+});
+
+/* -------------------------------------------------------------- service */
+
+test('custom actions run through the command channel and reject out-of-range ports', async () => {
+    const tcp = fakeAdapter(() => ({ok: true, raw: 'OK'}));
+    registry.setAdapters({tcp});
+    const rows = [
+        rawRow('sw1', 'switch', {
+            protocol: 'tcp', connection: {host: '10.0.0.8', port: 7000, encoding: 'ascii', terminator: 'CRLF'},
+            fields: [{id: 'outlet', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', bindings: [{field: 'outlet', arg: 'outlet'}], frame: 'OUT {value};'}]
+        }, {Brand: 'generic', model: 'relay-board', in_count: 1, out_count: 4})
+    ];
+    const global = makeContext();
+    const now = new Date('2026-06-01T10:00:00.000Z');
+    const headers = {'X-DX-Seat': 'OP-A', 'X-DX-Operator': 'Alice'};
+    const ok = await service.handleCommand(global, rows, 'sw1',
+        {command: 'custom', action: 'select', args: {outlet: 3}}, headers, now);
+    assert.equal(ok.status, 202, JSON.stringify(ok.payload));
+    assert.equal(ok.payload.dispatched, true);
+    assert.equal(tcp.calls.length, 1);
+    assert.equal(tcp.calls[0].request.bytes.toString('utf8'), 'OUT 3;\r\n');
+
+    const outOfRange = await service.handleCommand(global, rows, 'sw1',
+        {command: 'custom', action: 'select', args: {outlet: 9}}, headers, now);
+    assert.equal(outOfRange.status, 400);
+    assert.equal(outOfRange.payload.error, 'invalid-command-param');
+    assert.match(outOfRange.sql[0], /INSERT INTO device_commands/);
+
+    const unknown = await service.handleCommand(global, rows, 'sw1',
+        {command: 'custom', action: 'nope'}, headers, now);
+    assert.equal(unknown.payload.error, 'unknown-command');
+});
+
+test('a device switched to "no access" only records the operator action', async () => {
+    const tcp = fakeAdapter(() => ({ok: true}));
+    registry.setAdapters({tcp});
+    const row = rawRow('sw2', 'switch', {
+        protocol: 'tcp', connection: {host: '10.0.0.8', port: 7000},
+        fields: [{id: 'outlet', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'outlet', arg: 'outlet'}], frame: 'OUT {value};'}]
+    }, {in_count: 1, out_count: 4});
+    row.access_method = 'none';
+    row.access_json = '{}';
+    const global = makeContext();
+    const now = new Date('2026-06-01T10:00:00.000Z');
+    const result = await service.handleCommand(global, [row], 'sw2',
+        {command: 'custom', action: 'select', args: {outlet: 2}},
+        {'X-DX-Seat': 'OP-A'}, now);
+    // 不接入没有链路：custom 命令直接以 access-not-custom 拒绝。
+    assert.equal(result.payload.error, 'access-not-custom');
+
+    // 不接入的设备走普通指令时按手动处理：校验照做、下发跳过、结果直接落库。
+    const rotator = {...row, id: 'rot-1', type: 'rotator', access_method: 'none', access_json: '{}',
+        config_json: JSON.stringify({brand: 'yaesu', model: 'g-800dxa', host: '10.0.0.9', port: 4001})};
+    const manual = await service.handleCommand(global, [rotator], 'rot-1',
+        {command: 'rotate', azimuth: 45}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(manual.status, 202, JSON.stringify(manual.payload));
+    assert.equal(manual.payload.manual, true);
+    assert.equal(manual.payload.dispatched, false);
+    assert.equal(tcp.calls.length, 0);
+});
+
+test('supports metadata stays internal and Hamlib proxies expose stable numbers', () => {
+    const catalog = vendor.catalog();
+    assert.ok(catalog.entries.some(entry => entry.kind === 'rotator' && entry.model === 20001));
+    assert.ok(catalog.entries.every(entry => vendor.SUPPORT_LEVELS.includes(entry.support_level)));
+    assert.equal(catalog.amp_proxy.daemon, 'ampctld');
+    assert.equal(catalog.amp_proxy.port, 4531);
+    // GS-232B 是原生机型：本地 COM + hamlib 603 两个事实都要能查到。
+    const gs232b = vendor.models.rotator.resolve('yaesu', 'gs-232b');
+    assert.equal(gs232b.hamlib_model, 603);
+    assert.equal(gs232b.link_access, undefined, '原生机型不强制 link_access=tcp');
+    assert.ok(gs232b.fields.some(field => field.key === 'link_access'));
+    assert.equal(vendor.daemonHint('rotator', {hamlib_model: 603}, 'COM5'), 'rotctld -m 603 -r COM5 -t 4533');
+});

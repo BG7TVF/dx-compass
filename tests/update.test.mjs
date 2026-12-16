@@ -392,6 +392,9 @@ test('a launcher failure is reported instead of a phantom success', t => {
 test('defaultLaunch asks systemd-run for a oneshot unit that outlives the restart', t => {
     const repo = withFakeRepo(t);
     withLinux(t);
+    // unitScope() 在 root 下默认就是 system，这一段要验的是 user 作用域的参数形状，
+    // 不钉住就只能在一台机器上过（真机 root 部署会直接判失败）。
+    process.env.DXC_UPDATE_SCOPE = 'user';
     const seen = [];
     apply.setSpawnFactory((command, args, options) => {
         seen.push({command, args, env: options.env, stdio: options.stdio});

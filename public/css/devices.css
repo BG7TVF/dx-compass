@@ -221,6 +221,10 @@
 .dev-config-fields > .dev-note { grid-column: 1 / -1; margin: 0; }
 /* 手动设备只隐藏接入字段，输入值仍在 DOM 里，切回自动立即恢复。 */
 .dev-form.is-manual [data-conn] { display: none; }
+/* 不接入固定按手动处理（连接字段已随 is-manual 收起），这里再收掉「自动/手动」本身。 */
+.dev-form.is-noaccess [data-method] { display: none; }
+/* 不接入不建链路，协议定义整块收起；保存时自定义定义会被清空（见 dev.access.noneHint），切回需重填。 */
+.dev-form.is-noaccess .dev-custom-block { display: none; }
 
 .dev-form label,
 .dev-seat-label {
@@ -355,6 +359,86 @@
     grid-column: 1 / -1;
     margin: 0;
     color: var(--yellow);
+}
+
+/* ---------------------------------------------------------- 自定义设备编辑器 */
+
+/* 协议定义占满整行：字段表与命令表都是横向多列，塞进右侧窄栏没法用。 */
+.dev-custom-block {
+    grid-column: 1 / -1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 4px;
+    background: var(--panel-2, rgba(255, 255, 255, 0.02));
+}
+
+.dev-custom-block h4 {
+    margin: 10px 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.dev-custom-block h4:first-of-type { margin-top: 0; }
+
+/* 表头与数据行共用同一套列宽，避免输入框和标题错位。 */
+.dev-custom-head,
+.dev-custom-row {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+    align-items: center;
+}
+
+.dev-custom-head {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+}
+
+.dev-custom-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dev-custom-row { margin-bottom: 6px; }
+
+.dev-custom-row input,
+.dev-custom-row select {
+    min-width: 0;
+    font-size: 11px;
+    padding: 3px 5px;
+}
+
+.dev-custom-rows { max-height: 240px; overflow: auto; }
+
+.dev-flag {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.dev-flag input { width: auto; }
+
+/* 脚本与备注折叠在「高级设置」里：默认不占篇幅，需要的人再展开。 */
+.dev-advanced {
+    margin-top: 10px;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+}
+
+.dev-advanced summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.dev-advanced textarea {
+    width: 100%;
+    font-family: var(--mono, ui-monospace, monospace);
+    font-size: 11px;
+    resize: vertical;
 }
 
 .dev-tx-headline {

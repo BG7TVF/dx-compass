@@ -260,6 +260,9 @@ test('every schema field and enum has dictionary entries', () => {
     }
 });
 
+/* Literal t() keys used by the UI. The pattern has to allow dots: most device
+ * pages use namespaced keys (`dev.custom.fc`), and an underscore-only class
+ * silently skipped every one of them. */
 test('every literal t() key used by the UI still resolves', () => {
     const files = [];
     const walk = dir => {
@@ -274,7 +277,7 @@ test('every literal t() key used by the UI still resolves', () => {
     const keys = new Set();
     for (const file of files) {
         const text = fs.readFileSync(file, 'utf8');
-        for (const m of text.matchAll(/\bt\(\s*'([A-Za-z][\w]*)'\s*\)/g)) keys.add(m[1]);
+        for (const m of text.matchAll(/\bt\(\s*'([A-Za-z][\w.]*)'\s*\)/g)) keys.add(m[1]);
     }
     assert.ok(keys.size >= 70, `unexpectedly few literal t() keys: ${keys.size}`);
     for (const key of keys) {
@@ -283,6 +286,38 @@ test('every literal t() key used by the UI still resolves', () => {
             assert.ok(key in dict.I18N[lang], `t('${key}') missing from ${lang}`);
         }
     }
+});
+
+/* Everything on the `dev.*` namespace is rendered through `t()`: model-catalog
+ * labels, the status/state lookup maps in the device page and the note strings
+ * the vendor catalog hands back. None of them appear in a literal t() call, so
+ * they need their own sweep. Caught on the test server: `dev.config.pulseMs`,
+ * `dev.config.linkAccess*`, `dev.config.serialPort`, `dev.switch.stateNoSource`. */
+test('every dev-namespaced key used by the UI resolves in all languages', () => {
+    const files = [];
+    const walk = dir => {
+        for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (/\.(m?js|html)$/.test(entry.name)) files.push(full);
+        }
+    };
+    walk(fileURLToPath(new URL('../public', import.meta.url)));
+    walk(fileURLToPath(new URL('../lib', import.meta.url)));
+
+    const keys = new Map();
+    for (const file of files) {
+        if (file.endsWith('i18n.js') || file.endsWith('i18n-gap.js')) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        for (const m of text.matchAll(/'((?:dev|rot|amp|sw|tower|matrix)\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)'/g)) {
+            if (!keys.has(m[1])) keys.set(m[1], path.basename(file));
+        }
+    }
+    assert.ok(keys.size >= 300, `unexpectedly few namespaced keys: ${keys.size}`);
+    const missing = [...keys.entries()]
+        .filter(([key]) => !LANGS.every(lang => key in dict.I18N[lang]))
+        .map(([key, file]) => `${key} (${file})`);
+    assert.deepEqual(missing, [], 'keys rendered without a dictionary entry');
 });
 
 test('every data-i18n key in the wall shell resolves in all languages', () => {

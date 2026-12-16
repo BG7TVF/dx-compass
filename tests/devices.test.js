@@ -605,6 +605,28 @@ test('flow registers device routes and startup schema migration', () => {
     assert.match(byName('Run tower release on start').func, /dx\.devices\.towerReleaseAll/);
 });
 
+/* 真机验证暴露的两条启动链约束，改动 flow.json 时容易被顺手破坏，这里钉住。 */
+test('device migration chain runs the seed branch exactly once per boot', () => {
+    const flow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'flow.json'), 'utf8'));
+    const byId = id => flow.find(node => node.id === id);
+
+    // 一条语句一条消息会把下游按语句数重跑（legacyMigrations 固定出 6 条 UPDATE）。
+    const migrate = byId('dxdev0000000006');
+    assert.match(migrate.func, /return \{topic: topics\.join\('\\n'\)\};/, 'migrations must be batched into one message');
+    assert.equal(migrate.func.includes('topics.map'), false);
+    assert.equal(byId('dxdev0000000007').sqlquery, 'batch', 'sqlite batch mode runs every statement');
+    // 库已经是最新时也要往下走一步，否则种子链整条被掐断。
+    assert.match(migrate.func, /return \{topic: 'SELECT 1;'\}/);
+
+    // flow context 是持久化的，一次性闸门只能护住用户可能被故意清空的塔放默认值。
+    const seedQuery = byId('dxdev0000000090');
+    assert.equal(seedQuery.func.includes('deviceSeedQueued'), false, 'access_method backfill must run on every boot');
+    assert.match(seedQuery.func, /deviceSeedQuery/);
+    const seedUpdates = byId('dxdev0000000092');
+    assert.match(seedUpdates.func, /const towerOnce = !flow\.get\('deviceSeedQueued'\)/);
+    assert.match(seedUpdates.func, /backfillPlan\(msg\.payload\)/);
+});
+
 test('tower limit switch and pulse live on the device, not in global settings', () => {
     const schema = require('../public/shared/settings/schema.js');
     assert.equal(schema.FIELDS.some(field => field.key === 'towerLimitType'), false);

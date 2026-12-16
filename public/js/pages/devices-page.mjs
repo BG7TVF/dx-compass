@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Devices view: a global Node-RED style canvas.
  *
  * The canvas is a single global topology: devices and RF links are not
@@ -69,6 +69,19 @@ const STATUS_KEYS = {
 };
 // 只有存在接入通道的类型才显示「手动 / 自动」；天线与合路器是无源结构，不参与。
 const ACCESS_MODE_TYPES = ['radio', 'swr', 'amp', 'bpf', 'rotator', 'tower', 'switch', 'matrix', 'serial'];
+// 接入方式（access_method）选择器只给「可控设备」；取值域与 lib/devices/access.js 同源。
+// 电台存报文来源、无源设备固定 none、摄像头/串口服务器不参与，Phase 0 都不出这个选择器。
+const ACCESS_METHOD_TYPES = ['swr', 'amp', 'rotator', 'tower', 'switch', 'matrix'];
+const ACCESS_METHOD_LABELS = {
+    none: 'dev.access.none',
+    vendor: 'dev.access.vendor',
+    custom: 'dev.access.custom'
+};
+// 新建时的默认接入方式，与 access.js 的 defaultMethod 一致：有型号表走原厂，否则自定义。
+const ACCESS_METHOD_DEFAULTS = {amp: 'vendor', rotator: 'vendor', switch: 'vendor', matrix: 'vendor', swr: 'custom', tower: 'custom'};
+
+/** 自定义编辑器当前使用的协议族（modbus/mqtt/http/stream），由协议下拉决定。 */
+let currentCustomKind = 'modbus';
 // 没有数据接入也没有控制通道的类型：选了自动也不会有读数，界面上要讲清楚。
 const NO_ACCESS_TYPES = ['antenna', 'bpf', 'combiner'];
 const SWITCH_STATE_KEYS = {
@@ -134,6 +147,21 @@ const ERROR_KEYS = {
     'device-manual': 'dev.error.device-manual',
     'ports-in-use': 'dev.error.ports-in-use',
     'invalid-access-mode': 'dev.error.invalid-access-mode',
+    'invalid-access-method': 'dev.error.invalid-access-method',
+    'invalid-access-json': 'dev.error.invalid-access-json',
+    'invalid-access-protocol': 'dev.error.invalid-access-protocol',
+    'invalid-access-field': 'dev.error.invalid-access-field',
+    'invalid-access-command': 'dev.error.invalid-access-command',
+    'access-field-unbound': 'dev.error.access-field-unbound',
+    'access-route-type-reserved': 'dev.error.access-route-type-reserved',
+    'access-topic-prefix-reserved': 'dev.error.access-topic-prefix-reserved',
+    'access-url-self-reference': 'dev.error.access-url-self-reference',
+    'access-serial-unavailable': 'dev.error.access-serial-unavailable',
+    'access-serial-port-required': 'dev.error.access-serial-port-required',
+    'access-serial-port-in-use': 'dev.error.access-serial-port-in-use',
+    'access-port-in-immutable': 'dev.error.access-port-in-immutable',
+    'access-port-count-too-large': 'dev.error.access-port-count-too-large',
+    'access-too-large': 'dev.error.access-too-large',
     'device-busy': 'dev.error.device-busy',
     'device-transmitting': 'dev.error.device-transmitting',
     'device-countdown': 'dev.error.device-countdown',
@@ -188,6 +216,8 @@ export function createDevicesPage(ctx) {
     let formDirty = false;
     let formSignature = null;
     let ctrlSignature = null;
+    let canvasSignature = null;
+    let wiresSignature = null;
     let timer = null;
     // 弱网降级状态：连续失败计数、是否处于降级（仅影响提示，不清空画布）、下次允许轮询的时间戳。
     let pollFailures = 0;
@@ -1008,7 +1038,13 @@ export function createDevicesPage(ctx) {
             svg.setAttribute('width', String(maxX));
             svg.setAttribute('height', String(maxY));
         }
-        nodesBox.innerHTML = nodes.map(nodeHtml).join('');
+        const html = nodes.map(nodeHtml).join('');
+        /* 轮询每 2s 跑一次，节点内容没变就别重建 DOM：整段 innerHTML 替换会丢掉焦点和
+         * 文本选区，正在进行的拖拽也会被打断（真机验收时点击经常落在重建的缝隙里）。 */
+        if (html !== canvasSignature) {
+            canvasSignature = html;
+            nodesBox.innerHTML = html;
+        }
         $('#devCanvasEmpty')?.classList.toggle('hidden', nodes.length > 0);
         renderWires(nodes);
     }
@@ -1079,7 +1115,11 @@ export function createDevicesPage(ctx) {
             const to = {x: rfWiring.x2, y: rfWiring.y2, dir: rfWiring.dir === 'out' ? 'in' : 'out'};
             parts.push(`<path class="dev-rf-wire dev-rf-wire-draft" d="${rfWirePath(from, to)}"></path>`);
         }
-        svg.innerHTML = parts.join('');
+        const wiresHtml = parts.join('');
+        if (wiresHtml !== wiresSignature) {
+            wiresSignature = wiresHtml;
+            svg.innerHTML = wiresHtml;
+        }
     }
 
     function draftWirePath(x1, y1, x2, y2) {
@@ -1497,8 +1537,22 @@ export function createDevicesPage(ctx) {
             const model = String(config.model || '');
             // 席位归属在电台属性里直接绑定：选项来自服务端派生的席位号，留空交给 seatPlan 新建席位。
             const seat = seatBindingOf(value);
+            const identity = radioIdentityOf(value);
+            // 报文来源（access_method）：四种来源只影响“等谁的数据”，不影响下发链路。
+            const sourceMethods = (snapshot && snapshot.access && Array.isArray(snapshot.access.radio_methods))
+                ? snapshot.access.radio_methods : ['n1mm', 'hrd', 'dxlog', 'tr4w'];
+            const source = value.access_method && sourceMethods.includes(value.access_method)
+                ? value.access_method : 'n1mm';
+            const live = ((snapshot && snapshot.access && snapshot.access.logger_sources &&
+                snapshot.access.logger_sources.live) || []).filter(item => item.family === source);
             return `<label>${t('dev.form.computer')}<select name="cfg_computer">${candidateOptions(candidateComputers(), computer, computerPlaceholder())}</select></label>
                 <label>${t('dev.form.model')}<select name="cfg_model">${candidateOptions(candidateRadiosFor(computer), model, candidatePlaceholder(computer))}</select></label>
+                <label>${t('dev.form.loggerSource')}<select name="radio_source">${sourceMethods.map(item =>
+                    `<option value="${esc(item)}"${item === source ? ' selected' : ''}>${esc(t('dev.logger.' + item))}</option>`).join('')}</select></label>
+                <p class="dev-note">${esc(t(live.length ? 'dev.logger.live' : 'dev.logger.waiting', {source: t('dev.logger.' + source)}))}</p>
+                <label>${t('dev.form.callsign')}<input name="radio_callsign" maxlength="20" value="${esc(identity.callsign || '')}"></label>
+                <label>${t('dev.form.stationName')}<input name="radio_station" maxlength="100" value="${esc(identity.station_name || '')}"></label>
+                <label>${t('dev.form.radioNr')}<input name="radio_nr" type="number" min="1" max="16" step="1" value="${esc(identity.radio_nr || '')}"></label>
                 <label>${t('dev.seat.assign')}<select name="cfg_seat">${seatOptions(seat)}</select></label>
                 <div class="dev-candidate-row">
                     <span class="dev-note" id="devCandidateNote">${esc(candidateNoteText())}</span>
@@ -1708,6 +1762,424 @@ export function createDevicesPage(ctx) {
         });
     }
 
+    /** 该类型可选的接入方式列表；快照给了就用快照的，服务端没有时退到同一份常量。 */
+    function accessMethodsFor(type) {
+        if (!ACCESS_METHOD_TYPES.includes(type)) return [];
+        const fromSnapshot = snapshot && snapshot.access && Array.isArray(snapshot.access.control_methods)
+            ? snapshot.access.control_methods : null;
+        return (fromSnapshot || ['none', 'vendor', 'custom']).slice();
+    }
+
+    /** 当前生效的接入方式：库里没值（旧行未回填）时按类型默认值显示，与服务端判定同口径。 */
+    function accessMethodOf(value) {
+        const methods = accessMethodsFor(value && value.type);
+        if (!methods.length) return '';
+        const stored = String((value && value.access_method) || '');
+        if (methods.includes(stored)) return stored;
+        const fallback = ACCESS_METHOD_DEFAULTS[value.type] || '';
+        return methods.includes(fallback) ? fallback : methods[0];
+    }
+
+    /** 服务端脱敏后的协议定义（秘钥已置空，has_secret 单独标记）。 */
+    function accessOf(value) {
+        const raw = value && value.access;
+        return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    }
+
+    function radioIdentityOf(value) {
+        const identity = accessOf(value).identity;
+        return identity && typeof identity === 'object' ? identity : {};
+    }
+
+    function customProtocols() {
+        const list = snapshot && snapshot.access && Array.isArray(snapshot.access.protocols)
+            ? snapshot.access.protocols : null;
+        return list || ['modbus-tcp', 'modbus-rtu', 'serial-server', 'mqtt', 'http', 'tcp', 'udp'];
+    }
+
+    function customFieldTypes() {
+        const list = snapshot && snapshot.access && Array.isArray(snapshot.access.field_types)
+            ? snapshot.access.field_types : null;
+        return list || ['bool', 'u8', 'u16', 'i16', 'u32', 'i32', 'f32', 'string', 'enum', 'bits'];
+    }
+
+    function customPresetsFor(type) {
+        const list = snapshot && snapshot.access && Array.isArray(snapshot.access.presets)
+            ? snapshot.access.presets : [];
+        return list.filter(preset => preset.device_class === type);
+    }
+
+    function customProtocolKind(protocol) {
+        const value = String(protocol || '');
+        if (value.startsWith('modbus')) return 'modbus';
+        if (value === 'mqtt') return 'mqtt';
+        if (value === 'http') return 'http';
+        return 'stream';
+    }
+
+    /** 串口直连可选时给出端口下拉；探测失败就只留手工输入，不让表单因此不可用。 */
+    function serialPortOptions(current) {
+        const serial = (snapshot && snapshot.access && snapshot.access.serial) || {};
+        const ports = Array.isArray(serial.serial_ports) ? serial.serial_ports : [];
+        const head = current
+            ? `<option value="${esc(current)}" selected>${esc(current)}</option>`
+            : `<option value="">—</option>`;
+        return head + ports.filter(port => port.path !== current).map(port =>
+            `<option value="${esc(port.path)}">${esc(port.path + (port.manufacturer ? ' · ' + port.manufacturer : ''))}</option>`
+        ).join('');
+    }
+
+    function serialProbeHint() {
+        const serial = (snapshot && snapshot.access && snapshot.access.serial) || {};
+        if (serial.serial_available === false) {
+            return `<p class="dev-note dev-warn">${esc(t('dev.custom.serialUnavailable', {
+                reason: serial.serial_error || '—'
+            }))}</p>`;
+        }
+        const ports = Array.isArray(serial.serial_ports) ? serial.serial_ports : [];
+        return ports.length ? '' : `<p class="dev-note">${esc(t('dev.custom.serialEmpty'))}</p>`;
+    }
+
+    function accessMethodLabel(method) {
+        return t(ACCESS_METHOD_LABELS[method] || method);
+    }
+
+    /**
+     * 接入方式与接入模式共同决定表单收起哪些字段：不接入必然等价于手动。
+     * 只切换 class，输入值留在 DOM 里，切回去立刻恢复。
+     */
+    function applyAccessState(form) {
+        if (!form) return;
+        const method = form.querySelector('select[name="access_method"]');
+        const mode = form.querySelector('select[name="access_mode"]');
+        const noAccess = (method ? method.value : '') === 'none';
+        const manual = noAccess || (mode ? mode.value === 'manual' : false);
+        form.classList.toggle('is-noaccess', noAccess);
+        form.classList.toggle('is-manual', manual);
+        form.dataset.access = noAccess ? 'none' : ((method && method.value) || (manual ? 'manual' : 'auto'));
+    }
+
+    /* ---------------------------------------------------------- 自定义设备编辑器 */
+
+    /**
+     * 字段行。协议不同，读写映射的列不同（Modbus 用寄存器，MQTT/HTTP 用主题与路径，
+     * 私有 TCP/UDP/串口用帧模板）；列在这里按协议切换，保存时再拼回 access_json。
+     */
+    function customFieldRow(field, kind) {
+        const item = field || {};
+        const read = item.read || {};
+        const write = item.write || {};
+        const types = customFieldTypes();
+        const dataType = types.includes(String(item.data_type)) ? String(item.data_type) : 'u16';
+        const value = name => esc(item[name] === undefined || item[name] === null ? '' : item[name]);
+        let readCols = '';
+        let writeCols = '';
+        if (kind === 'modbus') {
+            readCols = `<input name="field_read_fc" type="number" min="1" max="4" step="1" placeholder="${esc(t('dev.custom.fc'))}" value="${esc(read.fc === undefined ? '' : read.fc)}">
+                <input name="field_read_addr" type="number" min="0" max="65535" step="1" placeholder="${esc(t('dev.custom.addr'))}" value="${esc(read.addr === undefined ? '' : read.addr)}">
+                <input name="field_read_count" type="number" min="1" max="125" step="1" placeholder="${esc(t('dev.custom.count'))}" value="${esc(read.count === undefined ? '' : read.count)}">`;
+            writeCols = `<input name="field_write_fc" type="number" min="5" max="16" step="1" placeholder="${esc(t('dev.custom.writeFc'))}" value="${esc(write.fc === undefined ? '' : write.fc)}">
+                <input name="field_write_addr" type="number" min="0" max="65535" step="1" placeholder="${esc(t('dev.custom.addr'))}" value="${esc(write.addr === undefined ? '' : write.addr)}">`;
+        } else if (kind === 'mqtt') {
+            readCols = `<input name="field_read_topic" placeholder="${esc(t('dev.custom.stateTopic'))}" value="${esc(read.state_topic || '')}">
+                <input name="field_read_path" placeholder="${esc(t('dev.custom.jsonPath'))}" value="${esc(read.json_path || '')}">`;
+            writeCols = `<input name="field_write_topic" placeholder="${esc(t('dev.custom.commandTopic'))}" value="${esc(write.command_topic || '')}">`;
+        } else if (kind === 'http') {
+            readCols = `<input name="field_read_path" placeholder="${esc(t('dev.custom.path'))}" value="${esc(read.path || '')}">
+                <input name="field_read_json" placeholder="${esc(t('dev.custom.jsonPath'))}" value="${esc(read.json_path || '')}">`;
+            writeCols = `<input name="field_write_path" placeholder="${esc(t('dev.custom.path'))}" value="${esc(write.path || '')}">`;
+        } else {
+            readCols = `<input name="field_read_request" placeholder="${esc(t('dev.custom.readFrame'))}" value="${esc(read.request || read.frame || '')}">
+                <input name="field_read_response" placeholder="${esc(t('dev.custom.response'))}" value="${esc(read.response || '')}">`;
+            writeCols = `<input name="field_write_frame" placeholder="${esc(t('dev.custom.writeFrame'))}" value="${esc(write.frame || '')}">`;
+        }
+        const options = types.map(type =>
+            `<option value="${esc(type)}"${type === dataType ? ' selected' : ''}>${esc(type)}</option>`).join('');
+        return `<div class="dev-custom-row" data-kind="field">
+            <input name="field_id" maxlength="32" placeholder="id" value="${value('id')}">
+            <select name="field_type">${options}</select>
+            <input name="field_scale" type="number" step="any" placeholder="${esc(t('dev.custom.scale'))}" value="${value('scale')}">
+            <label class="dev-flag"><input class="set-check" type="checkbox" name="field_writable"${item.writable ? ' checked' : ''}>${esc(t('dev.custom.writable'))}</label>
+            ${readCols}
+            ${writeCols}
+            <button class="dev-btn" type="button" data-remove-row="1" title="${esc(t('dev.custom.removeRow'))}">×</button>
+        </div>`;
+    }
+
+    /** 命令行：绑定最多 8 个字段，这里用「字段列表 + 参数名列表」按序配对。 */
+    function customCommandRow(command, kind) {
+        const item = command || {};
+        const bindings = Array.isArray(item.bindings) ? item.bindings : [];
+        const fields = bindings.map(binding => binding.field).filter(Boolean).join(',');
+        const args = bindings.map(binding => binding.arg).filter(Boolean).join(',');
+        const script = bindings.length && bindings[0].expr ? bindings[0].expr : '';
+        const modes = (snapshot && snapshot.access && snapshot.access.command_modes) || ['set', 'pulse', 'hold'];
+        const modeOptions = modes.map(mode =>
+            `<option value="${esc(mode)}"${mode === (item.mode || 'set') ? ' selected' : ''}>${esc(mode)}</option>`).join('');
+        let output = '';
+        if (kind === 'mqtt') {
+            output = `<input name="cmd_payload" placeholder="${esc(t('dev.custom.payloadTemplate'))}" value="${esc(item.payload_template || '')}">`;
+        } else if (kind === 'http') {
+            output = `<input name="cmd_method" placeholder="POST" value="${esc(item.method || '')}">
+                <input name="cmd_path" placeholder="${esc(t('dev.custom.path'))}" value="${esc(item.path || '')}">
+                <input name="cmd_body" placeholder="${esc(t('dev.custom.bodyTemplate'))}" value="${esc(item.body_template || '')}">`;
+        } else if (kind === 'stream') {
+            output = `<input name="cmd_frame" placeholder="${esc(t('dev.custom.frame'))}" value="${esc(item.frame || '')}">
+                <input name="cmd_success" placeholder="${esc(t('dev.custom.successMatch'))}" value="${esc(item.success_match || '')}">`;
+        }
+        return `<div class="dev-custom-row" data-kind="command">
+            <input name="command_id" maxlength="32" placeholder="id" value="${esc(item.id || '')}">
+            <input name="command_label" maxlength="60" placeholder="${esc(t('dev.form.name'))}" value="${esc(item.label || '')}">
+            <select name="command_mode">${modeOptions}</select>
+            <input name="cmd_bind_fields" placeholder="${esc(t('dev.custom.bindFields'))}" value="${esc(fields)}">
+            <input name="cmd_bind_args" placeholder="${esc(t('dev.custom.bindArgs'))}" value="${esc(args)}">
+            ${output}
+            <label class="dev-flag"><input class="set-check" type="checkbox" name="cmd_interlock"${item.interlock ? ' checked' : ''}>${esc(t('dev.custom.interlock'))}</label>
+            <input name="command_expr" placeholder="${esc(t('dev.custom.script'))}" value="${esc(script)}">
+            <button class="dev-btn" type="button" data-remove-row="1" title="${esc(t('dev.custom.removeRow'))}">×</button>
+        </div>`;
+    }
+
+    function accessRowsHtml(list, kind) {
+        const rows = (Array.isArray(list) ? list : [])
+            .map(item => (kind === 'field' ? customFieldRow(item, currentCustomKind) : customCommandRow(item, currentCustomKind)))
+            .join('');
+        // 末尾永远留一行空行：想加一条就直接往后填，不用先点按钮。
+        const blank = kind === 'field' ? customFieldRow(null, currentCustomKind) : customCommandRow(null, currentCustomKind);
+        return `<div class="dev-custom-rows" data-rows="${kind}">${rows}${blank}</div>`;
+    }
+
+    /** 协议编辑器：连接项 + 字段表 + 命令表 + 高级设置（脚本）。 */
+    function customAccessHtml(value, method) {
+        if (method !== 'custom' || !ACCESS_METHOD_TYPES.includes(value.type)) return '';
+        const access = accessOf(value);
+        const protocols = customProtocols();
+        const protocol = protocols.includes(String(access.protocol)) ? String(access.protocol) : 'modbus-tcp';
+        const kind = customProtocolKind(protocol);
+        currentCustomKind = kind;
+        const connection = access.connection && typeof access.connection === 'object' ? access.connection : {};
+        const presetList = customPresetsFor(value.type);
+        const preset = String(access.preset || '');
+        const protocolOptions = protocols.map(item =>
+            `<option value="${esc(item)}"${item === protocol ? ' selected' : ''}>${esc(t('dev.protocol.' + item) || item)}</option>`).join('');
+        const presetSelect = presetList.length
+            ? `<label>${t('dev.custom.preset')}<select name="custom_preset">
+                    <option value="">${esc(t('dev.custom.presetNone'))}</option>
+                    ${presetList.map(item => `<option value="${esc(item.id)}"${item.id === preset ? ' selected' : ''}>${esc(item.id)}</option>`).join('')}
+                </select></label>`
+            : '';
+        const via = String(connection.via || '');
+        const local = via === 'local';
+        const hostField = kind === 'http'
+            ? `<label>${t('dev.custom.baseUrl')}<input name="custom_conn_url" maxlength="300" value="${esc(connection.url || '')}"></label>`
+            : `<label>${t('dev.config.host')}<input name="custom_conn_host" maxlength="200" value="${esc(connection.host || '')}"></label>`;
+        const portField = kind === 'http' ? '' : `<label>${t('dev.config.port')}<input name="custom_conn_port" type="number" min="1" max="65535" step="1" value="${esc(connection.port === undefined ? '' : connection.port)}"></label>`;
+        const modbusFields = kind === 'modbus'
+            ? `<label>${t('dev.custom.unitId')}<input name="custom_conn_unit_id" type="number" min="1" max="247" step="1" value="${esc(connection.unit_id === undefined ? 1 : connection.unit_id)}"></label>
+               <label>${t('dev.custom.byteOrder')}<select name="custom_conn_byte_order">${['ABCD', 'BADC', 'CDAB', 'DCBA'].map(order =>
+                    `<option value="${order}"${(connection.byte_order || 'ABCD') === order ? ' selected' : ''}>${order}</option>`).join('')}</select></label>`
+            : '';
+        const localFields = kind === 'modbus' || kind === 'stream'
+            ? `<label>${t('dev.custom.via')}<select name="custom_conn_via">
+                    <option value=""${local ? '' : ' selected'}>${esc(t('dev.custom.viaNetwork'))}</option>
+                    <option value="local"${local ? ' selected' : ''}>${esc(t('dev.custom.viaLocal'))}</option>
+                </select></label>
+               <label>${t('dev.custom.serialPort')}<select name="custom_conn_serial_port">${serialPortOptions(String(connection.serial_port || ''))}</select></label>`
+            : '';
+        const topicField = kind === 'mqtt'
+            ? `<label>${t('dev.custom.topicPrefix')}<input name="custom_conn_topic_prefix" maxlength="200" value="${esc(connection.topic_prefix || '')}"></label>`
+            : '';
+        /* 凭据：脱敏后回显为空，留空即沿用库里那份（服务端 restoreSecrets 负责还原）。 */
+        const credentialFields = kind === 'mqtt' || kind === 'http'
+            ? `<label>${t('dev.custom.username')}<input name="custom_conn_username" maxlength="100" autocomplete="off" value="${esc(connection.username || '')}"></label>
+               <label>${t('dev.custom.password')}<input name="custom_conn_password" type="password" maxlength="200" autocomplete="new-password" placeholder="${esc(value.has_secret ? t('dev.custom.secretSaved') : '')}"></label>`
+                + (kind === 'http'
+                    ? `<label>${t('dev.custom.auth')}<select name="custom_conn_auth">${['none', 'basic', 'bearer'].map(item =>
+                        `<option value="${item}"${(connection.auth || 'none') === item ? ' selected' : ''}>${item}</option>`).join('')}</select></label>
+                       <label>${t('dev.custom.token')}<input name="custom_conn_token" type="password" maxlength="300" autocomplete="new-password" placeholder="${esc(value.has_secret ? t('dev.custom.secretSaved') : '')}"></label>`
+                    : '')
+            : '';
+        const interval = `<label>${t('dev.custom.pollInterval')}<input name="custom_conn_poll_interval_ms" type="number" min="200" max="600000" step="100" value="${esc(connection.poll_interval_ms === undefined ? '' : connection.poll_interval_ms)}"></label>`;
+        const probe = value.id
+            ? `<button class="dev-btn" type="button" id="devProbeAccess">${esc(t('dev.custom.probe'))}</button><span class="dev-note" id="devProbeResult"></span>`
+            : `<span class="dev-note">${esc(t('dev.custom.probeDraft'))}</span>`;
+        return `<section class="dev-custom-block">
+            <h4>${t('dev.custom.title')}</h4>
+            <div class="dev-grid" data-conn="1">
+                ${presetSelect}
+                <label>${t('dev.custom.protocol')}<select name="custom_protocol">${protocolOptions}</select></label>
+                ${hostField}${portField}${topicField}${credentialFields}${modbusFields}${localFields}${interval}
+            </div>
+            ${kind === 'modbus' || kind === 'stream' ? serialProbeHint() : ''}
+            <h4>${t('dev.custom.fields')}</h4>
+            ${customFieldHeader(kind)}
+            ${accessRowsHtml(access.fields, 'field')}
+            <button class="dev-btn" type="button" data-add-row="field">${esc(t('dev.custom.addField'))}</button>
+            <h4>${t('dev.custom.commands')}</h4>
+            ${accessRowsHtml(access.commands, 'command')}
+            <button class="dev-btn" type="button" data-add-row="command">${esc(t('dev.custom.addCommand'))}</button>
+            <details class="dev-advanced">
+                <summary>${t('dev.custom.advanced')}</summary>
+                <p class="dev-note">${esc(t('dev.custom.scriptHint'))}</p>
+                <label>${t('dev.form.notes')}<textarea name="custom_notes" rows="2" spellcheck="false">${esc(access.notes || '')}</textarea></label>
+            </details>
+            <div class="dev-candidate-row">${probe}</div>
+        </section>`;
+    }
+
+    /** 字段表的列名（纯说明，避免用户对着 8 个输入框猜）。 */
+    function customFieldHeader(kind) {
+        const labels = kind === 'modbus'
+            ? ['id', t('dev.custom.dataType'), t('dev.custom.scale'), t('dev.custom.writable'),
+                t('dev.custom.readFc'), t('dev.custom.addr'), t('dev.custom.count'),
+                t('dev.custom.writeFc'), t('dev.custom.addr'), '']
+            : (kind === 'mqtt'
+                ? ['id', t('dev.custom.dataType'), t('dev.custom.scale'), t('dev.custom.writable'),
+                    t('dev.custom.stateTopic'), t('dev.custom.jsonPath'), t('dev.custom.commandTopic'), '', '']
+                : (kind === 'http'
+                    ? ['id', t('dev.custom.dataType'), t('dev.custom.scale'), t('dev.custom.writable'),
+                        t('dev.custom.path'), t('dev.custom.jsonPath'), t('dev.custom.path'), '', '']
+                    : ['id', t('dev.custom.dataType'), t('dev.custom.scale'), t('dev.custom.writable'),
+                        t('dev.custom.readFrame'), t('dev.custom.response'), t('dev.custom.writeFrame'), '', '']));
+        return `<div class="dev-custom-head">${labels.map(label => `<span>${esc(label)}</span>`).join('')}</div>`;
+    }
+
+    function rowValue(row, name) {
+        const input = row.querySelector(`[name="${name}"]`);
+        return input ? String(input.value || '').trim() : '';
+    }
+
+    function collectFieldRow(row, kind) {
+        const id = rowValue(row, 'field_id');
+        if (!id) return null;
+        const field = {id, data_type: rowValue(row, 'field_type') || 'u16', label: id};
+        const scale = rowValue(row, 'field_scale');
+        if (scale) field.scale = Number(scale);
+        const writable = row.querySelector('[name="field_writable"]');
+        if (writable && writable.checked) field.writable = true;
+        if (kind === 'modbus') {
+            const fc = rowValue(row, 'field_read_fc');
+            const addr = rowValue(row, 'field_read_addr');
+            if (fc && addr) field.read = {fc: Number(fc), addr: Number(addr), count: Number(rowValue(row, 'field_read_count') || 1)};
+            const writeFc = rowValue(row, 'field_write_fc');
+            const writeAddr = rowValue(row, 'field_write_addr');
+            if (writeFc && writeAddr) field.write = {fc: Number(writeFc), addr: Number(writeAddr)};
+        } else if (kind === 'mqtt') {
+            const topic = rowValue(row, 'field_read_topic');
+            const path = rowValue(row, 'field_read_path');
+            if (topic || path) {
+                field.read = {state_topic: topic || 'heartbeat'};
+                if (path) field.read.json_path = path;
+            }
+            const writeTopic = rowValue(row, 'field_write_topic');
+            if (writeTopic) field.write = {command_topic: writeTopic};
+        } else if (kind === 'http') {
+            const path = rowValue(row, 'field_read_path');
+            const jsonPath = rowValue(row, 'field_read_json');
+            if (path) field.read = {path};
+            if (jsonPath && field.read) field.read.json_path = jsonPath;
+            const writePath = rowValue(row, 'field_write_path');
+            if (writePath) field.write = {path: writePath};
+        } else {
+            const request = rowValue(row, 'field_read_request');
+            const response = rowValue(row, 'field_read_response');
+            if (request) field.read = {request};
+            if (response && field.read) field.read.response = response;
+            const frame = rowValue(row, 'field_write_frame');
+            if (frame) field.write = {frame};
+        }
+        return field;
+    }
+
+    function collectCommandRow(row, kind) {
+        const id = rowValue(row, 'command_id');
+        if (!id) return null;
+        const fieldList = rowValue(row, 'cmd_bind_fields').split(/[,，\s]+/).filter(Boolean);
+        const argList = rowValue(row, 'cmd_bind_args').split(/[,，\s]+/).filter(Boolean);
+        const command = {
+            id,
+            label: rowValue(row, 'command_label') || id,
+            mode: rowValue(row, 'command_mode') || 'set',
+            bindings: fieldList.slice(0, 8).map((field, index) =>
+                (argList[index] ? {field, arg: argList[index]} : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field})))
+        };
+        const writeValue = (name, key) => {
+            const value = rowValue(row, name);
+            if (value) command[key] = value;
+        };
+        if (kind === 'mqtt') writeValue('cmd_payload', 'payload_template');
+        if (kind === 'http') {
+            writeValue('cmd_method', 'method');
+            writeValue('cmd_path', 'path');
+            writeValue('cmd_body', 'body_template');
+        }
+        if (kind === 'stream') {
+            writeValue('cmd_frame', 'frame');
+            writeValue('cmd_success', 'success_match');
+        }
+        const interlock = row.querySelector('[name="cmd_interlock"]');
+        if (interlock) command.interlock = !!interlock.checked;
+        const script = rowValue(row, 'command_expr');
+        if (script && command.bindings.length) command.bindings[0].expr = script;
+        return command;
+    }
+
+    /** 表单 → access_json：只提交界面上的协议定义，秘钥空值交给服务端沿用。 */
+    function customAccessValues(form) {
+        const protocolInput = form.querySelector('[name="custom_protocol"]');
+        if (!protocolInput || !String(protocolInput.value || '').trim()) return null;
+        const protocol = String(protocolInput.value || '').trim();
+        const kind = customProtocolKind(protocol);
+        const access = {protocol};
+        const preset = form.querySelector('[name="custom_preset"]');
+        if (preset && preset.value) access.preset = preset.value;
+        const connection = {};
+        const conn = name => {
+            const input = form.querySelector(`[name="custom_conn_${name}"]`);
+            return input ? String(input.value || '').trim() : '';
+        };
+        if (kind === 'http') {
+            const url = conn('url');
+            if (url) connection.url = url;
+        } else {
+            const host = conn('host');
+            if (host) connection.host = host;
+        }
+        for (const key of ['port', 'unit_id', 'topic_prefix', 'poll_interval_ms', 'username', 'password', 'token', 'auth']) {
+            const value = conn(key);
+            if (value) connection[key] = value;
+        }
+        const byteOrder = conn('byte_order');
+        if (byteOrder) connection.byte_order = byteOrder;
+        const via = conn('via');
+        if (via) connection.via = via;
+        if (via === 'local') {
+            const port = conn('serial_port');
+            if (port) connection.serial_port = port;
+        }
+        access.connection = connection;
+        access.fields = [...form.querySelectorAll('[data-kind="field"]')]
+            .map(row => collectFieldRow(row, kind)).filter(Boolean);
+        access.commands = [...form.querySelectorAll('[data-kind="command"]')]
+            .map(row => collectCommandRow(row, kind)).filter(Boolean);
+        const notes = form.querySelector('[name="custom_notes"]');
+        if (notes && String(notes.value || '').trim()) access.notes = String(notes.value).trim();
+        return access;
+    }
+
+    /** 新增一行：直接复制一份空行模板，不需要先点“添加”再填。 */
+    function appendCustomRow(button) {
+        const form = button.form;
+        const kind = String(button.dataset.addRow || '');
+        if (!form) return;
+        const box = form.querySelector(`[data-rows="${kind}"]`);
+        if (!box) return;
+        box.insertAdjacentHTML('beforeend', kind === 'field'
+            ? customFieldRow(null, currentCustomKind)
+            : customCommandRow(null, currentCustomKind));
+        formDirty = true;
+    }
+
     function formHtml() {
         const value = selectedValue();
         if (!value) return '';
@@ -1724,28 +2196,39 @@ export function createDevicesPage(ctx) {
             ? `<p class="dev-note">${t('dev.form.seat')} · ${esc(radioSeatLabel(value))}</p>`
             : '';
         const accessSupported = ACCESS_MODE_TYPES.includes(value.type);
-        const access = accessSupported ? `<label>${t('dev.form.accessMode')}<select name="access_mode">
+        const method = accessMethodOf(value);
+        const methods = accessMethodsFor(value.type);
+        const noAccess = method === 'none';
+        const methodSelect = methods.length ? `<label>${t('dev.form.accessMethod')}<select name="access_method">${
+                methods.map(item => `<option value="${esc(item)}"${item === method ? ' selected' : ''}>${esc(accessMethodLabel(item))}</option>`).join('')
+            }</select></label>` : '';
+        const access = accessSupported ? `<label data-method="1">${t('dev.form.accessMode')}<select name="access_mode">
                 <option value="auto"${value.access_mode !== 'manual' ? ' selected' : ''}>${esc(t('dev.form.accessAuto'))}</option>
                 <option value="manual"${value.access_mode === 'manual' ? ' selected' : ''}>${esc(t('dev.form.accessManual'))}</option>
             </select></label>` : '';
-        const accessHint = accessSupported
-            ? `<p class="dev-note">${esc(t(value.type === 'radio'
-                ? 'dev.form.accessModeRadioHint' : 'dev.form.accessModeHint'))}</p>`
-            : '';
+        const accessHint = noAccess
+            ? `<p class="dev-note">${esc(t('dev.access.noneHint'))}</p>`
+            : (accessSupported
+                ? `<p class="dev-note">${esc(t(value.type === 'radio'
+                    ? 'dev.form.accessModeRadioHint' : 'dev.form.accessModeHint'))}</p>`
+                : '');
         const noAccessHint = NO_ACCESS_TYPES.includes(value.type)
             ? `<p class="dev-note">${esc(t('dev.form.noAccessHint'))}</p>` : '';
-        const manual = accessSupported && value.access_mode === 'manual';
-        return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${manual ? 'manual' : 'auto'}">
+        // 不接入等于系统一定不碰这台设备，与「手动」共用同一份字段收起规则。
+        const manual = noAccess || (accessSupported && value.access_mode === 'manual');
+        return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (method || (manual ? 'manual' : 'auto')))}">
             <h3>${t(isDraft ? 'dev.form.new' : 'dev.form.edit')}</h3>
             <div class="dev-form-type"><span class="dev-node-badge">${esc(TYPE_BADGE[value.type] || 'O')}</span>${esc(typeLabel(value.type))}</div>
             <div class="dev-grid">
                 <label>${t('dev.form.name')}<input name="name" maxlength="60" required value="${esc(value.name)}"></label>
+                ${methodSelect}
                 ${access}
                 ${configFields(value)}
                 ${bands}
                 ${offset}
                 ${travel}
             </div>
+            ${customAccessHtml(value, method)}
             ${accessHint}
             ${noAccessHint}
             ${seat}
@@ -1794,6 +2277,8 @@ export function createDevicesPage(ctx) {
 
     function controlHtml(device) {
         if (!device || !['rotator', 'matrix', 'switch', 'tower', 'amp'].includes(device.type)) return '';
+        // 不接入的设备没有可下发的链路，控制面板整块不渲染（§8.5）。
+        if (device.access_method === 'none') return '';
         const status = '<p class="dev-ctrl-status" id="devCtrlStatus"></p>';
         const error = '<p class="dev-form-error hidden" id="devCtrlError"></p>';
         const seat = `<label>${t('dev.control.seat')}<select id="devCtrlSeat">${commandSeatOptions()}</select></label>`;
@@ -1802,6 +2287,35 @@ export function createDevicesPage(ctx) {
         const manual = device.access_mode === 'manual';
         const manualHint = manual
             ? `<p class="dev-note dev-warn">${esc(t('dev.control.manualHint'))}</p>` : '';
+        /* 自定义设备：命令表决定按钮，参数名就是命令绑定里的 arg（§7.1）。
+         * 预设（官方 JSON 协议）走的是同一条渲染路径，不另开面板。 */
+        const accessSpec = accessOf(device);
+        const customCommands = Array.isArray(accessSpec.commands) ? accessSpec.commands : [];
+        if (device.access_method === 'custom' && accessSpec.protocol) {
+            const runtime = (snapshot.customs && snapshot.customs[device.id]) || null;
+            const valueLine = runtime && runtime.values && Object.keys(runtime.values).length
+                ? `<p class="dev-note">${esc(customValuesText(runtime))}</p>` : '';
+            const stateLine = runtime && runtime.last_error
+                ? `<p class="dev-note dev-warn">${esc(t(runtime.stale ? 'dev.custom.staleHint' : 'dev.custom.errorHint',
+                    {reason: runtime.last_error}))}</p>` : '';
+            if (!customCommands.length) {
+                return `<h3>${t('dev.control.title')}</h3>${status}${valueLine}${stateLine}
+                    <p class="dev-note">${esc(t('dev.custom.noCommands'))}</p>
+                    <div class="dev-ctrl-row">${seat}</div>${manualHint}${error}`;
+            }
+            const rows = customCommands.map(command => {
+                const args = [...new Set((command.bindings || [])
+                    .map(binding => binding.arg).filter(Boolean))];
+                const inputs = args.map(arg =>
+                    `<label>${esc(arg)}<input data-custom-arg="${esc(arg)}" maxlength="32"></label>`).join('');
+                return `<div class="dev-ctrl-row">${inputs}
+                    <button class="dev-btn${command.mode === 'hold' ? '' : ' primary'}" type="button" data-custom-cmd="${esc(command.id)}">${esc(command.label || command.id)}</button>
+                </div>`;
+            }).join('');
+            return `<h3>${t('dev.control.title')}</h3>${status}${valueLine}${stateLine}${rows}
+                <div class="dev-ctrl-row">${seat}</div>
+                <p class="dev-note">${esc(t('dev.custom.controlHint'))}</p>${manualHint}${error}`;
+        }
         if (device.type === 'rotator') {
             return `<h3>${t('dev.control.title')}</h3>${status}
                 <div class="dev-ctrl-row">
@@ -1858,6 +2372,15 @@ export function createDevicesPage(ctx) {
         const parts = [];
         const status = deviceStatus(device.id);
         parts.push(statusText(status));
+        /* 自定义设备的读数与在线状态来自 customs 运行态：在线/陈旧/最近错误各一句，
+         * 断了也显示最后一次值（服务端保留旧值，不把面板清空）。 */
+        const custom = snapshot.customs && snapshot.customs[device.id];
+        if (custom) {
+            parts.push(t(custom.online ? 'dev.custom.online' : 'dev.custom.offline'));
+            if (custom.stale) parts.push(t('dev.custom.stale'));
+            if (custom.last_error) parts.push(t('dev.custom.errorShort', {reason: custom.last_error}));
+            if (custom.values && Object.keys(custom.values).length) parts.push(customValuesText(custom));
+        }
         if (device.type === 'rotator') {
             const rotator = (snapshot.rotators && snapshot.rotators[device.id]) || {};
             parts.push(t('dev.rotator.physical', {deg: rotator.physical_azimuth === null || rotator.physical_azimuth === undefined ? '—' : rotator.physical_azimuth}));
@@ -1942,8 +2465,8 @@ export function createDevicesPage(ctx) {
             ctrlSignature = null;
             return;
         }
-        // access_mode 决定按钮是否可用，必须参与签名，切模式后控制面板才会重绘。
-        const signature = [value.id, value.type, value.access_mode || 'auto',
+        // access_mode 决定按钮是否可用、access_method 决定面板是否存在，两者都必须参与签名。
+        const signature = [value.id, value.type, value.access_mode || 'auto', value.access_method || '',
             (value.config && value.config.brand) || '', (value.config && value.config.model) || ''].join('|');
         if (signature !== ctrlSignature) {
             container.innerHTML = controlHtml(value);
@@ -1957,6 +2480,36 @@ export function createDevicesPage(ctx) {
         if (!box) return;
         box.textContent = text;
         box.classList.remove('hidden');
+    }
+
+    /** 自定义设备的当前读数摘要：`字段=值`，按字段表顺序拼一行。 */
+    function customValuesText(runtime) {
+        const values = (runtime && runtime.values) || {};
+        return Object.keys(values).map(key => key + '=' + values[key]).join('  ');
+    }
+
+    /** 保存前测试连接（§7.6）：只读探测，不改库、不算控制动作。 */
+    async function probeCustomAccess(button) {
+        const form = button && button.form;
+        const value = selectedValue();
+        const output = $('#devProbeResult');
+        if (!form || !value || !value.id || !output) return;
+        const access = customAccessValues(form) || {};
+        output.textContent = t('dev.custom.probing');
+        try {
+            const result = await sendDeviceCommand(value.id, {
+                command: 'probe-access',
+                protocol: access.protocol,
+                connection: access.connection,
+                access
+            }, {seat: commandSeat || undefined});
+            output.textContent = result && result.ok
+                ? t('dev.custom.probeOk', {ms: result.latency_ms === undefined ? '—' : result.latency_ms})
+                : t('dev.custom.probeFail', {reason: (result && (result.error || result.detail)) || 'generic'});
+        } catch (error) {
+            const body = error && error.body;
+            output.textContent = t('dev.custom.probeFail', {reason: (body && (body.error || 'generic')) || 'generic'});
+        }
     }
 
     async function sendCommand(device, command) {
@@ -2023,7 +2576,7 @@ export function createDevicesPage(ctx) {
             renderControl();
             return;
         }
-        const signature = [value.id || 'draft', value.type].join('|');
+        const signature = [value.id || 'draft', value.type, value.access_method || ''].join('|');
         if (!formDirty && signature !== formSignature) {
             formBox.innerHTML = formHtml();
             // 表单换成另一台设备了，上一台的发现结果不再有落脚点。
@@ -2045,6 +2598,8 @@ export function createDevicesPage(ctx) {
             $('#devSummary').textContent = '';
             $('#devNodes').innerHTML = '';
             $('#devWires').innerHTML = '';
+            canvasSignature = null;
+            wiresSignature = null;
             $('#devCanvasEmpty')?.classList.remove('hidden');
             $('#devForm').innerHTML = `<p class="dev-empty">${t('dev.error.generic')}</p>`;
             $('#devControl').innerHTML = '';
@@ -2144,13 +2699,33 @@ export function createDevicesPage(ctx) {
         const data = new FormData(form);
         const value = selectedValue();
         const type = value ? value.type : '';
+        // 没有接入方式选择器的类型（电台/无源/摄像头/串口服务器）不提交该键，
+        // 服务端按 existing 沿用，避免一次改名把已回填的来源或 none 冲掉。
+        const method = data.get('access_method') === null ? '' : String(data.get('access_method') || '');
         const device = {
             type,
             name: String(data.get('name') || ''),
-            access_mode: data.get('access_mode') === 'manual' ? 'manual' : 'auto',
+            access_mode: method === 'none' || data.get('access_mode') === 'manual' ? 'manual' : 'auto',
             notes: String(data.get('notes') || '')
         };
+        if (method) device.access_method = method;
         if (form.dataset.devId) device.id = form.dataset.devId;
+        /* 电台的报文来源与身份字段写在 access_json 里（§3.2 C）：
+         * 来源决定等哪家报文，身份决定席位自动绑定，config 里只保留既有兼容键。 */
+        if (type === 'radio') {
+            const source = String(data.get('radio_source') || '');
+            if (source) device.access_method = source;
+            device.access = {
+                identity: {
+                    callsign: String(data.get('radio_callsign') || ''),
+                    station_name: String(data.get('radio_station') || ''),
+                    radio_nr: String(data.get('radio_nr') || '')
+                }
+            };
+        } else if (method === 'custom' && ACCESS_METHOD_TYPES.includes(type)) {
+            const custom = customAccessValues(form);
+            if (custom) device.access = custom;
+        }
         if (BAND_TYPES.includes(type)) device.bands = checkedBands(form);
         if (type === 'antenna') device.install_offset_deg = String(data.get('install_offset_deg') || '0');
         if (TRAVEL_TYPES.includes(type)) device.travel_timeout_sec = String(data.get('travel_timeout_sec') || '120');
@@ -3175,8 +3750,27 @@ export function createDevicesPage(ctx) {
         });
 
         $('#devControl').addEventListener('click', event => {
-            const button = event.target.closest('[data-cmd]');
+            const customButton = event.target.closest('[data-custom-cmd]');
             const device = selectedValue();
+            if (customButton) {
+                if (!device || !device.id) return;
+                // 参数名来自命令绑定里的 arg；空值不提交，交由服务端判定 invalid-arg。
+                const args = {};
+                const row = customButton.closest('.dev-ctrl-row');
+                if (row) {
+                    row.querySelectorAll('[data-custom-arg]').forEach(input => {
+                        const value = String(input.value || '').trim();
+                        if (value !== '') args[input.dataset.customArg] = value;
+                    });
+                }
+                void sendCommand(device, {
+                    command: 'custom',
+                    action: customButton.dataset.customCmd,
+                    args
+                });
+                return;
+            }
+            const button = event.target.closest('[data-cmd]');
             if (!button || !device || !device.id) return;
             const cmd = button.dataset.cmd;
             if (cmd === 'rotate') {
@@ -3223,14 +3817,18 @@ export function createDevicesPage(ctx) {
         $('#devForm').addEventListener('input', () => { formDirty = true; });
         $('#devForm').addEventListener('change', event => {
             if (!event.target) return;
-            // 切手动立刻收起只服务于自动接入的字段；只改可见性，输入值原样保留。
-            if (event.target.matches('select[name="access_mode"]')) {
-                const form = event.target.form;
-                const manual = event.target.value === 'manual';
-                if (form) {
-                    form.classList.toggle('is-manual', manual);
-                    form.dataset.access = manual ? 'manual' : 'auto';
-                }
+            // 切手动或切到「不接入」立刻收起只服务于自动接入的字段；只改可见性，输入值原样保留。
+            if (event.target.matches('select[name="access_mode"], select[name="access_method"]')) {
+                applyAccessState(event.target.form);
+                return;
+            }
+            // 协议/预设换了，读写映射的列随之变化：整张表单重建一次。
+            // 未保存的输入会丢是刻意的——换了协议，旧的寄存器/主题映射本来就对不上。
+            if (event.target.matches('select[name="custom_protocol"], select[name="custom_preset"]')) {
+                currentCustomKind = customProtocolKind(event.target.value);
+                formDirty = false;
+                formSignature = null;
+                renderInspector();
                 return;
             }
             // 功放品牌/型号决定字段集合；切换时保留已填写的地址与凭据。
@@ -3269,6 +3867,24 @@ export function createDevicesPage(ctx) {
         });
         $('#devForm').addEventListener('click', event => {
             if (event.target.id === 'devDelete') void removeSelected();
+            const addRow = event.target.closest ? event.target.closest('[data-add-row]') : null;
+            if (addRow) {
+                event.preventDefault();
+                appendCustomRow(addRow);
+                return;
+            }
+            const removeRow = event.target.closest ? event.target.closest('[data-remove-row]') : null;
+            if (removeRow) {
+                event.preventDefault();
+                const row = removeRow.closest('.dev-custom-row');
+                if (row) row.remove();
+                formDirty = true;
+                return;
+            }
+            if (event.target.id === 'devProbeAccess') {
+                event.preventDefault();
+                void probeCustomAccess(event.target);
+            }
         });
         document.addEventListener('keydown', event => {
             if (!active) return;
