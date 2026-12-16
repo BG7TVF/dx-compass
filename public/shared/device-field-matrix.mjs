@@ -17,9 +17,14 @@ export const CONTROL_METHODS = ['none', 'vendor', 'custom'];
 export const VENDOR_CATALOG_TYPES = ['amp', 'rotator', 'switch', 'matrix'];
 /** 只有自定义接入、没有型号表的类型（= lib/devices/access.js 的 CUSTOM_TYPES）。 */
 export const CUSTOM_ONLY_TYPES = ['swr', 'tower'];
-/** 不产出接入方式选择器的类型。 */
+/** 不产出「不接入 / 原厂协议 / 自定义设备」三选的类型（radio 在同一位置出四选报文来源）。 */
 export const NO_METHOD_TYPES = ['radio', 'serial', 'camera', 'antenna', 'bpf', 'combiner', 'divider'];
-/** 产出接入模式（auto/manual）的类型：radio/serial/bpf 已按 §3 移除。 */
+/**
+ * 有「接入模式（auto/manual）」这一维的类型 = 真正存在接入通道的类型（control 域）。
+ * 界面上**不再产出该选择器**：access_mode 由后端按接入方式纯派生（none→manual，其余→auto），
+ * 本表只用来界定「哪些类型的 access_mode 有意义」，无源件/摄像头/串口服务器/电台恒为 auto，
+ * 免得一次无关保存把它们的状态口径翻掉。
+ */
 export const ACCESS_MODE_TYPES = ['swr', 'amp', 'rotator', 'tower', 'switch', 'matrix'];
 /**
  * 有「波段」属性的类型 —— 落 `devices.bands` 独立列（不是 config_json），必须与
@@ -55,9 +60,18 @@ export function methodOptions(type) {
     return [];
 }
 
-/** 该类型是否产出「接入模式（自动/手动）」选择器（问题 1 / U6）。 */
+/** 该类型的 `access_mode` 有没有意义（= control 域）；界面不再为它产出控件，值由后端派生。 */
 export function hasAccessMode(type) {
     return ACCESS_MODE_TYPES.includes(normalizeType(type));
+}
+
+/**
+ * 接入模式的唯一算法：不接入 ⇒ manual，其余 ⇒ auto。
+ * 界面上没有第二个下拉，前后端都从这里取，杜绝「接入方式=原厂、接入模式=手动」这种
+ * 自相矛盾的组合（v0.4.11 的「手动」与本表的「不接入」在旧版 i18n 里就是同一句话）。
+ */
+export function deriveAccessMode(method) {
+    return String(method || '') === 'none' ? 'manual' : 'auto';
 }
 
 /** 类型来自数据库列，大小写/空格差异不得让取值域静默变空（否则界面直接不产出选择器）。 */
@@ -79,8 +93,12 @@ export function resolveMethod(type, stored) {
 
 /**
  * 分组语义（§2）：门控靠「不产出 DOM」实现，CSS 只做视觉辅助。
- *   identity 恒显示 / physical 恒显示 / conn 需有链路且非手动 /
- *   report 入站上报参数（手动也要保留）/ vendor 仅原厂 / custom 仅自定义。
+ *   identity 恒显示 / physical 恒显示 / conn 需真的建链路 /
+ *   report 入站上报参数（同样只在有链路时产出，手动=不接入时后端 409 拒收，
+ *   旧版「report 手动仍保留」与后端自相矛盾，已随 access_mode 纯派生一并收口）/
+ *   vendor 仅原厂 / custom 仅自定义。
+ * `ctx.mode` 由调用方按 `deriveAccessMode(method)` 传入，因此 manual 恒等于 method='none'，
+ * 不再存在「原厂/自定义 + 手动」这种界面能选、后端拒收的组合。
  */
 export function groupVisible(group, ctx) {
     const method = ctx && ctx.method ? String(ctx.method) : '';

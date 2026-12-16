@@ -40,11 +40,11 @@ import {
     BAND_TYPES,
     methodOptions,
     resolveMethod,
-    hasAccessMode,
+    deriveAccessMode,
     groupVisible,
     protocolKind,
     customConnectionFields
-} from '../../shared/device-field-matrix.mjs?v=2.4.6';
+} from '../../shared/device-field-matrix.mjs?v=2.4.7';
 
 const POLL_MS = 2000;
 // 弱网优化：轮询读超时收紧（默认 15s 会让 busy 卡死太久、连接被占满），失败后指数退避，
@@ -85,12 +85,16 @@ const STATUS_KEYS = {
     unverified: 'dev.status.unverified',
     manual: 'dev.status.manual'
 };
-/* 接入方式的取值域一律来自 device-field-matrix.mjs 与后端快照（U2/U6）：
- * radio / serial / bpf 不再产出自动/手动选择器，页面不再维护第二份类型清单。 */
+/* 接入方式的取值域一律来自 device-field-matrix.mjs 与后端快照（U2/U6）。
+ * 电台的四个取值就是报文来源，与 dev.logger.* 复用同一份文案，不再出第二个控件。 */
 const ACCESS_METHOD_LABELS = {
     none: 'dev.access.none',
     vendor: 'dev.access.vendor',
-    custom: 'dev.access.custom'
+    custom: 'dev.access.custom',
+    n1mm: 'dev.logger.n1mm',
+    hrd: 'dev.logger.hrd',
+    dxlog: 'dev.logger.dxlog',
+    tr4w: 'dev.logger.tr4w'
 };
 
 /**
@@ -1602,8 +1606,7 @@ export function createDevicesPage(ctx) {
             const model = String(identity.radio_name || config.model || '');
             // 席位归属在电台属性里直接绑定：选项来自服务端派生的席位号，留空交给 seatPlan 新建席位。
             const seat = seatBindingOf(value);
-            // 报文来源（access_method）：四种来源只影响“等谁的数据”，不影响下发链路。
-            const sourceMethods = accessMethodsFor('radio');
+            // 报文来源即接入方式（四选），控件在表单主区，这里只出「等谁的数据」的实况提示。
             const source = accessMethodOf(value);
             const live = ((snapshot && snapshot.access && snapshot.access.logger_sources &&
                 snapshot.access.logger_sources.live) || []).filter(item => item.family === source);
@@ -1615,8 +1618,6 @@ export function createDevicesPage(ctx) {
             </details>`;
             return `<label data-group="identity">${t('dev.form.computer')}<select name="cfg_computer">${candidateOptions(candidateComputers(), computer, computerPlaceholder())}</select></label>
                 <label data-group="identity">${t('dev.form.model')}<select name="cfg_model">${candidateOptions(candidateRadiosFor(computer), model, candidatePlaceholder(computer))}</select></label>
-                <label data-group="identity">${t('dev.form.loggerSource')}<select name="radio_source">${sourceMethods.map(item =>
-                    `<option value="${esc(item)}"${item === source ? ' selected' : ''}>${esc(t('dev.logger.' + item))}</option>`).join('')}</select></label>
                 <p class="dev-note" data-group="identity">${esc(t(live.length ? 'dev.logger.live' : 'dev.logger.waiting', {source: t('dev.logger.' + source)}))}</p>
                 ${source === 'n1mm' ? `<label data-group="identity">${t('dev.form.radioNr')}<input name="radio_nr" type="number" min="1" max="16" step="1" value="${esc(identity.radio_nr || '')}"></label>` : ''}
                 ${advanced}
@@ -1846,13 +1847,6 @@ export function createDevicesPage(ctx) {
         return methodOptions(type);
     }
 
-    /** 该类型是否产出「接入模式（自动/手动）」选择器（问题 1 / U6）。 */
-    function accessModeSupported(type) {
-        const fromServer = snapshot && snapshot.access ? snapshot.access.access_mode_types : null;
-        if (Array.isArray(fromServer) && fromServer.length) return fromServer.includes(type);
-        return hasAccessMode(type);
-    }
-
     /**
      * 当前生效的接入方式：库里残留的越界脏值（例如 swr/tower 的 vendor）按矩阵回落，
      * 不原样塞进 <option>（U2）。
@@ -1933,18 +1927,18 @@ export function createDevicesPage(ctx) {
     }
 
     /**
-     * 接入方式与接入模式共同决定表单收起哪些字段：不接入必然等价于手动。
+     * 表单的接入状态类名：只由接入方式决定（不接入 == 旧的手动）。
      * 只切换 class，输入值留在 DOM 里，切回去立刻恢复。
      */
     function applyAccessState(form) {
         if (!form) return;
         const method = form.querySelector('select[name="access_method"]');
-        const mode = form.querySelector('select[name="access_mode"]');
-        const noAccess = (method ? method.value : '') === 'none';
-        const manual = noAccess || (mode ? mode.value === 'manual' : false);
+        const value = method ? method.value : '';
+        const noAccess = value === 'none';
         form.classList.toggle('is-noaccess', noAccess);
-        form.classList.toggle('is-manual', manual);
-        form.dataset.access = noAccess ? 'none' : ((method && method.value) || (manual ? 'manual' : 'auto'));
+        form.classList.toggle('is-manual', noAccess);
+        // 电台的取值是报文来源，不是链路形态，类名口径仍按「有接入」算。
+        form.dataset.access = noAccess ? 'none' : (['vendor', 'custom'].includes(value) ? value : 'auto');
     }
 
     /* ---------------------------------------------------------- 自定义设备编辑器 */
@@ -2408,55 +2402,40 @@ export function createDevicesPage(ctx) {
         const seat = value.type === 'radio'
             ? `<p class="dev-note">${t('dev.form.seat')} · ${esc(radioSeatLabel(value))}</p>`
             : '';
-        const accessSupported = accessModeSupported(value.type);
         const methods = accessMethodsFor(value.type);
         // 草稿覆盖优先：刚改过下拉但还没保存时，重画要按界面上的值渲染。
         const draft = draftOverlays().access || {};
         const method = methods.includes(draft.method) ? draft.method : accessMethodOf(value);
-        const mode = accessSupported && (draft.mode === 'auto' || draft.mode === 'manual')
-            ? draft.mode : (value.access_mode === 'manual' ? 'manual' : 'auto');
         const noAccess = method === 'none';
-        /* radio 的「接入方式」就是报文来源（radio_source），由 configFields 里的 radio 分支产出，
-         * 这里不再出一个同名 access_method 的 select，否则两个同名控件会让 FormData 取到不确定的一项。 */
-        const methodSelect = (methods.length && value.type !== 'radio')
+        /* 接入方式只有一个下拉（R1），三选：不接入 / 原厂协议 / 自定义设备；
+         * 电台在同一位置出四选（N1MM / HRD / DXLog / TR4W 报文，R6），不再另出一个
+         * 「日志软件来源」的同义控件——两个控件表达同一件事是多余的。
+         * 这里不再产出「自动/手动」：v0.4.11 那个叫「接入方式（自动/手动）」的下拉里，
+         * 手动 == 今天的「不接入」，所以 access_mode 完全由接入方式在服务端派生
+         * （none→manual，其余→auto），界面上多一个控件只会让人以为两者可以独立选。 */
+        const methodSelect = methods.length
             ? `<label>${t('dev.form.accessMethod')}<select name="access_method">${
                 methods.map(item => `<option value="${esc(item)}"${item === method ? ' selected' : ''}>${esc(accessMethodLabel(item))}</option>`).join('')
             }</select></label>` : '';
-        /* 不接入 = 保存时 access_mode 固定为 manual，所以这里干脆不产出该控件（E3 实测：
-         * 原先靠 CSS `.is-noaccess [data-method]` 只把 label 藏掉，节点仍在 DOM 里提交，
-         * 与事故根因（隐藏 ≠ 不产出）同一类，改为门控不产出）。
-         * 选中态一律取 `mode`（含草稿覆盖），不能用 value.access_mode，
-         * 否则改下拉重绘后控件会弹回库里那份，而分组已经按新值收起了。 */
-        const access = (accessSupported && !noAccess) ? `<label>${t('dev.form.accessMode')}<select name="access_mode">
-                <option value="auto"${mode !== 'manual' ? ' selected' : ''}>${esc(t('dev.form.accessAuto'))}</option>
-                <option value="manual"${mode === 'manual' ? ' selected' : ''}>${esc(t('dev.form.accessManual'))}</option>
-            </select></label>` : '';
         const accessHint = noAccess
-            ? `<p class="dev-note">${esc(t('dev.access.noneHint'))}</p>`
-            : (accessSupported
-                ? `<p class="dev-note">${esc(t(value.type === 'radio'
-                    ? 'dev.form.accessModeRadioHint' : 'dev.form.accessModeHint'))}</p>`
-                : '');
+            ? `<p class="dev-note">${esc(t('dev.access.noneHint'))}</p>` : '';
         /* 库里残留的越界接入方式（例如 swr/tower 的 vendor）由矩阵回落，界面必须说明这不是用户选的。 */
         const staleMethod = accessMethodStale(value)
             ? `<p class="dev-note dev-warn">${esc(t('dev.access.noVendorCatalog'))}</p>` : '';
         const noAccessHint = NO_ACCESS_TYPES.includes(value.type)
             ? `<p class="dev-note">${esc(t('dev.form.noAccessHint'))}</p>` : '';
-        /* 不接入等于系统一定不碰这台设备，与「手动」共用同一份字段收起规则。
-         * 门控取值必须与上面下拉的选中态同源（都用草稿感知的 `mode`，见 §2.1
-         * 「selected 取草稿态 mode」那条裁定）：这里若读 `value.access_mode`，用户改选
-         * 「手动」重绘后 `dev-form` 不加 `is-manual`、conn 组也照常产出，门控只在整页
-         * 渲染时生效、改下拉后即失效。 */
-        const manual = noAccess || (accessSupported && mode === 'manual');
+        /* 不接入 = 系统不建链路、不轮询、不下发、不收上报，与旧的「手动」同一套字段收起规则；
+         * 门控与 `mode` 都只由接入方式派生，取值必须来自下拉（含草稿覆盖），
+         * 不能读 `value.access_mode`，否则改下拉重绘后分组已收起而控件值还留在 DOM 里。 */
+        const manual = noAccess;
         // 门控上下文交给 configFields / customAccessHtml：分组不成立就根本不产出 DOM（§2）。
-        const ctx = {type: value.type, method, mode: manual ? 'manual' : 'auto'};
-        return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (method || (manual ? 'manual' : 'auto')))}">
+        const ctx = {type: value.type, method, mode: deriveAccessMode(method)};
+        return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (['vendor', 'custom'].includes(method) ? method : 'auto'))}">
             <h3>${t(isDraft ? 'dev.form.new' : 'dev.form.edit')}</h3>
             <div class="dev-form-type"><span class="dev-node-badge">${esc(TYPE_BADGE[value.type] || 'O')}</span>${esc(typeLabel(value.type))}</div>
             <div class="dev-grid">
                 <label>${t('dev.form.name')}<input name="name" maxlength="60" required value="${esc(value.name)}"></label>
                 ${methodSelect}
-                ${access}
                 ${configFields(value, ctx)}
                 ${bands}
                 ${offset}
@@ -2513,8 +2492,9 @@ export function createDevicesPage(ctx) {
 
     function controlHtml(device) {
         if (!device || !['rotator', 'matrix', 'switch', 'tower', 'amp'].includes(device.type)) return '';
-        // 不接入的设备没有可下发的链路，控制面板整块不渲染（§8.5）。
-        if (device.access_method === 'none') return '';
+        /* 「不接入」不再整块隐藏面板：它就是旧口径里的「手动」，面板照常出，
+         * 按钮照常可点——点下去不是下发，而是把人工操作登记为已生效并广播给所有席位
+         * （commands.js 的 manual 分支）。把它藏起来等于把人工登记这个能力一起删掉。 */
         const status = '<p class="dev-ctrl-status" id="devCtrlStatus"></p>';
         const error = '<p class="dev-form-error hidden" id="devCtrlError"></p>';
         const seat = `<label>${t('dev.control.seat')}<select id="devCtrlSeat">${commandSeatOptions()}</select></label>`;
@@ -2939,18 +2919,13 @@ export function createDevicesPage(ctx) {
         // 服务端按 existing 沿用，避免一次改名把已回填的来源或 none 冲掉。
         const method = data.get('access_method') === null ? '' : String(data.get('access_method') || '');
         const device = {type, name: String(data.get('name') || ''), notes: String(data.get('notes') || '')};
-        /* 「自动/手动」只对产出该选择器的类型提交（问题 1 / U6）：
-         * radio / serial / bpf / camera / 无源件都没有该控件，也不提交该键，
-         * 服务端 supportsAccessMode() 同样忽略，避免一次改名把存量语义冲掉。 */
-        if (method === 'none') device.access_mode = 'manual';
-        else if (accessModeSupported(type)) device.access_mode = data.get('access_mode') === 'manual' ? 'manual' : 'auto';
+        /* 界面不再提交 access_mode：它由服务端按接入方式派生（none→manual，其余→auto）。
+         * 电台的 access_method 就是报文来源（四选），与控件同名，直接沿用。 */
         if (method) device.access_method = method;
         if (form.dataset.devId) device.id = form.dataset.devId;
-        /* 电台的报文来源与身份字段写在 access_json 里（§3.2 C）：
-         * 来源决定等哪家报文，身份决定席位自动绑定，config 里只保留既有兼容键。 */
+        /* 电台的身份字段写在 access_json 里（§3.2 C）：身份决定席位自动绑定，
+         * config 里只保留既有兼容键。 */
         if (type === 'radio') {
-            const source = String(data.get('radio_source') || '');
-            if (source) device.access_method = source;
             /* 身份字段写进 access_json.identity（§4 双真值源消除）：computer / model
              * 对应 identity.computer / identity.radio_name；控件没产出就不提交该键，
              * 交给服务端按 access_json.identity ?? config_json 兜底。 */
@@ -4118,17 +4093,13 @@ export function createDevicesPage(ctx) {
             // 切手动或切到「不接入」立刻收起只服务于自动接入的字段；只改可见性，输入值原样保留。
             /* 分组改成「不产出 DOM」以后，改这两个下拉必须重画表单——只改 class 不成立（§2 / 事故 0a）。
              * 下拉当前值先抓进草稿覆盖，重建时按覆盖值渲染，否则会弹回库里那份。 */
-            if (event.target.matches('select[name="access_mode"], select[name="access_method"]')) {
+            if (event.target.matches('select[name="access_method"]')) {
                 const methodEl = event.target.form.querySelector('[name="access_method"]');
-                const modeEl = event.target.form.querySelector('[name="access_mode"]');
                 const overlays = draftOverlays();
                 setDraftOverlays({
                     // 切出 custom 分支就把协议草稿覆盖清掉，回来时按库里那份渲染（0a 的三分支互斥）。
-                    kind: event.target.name === 'access_method' && event.target.value !== 'custom' ? '' : overlays.kind,
-                    access: {
-                        method: methodEl ? String(methodEl.value || '') : '',
-                        mode: modeEl ? String(modeEl.value || '') : ''
-                    }
+                    kind: event.target.value !== 'custom' ? '' : overlays.kind,
+                    access: {method: methodEl ? String(methodEl.value || '') : ''}
                 });
                 formDirty = false;
                 formSignature = null;

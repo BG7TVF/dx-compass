@@ -195,7 +195,8 @@ test('T10 前端只读快照契约，不再维护第二份类型/协议清单（
     // 静态扫描只看代码：注释里「某某清单已删除」的说明不得被当成第二份清单命中。
     const code = stripComments(page);
     assert.match(page, /access\.method_options/, '前端未读取 method_options');
-    assert.match(page, /access\.access_mode_types/, '前端未读取 access_mode_types');
+    // 接入模式不再是用户可选项，前端不得读取 access_mode_types 去产出那个下拉。
+    assert.equal(code.includes('access_mode_types'), false, '前端仍按 access_mode_types 产出接入模式下拉');
     // 允许带缓存位（`?v=`）—— 模块裸导入无法被 index.html 的 ?v= 击穿，见 T12。
     assert.match(page, /from '\.\.\/\.\.\/shared\/device-field-matrix\.mjs(\?v=[\d.]+)?'/, '前端未 import 共享矩阵');
     // 第二份清单一旦出现，就会重演「界面一套、后端一套」。
@@ -441,38 +442,74 @@ test('T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设
     }
 });
 
-/* E3 真机验收（103.82.54.63:5758）回归：接入方式=不接入时，「自动/手动」控件必须不产出，
- * 而不是留在 DOM 里靠 CSS 把 label 藏掉——那正是本次事故的根因形态。 */
-test('T8 不接入时不产出接入模式控件，也不得再用 CSS 兜隐藏（E3 回归）', () => {
+/* 接入方式只有一个下拉，且不存在第二个「自动/手动」控件：v0.4.11 那个叫「接入方式」的
+ * 下拉给的就是自动/手动，其中「手动」== 今天的「不接入」，两者不是正交的两维。
+ * 用户已验收的界面是「一个下拉三选（电台四选）」，多出一个控件等于把已验收的界面改掉。 */
+test('T13 界面不得再产出「接入模式（自动/手动）」控件，也不得用 CSS 兜隐藏', () => {
     const css = read('public/css/devices.css');
+    const code = stripComments(read(PAGE));
+    assert.equal(/name=["']access_mode["']/.test(code), false, '界面仍产出 access_mode 控件');
+    assert.equal(/name=["']access_mode["']/.test(css), false, 'devices.css 仍在隐藏 access_mode 控件');
     assert.equal(/\[data-method\]/.test(css), false, 'devices.css 仍用 CSS 隐藏接入模式控件');
-    const code = stripComments(read(PAGE));
-    assert.ok(code.includes('(accessSupported && !noAccess)'),
-        'access_mode 控件必须同时受 noAccess 门控，而不是只看类型');
+    assert.equal(code.includes("'dev.form.accessMode'"), false, '界面仍引用已删除的接入模式文案键');
+    // 唯一真值源：模式由接入方式派生，前后端共用同一函数。
+    assert.equal(matrix.deriveAccessMode('none'), 'manual');
+    assert.equal(matrix.deriveAccessMode('vendor'), 'auto');
+    assert.equal(matrix.deriveAccessMode('custom'), 'auto');
+    assert.equal(matrix.deriveAccessMode(''), 'auto');
+    assert.equal(matrix.deriveAccessMode(undefined), 'auto');
+    assert.ok(code.includes('deriveAccessMode(method)'), '门控上下文未按接入方式派生接入模式');
 });
 
-/* 改下拉后整张表单重画：选中态必须取草稿覆盖的 mode，否则控件显示库里的值、
- * 分组却按新值收起，界面自相矛盾（事故 0a 的同一机理）。 */
-test('T8 重画后接入模式的选中态取草稿覆盖而不是库里的旧值', () => {
+/* 接入方式只有一个下拉：控制件三选、电台四选（报文来源折进同一控件，消除双真值源）。 */
+test('T13 接入方式回原位单控件：控制件三选 + 电台四选，不再有第二个同名/同义控件', () => {
     const code = stripComments(read(PAGE));
-    assert.ok(code.includes('<option value="auto"${mode !== '),
-        'auto 选项的 selected 必须来自 mode（含 draft 覆盖）');
-    assert.ok(code.includes('<option value="manual"${mode === '),
-        'manual 选项的 selected 必须来自 mode（含 draft 覆盖）');
-    assert.equal(code.includes('<option value="auto"${value.access_mode'), false,
-        '仍按 value.access_mode 渲染选中态，重画后会弹回库里那份');
+    assert.equal((code.match(/<select name=["']access_method["']/g) || []).length, 1,
+        'access_method 控件必须只有一个（多产出即双真值源）');
+    assert.equal(code.includes('name="radio_source"'), false, '电台仍在另出一个报文来源控件');
+    assert.equal(code.includes("'dev.form.loggerSource'"), false, '界面仍引用已删除的报文来源文案键');
+    // 该控件必须落在「名称」之后——用户已验收的那一列位置。
+    assert.match(read(PAGE), /name="name"[^\n]*<\/label>\s*\n\s*\$\{methodSelect\}/,
+        '接入方式控件不在名称之后的原位');
+    // 取值域完全来自共享矩阵 / 快照，界面不写死选项数。
+    assert.match(code, /const methods = accessMethodsFor\(value\.type\)/);
+    assert.match(code, /methods\.map\(item => `<option value="/, '接入方式选项未按取值域渲染');
 });
 
-/* 同一处重画里，分组门控上下文（ctx.mode）与 CSS 类（is-manual）必须和下拉选中态同源。
- * 若 ctx 仍读 value.access_mode，用户改选「手动」后 conn 组控件照常产出且可见
- * （tower×custom×手动 的 relay_* / rotator×vendor×手动 的 cfg_host+cfg_port，E3 实测），
- * 即 §2 的 conn 语义只在整页渲染时生效、改下拉后即失效。 */
-test('T8 分组门控上下文与接入模式选中态同源：manual 取 mode 而不是 value.access_mode', () => {
+/* 不接入（== 旧的手动）时除身份项外不产出任何接入设置项，靠「不产出 DOM」而非隐藏实现。 */
+test('T13 不接入时 conn/report/vendor/custom 四组一律不产出 DOM', () => {
+    for (const group of ['conn', 'report', 'vendor', 'custom']) {
+        assert.equal(matrix.groupVisible(group, {method: 'none', mode: matrix.deriveAccessMode('none')}), false,
+            `不接入仍产出 ${group} 组控件`);
+    }
+    for (const group of ['identity', 'physical']) {
+        assert.equal(matrix.groupVisible(group, {method: 'none', mode: 'manual'}), true,
+            `不接入把 ${group} 组也摘掉了（名称/波段无法维护）`);
+    }
+    // 有链路时 conn/report 一起恢复，杜绝「出上报项但后端 409」那对矛盾。
+    for (const method of ['vendor', 'custom']) {
+        const ctx = {method, mode: matrix.deriveAccessMode(method)};
+        assert.equal(matrix.groupVisible('report', ctx), true, `${method} 仍收不到上报项`);
+        assert.equal(matrix.groupVisible('conn', ctx), true, `${method} 仍不产出连接项`);
+    }
+    // 后端同样按 none 收口：409 的判定与界面一致（service.js / commands.js 走 isManual 口径）。
+    assert.equal(access.forcesManual('none', 'tower'), true);
+    assert.equal(access.forcesManual('custom', 'tower'), false);
+});
+
+/* E3 真机回归：改下拉后整张表单重画，分组门控与 CSS 类必须取下拉当前值（含草稿覆盖），
+ * 不能读库里的旧值，否则控件显示一套、分组收起一套（事故 0a 的同一机理）。 */
+test('T13 重画后接入方式的选中态与门控同源，取草稿覆盖而不是库里的旧值', () => {
     const code = stripComments(read(PAGE));
-    assert.ok(code.includes('const manual = noAccess || (accessSupported && mode === '),
-        '门控用的 manual 必须来自草稿感知的 mode');
-    assert.equal(code.includes('accessSupported && value.access_mode === '), false,
-        'ctx/CSS 类仍按 value.access_mode 判定，改选手动后 conn 组不会收起');
+    assert.match(code,
+        /const method = methods\.includes\(draft\.method\) \? draft\.method : accessMethodOf\(value\)/,
+        '接入方式的 selected 未优先取草稿覆盖，重画后会弹回库里那份');
+    assert.equal(code.includes('<option value="${esc(item)}"${item === value.access_method'), false,
+        '仍按 value.access_method 渲染选中态，改下拉重画后分组与控件会自相矛盾');
+    // manual 只能由 noAccess（== method==='none'）推出，不得再读 value.access_mode 决定分组。
+    assert.match(code, /const manual = noAccess;/, '门控用的 manual 未与接入方式同源');
+    assert.equal(code.includes('value.access_mode === '), false,
+        '分组门控仍按 value.access_mode 判定，改下拉后 conn 组不会收起');
 });
 
 /* ============ T11：2026-12-16 十一条残留待拍板项的落地（§12.1 裁定表） */

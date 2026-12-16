@@ -4046,32 +4046,66 @@ test('功放切换型号保留已配置的地址与凭据', () => {
     assert.equal(view.amp_models.brands[0].models[0].id, 'amp1000');
 });
 
-test('接入方式：默认自动，切手动保留地址与凭据，非法值拒绝', () => {
+test('接入模式纯派生：不接入→manual、原厂/自定义→auto，提交的 access_mode 一律忽略', () => {
     const auto = model.normalizeDevice({
         type: 'rotator', name: 'G-2800',
         config: {brand: 'yaesu', model: 'g-2800dxa', host: '10.0.0.1', port: 4001}
     }, {devices: []});
     assert.equal(auto.ok, true);
     assert.equal(auto.device.access_mode, 'auto');
+    assert.equal(auto.device.access_method, 'vendor');
 
     const existing = device({
         id: 'rot-1', name: 'G-2800', type: 'rotator', bands: '',
+        access_method: 'vendor',
         config_json: JSON.stringify({brand: 'yaesu', model: 'g-2800dxa', host: '10.0.0.1', port: 4001})
     });
-    const manual = model.normalizeDevice({id: 'rot-1', access_mode: 'manual'}, {devices: [existing]});
-    assert.equal(manual.ok, true);
-    assert.equal(manual.device.access_mode, 'manual');
-    // 地址与凭据不因为切手动被清掉。
-    assert.equal(manual.device.config.host, '10.0.0.1');
-    assert.equal(manual.device.config.port, 4001);
-    assert.equal(model.publicDevice(manual.device).access_mode, 'manual');
+    // 界面不再产出「自动/手动」控件：无论请求体里塞什么 access_mode（含非法值），
+    // 都只按接入方式派生，不会再出现「原厂协议 + 手动」这种后端拒收的组合。
+    for (const bogus of ['manual', 'sometimes', '', null]) {
+        const ignored = model.normalizeDevice({id: 'rot-1', access_mode: bogus}, {devices: [existing]});
+        assert.equal(ignored.ok, true, `access_mode=${bogus} 不应再被校验或报错`);
+        assert.equal(ignored.device.access_mode, 'auto');
+        assert.equal(ignored.device.access_method, 'vendor');
+    }
 
-    const back = model.normalizeDevice({id: 'rot-1', access_mode: 'auto'}, {devices: [manual.device]});
+    // 唯一的「不接入」入口 = 接入方式下拉，效果与旧口径的「手动」完全一致：
+    // 地址与凭据保留，只是不建链路。
+    const none = model.normalizeDevice({id: 'rot-1', access_method: 'none'}, {devices: [existing]});
+    assert.equal(none.ok, true);
+    assert.equal(none.device.access_mode, 'manual');
+    assert.equal(none.device.access_method, 'none');
+    assert.equal(none.device.config.host, '10.0.0.1');
+    assert.equal(none.device.config.port, 4001);
+    assert.equal(model.publicDevice(none.device).access_mode, 'manual');
+    assert.equal(model.publicDevice(none.device).access_method, 'none');
+
+    const back = model.normalizeDevice({id: 'rot-1', access_method: 'vendor'}, {devices: [none.device]});
     assert.equal(back.device.access_mode, 'auto');
     assert.equal(back.device.config.host, '10.0.0.1');
 
-    assert.equal(model.normalizeDevice({type: 'tower', name: 'T', access_mode: 'sometimes'},
-        {devices: []}).error, 'invalid-access-mode');
+    // 存量迁移（不写库、只在读取处推导）：库里还是 access_mode='manual' 而接入方式没落 none，
+    // 读出来一律按「不接入」，界面下拉显示「不接入」，用户再存一次即落库。
+    const legacy = device({
+        id: 'rot-2', name: '老塔', type: 'tower', bands: '',
+        access_mode: 'manual', access_method: 'vendor',
+        config_json: JSON.stringify({host: '10.0.0.9', port: 502})
+    });
+    const legacySaved = model.normalizeDevice({id: 'rot-2', name: '老塔改名'}, {devices: [legacy]});
+    assert.equal(legacySaved.ok, true);
+    assert.equal(legacySaved.device.access_method, 'none');
+    assert.equal(legacySaved.device.access_mode, 'manual');
+});
+
+test('无接入通道的类型恒为 auto：一次无关保存不得把无源件/电台/摄像头翻成手动', () => {
+    for (const type of ['antenna', 'combiner', 'bpf', 'camera', 'serial']) {
+        const one = model.normalizeDevice({type, name: 'X-' + type, bands: ['20m'], access_mode: 'manual'}, {devices: []});
+        assert.equal(one.ok, true, `${type}: ${one.error}`);
+        assert.equal(one.device.access_mode, 'auto', `${type} 的 access_mode 被翻成 manual`);
+    }
+    const radio = model.normalizeDevice({type: 'radio', name: 'R', access_mode: 'manual'}, {devices: []});
+    assert.equal(radio.ok, true);
+    assert.equal(radio.device.access_mode, 'auto', '电台没有这条维度，恒 auto');
 });
 
 test('手动设备不建连接、不轮询、不接受上报，切回自动恢复', async () => {
