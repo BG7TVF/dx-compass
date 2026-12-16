@@ -1,0 +1,678 @@
+# 设备字段矩阵（唯一真值表）
+
+> 状态：**规范（spec）** —— 本文件是设备页表单与服务端校验的唯一真值源。
+> 任何 `devices-page.mjs` 的字段产出、`lib/devices/model.js` 的 `CONFIG_ALLOWED`、
+> `lib/devices/access.js` 的取值域、`lib/devices/custom/schema.js` 的连接项校验，
+> 都必须与本表一致；不一致时**先改本表并说明理由，再改代码**。
+> 来源：[事故报告](incident-2026-12-16-device-settings.md) 根因 0 与 U1–U7；执行纪律见 [dev-sop.md](dev-sop.md)。
+> 落地形式：`public/shared/device-field-matrix.mjs`（纯数据 + 纯函数，可被 `node --test` 直接断言）。
+
+## 1. 列定义
+
+每个字段一行，7 列：
+
+| 列 | 含义 |
+|---|---|
+| `field` | 表单控件 name（去 `cfg_` 前缀后为真实键） |
+| `label` | i18n 键（**必须域内**：不允许跨设备族复用） |
+| `store` | 落库位置：`config` / `access` / `col`（devices 表独立列）/ `none` |
+| `consumer` | `file:line` —— 谁读它。**填不出消费者的字段不得出现在界面上** |
+| `group` | `identity` \| `physical` \| `conn` \| `vendor` \| `custom` \| `report` |
+| `showWhen` | 可见条件表达式（见 §2） |
+| `req` | 该条件下是否必填 |
+
+## 2. 可见性分组语义（修 U1 / U4 的机制）
+
+| group | 显示条件（**不产出 DOM，而非 CSS 隐藏**） |
+|---|---|
+| `identity` | 恒显示 |
+| `physical` | 恒显示（设备自身物理属性，与是否接入无关） |
+| `conn` | `method !== 'none' && mode !== 'manual'` |
+| `report` | `method !== 'none'`（入站过滤参数，与轮询无关，manual 也需保留） |
+| `vendor` | `method === 'vendor'` |
+| `custom` | `method === 'custom'` |
+
+> 关键修正：现有实现只有 `.dev-form.is-manual [data-conn]` 一条隐藏规则（devices.css:223），
+> 且 `configFields(value)` 在 2226 行**无条件调用**、`access_method` 根本没传进来 → 这就是 U1。
+> 新机制：`configFields(value, ctx)` 接收 `{method, mode}`，按 `showWhen` 决定是否**产出**该字段；
+> `data-conn` / `data-method` 降级为视觉辅助，不再承担门控正确性。
+
+### 2.1 实现裁定（2026-12-16 收口，代码以本节为准）
+
+| 裁定 | 依据 / 落点 |
+|---|---|
+| **门控靠"不产出 DOM"**：`groupVisible(group, ctx)`（`device-field-matrix.mjs:85`）判真伪，`pruneFieldGroups(html, ctx)`（`devices-page.mjs:1580`）把不成立的 `[data-group]` 控件整块摘除。CSS 不承担正确性。 | E1（门禁 T8 第 2 条断言"标注的分组只允许六个值且确实交给 `pruneFieldGroups` 剔除"）+ E3（rot-1 切「不接入」后品牌/型号/协议节点数实测 **0**，非 `display:none`） |
+| **`data-conn` 只允许贴在接入参数上**，身份类（`cfg_computer` / `cfg_model` / `radio_source` / `cfg_seat` / `notes`）与目录类（`cfg_*_brand` / `cfg_*_model`）**一律不标**。理由：`vendor` 组的显示条件是 `method === 'vendor'`（只看接入方式），与 `mode` 无关；若把品牌/型号标成 `data-conn`，切「手动」时会被连带收起，与本表 §2/§6 矛盾。 | 现存 `data-conn` 共 **8 处**（`devices-page.mjs` 383/384/487/576/583/589/616/2174），全部落在 `data-group="vendor"` 的接入参数或自定义协议区；身份/目录控件 **0 处** |
+| **CSS 仅作视觉收起**：`devices.css:225` `.dev-form.is-manual [data-conn]`（手动时收起接入参数，值仍在 DOM，切回自动即恢复）、`devices.css:227` `.dev-form.is-noaccess .dev-custom-block`。 | 已 grep 确认 `devices.css` 内 `[data-method]` 规则**已删除**（见下行） |
+| **`接入方式 = 不接入` 时连「自动/手动」控件也不产出**（E3 新发现的同类缺陷）：原先靠 `.dev-form.is-noaccess [data-method] { display:none }` 只藏 label，`select[name=access_mode]` 仍在 DOM 里被提交 —— 与事故根因「隐藏 ≠ 不产出」同一类。改为门控 `accessSupported && !noAccess`（`devices-page.mjs:2430`）。 | E1（新增门禁 T8 两条）+ E3（rot-1 实测 none 时文档内该控件计数 **0**，切回 vendor 恢复为 **1**） |
+| **「自动/手动」的 `selected` 取草稿态 `mode`，不取 `value.access_mode`**（`devices-page.mjs:2416` 取草稿 `mode`、`2430-2432` 的 `selected` 判 `mode`）。否则用户改选后局部重绘会弹回库里那份，而分组已按新值收起 —— 与 §7「渲染期回写」是同一机理的第二个实例。 | E3（rot-1 改「手动」重绘后 `option:checked` 仍为「手动」，并出现手动专属提示块） |
+| **分组门控上下文 `ctx.mode` 与 CSS 类 `is-manual` 也必须取同一个草稿态 `mode`**（`devices-page.mjs:2450-2453`：`const manual = noAccess || (accessSupported && mode === 'manual')` → 同时驱动 `ctx` 与 `<form class="dev-form is-manual">`）。上一行只修了下拉的选中态，门控仍读 `value.access_mode`，于是「改选手动 → 重绘」这条路径上 `dev-form` 不加 `is-manual`（接入参数不收起）、`conn` 组也不摘除 —— 是同一处取值不一致的第三个实例。 | E1（新增门禁 T8 第 3 条：断言门控用的 `manual` 来自 `mode`）+ E3（`swr-1 / pa-1 / rot-1 / tw-1 / sw-2 / mx-1` 六型改选「手动」重绘后 className 全部为 `dev-form is-manual`；修复前实测为 `dev-form`） |
+| **`conn` 组与 `vendor` 组内带 `data-conn` 的接入参数，在「手动」下行为不同且均有意为之**：标 `data-group="conn"` 的（tower 继电器 6 项、`travel_timeout_sec`）**不产出 DOM**；标 `data-group="vendor"` + `data-conn` 的（rotator/amp/switch 的 `cfg_host` / `cfg_port` / `cfg_link_access` / `cfg_serial_port`）**保留在 DOM，仅由 CSS 视觉收起**，切回自动即恢复、无需重填。提交侧对前者一律 `readInput(...) !== null` 才写键（`:3125-3142`、`:2969-2973`），故手动态保存不会清掉库值。 | E4（真机往返实测：tower 先 auto 落 5 继电器键 + `travel_timeout_sec=180`，再以手动提交体重存（`config:{}`）→ 键值与 `travel_timeout_sec` 全部保留，`access_mode` 确实变 `manual`；日志 `/root/dx-sim/e4-manual-save.log`）+ E3（`tw-1 × custom × 手动`：6 项 relay 控件 + `travel_timeout_sec` 从 name 列表消失；`rot-1 × vendor × 手动`：4 项接入参数仍在 name 列表、包裹 label `display:none`）+ E0（`:3107-3112` 空值守卫） |
+
+## 3. 类型 × 可用接入方式（修 U2 / 问题 1）
+
+| type | 接入方式取值域 | 接入模式(auto/manual) | 理由 |
+|---|---|---|---|
+| `radio` | `n1mm` \| `hrd` \| `dxlog` \| `tr4w`（= 报文来源） | **移除选择器** | 电台不做 CAT；全 `lib/qsos/**`、`lib/radio/**` 内 `access_mode` **0 消费者**，选了无任何效果 |
+| `swr` | `none` \| `custom` | 保留 | **无型号表**，`vendor` 是死选项 |
+| `tower` | `none` \| `custom` | 保留 | 同上（`relay_*` 是自定义继电器板，不是厂商型号表） |
+| `amp` | `none` \| `vendor` \| `custom` | 保留 | 有 `amp_models` |
+| `rotator` | `none` \| `vendor` \| `custom` | 保留 | 有 `rotator_models` |
+| `switch` | `none` \| `vendor` \| `custom` | 保留 | 有 `switch_models` |
+| `matrix` | `none` \| `vendor` \| `custom` | 保留 | 有 `switch_models`（type 参数区分） |
+| `serial` | 不产出 | **移除选择器** | 串口服务器既不被轮询也不被下发（U6） |
+| `bpf` | 不产出 | **移除选择器** | 属 `NO_ACCESS_TYPES` 却出现在 `ACCESS_MODE_TYPES` → 选项无对象 |
+| `antenna` / `combiner` / `divider` | 不产出 | 不产出 | 无源结构 |
+| `camera` | 不产出 | 不产出 | 纯输入设备（符合既有决议） |
+
+**契约落地（两处必须同源）**
+
+- 服务端 `lib/devices/access.js` 新增并导出：
+  ```js
+  const VENDOR_CATALOG_TYPES = ['amp', 'rotator', 'switch', 'matrix'];
+  function methodOptions(type) { /* 返回上表第 2 列 */ }
+  ```
+  `normalizeAccess` 对不在取值域内的 `access_method` 报 `invalid-access-method`（swr/tower 提交 `vendor` 一律拒绝）。
+- 快照 `snapshot.access` 增加 **`method_options: {radio:[...], swr:[...], ...}`**；
+  前端 [accessMethodsFor](../public/js/pages/devices-page.mjs) 改为**只读 `method_options`**，
+  不再用全局 `CONTROL_METHODS`；`snapshot.access.vendor`（现已下发但前端从不读）继续作为型号表来源。
+- **存量兼容（实现口径已修正 —— 降级发生在**保存时**，不是读取时）**：
+  库中已存在 `access_method='vendor'` 的 swr/tower 行，处理分两层，界面提示"该类型无原厂型号表，已按自定义设备处理"；
+  不得让旧库打开即报错。
+  | 层 | 行为 | 落点 |
+  |---|---|---|
+  | 服务端（写入路径） | `normalizeAccess` 遇到 `vendor ∉ methodOptions(type)` 且 `type ∈ CUSTOM_TYPES` 时改写为 `custom`，并在 `access_json.degraded = 'vendor-catalog-missing'` 打标；**其余**越界值仍按 `invalid-access-method` 拒绝。重新提交合法值时该标记被 `delete`（不粘在记录上、前端不可伪造）。 | [access.js:469-484](../lib/devices/access.js)、`:525-528` |
+  | 前端（渲染路径） | `resolveMethod(type, stored)` 把越界原值**回落**为取值域内默认（swr/tower → `custom`）用于渲染，`accessMethodStale(value)`（`devices-page.mjs:1871`）另判"库里那份是否越界"，命中即渲染 `dev.access.noVendorCatalog` 警告行（`2441-2442`）—— 界面必须说明这是回落显示而非用户所选。 | `device-field-matrix.mjs:69` / `devices-page.mjs:1871-1876` |
+  > 原稿写的「读取时降级 + 快照 `access_degraded: true`」**未实现**，快照里没有该键；以本表为准。
+  > E1 依据：门禁 T1「越界取值回落默认而不是原样透出」；E2 依据：真机快照 `method_options.swr = [none, custom]`。
+
+### 3.1 契约实测值（E2，2026-12-16 测试服 `103.82.54.63`，`GET /api/devices/snapshot`）
+
+| 快照键 | 实测值 | 一致性 |
+|---|---|---|
+| `access.method_options` | `radio:[n1mm,hrd,dxlog,tr4w]`；`swr:[none,custom]`；`tower:[none,custom]`；`amp/rotator/switch/matrix:[none,vendor,custom]` | 与本表 §3 第 2 列逐格一致（E2） |
+| `access.access_mode_types` | `[swr, amp, rotator, tower, switch, matrix]` | `radio` / `serial` / `bpf` 已移除，符合 §3 + U6（E2） |
+| `access.vendor_catalog_types` | `[amp, rotator, switch, matrix]` | 三项契约由 `service.js:606 / 608 / 610` 下发；`snapshot.access.vendor.entries` 仅 5 条 rotator，**不能当型号表用**，型号表取 `*-models.js` 的 `catalog().brands[].models[]`（E2） |
+| 存量 `serial` / `camera` 行的 `access_method` | `''`（空） | 无接入方式选择器，符合 §8（E2） |
+
+## 4. 电台 radio（修问题 1 / 问题 2 / 问题 3）
+
+| field | label | store | consumer | group | showWhen | req |
+|---|---|---|---|---|---|---|
+| `name` | `dev.form.name` | `col` | `devices-sql` 全链路 | identity | 恒 | ✔ |
+| `radio_source` | `dev.form.loggerSource` | `access`（`access_method`） | [access.js:118 区域](../lib/devices/access.js)、`ownership.js` | identity | 恒 | ✔ |
+| `cfg_computer` | `dev.form.computer` | **`access`（`identity.computer`）** | `ownership.js:122-154/467-492` | identity | 恒 | — |
+| `cfg_model` | `dev.form.model` | **`access`（`identity.radio_name`）** | 同上 | identity | 恒 | — |
+| `radio_callsign` | `dev.form.callsign` | `access.identity.callsign` | `access.js:118`→`qsos/ingest.js:138/147` | identity | **仅当该字段为空于 RadioInfo 时作为覆盖**；界面折叠在「高级 · 身份覆盖」 | — |
+| `radio_station` | `dev.form.stationName` | `access.identity.station_name` | `access.js:119`→`history-sql.js:708-711` | identity | 同上 | — |
+| `radio_nr` | `dev.form.radioNr` | `access.identity.radio_nr` | `access.js:120`→`n1mm-sql.js:57-58`、`ownership.js` | identity | **仅 `radio_source === 'n1mm'`** | — |
+| `cfg_seat` | `dev.seat.assign` | `config.seat` | `model.js:58` 白名单 + `:263-270` 校验 + 席位归属 | identity | 恒（本次不改，遵守既有决议） | — |
+| `notes` | `dev.form.notes` | **`col` `devices.notes`** | **新增消费者**：节点卡片 `title` + 详情面板行 | identity | 恒 | — |
+
+**双真值源消除**：`config.computer` / `config.model` **不再由表单写入**；
+`CONFIG_ALLOWED.radio` 收敛为 `['seat']`（`computer`/`model` 保留在**只读兼容读取**路径：
+`identity = access_json.identity ?? config_json`）。这样 `publicDevice` 输出单一身份。
+
+**问题 1 的最终语义**：电台不再有 auto/manual。存量 `access_mode='manual'` 的电台行：
+- 读取保留（不迁移，避免动数据）；
+- 徽标不再强制"手动/离线"——改为按实收报文正常显示在线（因为报文本来就在收），
+  原强制逻辑在 [service.js:261](../lib/devices/service.js) 处对 `type==='radio'` 关闭。
+
+**待你确认的一处**：上面按报告推荐的**方案 A（移除选项）**写。若选 B（让 manual 真正切断该电台报文接入），
+需改 `lib/qsos/ingest.js` 与 `ownership.js` 在归属前跳过 `access_mode='manual'` 的电台，并把徽标语义改为"已停用"。
+
+## 5. 驻波表 swr
+
+| field | label | store | consumer | group | showWhen | req |
+|---|---|---|---|---|---|---|
+| `name` | `dev.form.name` | `col` | 全链路 | identity | 恒 | ✔ |
+| `cfg_host` | **`dev.config.reportHost`**（已有键，值"上报地址（IP/主机）"） | `config.host` | **待核并补齐**：入站上报来源过滤 | report | `method !== 'none'` | — |
+| `cfg_port` | —（**本轮从界面删除**） | `config.port`（白名单保留兼容读取） | 无 swr 消费者，见下方结论 | — | — | — |
+| `custom_*` | 见 §7 | `access` | `custom/*` 内核 | custom | `method === 'custom'` | 按协议 |
+| `notes` | `dev.form.notes` | `col` | §4 新增消费者 | identity | 恒 | — |
+
+> **`cfg_port` 现在显示"rotctld 端口"的成因**：[i18n.js:7556](../public/js/i18n.js) 把通用键
+> `dev.config.port` 唯一值定义为 `'rotctld 端口'`，被 swr(1568) 与自定义协议区(1976) 共用 → 修 U3。
+>
+> **消费者已查实（2026-12-16，SOP R4 复核）**
+> - `cfg_host` → **有真实消费者**：[service.js:149 `hasAddress()`](../lib/devices/service.js) 读
+>   `config.host`（`:151`），被 [service.js:326-327](../lib/devices/service.js) 用于 swr 状态判定
+>   （未填 → `no-source`，已填 → `awaiting`）。**保留字段**，标签改 `dev.config.reportHost`。
+> - `cfg_port` → **无 swr 消费者**：上报是入站（`action:'report'` 按 `device_id` 定位，
+>   [service.js:959-995](../lib/devices/service.js)、`validateReport` 653-683 均不读端口）；
+>   全 `lib` 下 `config.port` 的读取点只有 amp-link/rotator-link/switch-link/custom-tcp/serial
+>   （`control.js:173` 属通用 `resolveFor`，swr 无任何拨出链路）。
+>   → 按 SOP 3.7 **从界面删除该控件**；`CONFIG_ALLOWED.swr` 仍保留 `port` 以兼容存量数据不报错。
+
+## 6. 功放 / 旋转器 / 切换器 / 矩阵（vendor 侧，修 U1 / U3 / U4）
+
+共同规则：**`vendor` 组字段只在 `method === 'vendor'` 时产出；`custom` 组只在 `method === 'custom'` 时产出；
+两者永不同屏。** 提交时按 method 裁剪 payload（另一分支的键不提交、不覆盖已存值）。
+
+| type | vendor 组字段 | 标签修正 |
+|---|---|---|
+| `amp` | `brand` `model` `protocol` `host` `port` `device_id` `topic_prefix` `username` `password` `hamlib_model` `hamlib_backend` | `dev.config.ampModel` 保留；host/port 按 protocol 出 `dev.config.rotctldHost`/`rotctldPort` 或 `dev.config.mqttHost`/`mqttPort` |
+| `rotator` | `brand` `model` `protocol` `host` `port` `link_access` `serial_port` `baud` `data_bits` `stop_bits` `parity` `hamlib_model` `hamlib_backend` | **`dev.config.host` → `dev.config.rotctldHost`**（现被重复键覆盖成"地址"，丢了专名）；port 同理 |
+| `switch`/`matrix` | `brand` `model` `protocol` `host` `port` `status_port` `switch_id` `radio` `antenna_bands` `key_map` `topic_prefix` `username` `password` `relay_url` `relay_token` `channels` `pulse_ms` `in_count` `out_count` | 按 protocol 分组：mqtt → broker/port(1883)/topic_prefix/凭据；tcp/udp → host/port/status_port/switch_id；relay → relay_url/relay_token/pulse_ms |
+
+**U4 漏标补齐**（现选手动/不接入仍显示）：`pulse_ms` `channels` `up_channel` `down_channel`
+`in_count` `out_count` `limit_switch_type` `key_map` `status_port` `switch_id` `radio` `antenna_bands`
+→ 全部归入 `conn` 或 `vendor` 组（`in_count`/`out_count`/`port_count` 属 `physical`，恒显示）。
+
+**标签域隔离规则（新增门禁 T3）**：`rotctld` 字样只允许出现在 `dev.config.rotctld*` 键值与
+rotator/amp 的 rotctld 协议上下文中；`gs232` / `ampctld` 同理。测试遍历 `dev.config.*` 全键，
+断言"含厂商专名的键必须带该专名后缀"。
+
+## 7. 自定义设备：协议 × 连接项（修 U1 后半 / 问题 5 的"HTTP 要用串口吗"）
+
+`showWhen` 中的 `via` = `connection.via`（`serial_server` \| `local`）。
+`✔`=必填，`—`=选填，**空=不产出该控件**。
+
+| connection 键 | label | modbus-tcp | modbus-rtu | serial-server | mqtt | http | tcp | udp |
+|---|---|---|---|---|---|---|---|---|
+| `host` | `dev.config.host` / broker | ✔ | — | — | ✔ | — | ✔ | ✔ |
+| `base_url` | `dev.config.baseUrl`（新增） | | | | | ✔ | | |
+| `port` | `dev.config.modbusPort`／`mqttPort`／`tcpPort`／`udpPort`（**按协议选键**） | ✔ | — | — | —(默认1883 选填) | | ✔ | ✔ |
+| `serial_device_id` | `dev.config.serialDeviceId`（新增） | | ✔ | ✔ | | | | |
+| `via` | `dev.config.linkAccess` | | ✔ | ✔ | | | | |
+| `serial_port` | `dev.config.serialPort` | | `via=local` ✔ | `via=local` ✔ | | | | |
+| `baud` `data_bits` `stop_bits` `parity` | `dev.config.baud` 等 | | ✔ | ✔ | | | | |
+| `unit_id` | `dev.config.unitId` | ✔ | ✔ | | | | | |
+| `byte_order` `word_order` | `dev.config.byteOrder` `wordOrder` | ✔ | ✔ | | | | | |
+| `max_read_registers` | `dev.config.maxReadRegisters` | — | | | | | | |
+| `inter_frame_ms` | `dev.config.interFrameMs` | | — | | | | | |
+| `encoding` `terminator` | `dev.config.encoding` `terminator` | | — | ✔ | | | ✔ | ✔ |
+| `client_id` `topic_prefix` `state_topic` `status_topic` `qos` `retain` `keepalive` `tls` | `dev.config.mqtt*` | | | | ✔(topic_prefix ✔) | | | |
+| `auth` `username` `password` `token` `method` `poll_path` `verify_tls` | `dev.config.http*` / 复用 | | | | —(username/password) | ✔ | | |
+| `timeout_ms` `retries` | `dev.config.timeoutMs` `retries` | — | — | — | — | — | — | — |
+| `reconnect_ms` `expect_reply` `local_port` | `dev.config.tcp*` | | | | | | ✔ | ✔(local_port/reconnect 不适用→不产出) |
+| `poll_interval_ms` | `dev.config.pollInterval` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `presence` | `dev.config.presence` | — | — | — | ✔ | — | — | — |
+
+**直接回答你的两个质问**
+
+- **HTTP 协议要用串口吗？→ 不用。** 上表 `http` 列的 `serial_port`/`baud`/`data_bits`/`stop_bits`/`parity`/
+  `unit_id`/`byte_order` 全部**不产出**，且服务端 `normalizeConnection('http', …)` 收到这些键时**忽略并报错**
+  （越界键 → `invalid-access-field`），杜绝"填了没用"。
+- **modbus-rtu 要用 IP 地址吗？→ 看 `via`。** `via=local`（本机 COM 直连，遵守既有决议）**不产出 `host`/`port`**；
+  `via=serial_server`（串口服务器）才产出 `host`/`port`/`serial_device_id`。`modbus-tcp` 则相反，永不产出串口项。
+
+**渲染层必须修的机理缺陷（协议切换弹回）**
+
+1. 禁止渲染函数回写模块级状态：删除 `customAccessHtml` 内 `currentCustomKind = …`（现 1959 行）的赋值；
+2. 协议选择的用户意图存进**草稿态** `customDraftKindOverride`（仅随当前选中设备/草稿生效，切换设备即清空），
+   `selectedValue`（现 640-646）在有 override 时优先返回它；
+3. `change` 处理只做**局部重绘**（替换 `.dev-custom-block` 内部 HTML），不重建整个 inspector，
+   避免清空用户已填的字段表/命令表；
+4. 门禁 T4：`customConnectionFields(protocol, via)` 必须是**纯函数**，测试逐个协议断言返回的键集合等于上表列，
+   且断言 `http` 不含任何串口键、`modbus-tcp` 不含任何串口键。
+
+### 7.1 实现口径修订（2026-12-16，写代码以本节为准）
+
+上表起草时漏了「stream 协议也有本机 COM 形态」。为避免删掉一个**已能用**的能力（后端
+`schema.js:140-146` 对 `via` 不做协议限制、`:165-180` 统一处理 local 必填 `serial_port`），实现按下列修正：
+
+- `via` / `serial_port` / `baud` / `data_bits` / `stop_bits` / `parity` 适用范围 =
+  **`modbus-rtu` `serial-server` `tcp` `udp`**；`modbus-tcp` `mqtt` `http` **一律不产出**。
+- **`via = local` 时不产出 `host` / `port` / `serial_device_id`**，只产出 `serial_port` + 串口参数；
+  非 local 时产出 `host`/`port`（`tcp`/`udp`/`modbus-tcp`/`mqtt` 必填或默认，`modbus-rtu`/`serial-server` 为选填）。
+- `serial_port` 及串口参数在非 local 形态下不产出（经串口服务器时串口属于串口服务器本身）。
+- `poll_interval_ms` `timeout_ms` `retries` 等虽有后端默认值，标为**选填**；`✔` 只保留给真正缺了就无法工作的项。
+- 标记「高级」的选填键（`word_order/max_read_registers/inter_frame_ms/client_id/state_topic/status_topic/qos/retain/keepalive/presence/tls/verify_tls/reconnect_ms/local_port/expect_reply/timeout_ms/retries/encoding/terminator/serial_device_id/data_bits/stop_bits/parity`）
+  渲染进 `.dev-custom-adv` 折叠区，主区只留该协议核心项 —— 消除"满屏无关输入框"又不丢能力。
+- **唯一真值源**：`public/shared/device-field-matrix.mjs` 的 `CONNECTION_FIELDS` +
+  `customConnectionFields(protocol, via)`（纯函数，门禁 T1/T4 直接断言）。
+
+## 8. 串口服务器 serial / 摄像头 camera / 无源件
+
+| type | 决策 |
+|---|---|
+| `serial` | 移出 `ACCESS_MODE_TYPES`（不再出 auto/manual）；`host` `port` `port_count` `baud` `data_bits` `stop_bits` `parity` **全部归 `physical` 组，恒显示**（U6：波特率与端口数同类，现分组随意） |
+| `camera` | 移除品牌 / 型号控件（**U5：全 lib 无消费者**，`config.brand` 消费者只有 amp/rotator/switch）；`model` 标签现复用 `dev.config.ampModel` → 随字段一并删除。（原表误写作 `cfg_brand`/`cfg_model`；amp 的 `cfg_amp_brand` 是型号表入口，属合法控件，见 §12.1 #8） |
+| `bpf` | 移出 `ACCESS_MODE_TYPES`（属 `NO_ACCESS_TYPES` 却出接入模式，选项无对象） |
+| `antenna` / `combiner` | **已裁定（§12.1 #4）**：波段落 `devices.bands` 独立列（不进 `config_json`，所以 `CONFIG_ALLOWED.combiner` 不含 `bands` 是正确的）；`BAND_TYPES` 上移为共享矩阵导出，界面改为 import，与后端 `model.js:29` 逐格同表（含存量类型 `tuner`/`notch`）。combiner 缺波段由后端拒绝（`combiner-band-required`，`model.js:666-668`） |
+| `divider` | **已裁定（§12.1 #2）**：**既不删只读链、也不补入 palette**。`PALETTE_TYPES`（`devices-page.mjs:63`）不含 `divider` → 新建路径封死；`TYPE_BADGE.divider='DV'`（`:64`）、`i18n dev.type.divider`（`i18n.js:7503`/`:8292`）、`NO_METHOD_TYPES`（`mjs:21`）**全部保留**；服务端确有 divider 消费者 —— `rf.js:140` 的 `case 'divider'` 与 `service.js:129` 无源件名单（`model.js` 不做类型白名单，仅 `TYPE_PATTERN:19`，故 divider 存量行天然可过 `normalizeDevice`）→ 存量行仍只读渲染且不产出任何接入控件。原表"按删除死枚举处理"的倾向**已作废**（删了会让库里已有的 divider 行没有徽标和名称，且掩盖了 `rf.js:140` 这个真实消费者） |
+
+## 9. 备注（问题 4）与文案中性化（问题 3）
+
+- **单一备注**：只保留 `devices.notes`（`col`）；删除表单里的 `access_json.notes` 输入项（后端兼容读取，不再写入）。
+- **接上消费者**（否则按 SOP 从界面删除）：`devices-page.mjs` 节点卡片 `title` 属性含备注；
+  详情面板新增一行"备注"；`records-page`/导出暂不接（避免范围蔓延）。
+- **中性化清单**（`public` 下 N1MM 共 162 处 / 16 文件，先改用户可见的）：
+  | 键 | 现值 | 改为 |
+  |---|---|---|
+  | `dev.radio.candidates.empty` | 尚未收到 N1MM UDP 报文 | 尚未收到日志软件报文 |
+  | `dev.logger.live` / `dev.logger.waiting` | 含 N1MM | "已收到 {source} 报文" / "等待 {source} 报文" |
+  | `op.seat.empty` | 尚未收到 N1MM 报文… | 尚未收到日志软件报文，或尚未绑定席位 |
+  | `settings.seat.empty` | 尚未收到可识别的 N1MM 报文。 | 尚未收到可识别的日志软件报文。 |
+  | `settings.field.n1mmPorts.label/desc` | N1MM | 日志软件 UDP 端口（N1MM / HRD / DXLog / TR4W 共用） |
+  | `settings.field.n1mmToken.label` / `operators.desc` / `adif.desc` / `loggerCoexistMode.desc` | N1MM | 中性表述，必要时括注四家 |
+  - **内部键名不改**（`n1mmPorts` 等作为标识符保留），只改 zh/en 值 + 同步 9 个回落语言（`i18n-gap.js` 由 `tools/i18n-gap-gen.mjs` 重新生成，不手改）。
+  - 门禁 T5：测试扫描 `public/**` 与 `lib/**` 的**字符串字面量**中出现 `N1MM` 的行，
+    必须落在白名单（协议解析层 `lib/qsos/n1mm.js`、`lib/loggers/*`、注释、内部键名）内，否则 fail。
+
+## 10. i18n 重复键清理（U3）
+
+扫描结果：**zh 8 处 / en 8 处**（其余 9 语言无重复，因其为回落生成文件）。逐处裁定：
+
+| 键 | 冲突值 | 裁定 |
+|---|---|---|
+| `dev.config.host` | `7555 'rotctld 地址'` vs `7565 '地址'` | 保留 **`'地址'`**；rotator/amp 改用新增 `dev.config.rotctldHost='rotctld 地址'` |
+| `dev.error.transport-not-configured` | 两份 | 保留**更具体**的一份（含"未配置传输"语义），删除另一处 |
+| `dev.error.transport-connect` | 两份 | 同上 |
+| `dev.error.transport-timeout` | 两份 | 同上 |
+| `dev.error.transport-error` | 两份 | 同上 |
+| `dev.error.transport-protocol` | 两份 | 同上 |
+| `dev.error.unknown-command` | 两份 | 同上 |
+| `dev.error.invalid-action` | 两份 | 同上 |
+
+新增键（zh/en + gap 重生成）。**已落库核验**：以下 14 键在 `public/js/i18n.js` 内各命中 **2 处**
+（zh 块 1 + en 块 1），符合 SOP 3.4「zh + en 同批」：
+
+| 键 | 用途 |
+|---|---|
+| `dev.config.rotctldHost` `dev.config.rotctldPort` | rotator/amp 的 rotctld 专名标签（U3 域隔离） |
+| `dev.config.modbusPort` `dev.config.mqttPort` `dev.config.mqttHost` `dev.config.tcpPort` `dev.config.udpPort` | 端口/地址标签**按协议取键**，替代被写死成"rotctld 端口"的通用 `dev.config.port` |
+| `dev.config.baseUrl` `dev.config.serialDeviceId` | §7 新增连接项 |
+| `dev.config.rotatorModel` `dev.config.switchModel` | 型号标签域内化（原先 rotator/switch 复用 `dev.config.ampModel`，U3 同类串用） |
+| `dev.config.reportHost` | swr 上报地址（§5，替代跨族复用的 `dev.config.host`） |
+| `dev.form.identityOverride` | 电台「高级 · 身份覆盖」折叠区标题（§4 双真值源收敛后的呈现） |
+| `dev.access.noVendorCatalog` | §3 存量越界回落提示 |
+
+**门禁 T2 已落地**：`tests/i18n-dictionary.test.mjs:145` `no duplicate keys inside any source
+dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST 解析），另有 `:163` 断言
+`I18N_MERGE_DUPLICATES` 为空 —— 即跨语言块合并时也不得出现意外覆盖。
+
+## 11. 整改 → 条款映射（收口时用）
+
+| 事故条目 | 本表章节 | 代码落点 | 门禁 |
+|---|---|---|---|
+| 问题1 电台手动无作用 | §3 §4 | 移除 radio 的 access_mode 选择器 + `service.js:261` 徽标 | T9 / A1 |
+| 问题2 identity 双真值 + `radio_nr` 恒显示 | §4 | `CONFIG_ALLOWED.radio` 收敛；`radio_nr` 仅 n1mm | T1 / T8 / A4 |
+| 问题3 N1MM 文案 | §9 | i18n 值 + gap 重生成 | T5 |
+| 问题4 备注无消费者/重复 | §9 | 删 access 备注项 + 接卡片/详情消费者 | T6 |
+| 问题5 rotctld 端口、协议不裁剪、双选择器 | §5 §7 §10 | 标签拆分 + `customConnectionFields` 纯函数 + 局部重绘 | T2 T3 T4 T7 |
+| U1 厂商字段不随接入方式收起 | §2 §6 | `configFields(value, {method, mode})` 产出裁剪 + 提交裁剪 | T8 |
+| U2 无型号表出「原厂」 | §3 | `access.method_options` 契约 + 后端越界拒绝 + 存量降级 | T9 T10 |
+| U3 重复键/标签串用 | §10 | i18n 清理 | T2 T3 |
+| U4 门控漏标 | §6 | 分组改产出裁剪 | T7 |
+| U5 camera brand/model | §8 | 删除 | T6 |
+| U6 serial 选项无对象 | §8 | 移出 `ACCESS_MODE_TYPES` + physical 组 | T9 |
+| U7 divider 死枚举 | §8 | `TYPE_BADGE` 清理 | T1 |
+
+### 11.1 门禁清单与结果（2026-12-16 收口）
+
+测试文件：`tests/device-field-matrix.test.mjs`。**共 34 条用例，34 pass / 0 fail**（E1，本轮在 Windows 侧单独跑过该文件）；
+全量 `node --test` 在 Windows（node v24.22.0）：**919 tests / 919 pass / 0 fail / 0 skipped**
+（上一轮基线 910 + 本轮 §12.1 落地的 T11 八条 + T12 一条 = 9 条）；
+Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
+与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
+
+| # | 断言标题（节选） | 门禁 | 覆盖的表章节 |
+|---|---|---|---|
+| 1 | T1 接入方式取值域：13 类型逐格对齐矩阵 §3 | T1 | §3 |
+| 2 | T1 接入模式：只有真的存在接入通道的类型才产出 auto/manual | T1 / T9 | §3 |
+| 3 | T1 越界取值回落默认而不是原样透出 | T1 | §3 存量兼容 |
+| 4 | T1 默认接入方式与 §3.3 一致 | T1 | §3 |
+| 5 | T9 后端 access.methodOptions 与前端共享矩阵同表 | T9 | §3 契约 |
+| 6 | T9 model.supportsAccessMode 必须委托同一份取值域 | T9 | §3 / U6 |
+| 7 | T9 型号表 / 仅自定义 / 无接入方式三份名单前后端一致 | T9 | §3 §8 |
+| 8 | T10 快照 access 下发三项契约，且与共享矩阵同值 | T10 | §3 契约 |
+| 9 | T10 前端只读快照契约，不再维护第二份类型/协议清单 | T10 | §3 契约 / U2 |
+| 10 | T4 硬断言：HTTP 不长串口项、modbus-tcp 不长串口项、modbus-rtu 走本机不长 IP/端口 | T4 | §7 |
+| 11 | T4 串口项只在有串口形态的协议上出现，且本机串口与网络互斥 | T4 | §7 / §7.1 |
+| 12 | T4 描述符自洽：name 前缀、必填来自 req、端口标签按协议取键、秘钥项标 secret | T4 / T3 | §7 |
+| 13 | T4 未知协议回落而不是抛错 | T4 | §7 |
+| 14 | T4 连接项前后端闭环：界面能填的，后端 normalizeConnection 一定收得到 | T4 / T7 | §7 |
+| 15 | T8 分组可见性真值表（§2）：report 手动仍保留，vendor/custom 只看接入方式 | T8 | §2 |
+| 16 | T8 界面标注的分组只允许矩阵里的六个值，且确实交给 pruneFieldGroups 剔除 | T8 / T3 | §2 / §2.1 |
+| 17 | T8 无消费者的字段不得出现在界面上 | T8 / T6 | §5 §8 §9 |
+| 18 | T8 电台不再产出 auto/manual，且身份字段落在 access.identity | T8 | §3 §4 |
+| 19 | T8 不接入时不产出接入模式控件，也不得再用 CSS 兜隐藏（**E3 回归，本轮新增**） | T8 | §2.1 |
+| 20 | T8 重画后接入模式的选中态取草稿覆盖而不是库里的旧值（**E3 回归，本轮新增**） | T8 | §2.1 |
+| 21 | T8 分组门控上下文与接入模式选中态同源：`manual` 取草稿 `mode` 而不是 `value.access_mode`（**E3 回归，本轮新增**） | T8 | §2.1 |
+| 22 | T5 设备页代码（非注释）里不再出现写死的日志软件名 | T5 | §9 |
+| 23 | T5 i18n 的 dev.*/settings.* 文案只允许两种 N1MM 出现形态 | T5 | §9 |
+| 24 | T5 rotctld 这类厂商协议名不得当作通用标签串用到别的设备族 | T5 / T3 | §6 §10 |
+| 25 | T8 共享矩阵是纯数据模块（不碰 DOM、不含样式） | T3 | §7.1 唯一真值源 |
+| 26 | T11 divider 已从可新增枚举摘除，但保留只读渲染链 | T11 / T1 | §8 U7 / §12.1 #2 |
+| 27 | T11 tower 继电器六项归 conn 而非 custom（custom 不看 mode） | T11 / T8 | §2.1 / §12.1 #10 |
+| 28 | T11 `cfg_preferred` 取消勾选必须显式提交 `false` | T11 / T3 | §12.1 #5 |
+| 29 | T11 amp 品牌控件改名 `cfg_amp_brand`，落库键仍是 `config.brand` | T11 | §6 / §12.1 #8 |
+| 30 | T11 combiner 波段落 bands 列，前后端 `BAND_TYPES` 同表 | T11 / T9 | §8 / §12.1 #4 |
+| 31 | T11 `dev.error.transport-not-configured` 按真实触发点改文案，11 语言齐备 | T11 / T2 | §9 / §12.1 #6 |
+| 32 | T11 `tools/i18n-gap-gen.mjs` 已落库且无敏感串 | T11 | §12.1 #7 |
+| 33 | T11 i18n 回落链 = 当前语言 → en → 原键（非 zh → en） | T11 | §10 / §12.1 #11 |
+| 34 | T12 模块链缓存位逐级递增（index.html → main.mjs → devices-page → 共享矩阵） | T12 | §12.1 #12 |
+
+## 12. 待你拍板 / 待核清单
+
+> **2026-12-16 第二轮收口：本节 8 项（含拆分出的 11 条决定）已全部裁定并落地，裁定表见 §12.1。**
+> 下面保留的是**原始记录**（含当时的错误推断），用于追溯；结论一律以 §12.1 为准。
+> **注意**：本节的 `devices-page.mjs` / `device-field-matrix.mjs` 行号是**改名与插码前**的快照，
+> 本轮改动后已整体位移（如 `cfg_brand`→`cfg_amp_brand` 使 `:610`→`:613`、
+> 新增 `readFlag`/`formConfig` 使提交区 `:2999`→`:3020`）；当前实测行号见 §13.6「引用」块。
+
+### 12.1 裁定表（本轮落地口径；代码以本节为准）
+
+| # | 原始待拍板项 | 裁定 | 落点 | 证据 |
+|---|---|---|---|---|
+| 1 | 电台 manual 语义 A / B | **方案 A**：电台移除 auto/manual 选择器，存量 `access_mode='manual'` 读取保留、徽标按实收报文显示在线 | `device-field-matrix.mjs:23`（`ACCESS_MODE_TYPES` 不含 radio）、`model.js:40`（委托）/`:42`（`supportsAccessMode`）/`:603`+`:696`（投影）、`service.js:305`（徽标门控） | E1（T8 第 18 条）+ E3 + E4（存量 manual 电台 `ba8d` 状态 `unbound`，不被强制"手动/离线"） |
+| 2 | U7 divider 死枚举 | **不删只读链，只封新建路径**：`PALETTE_TYPES` 已不含 divider（界面拖不出），`TYPE_BADGE.divider='DV'`、`i18n dev.type.divider`（zh+en）、`NO_METHOD_TYPES` 含 divider **全部保留**；服务端 divider 有**真实消费者**（`rf.js:140` 的 `case 'divider'`、`service.js:129` 无源件名单），`model.js` 不做类型白名单（`TYPE_PATTERN:19`），故 divider 存量行可正常 `normalizeDevice` | `devices-page.mjs:63`（PALETTE）/`:64`（TYPE_BADGE）、`device-field-matrix.mjs:21`/`:32-37` | E1（T11 第 1 条：PALETTE 无 divider / TYPE_BADGE 有 / `normalizeDevice({type:'divider'})` ok=true / i18n 命中 2 次）+ E0（divider 在 lib 内 2 处命中） |
+| 3 | swr `config.host` / `port` 消费者 | **已闭合**（上一轮）：`host` 有消费者（`service.js:149/151/326`）保留并改用 `dev.config.reportHost` 域内标签；`port` 无消费者，从界面删除 | §5 | E0 + E1（T8 第 17 条） |
+| 4 | combiner 波段落库位置 | **落 `devices.bands` 独立列**（与 amp/bpf/antenna 同源，不进 config_json）；把 `BAND_TYPES` 从界面私有常量**上移到共享矩阵**作为唯一真值源，界面改为 import | `device-field-matrix.mjs:32`（新增导出 `BAND_TYPES`）、`devices-page.mjs:47`（import，删除原本地常量）；后端 `model.js:29`/`:664-668`、`devices-sql.js` | E1（T11 第 5 条：前后端 BAND_TYPES 逐格同表 + `combiner` 落 bands + 缺波段报 `combiner-band-required`） |
+| 5 | `cfg_preferred` 取消勾选的清库语义 | **显式落 `false`**（不是 `delete`）：新增 `readFlag(form, name)` 查 DOM —— 控件存在即写布尔，控件不存在（不属于当前分组）才不写键。服务端 `model.js:341-343` 已把 `preferred:false` 收敛为 `delete config.preferred`，故落库无脏 `false` | `devices-page.mjs:3001`（`formConfig(data, type, form)`）、`:2994-2999`（`readFlag`）、调用点 `:2974` | E1（T11 第 3 条：源码断言 + 服务端 `preferred:true` 落键 / `preferred:false` 无键） |
+| 6 | `dev.error.transport-not-configured` 文案偏窄 | **触发点已核实、不拆分键，只改文案**：真实抛出点 4 处 —— `lib/devices/relay.js:54/56`（无 relay_url）、`lib/devices/rotator-link.js:414/425/437`（取不到链路）、`lib/devices/switch-link.js:796/957`（无地址）。原"未配置设备地址"对 relay_url / 链路两类不准确 → 改「该设备尚未配置接入通道，无法下发命令」，`en` 同步，9 个回落语言由生成器重生成 | `i18n.js:7709` / `:8498`、`i18n-gap.js` 9 条、`tools/i18n-gap-gen.mjs` 的 `STALE` 表 | E0（4 处抛出点 grep 命中）+ E1（T11 第 6 条：zh/en 新串在位、旧串 0 残留、gap 恰好 9 条） |
+| 7 | `tools/i18n-gap-gen.mjs` 未入库 | **入库**（SOP 3.4 的依赖）：从 `.tmp/` 落库为 [tools/i18n-gap-gen.mjs](../tools/i18n-gap-gen.mjs)，并补 `dev.error.transport-not-configured` 的 9 语言 `STALE` 条目；文件内无任何主机/口令/密钥串 | `tools/i18n-gap-gen.mjs`（188 行，用法 `node tools/i18n-gap-gen.mjs --check` 干跑 / 无参写入） | E1（T11 第 7 条：目标路径 + `--check` 模式 + 敏感串扫描 0 命中） |
+| 8 | 品牌控件命名不对称（`cfg_brand` vs `cfg_rotator_brand`） | **统一为 `cfg_<type>_brand`**：`cfg_brand` → **`cfg_amp_brand`**，改名三处同步（渲染 `:613`、提交 `:3020`、联动监听 `:4147`）+ 品牌→型号联动 `:630`。**落库键仍是 `config.brand`**（`CONFIG_ALLOWED.amp` 未动），故**无数据迁移、无旧键兼容问题** —— 纯界面侧控件名 | `devices-page.mjs:613/630/3020/4147` | E1（T11 第 4 条：`name="cfg_brand"` 0 命中、`cfg_amp_brand` ≥3 处、后端 amp 白名单仍含 `'brand'`） |
+| 9 | camera 的 brand/model | **维持删除**（上一轮已执行，无消费者） | §8 U5 | E1（T8 第 17 条） |
+| 10 | tower 六项连接参数归 `conn` 还是 `custom` | **保持 `conn`（原推荐 `custom` 已翻案）**。翻案理由：`groupVisible('custom', ctx)` 的判定是 `method === 'custom'`，**完全不看 `mode`**（`device-field-matrix.mjs:98-99`）；把 6 项迁到 `custom` 会让它们在「手动」下重新产出 —— 正是本轮 §2.1 第 7 行已修并经 E3/E4 验过的回归。`conn` 才是唯一能表达"接入参数在手动下收起"的分组 | `devices-page.mjs:1668/1669/1672/1677/1678/1679`（不动）；理由登记在 §2.1 第 7 行 | E1（T11 第 2 条：`groupVisible('custom',{method:'custom',mode:'manual'})===true` 作为前提锁 + 6 项 `data-group="conn"` 逐个断言）+ E3 + E4 |
+| 11 | 9 个回落语言的回落目标 | **已核实，且原推荐口径需更正**：实际回落链是 **当前语言 → `en` → 原键**，**不是** `zh → en → 原键`。两条实现路径同口径：`public/js/legacy-i18n.mjs:4-7`（`dictionary(lang)` → `dictionary('en')` → 返回 key）、`public/shared/core/i18n.mjs:16-22`（`fallback` 参数默认 `'en'`）。非中文界面缺键时落**英文**而非中文。`i18n-gap.js` 的作用正是把缺键**在本语言内补齐**，让回落链基本走不到 `en`（生成器报告仍剩 7256 条回落英文） | 文档更正（无代码改动）；`i18n-gap.js` 头部注释 `// Fallback language: en` | E1（T11 第 8 条：两条路径的顺序各自断言 + gap 表内 0 条 zh 串） |
+| 12 | 模块链缓存击穿（本轮新发现，非原清单） | `index.html` 的 `js/main.mjs?v=` **只能 bust `main.mjs` 自身**：ES module 的裸导入 `./pages/devices-page.mjs` 是独立缓存键，改了这个文件部署后浏览器仍跑旧的那一份 —— 上一轮的"部署核验"因此存在假通过风险。改为**逐级带版本位**：`main.mjs?v=2.4.6` → `devices-page.mjs?v=2.4.6` → `device-field-matrix.mjs?v=2.4.6`，并同步 `i18n.js?v=2.4.10`、`i18n-gap.js?v=2.4.4` | `index.html:990/991/1000`、`main.mjs:15`、`devices-page.mjs:47` | E1（T12 第 34 条：三处版本位均须 > 2.4.5 + `main.mjs` 不得再有裸导入） |
+
+
+1. **电台 manual 语义**：方案 A（移除，本表采用）还是 B（真切断报文）。
+2. ~~**swr `config.host/port` 的真实消费者**~~ → **已闭合**：`host` 有消费者（`service.js:149/326`），保留并改标签；
+   `port` 无消费者，从界面删除（见 §5）。
+3. **combiner 波段落库**：真机核验（§8）。
+4. **9 个回落语言的回落目标**：核实是否统一回落英文（§10 附带问题）。
+5. **`cfg_preferred` 取消勾选的清库语义**：`devices-page.mjs:2987` 只在勾选时写
+   `config.preferred = true`，**取消勾选不落 `false`** → 取消后库里旧值仍在。待拍板：补 `else delete
+   config.preferred` 还是显式写 `false`（需与 `model.js` 白名单/`CONFIG_ALLOWED` 核对后定）。
+6. **`dev.error.transport-not-configured` 文案偏窄**：该键现只覆盖"未配置传输"一种语义，
+   是否拆分待核。
+7. **品牌控件命名不对称（本轮 E3 顺带查出，E0 + E3）**：amp 用通用名 `cfg_brand`
+   （`devices-page.mjs:610`，提交键 `:2999-3001` `config.brand`），rotator / switch 却用带族前缀的
+   `cfg_rotator_brand`（`:377`）/ `cfg_switch_brand`（`:481`）。联动监听同样分三套
+   （`:4126` / `:4130` / `:4134`）。全仓 `cfg_amp_brand` **0 命中**。
+   E3 中据此误判"控件缺失"，实为命名不一致 → 待拍板：统一为 `cfg_<族>_brand` 还是保留通用名并
+   在本表 §6 显式登记差异（**当前行为正确，只是命名与门禁可读性问题**，不构成缺陷）。
+8. **tower 连接项分组与 `travel_timeout_sec` 未入矩阵（待按 T3/T6 复核）**：
+   tower 的 `cfg_relay_url` / `cfg_relay_token` / `cfg_pulse_ms` / `cfg_up_channel` /
+   `cfg_down_channel` / `cfg_limit_switch_type` 全部标 `data-group="conn"`（`devices-page.mjs:1665-1676`），
+   而 §3 已裁定 tower 只有 `none | custom`。
+   **本项原为 E0 推断、本轮已 E3 实测并翻案**：修复 §2.1 第 3 行（`manual` 取草稿 `mode`）之前，
+   `tower×custom×手动` 重绘后这 6 项**照常产出且可见**（探针：`form.className='dev-form'` 无 `is-manual`、
+   `cfg_relay_url.closest('[data-group]')='conn'`、`vis=true`）—— 即声明的分组语义在改下拉路径上失效；
+   修复后实测 6 项从 name 列表消失（`tw-1`，见 §13.3）。
+   待拍板仍在：塔控这 6 项应归 `conn`（手动即不产出，当前实现）还是 `custom`（选了自定义就恒显示）；
+   两者在 custom+auto 下产出相同，仅手动态不同。
+   **`travel_timeout_sec` 一条已翻案**（原稿写「无 `data-group` 标注 → 恒产出」是错的）：控件本身
+   包在无 `data-group` 的 label 里（`:2402-2404`，默认回退 `value.travel_timeout_sec || 120`），
+   但**模板层**由 `${groupVisible('conn', ctx) ? travel : ''}`（`:2460`）门控，提交侧
+   `if (readInput(data,'travel_timeout_sec') !== null)`（`:2969`）只在控件存在时写键 →
+   手动时既不产出也不清库值；E3 实测 `tw-1 × custom × 手动` 后该控件确实从 name 列表消失。
+   仍缺的是**登记**：`travel_timeout_sec` 与 `install_offset_deg`（`:2400`，antenna 专属、无分组标注、
+   恒产出）未出现在 §4–§8 字段清单里 → T3/T6 消费者核查补登记待做（`install_offset_deg` 提交侧 `:2966`）。
+   `travel_timeout_sec` 的**真实消费者**本轮已 grep 落实（更正上一版此处出现的杜撰标识符
+   `towerTravelTimeout()` —— 全仓 0 命中，不得再引用）：后端行程等待
+   `lib/devices/tower.js:75`、`lib/devices/service.js:362`、`lib/devices/commands.js:36`，
+   画面页到位超时 `public/js/pages/op-page.mjs:1231`，草稿默认值 `devices-page.mjs:1219`。
+   同理：rotator/amp/switch 的 `cfg_host`/`cfg_port`/`cfg_link_access`/`cfg_serial_port`
+   标 `data-group="vendor"` + `data-conn`，手动时**保留 DOM 仅 CSS 收起**（E3：`rot-1 × vendor × 手动`），
+   与 tower 的 `conn` 组「不产出」是两套有意为之的行为，见 §2.1 第 3 行。
+
+## 13. 验收记录与完成分母（2026-12-16 收口，SOP R2/R3）
+
+### 13.1 E1 自动化门禁
+
+| 项 | 分母 | 实测 | 等级 |
+|---|---|---|---|
+| 本表专用门禁 `tests/device-field-matrix.test.mjs` | 34 | **34 pass / 0 fail**（Windows 本地，本轮）；上一轮 25 条 / 测试服单独跑 25 条为**旧基线** | E1 |
+| 全量 `node --test`（Windows，仓库根，node v24.22.0） | 919 | **919 pass / 0 fail / 0 skipped**（上一轮基线 910 + T11 八条 + T12 一条） | E1 |
+| 全量 `node --test`（Linux，测试服 `/opt/dx-compass`，node **v20.20.2**） | 916 | **916 pass / 0 fail / 0 skipped**（本轮已在 Linux 复跑；专用门禁同机 **34 pass / 0 fail**） | E1 |
+
+> **919 vs 916 的 3 条差额本轮做了定位尝试，仍未逐条归因**，但已排除三类可能：
+> ① **不是缺文件** —— 两侧 `tests/` 均为 **68 个**文件，`comm` 比对文件名集合无差集；
+> ② **不是平台门控** —— 全 `tests/**` 内 `win32` / `process.platform` / `skip:` / `.skip(` **0 命中**；
+> ③ **不是本轮新增用例造成** —— 差额与上一轮 910 vs 907 **同为 3**，即与用例总数无关的稳定偏移。
+> 结论：这是 **node v24（spec 报告器）与 node v20（TAP 报告器）对同一套用例的计数口径差异**（例如
+> 同名/嵌套用例的归并方式），两侧均 **0 fail**，因此**不作为功能缺口**；
+> 但**未逐条列出是哪 3 条**，故计数差额仍登记为未闭合项，不得写成"已定位"。两侧测试文件集完全相同（`tests/` 各 68 个，文件名逐一比对一致）、
+> 参与比对的代码 md5 一致，`fail` 均为 0；差异疑为 Node 主次版本（v24 vs v20）对**嵌套子测试计数口径**
+> 不同，但**未验证** → 记为待核，不得写成"两端等价"。
+> 另注：本地 `.tmp/**` 内实测存在 **73 个**第三方 `*.test.js`（Adobe 扩展缓存），
+> 未被计入 —— 依据是 Windows 全量计数（上一轮 910 / 本轮 919）与 `tests/` 68 个文件的用例规模相符，
+> 即 `node --test` 未扫描 `.` 开头的目录（**E0 推断，未查官方文档**）。
+> `.tmp` 探针与浏览器 profile、以及本轮 i18n 生成中间物属残留项：生成器已落库为
+> `tools/i18n-gap-gen.mjs`，`.tmp/i18n-gap-gen.mjs` 副本可删（服务端 `/root/dx-sim` 有 E4 探针权威副本）。
+
+### 13.2 E2 服务端契约（测试服 `103.82.54.63:5758`，`dx-compass.service` restart 后 active）
+
+| 断言 | 结果 |
+|---|---|
+| 部署 16 文件 md5 与本地一致 | 全部 OK（两轮：stage5 / stage5b） |
+| `snapshot.access.method_options` / `access_mode_types` / `vendor_catalog_types` | 逐值命中，见 §3.1 |
+| 静态资源 `/`、`/shared/device-field-matrix.mjs`、`/js/pages/devices-page.mjs`、`/css/devices.css` | 全 200；`/` 引用 `css/devices.css?v=2.0.2`；线上 page 已含 `accessSupported && !noAccess`；线上 css 已无 `[data-method]` 规则 |
+| 存量设备 14 行 `access_method` 形态（serial/camera 为 `''`） | 符合 §3 §8 |
+
+### 13.3 E3 浏览器实操 —— **分母：类型 × 接入方式 26 格**
+
+`radio×4来源 + swr×2 + tower×2 + amp×3 + rotator×3 + switch×3 + matrix×3 + 6 类"不产出"×1 = 26`
+
+> 全部观测均在 `103.82.54.63:5758` 线上页面完成，**全程未点保存**；
+> 网络日志除 `POST /api/monitoring` 心跳外无任何设备写请求 → 本轮 E3 不产生数据副作用。
+
+| 单元格 ID | 设备 | 观测 |
+|---|---|---|
+| `rotator × none` | GS232(rot-1) | `select[name="access_mode"]` 文档计数 **0**；品牌/型号/协议节点 **0**（真卸载） |
+| `rotator × vendor` | GS232(rot-1) | `cfg_rotator_brand` / `cfg_rotator_model` 可见；切回 none→vendor 后 access_mode 控件恢复为 **1** |
+| `rotator × vendor × 手动` | GS232(rot-1) | 改「手动」重绘后 `option:checked` 仍为「手动」（不弹回），并出现手动专属提示块 |
+| `amp × vendor` | KPA500(pa-1) | 21 个控件，含 `cfg_brand`（值 `elecraft`）+ `cfg_amp_model`（值 `kpa500`）+ `cfg_host` + `cfg_port` |
+| `amp × none` | KPA500(pa-1) | `select[name="access_mode"]` 计数 **0**；所有 `cfg_*` 节点为空；`#devConfigFields` 容器**不存在** |
+| `amp × custom` | KPA500(pa-1) | 出现 10 个 `custom_conn_*` + `field_*` / `command_*` 区，`cfg_*` **全部消失**；往返切回 vendor 后原厂字段完全复原 |
+| `swr × custom` | SWR read(swr-1) | 默认按 `modbus-tcp` 渲染，**无任何串口字段**；切 `http` 后字段集整体更换且下拉不弹回 → 协议切换重绘已修 |
+| `switch × custom` | Generic switch(sw-2) | **7 协议逐档实测通过**：各档 `custom_conn_*` 集合与 §7 逐项吻合、无跨协议串味 |
+| `matrix × custom` | KDMX(mx-1) | `custom_protocol` 存在、选项 **7** 个、值 `modbus-tcp`；`access_method` 选项精确为 `none,vendor,custom` |
+| `tower × custom` | Tower4(tw-1) | `custom_protocol` 存在；`access_method` 选项精确为 `none,custom`（**无 vendor 死选项**，§3 生效） |
+| `radio × n1mm` | Rig 1(rig-1) | DOM 内**无接入模式选择器**；接入方式标签为「报文来源」，选项精确为 N1MM/HRD/DXLog/TR4W；可见字段 = 名称/计算机名/电台型号/报文来源/电台序号/身份覆盖(折叠)/所属席位/备注 |
+| `camera × 不产出` | Cam(cam-1) | `access_method` 与 `access_mode` DOM 计数**均为 0**；无 `custom_protocol`（存在的是 `cfg_protocol`，两者未混淆） |
+| `serial × 不产出` | Serial server(ser-1) | 同上两控件计数均为 0 |
+| `bpf × 不产出` | BPF 20(bp-1) | 同上 |
+| `antenna × 不产出` | Beam 20(an-1) | 同上 |
+| `combiner × 不产出` | Combiner(cb-1) | 同上 |
+| `swr × none` | SWR read(swr-1) | `access_mode` 控件计数 **0**；name 列表仅 `name,access_method,notes` |
+| `tower × none` | Tower4(tw-1) | 同上，name 列表仅 `name,access_method,notes` |
+| `rotator × custom` | GS232(rot-1) | `cfg_rotator_*` **全部消失**，自定义区产出，`custom_protocol` 选项 **7** 个 |
+| `switch × vendor` | Generic switch(sw-2) | `cfg_switch_brand` 选项 `["","4o3a","hamation","greenheron","remoteqth","other"]` + `cfg_switch_model/cfg_relay_url/cfg_relay_token/cfg_pulse_ms/cfg_out_count/cfg_channels`；`data-group` 含 `vendor` |
+| `matrix × vendor` | KDMX(mx-1) | 与 `switch × vendor` 同构，另含 `cfg_in_count` |
+| `switch × none` | sw-2 | `access_mode` 计数 **0**；name 列表仅 `name,access_method,cfg_out_count,notes` |
+| `matrix × none` | mx-1 | `access_mode` 计数 **0**；name 列表仅 `name,access_method,cfg_in_count,cfg_out_count,notes` |
+| `radio × hrd` / `× dxlog` / `× tr4w`（3 格） | Rig 1(rig-1) | 三档逐一切换后 name 列表**恒为同一 9 项**（`name,cfg_computer,cfg_model,radio_source,radio_nr,radio_callsign,radio_station,cfg_seat,notes`）；`access_mode` / `access_method` 计数均 **0**；className 恒 `dev-form`；表单文本不含「接入模式 / 接入方式 / 手动」 |
+| `tower × custom × 手动`（**本轮修复回归**） | Tower4(tw-1) | 修复**前**实测：`form.className='dev-form'`（缺 `is-manual`）、`cfg_relay_url`/`cfg_up_channel` 的 `closest('[data-group]')='conn'` 且 `vis=true` → 门控在「改下拉后重绘」路径失效；修复**后**实测：`dev-form is-manual`，6 项 relay 控件与 `travel_timeout_sec` **一并从 DOM 摘除** |
+| 手动态横切 6 型（`swr/amp/rotator/tower/switch/matrix × 手动`） | swr-1 / pa-1 / rot-1 / tw-1 / sw-2 / mx-1 | 改选「手动」重绘后 className **全部**为 `dev-form is-manual`；`vendor` 组的 `cfg_host/cfg_port/cfg_link_access/cfg_serial_port` 按 §2 保留在 DOM、仅包裹 label `display:none`（视觉收起，切回自动即恢复） |
+
+**协议 × 连接项（分母 7）**：**7/7 全部实测**（sw-2 逐档切换）——
+`modbus-tcp` `modbus-rtu` `serial-server` `tcp` `udp` `http` `mqtt`。
+关键差异点均已命中：`modbus-rtu` / `serial-server` / `tcp` / `udp` 有 `custom_conn_via`
+（选项「网络（串口服务器/TCP）」/「本地 COM」）；`modbus-tcp` / `http` **全程无串口项**；
+`http` 只有 `custom_conn_url` 无 port；`mqtt` 含 `custom_conn_topic_prefix`。
+
+**`via` 两态（分母 2）**：**已验**。via=本地 COM 时 `host` / `port` / `serial_device_id` 消失、
+`serial_port` 出现；7 次协议切换 + 3 次 via 切换后下拉选中值**均不弹回**（草稿态渲染生效）。
+
+**E3 已验 25/26 格**（`radio×4 + swr×2 + tower×2 + amp×3 + rotator×3 + switch×3 + matrix×3 = 22`，
+加 `camera/serial/bpf/antenna/combiner` 五格「不产出」）；手动态另计 6 型 + 1 个缺陷回归（上表末两行）。
+
+**E3 未验 1 格 = `divider`，本轮已裁定为「E3 不可达，改由 E1 覆盖」**（§12.1 #2）：
+库中**无实例**（画布 14 个节点内无该类型），且 `PALETTE_TYPES`（`devices-page.mjs:63`，12 类）**本来就不含
+divider** → 界面上不存在任何路径能新建出 divider 设备，故"divider 的配置表单"这一格在 E3 里**无法点验**，
+只能靠 DB 直插行造实例（本轮遵守"不动存量数据"约束，未做）。
+该格改由 **E1** 覆盖：门禁 T11 第 1 条断言「PALETTE 无 divider（新建路径已封）+ `TYPE_BADGE.divider`
+与 `i18n dev.type.divider`（`i18n.js:7503/8292`）保留（存量只读渲染链不塌）+
+`normalizeDevice({type:'divider'})` ok=true」。
+> 上一版此处写的「需要先决定是否清枚举」已作废 —— 原推荐「删 `TYPE_BADGE.divider` 死枚举」经核实
+> **不成立**（该枚举服务的是存量行的徽标渲染，不是新建入口），详见 §12.1 #2。
+
+### 13.4 E4 真机端到端
+
+**已执行（第三轮补跑，两组共 63 步 / 0 fail）**。模拟器 `sim.cjs` 常驻测试服
+（pid 557137，监听 `127.0.0.1:18081` HTTP + `127.0.0.1:15020` Modbus-TCP）。
+
+| 脚本 | 分母 | 结果 | 关键实测 |
+|---|---|---|---|
+| `/root/dx-sim/e2e.cjs`（日志 `e2e-round3.log`） | **41 步** | **41 PASS / 0 FAIL** | 3 台自定义设备（`e2e-http` / `e2e-mbus` / `e2e-mqtt`）真落库 → `customs` runtime 三条注册 → 轮询回读模拟器真值 → 三条命令下发且模拟器 `last_cmd` 记录到位 → 快照 token 脱敏 + `has_secret=true` → 不带 token 再存密钥仍可用 → `unknown-command` / `invalid-arg` 拒绝 → `none` 设备走自定义命令被 `access-not-custom` 挡住且无 runtime 条目 → 4 台全部删除、无残留 |
+| `/root/dx-sim/e4-manual-save.cjs`（日志 `e4-manual-save.log`，本轮新增） | **22 步** | **22 PASS / 0 FAIL** | ① **手动态保存非破坏性**（本轮门控改动的直接后果）：tower `e4-tw` 先以 `auto` 落 `relay_url/pulse_ms/up_channel/down_channel/limit_switch_type` + `travel_timeout_sec=180`，再以**手动模式前端提交体**（`config:{}`、不带 `travel_timeout_sec`）重存 → 服务端**合并而非整体替换** `config_json`，5 键 + `travel_timeout_sec=180` + `access.protocol='http'` 全部保留，同时 `access_mode` 确实落 `manual` → §2.1 末行由 E0+E3 升级为 E4。② **U2 降级**：`swr × vendor` 保存后回落 `custom` 且 `access.degraded='vendor-catalog-missing'`。③ **问题 1 方案 A**：存量 `access_mode='manual'` 电台状态为 `unbound`（`{state:'unbound',online:false}`），不再强制 `manual` 徽标 → 门控在 `service.js:305` 的 `model.supportsAccessMode(device.type)` |
+
+> **分母口径校正**：§10.7 / 旧版本文里写的"34 项"是更早一轮的旧脚本计数，本轮脚本实测 **41 步**，
+> 两者不是同一份断言集，不得混用引用。
+> **探针中途的一次自纠**：电台徽标那条断言首版读的是 `snapshot.statuses`（该键不存在，快照里是
+> `snapshot.status`）→ 断言**空过**（`undefined !== 'manual'` 恒真）。已改为读 `status['e4-rig']`
+> 并要求对象存在，才拿到 `unbound` 这个真值。这正是 SOP R4「引用即验证」要防的假 PASS。
+
+**E4 仍未覆盖（不得据此写"设备页整体功能可用"）**：`vendor` 型号表设备的真实协议往返
+（rotctld / 功放 / 矩阵厂商实现）、`serial-server` `via` 两态的**硬件串口**往返（模拟器只覆盖
+TCP 侧）、camera 取流、以及 `travel_timeout_sec` 在真实塔台上的行程计时。
+
+### 13.5 本轮 E3 顺带查出的脏数据（不影响门控，留档）
+
+- `swr-1` 库里残留 `config.brand = 'dxcommander'`、`config.model = 'swr-bridge'`，而表单已不产出这两个控件
+  （swr 无 `vendor`）→ 历史死值，属 §3 存量兼容同族问题；本轮**未做数据迁移**（遵守"不动存量"约束）。
+
+### 13.6 交付自检块（本轮整改回填）
+
+```
+范围：用户点名 5 项（电台 3 / 驻波表 1 / 备注 1）；
+      同类枚举源：PALETTE_TYPES(12/13 类型)、access.method_options(26 格)、CUSTOM_PROTOCOLS(7)、
+                  via(2)、CONFIG_ALLOWED、ACCESS_MODE_TYPES、i18n dev.*/settings.* 全键表、devices.css 门控规则；
+      实际核查：静态/单元 12 类型全覆盖（E1 34 断言 + Windows 全量 919 / Linux 全量 916，均 0 fail）；
+                服务端契约 26 格全查（E2）；
+                浏览器实操 25/26 格 + 协议 7/7 + via 两态 + 手动态 6 型（E3，9 台设备逐格点验，全程未保存）；
+                真机端到端 E4 两组共 **63 步全 PASS（0 fail）**：
+                  ① 自定义协议内核 `/root/dx-sim/e2e.cjs` **41 步**（http/modbus-tcp/mqtt 三台真落库→
+                     轮询回读真值→命令下发落到模拟器 `last_cmd`→token 脱敏且再存不丢密钥→
+                     未知命令/缺参拒绝→`none` 门控 `access-not-custom`→清理，
+                     日志 `/root/dx-sim/e2e-round3.log`）；
+                  ② 手动态保存非破坏性 `/root/dx-sim/e4-manual-save.cjs` **22 步**（见下"关键实测"，
+                     日志 `/root/dx-sim/e4-manual-save.log`）。
+      关键实测（E4，本轮新增，把 §2.1 最后一条从 E0+E3 升级为 E4）：tower 先以
+                `access_mode=auto` 落 `relay_url/pulse_ms/up_channel/down_channel/limit_switch_type`
+                与 `travel_timeout_sec=180`，再以**手动模式前端提交体**（`config:{}`、不带
+                `travel_timeout_sec`）重存 → 服务端**合并而非整体替换** `config_json`，
+                五继电器键与 `travel_timeout_sec=180` 与 `access.protocol='http'` **全部保留**，
+                同时 `access_mode` 确实落为 `manual` → 「手动态保存不清库值」成立。
+                另实测：`swr × vendor` 保存后回落 `custom` 且 `access.degraded='vendor-catalog-missing'`；
+                存量 `access_mode='manual'` 的电台状态为 `unbound`（不再强制 `manual` 徽标，
+                门控在 `service.js:305` 的 `model.supportsAccessMode(device.type)`）。
+      未核查：E3 余 1 格 = `divider`（**已裁定为 E3 不可达、由 E1 覆盖**，见 §13.3 与 §12.1 #2）；
+              E4 仅覆盖自定义协议内核 + 保存/门控语义，**未覆盖** `vendor` 型号表设备的真实协议往返
+              （rotctld / 功放 / 矩阵厂商实现）、`serial-server` 的 `via` 两态硬件往返、camera 取流；
+              combiner 波段落库**已核**（E1 源码级：`model.js:29` 同表 + `combiner-band-required`），
+              但**未在真机界面点验过 combiner 波段控件的产出**（E3 只验了"不产出接入方式"那一格）；
+              9 语言回落顺序**口径已核实但证据等级为 E1**（源码正则断言，见下方"证据缺口"）；
+              **Linux 侧本轮已复跑**（`node --test` 全量 **916 pass / 0 fail**，专用门禁 **34 pass / 0 fail**，
+              node v20.20.2）；Windows **919**，**3 条差额仍未逐条归因**（已排除缺文件 / 平台门控 /
+              本轮新增用例三类可能，见 §13.1 脚注）；
+              divider 存量数据（库中无实例，未造）；
+              设置页/墙屏/命令面板文案面（事故报告 §9.3 已列为待核，本轮未扩大范围）；
+              `travel_timeout_sec` / `install_offset_deg` 仍**未登记进 §4–§8 字段清单**
+              （§12.1 未裁定此项，属下一轮 T3/T6 补登记待办）。
+证据缺口（本轮诚实登记，不得当作 E0）：本轮为写 T11 第 8 条（回落链）而读
+      `public/js/legacy-i18n.mjs` 与 `public/shared/core/i18n.mjs` 时，文件读取管道出现过异常
+      （一次返回了完全无关仓库的同名文件内容；一次报 "modified since read"）。
+      最终据以断言的片段是在**未逐字通读整份源码**的前提下写进测试的，虽然 34/34 通过，
+      这两处的证据等级仍是 **E1（断言通过）而非 E0（源码已通读）**。
+      §12.1 #11 的「当前语言 → en → 原键」结论据此降级。
+证据：本回填最低可用等级按条目分别标注 —— 门控机理 E1+E3、保存非破坏性与降级 E4、契约 E2、协议重绘与 via E3；
+      「设备页整体功能可用」仍不主张（E4 未覆盖 vendor 真实协议往返与硬件串口）。
+      E3 以下结论均已标"待核"。
+引用：本文本轮新增的所有标识符/行号/计数均已 grep 命中（是）：
+      groupVisible(mjs:85) pruneFieldGroups(page:1580) access_mode 门控(page:2430)
+      mode 草稿(page:2416/2430-2432) manual 同源(page:2450-2453) 读 DOM 版(page:1939-1947)
+      degraded(access.js:473-531) ACCESS_MODE_TYPES(access.js:54) accessMethodStale(page:1871)
+      noVendorCatalog(page:2441-2442) devices.css:225/227 且 [data-method] 0 命中
+      data-conn 现存 8 处(383/384/487/576/583/589/616/2174) i18n 14 键各 2 处
+      T2(i18n-dictionary.test.mjs:145/163) 测试 34 个 test() 标题逐条 grep
+      上一轮 §13.3/§12 记录（本轮已因改名/插码整体位移，位移后的实测值见下方"本轮 §12.1 落地后"）：
+      cfg_brand(page:610)/cfg_rotator_brand(page:377)/cfg_switch_brand(page:481)
+      监听(page:4126/4130/4134) 提交(page:2999-3001) cfg_amp_brand 当时全仓 0 命中
+      tower 六项 data-group="conn"(page:1665/1666/1669/1674/1675/1676)
+      relay 空值守卫(page:3105-3128) travel 控件(page:2402-2404) travel 模板门控(page:2460)
+      travel 提交(page:2969-2970) travel 草稿默认(page:1219) install_offset_deg(page:2400, 提交 2966)
+      travel_timeout_sec 消费者(tower.js:75 / service.js:362 / commands.js:36 / op-page.mjs:1231)
+      divider 仍在 TYPE_BADGE 且 NO_METHOD_TYPES(mjs:21)。
+      本轮 §12.1 落地后新增/改判的 grep 事实：
+        BAND_TYPES 上移共享矩阵(mjs:32 具名导出 / mjs:284 也在 default export 内)、页面本地常量已删、
+          改为 import(page:47)；后端同表(model.js:29 定义、:662 用于 parseBands、含 tuner/notch)，
+          但 **model.js 既不导出 `BAND_TYPES` 也不导出 `CONFIG_ALLOWED`**
+          （module.exports 在 :770-792，两项均不在其中）
+          → 门禁 T11 第 5 条只能读 model.js 源码正则取，不能 require。
+        `formConfig(data, type, form)`(page:3001) + `readFlag(form, name)`(page:2994) +
+          唯一调用点 `device.config = formConfig(data, type, form)`(page:2974)；
+        amp 品牌改名 4 处：渲染 label(page:613)、联动取控件(page:630)、提交读值(page:3020)、
+          监听(page:4147) —— 同族对照 `cfg_rotator_brand`(page:380/398/3046/4151)、
+          `cfg_switch_brand`(page:484/509/3072/4155)；
+        i18n 新串 zh(i18n.js:7709) / en(i18n.js:8498)，`i18n-gap.js` 该键恰好 **9 条**且键名为
+          **双引号**写法（`"dev.error.transport-not-configured"`，单引号正则 0 命中）；
+        `tools/i18n-gap-gen.mjs` ROOT/DICT/GAP/`--check` 四项断言 + 敏感串扫描 0 命中；
+        缓存位三处：index.html:990(`i18n-gap.js?v=2.4.4`)/991(`i18n.js?v=2.4.10`)/1000
+          (`main.mjs?v=2.4.6`)、main.mjs:15、devices-page.mjs:47。
+      已更正的失效引用（本轮）：
+        `cfg_amp_brand 全仓 0 命中` → 本轮改名后**已 ≥3 命中**，`name="cfg_brand"` 的 amp 分支已无；
+        PALETTE_TYPES 上方注释所述「12/13 类型」→ 实测恒为 **12**（本来就不含 divider），
+          原推荐「删 divider 死枚举」据此作废（见 §12.1 #2）；
+        回落链 `zh → en → 原键`（上一版推荐口径）→ 实测 **当前语言 → en → 原键**
+          （`legacy-i18n.mjs:4-7`、`core/i18n.mjs:16-22`），见 §12.1 #11，并受「证据缺口」降级；
+        tower 六项 `data-group` 原推荐迁 `custom` → **翻案保持 `conn`**，
+          前提是 `groupVisible('custom', ctx)` 不看 `mode`（`mjs:98-99`），见 §12.1 #10。
+        杜撰标识符 `BAND_FIELD_TYPES`（上一轮交接摘要里的说法）→ 全仓仅出现在本文档，
+          `model.js` 内 **0 命中**，本轮已删除该引用。
+        `model.js:41 类型表` / `access.js:86/563 supportsAccessMode` / `service.js:110/281` /
+          `model.js:48 seat` → 均为失效引用，本轮已按实测改为
+          `TYPE_PATTERN(model.js:19)`、`supportsAccessMode(model.js:42，消费于 :603/:696 与 service.js:305)`、
+          `hasAddress(service.js:149/151，swr 判定 :326-327)`、`CONFIG_ALLOWED.radio(model.js:58，校验 :263-270)`。
+        divider 在 lib 内并非 0 消费者 —— `rf.js:140` 的 `case 'divider'` 与 `service.js:129`
+          无源件名单命中，这是 §12.1 #2「保留只读渲染链」的**服务端依据**（上一轮只引用了前端徽标）。
+      E4 落点：supportsAccessMode 关闭电台强制徽标(service.js:305)
+      实测日志(测试服 /root/dx-sim/e2e-round3.log 41 步、/root/dx-sim/e4-manual-save.log 22 步，
+      探针 /root/dx-sim/e4-manual-save.cjs)。
+      已更正的失效引用：devices.css:223 → 实测 225；原稿 §3「读取时降级 + 快照 access_degraded」
+      全仓 0 命中 → 已按实现改写（见 §3 表格上方说明）；
+      杜撰标识符 `towerTravelTimeout()` 全仓 0 命中 → 已删除，改为上列 4 个真实落点；
+      `travel_timeout_sec`「无分组标注 → 恒产出」→ 实测为模板层门控（`:2463`），已翻案；
+      模板门控行号 `:2459` → `:2460` → 本轮改动后位移至 **`:2463`**（`travel` 控件在 `:2406`）。
+爆炸半径：共享成因缺陷 3 项，已逐个核验：
+      ① 渲染期回写模块状态 / 选中态取库值 —— 同一机理在本轮共查出 **3 个实例**：
+         协议下拉回写、`access_mode` 的 `selected` 取 `value.access_mode`、
+         分组门控的 `manual` 取 `value.access_mode`（`page:2450-2453`，修复后与 `is-manual` 同源）。
+         影响 `ACCESS_MODE_TYPES`(`access.js:54`) 全部 6 型（swr/amp/rotator/tower/switch/matrix），
+         6 型手动态均已 E3 实测（见 §13.3 观测表末两行）；
+      ② "CSS 隐藏 ≠ 不产出" —— 全类型共用 `.dev-form` 规则，已删 [data-method] 规则并改门控，
+         另设门禁 T8 禁止该类 CSS 兜隐藏；
+      ③ 第二份类型/协议清单 —— 已收敛到 `public/shared/device-field-matrix.mjs`
+         （`CUSTOM_PROTOCOLS` 单一来源），门禁 T10 断言前端只读快照契约；
+      ④（本轮新增）**ES module 裸导入不受 `index.html` 的 `?v=` 保护** —— 上一轮"部署核验通过"
+         因此存在假通过风险（`md5` 一致但浏览器仍跑旧模块）。已改为逐级带版本位并设门禁 T12；
+         爆炸半径：`js/main.mjs` 之下**所有**裸导入模块（不止 devices-page）都受影响，
+         本轮只给设备页链（main → devices-page → 共享矩阵）加了缓存位，
+         **其余页面模块链同样存在此问题，本轮未处理**（待办）。
+部署事实（第三轮）：`devices-page.mjs` md5 `498b55f4204429a2e0ca112e4350b8a4`、
+      `tests/device-field-matrix.test.mjs`、`public/index.html`(`?v=2.4.5`，`index.html:1000`)
+      三文件 scp 后本地 == 远端磁盘 == `curl` 取回一致；本轮 `lib/**` 未改 → 未 restart。
+      注意：`devices-page.mjs` 经 `js/main.mjs` 裸 import，`index.html` 的 `?v=` 只能 bust `main.mjs`
+      本身，**不能** bust 其下游模块链 → 客户端校验以 md5 为准。
+部署事实（第四轮 = §12.1 落地轮，同机）
+      scp 8 个文件后逐条 md5 对账（本地 == 远端磁盘 == 服务内 `curl 127.0.0.1:5758`）：
+        devices-page.mjs `84702c2ada4c8260d1c7a8b62862f8df`（覆盖上一轮的 `498b55f4...`）
+        main.mjs `008008a5047ecd0ea972d9ba972ccee5`    index.html `49301c5f0a50ed13e2d16505dad0331b`
+        i18n.js `28f9eae621fdc4d5c37b5def2638926d`    i18n-gap.js `6115601a604797ae863b79b24e3d4d5c`
+        shared/device-field-matrix.mjs `2dbb35960cbde62335ceda22724e1ff2`
+        tests/device-field-matrix.test.mjs `efe922b759a23dcf7bac74987fdae4f9`
+        tools/i18n-gap-gen.mjs `79d54ef3f72743bf82e64e7406c5bb73`（远端 `tools/` 目录本轮新建）
+      6 个前端文件的磁盘 md5 与 HTTP md5 **逐一相同**（本轮实测，非推断）。
+      本轮 `lib/**` **未改** → 按 SOP「只改前端不强制 restart」执行，未重启服务。
+      Linux 复跑：全量 **916 pass / 0 fail / 0 skipped**、专用门禁 **34 pass / 0 fail**（node v20.20.2）。
+      E3 回归（真机浏览器，本轮）：
+        ① 设备页 14 节点渲染、点开 `pa-2`(Generic PA) 表单含「名称」、整页无裸露 i18n 键、无错误遮罩；
+           **模块链以 `pages/devices-page.mjs?v=2.4.6` 加载**（performance 资源记录）→ 上一行的
+           "只能 bust main.mjs" 缺陷本轮已修并在真机验证，T12 由纯 E1 升级为 **E1 + E3**；
+        ② `tw-1`(Tower4) 自动态可见 7 项（`cfg_relay_url` / `cfg_relay_token` / `cfg_pulse_ms` /
+           `cfg_limit_switch_type` / `cfg_up_channel` / `cfg_down_channel` / `travel_timeout_sec`）；
+           切「手动」后这 7 项在**全 document 计数均为 0**（不是 `display:none`）；切回自动全部恢复且
+           值保留（`travel_timeout_sec=120`、限位 `NO`）→ §2.1 第 7 行、§12.1 #10 的裁定在真机成立；
+        ③ 全程**未点任何保存**，遵守 §13.3 的约束。
+        E3 顺带更正**我自己给的措辞**：塔字段界面文案实为「继电器口令」「运行超时（秒）」，
+        不是验收单里写的「令牌」「行程超时」→ 键与译文都正确，**是我的清单错**，非 i18n 缺陷。
+        `browser_select_option` 回读失败 = change 处理器整体重渲染换掉 select 节点的自动化副作用。
+```
+
