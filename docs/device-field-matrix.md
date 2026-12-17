@@ -1325,5 +1325,33 @@ re-save 凭据复用全通过，4 台 fixture 设备已自清理。
 端口已释放，`dx-compass.service` 仍 active；证据留在 `/root/dx-sim/`
 （`ctl-sim.cjs`、`ctl-sim.log` 1796 行、`d2-regression.cjs`、`d2-result.txt` 等）。
 
+### 13.10 E3 浏览器验收：本轮**未做成**（环境阻塞，如实登记）
+
+E3 要验的是「部署出去的那一份在真浏览器里到底渲染成什么样」：`snapshot.field_tables` 是否被页面
+消费、分组剪枝后的可见性、`required` 是否真的拦住提交、E1 撤销后的外观。本轮两条路都没走通：
+
+1. **浏览器工具不可用**：`browser_use` 子代理连原生浏览器桥接直接
+   `tcp: ConnectionRefused (os error 10061)`，连续 5 次重试全部失败，无法打开任何页面。
+   因此 `http://103.82.54.63:5758/` 的设备页、设置面板、控制台报错、截图**一项都没取到**。
+2. **本地起第二实例的路被本机旧库堵死**：本想在工作区之外跑一个隔离实例（临时 userDir +
+   `DX_AUTH_FILE` 指到临时目录 + 端口 5761）来绕开"测试服没有可用的登录口令"，但
+   `lib/storage` 的库路径是按模块根解析的，实例仍然落在工作区的 `dxcompass`（386 MB、5 台设备、
+   列只有 `access_mode`、没有 `access_method`/`access_json`），schema 初始化一直
+   `schema init timeout: column devices.access_method, column devices.access_json`，
+   跑满 90 秒仍未建完，页面拿不到数据。
+   **这是本机旧开发库的既有状态，不是本轮代码引入的**（迁移代码自 Phase 1 起就在仓库里，
+   测试服库早已迁移完成）；但**必须记下来**：本机 `npm start` 目前起不到可服务状态，
+   要继续本地开发得先修那块库（另开任务，本轮不擅自改用户的开发库）。
+
+**结论**：E3 仍为**未验收**。D1 的"渲染正确"目前只有 E1 级证据（T18 用真渲染模块 + 真字段表
+在 node 里产 HTML 逐格断言），E1 撤销后的外观也同样只有 blob 级证据。要补 E3，需要
+① 可用的浏览器工具，或 ② 测试服 admin 口令（本文件不记录任何口令），二者至少满足其一。
+
+**顺带记录的实证细节（有用于后续复现）**：本机 node 为 v24.22.0，`node-red@3.1.15` 的
+`red.js` 在未捕获异常处理里调 `util.log` 会二次抛错（`TypeError: util.log is not a function`），
+本地起服务需要 `node --require <shim> node_modules/node-red/red.js`（此前一直在用的做法），
+直接 `npx node-red` 会在报错路径上崩掉，看不到真实错误。
+
+
 
 
