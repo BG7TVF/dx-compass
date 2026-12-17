@@ -46,7 +46,7 @@ import {
     groupVisible,
     protocolKind,
     customConnectionFields
-} from '../../shared/device-field-matrix.mjs?v=2.4.9';
+} from '../../shared/device-field-matrix.mjs?v=2.4.11';
 
 const POLL_MS = 2000;
 // 弱网优化：轮询读超时收紧（默认 15s 会让 busy 卡死太久、连接被占满），失败后指数退避，
@@ -1908,6 +1908,21 @@ export function createDevicesPage(ctx) {
         return list || ['bool', 'u8', 'u16', 'i16', 'u32', 'i32', 'f32', 'string', 'enum', 'bits'];
     }
 
+    /**
+     * 连接项取值域（B2）：由 `lib/devices/custom/schema.js` 的归一化常量算出、随快照下发。
+     * 页面拿不到它就**不写 maxlength/min/max** —— 自持一份数字正是本任务要消灭的东西。
+     */
+    function connectionLimits() {
+        const map = snapshot && snapshot.access && snapshot.access.connection_fields;
+        return map && typeof map === 'object' ? map : null;
+    }
+
+    /** 字段/命令编辑器取值域（B2）：id 与 label 的长度上限同样只从后端契约取。 */
+    function fieldContract() {
+        const contract = snapshot && snapshot.access && snapshot.access.field_contract;
+        return contract && contract.id ? contract : null;
+    }
+
     function customPresetsFor(type) {
         const list = snapshot && snapshot.access && Array.isArray(snapshot.access.presets)
             ? snapshot.access.presets : [];
@@ -1992,8 +2007,11 @@ export function createDevicesPage(ctx) {
         }
         const options = types.map(type =>
             `<option value="${esc(type)}"${type === dataType ? ' selected' : ''}>${esc(type)}</option>`).join('');
+        // id 的长度上限走后端契约（B2）：`FIELD_ID` 匹配不上是 400，界面写小了就是白白限制。
+        const contract = fieldContract();
+        const idLen = contract ? ` maxlength="${esc(String(contract.id.maxlength))}"` : '';
         return `<div class="dev-custom-row" data-kind="field">
-            <input name="field_id" maxlength="32" placeholder="id" value="${value('id')}">
+            <input name="field_id"${idLen} placeholder="id" value="${value('id')}">
             <select name="field_type">${options}</select>
             <input name="field_scale" type="number" step="any" placeholder="${esc(t('dev.custom.scale'))}" value="${value('scale')}">
             <label class="dev-flag"><input class="set-check" type="checkbox" name="field_writable"${item.writable ? ' checked' : ''}>${esc(t('dev.custom.writable'))}</label>
@@ -2024,9 +2042,13 @@ export function createDevicesPage(ctx) {
             output = `<input name="cmd_frame" placeholder="${esc(t('dev.custom.frame'))}" value="${esc(item.frame || '')}">
                 <input name="cmd_success" placeholder="${esc(t('dev.custom.successMatch'))}" value="${esc(item.success_match || '')}">`;
         }
+        // 命令 id / label 与字段 id / label 共用后端同一份长度上限（B2），页面不写死 32 / 60。
+        const contract = fieldContract();
+        const idLen = contract ? ` maxlength="${esc(String(contract.id.maxlength))}"` : '';
+        const labelLen = contract ? ` maxlength="${esc(String(contract.label.maxlength))}"` : '';
         return `<div class="dev-custom-row" data-kind="command">
-            <input name="command_id" maxlength="32" placeholder="id" value="${esc(item.id || '')}">
-            <input name="command_label" maxlength="60" placeholder="${esc(t('dev.form.name'))}" value="${esc(item.label || '')}">
+            <input name="command_id"${idLen} placeholder="id" value="${esc(item.id || '')}">
+            <input name="command_label"${labelLen} placeholder="${esc(t('dev.form.name'))}" value="${esc(item.label || '')}">
             <select name="command_mode">${modeOptions}</select>
             <input name="cmd_bind_fields" placeholder="${esc(t('dev.custom.bindFields'))}" value="${esc(fields)}">
             <input name="cmd_bind_args" placeholder="${esc(t('dev.custom.bindArgs'))}" value="${esc(args)}">
@@ -2110,16 +2132,22 @@ export function createDevicesPage(ctx) {
             return `<label>${label}<select ${name}${required}>${(field.options || []).map(item =>
                 `<option value="${esc(String(item))}"${String(item) === text0 ? ' selected' : ''}>${esc(String(item))}</option>`).join('')}</select></label>`;
         }
+        /* 取值域属性一律来自描述符（B2：服务端 connection_fields），页面不兜底任何数字。
+         * 契约缺项时干脆不产出 maxlength/min/max：少一个限制是可见的退化，
+         * 编一个上限则是把「界面以为能填」冒充成「后端允许填」。 */
+        const maxLen = Number.isFinite(field.maxlength) ? ` maxlength="${esc(String(field.maxlength))}"` : '';
+        const numRange = Number.isFinite(field.min) && Number.isFinite(field.max)
+            ? ` min="${esc(String(field.min))}" max="${esc(String(field.max))}"` : '';
         if (field.input === 'password') {
             /* 脱敏后回显为空，留空即沿用库里那份（服务端 restoreSecrets 负责还原）。 */
-            return `<label>${label}<input type="password" ${name}${required} maxlength="${esc(String(field.maxlength || 200))}"`
+            return `<label>${label}<input type="password" ${name}${required}${maxLen}`
                 + ` autocomplete="new-password" placeholder="${esc(value.has_secret && field.secret ? t('dev.custom.secretSaved') : '')}"></label>`;
         }
         if (field.input === 'number') {
-            return `<label>${label}<input type="number" ${name}${required} min="${esc(String(field.min))}"`
-                + ` max="${esc(String(field.max))}" step="1" value="${esc(text0)}"></label>`;
+            return `<label>${label}<input type="number" ${name}${required}${numRange}`
+                + ` step="1" value="${esc(text0)}"></label>`;
         }
-        return `<label>${label}<input type="text" ${name}${required} maxlength="${esc(String(field.maxlength || 200))}"`
+        return `<label>${label}<input type="text" ${name}${required}${maxLen}`
             + ` autocomplete="off" value="${esc(text0)}"></label>`;
     }
 
@@ -2127,7 +2155,7 @@ export function createDevicesPage(ctx) {
     function customConnectionParts(protocol, via, connection, value) {
         const core = [];
         const advanced = [];
-        for (const field of customConnectionFields(protocol, via)) {
+        for (const field of customConnectionFields(protocol, via, connectionLimits())) {
             (field.advanced ? advanced : core).push(customConnectionControl(field, connection, value));
         }
         return {
@@ -2143,7 +2171,7 @@ export function createDevicesPage(ctx) {
 
     /** 该协议是否有本机串口形态（用它决定要不要给串口探测提示，不再手列协议名）。 */
     function protocolHasSerial(protocol) {
-        return customConnectionFields(protocol, 'local').some(field => field.key === 'serial_port');
+        return customConnectionFields(protocol, 'local', connectionLimits()).some(field => field.key === 'serial_port');
     }
 
     /**
@@ -2315,8 +2343,9 @@ export function createDevicesPage(ctx) {
         const viaInput = form.querySelector('[name="custom_conn_via"]');
         const via = viaInput ? String(viaInput.value || '') : '';
         const descriptors = via
-            ? customConnectionFields(protocol, via)
-            : customConnectionFields(protocol, '').concat(customConnectionFields(protocol, 'local'));
+            ? customConnectionFields(protocol, via, connectionLimits())
+            : customConnectionFields(protocol, '', connectionLimits())
+                .concat(customConnectionFields(protocol, 'local', connectionLimits()));
         const connection = {};
         for (const field of descriptors) {
             const input = form.querySelector(`[name="${field.name}"]`);

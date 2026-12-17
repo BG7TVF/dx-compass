@@ -241,7 +241,101 @@ export function protocolKind(protocol) {
     return 'stream';
 }
 
-const BAUD_OPTIONS = [300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600];
+/**
+ * 连接项定义（B2 之后只管**形态**，不再管**取值域**）。
+ *   protocols：协议 → 'req'（该协议必填）| 'opt'（选填）| 缺省（**不产出该控件**）；
+ *   scope：'any' 恒产出 | 'net' 仅 via≠local | 'local' 仅 via=local；
+ *   advanced：收进「高级」折叠区，主区域只留该协议真正需要的项。
+ *
+ * 这里刻意**不写** maxlength / min / max / secret / 后端枚举 options：连接项超长是后端
+ * `normalizeConnection` 的静默截断（`lib/devices/custom/schema.js` 的 CONNECTION_TEXT_LIMITS），
+ * 数值越界才是 400。界面自持一份数字（旧版写的是 60/100/200/300，与后端的 300/200/500 已漂）
+ * 就等于宣称一套后端并不执行的取值域，用户看到「能填」却存不下。
+ * 全部上限由快照 `access.connection_fields` 下发，`customConnectionFields(protocol, via, limits)`
+ * 按 `key` 合并进来；`method` 是唯一例外 —— 后端对 poll method 只裁文本、不校验枚举
+ * （`schema.js` 的 CONNECTION_TEXT_KEYS 含 method），候选值因此留在界面并在此登记差异。
+ */
+const CONNECTION_FIELDS = [
+    {key: 'url', input: 'text', label: 'dev.config.baseUrl', scope: 'net',
+        protocols: {http: 'req'}},
+    {key: 'host', input: 'text', label: 'dev.config.host', scope: 'net',
+        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'req', tcp: 'req', udp: 'req'}},
+    {key: 'port', input: 'number', label: null, scope: 'net',
+        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', tcp: 'req', udp: 'req'}},
+    {key: 'via', input: 'via', label: 'dev.custom.via', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'serial_port', input: 'serial_port', label: 'dev.custom.serialPort', scope: 'local',
+        protocols: {'modbus-rtu': 'req', 'serial-server': 'req', tcp: 'req', udp: 'req'}},
+    {key: 'serial_device_id', input: 'text', label: 'dev.config.serialDeviceId', scope: 'net',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt'}},
+    {key: 'baud', input: 'select', label: 'dev.config.baud', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'data_bits', input: 'select', label: 'dev.config.dataBits', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'stop_bits', input: 'select', label: 'dev.config.stopBits', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'parity', input: 'select', label: 'dev.config.parity', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'encoding', input: 'select', label: 'dev.custom.encoding', scope: 'any',
+        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'terminator', input: 'select', label: 'dev.custom.terminator', scope: 'any',
+        protocols: {'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'unit_id', input: 'number', label: 'dev.custom.unitId', scope: 'any',
+        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'req'}},
+    {key: 'byte_order', input: 'select', label: 'dev.custom.byteOrder', scope: 'any',
+        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt'}},
+    {key: 'word_order', input: 'select', label: 'dev.config.wordOrder', scope: 'any', advanced: true,
+        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt'}},
+    {key: 'max_read_registers', input: 'number', label: 'dev.config.maxReadRegisters', scope: 'any', advanced: true,
+        protocols: {'modbus-tcp': 'opt'}},
+    {key: 'inter_frame_ms', input: 'number', label: 'dev.config.interFrameMs', scope: 'any', advanced: true,
+        protocols: {'modbus-rtu': 'opt'}},
+    {key: 'topic_prefix', input: 'text', label: 'dev.custom.topicPrefix', scope: 'any',
+        protocols: {mqtt: 'req'}},
+    {key: 'client_id', input: 'text', label: 'dev.config.mqttClientId', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'username', input: 'text', label: 'dev.custom.username', scope: 'any',
+        protocols: {mqtt: 'opt', http: 'opt'}},
+    {key: 'password', input: 'password', label: 'dev.custom.password', scope: 'any',
+        protocols: {mqtt: 'opt', http: 'opt'}},
+    {key: 'state_topic', input: 'text', label: 'dev.custom.stateTopic', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'status_topic', input: 'text', label: 'dev.custom.statusTopic', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'qos', input: 'number', label: 'dev.config.mqttQos', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'retain', input: 'checkbox', label: 'dev.config.mqttRetain', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'keepalive', input: 'number', label: 'dev.config.mqttKeepalive', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'presence', input: 'select', label: 'dev.config.presence', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'tls', input: 'checkbox', label: 'dev.config.mqttTls', scope: 'any', advanced: true,
+        protocols: {mqtt: 'opt'}},
+    {key: 'auth', input: 'select', label: 'dev.custom.auth', scope: 'any',
+        protocols: {http: 'opt'}},
+    {key: 'token', input: 'password', label: 'dev.custom.token', scope: 'any',
+        protocols: {http: 'opt'}},
+    {key: 'method', input: 'select', label: 'dev.config.httpMethod', scope: 'any',
+        options: ['GET', 'POST', 'PUT', 'PATCH'],
+        protocols: {http: 'opt'}},
+    {key: 'poll_path', input: 'text', label: 'dev.config.httpPollPath', scope: 'any',
+        protocols: {http: 'opt'}},
+    {key: 'verify_tls', input: 'checkbox', label: 'dev.config.httpVerifyTls', scope: 'any', advanced: true,
+        protocols: {http: 'opt'}},
+    {key: 'reconnect_ms', input: 'number', label: 'dev.config.tcpReconnectMs', scope: 'any', advanced: true,
+        protocols: {tcp: 'opt'}},
+    {key: 'local_port', input: 'number', label: 'dev.config.tcpLocalPort', scope: 'any', advanced: true,
+        protocols: {tcp: 'opt'}},
+    {key: 'expect_reply', input: 'checkbox', label: 'dev.config.expectReply', scope: 'any', advanced: true,
+        protocols: {tcp: 'opt', udp: 'opt'}},
+    {key: 'timeout_ms', input: 'number', label: 'dev.custom.timeoutMs', scope: 'any', advanced: true,
+        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', http: 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'retries', input: 'number', label: 'dev.custom.retries', scope: 'any', advanced: true,
+        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
+    {key: 'poll_interval_ms', input: 'number', label: 'dev.custom.pollInterval', scope: 'any',
+        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', http: 'opt', tcp: 'opt', udp: 'opt'}}
+];
 
 /**
  * 端口标签按协议取键，杜绝 `dev.config.port` = "rotctld 端口" 这类全局串用（U3）。
@@ -259,106 +353,18 @@ export function portLabelKey(protocol) {
 }
 
 /**
- * 连接项定义。
- *   protocols：协议 → 'req'（该协议必填）| 'opt'（选填）| 缺省（**不产出该控件**）；
- *   scope：'any' 恒产出 | 'net' 仅 via≠local | 'local' 仅 via=local；
- *   advanced：收进「高级」折叠区，主区域只留该协议真正需要的项。
- */
-const CONNECTION_FIELDS = [
-    {key: 'url', input: 'text', label: 'dev.config.baseUrl', maxlength: 300, scope: 'net',
-        protocols: {http: 'req'}},
-    {key: 'host', input: 'text', label: 'dev.config.host', maxlength: 200, scope: 'net',
-        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'req', tcp: 'req', udp: 'req'}},
-    {key: 'port', input: 'number', label: null, min: 1, max: 65535, scope: 'net',
-        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', tcp: 'req', udp: 'req'}},
-    {key: 'via', input: 'via', label: 'dev.custom.via', scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'serial_port', input: 'serial_port', label: 'dev.custom.serialPort', scope: 'local',
-        protocols: {'modbus-rtu': 'req', 'serial-server': 'req', tcp: 'req', udp: 'req'}},
-    {key: 'serial_device_id', input: 'text', label: 'dev.config.serialDeviceId', maxlength: 60, scope: 'net',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt'}},
-    {key: 'baud', input: 'select', label: 'dev.config.baud', options: BAUD_OPTIONS, scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'data_bits', input: 'select', label: 'dev.config.dataBits', options: [5, 6, 7, 8], scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'stop_bits', input: 'select', label: 'dev.config.stopBits', options: [1, 2], scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'parity', input: 'select', label: 'dev.config.parity', options: ['none', 'even', 'odd'], scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'encoding', input: 'select', label: 'dev.custom.encoding', options: ['ascii', 'hex'], scope: 'any',
-        protocols: {'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'terminator', input: 'select', label: 'dev.custom.terminator', options: ['none', 'CR', 'LF', 'CRLF'], scope: 'any',
-        protocols: {'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'unit_id', input: 'number', label: 'dev.custom.unitId', min: 1, max: 247, scope: 'any',
-        protocols: {'modbus-tcp': 'req', 'modbus-rtu': 'req'}},
-    {key: 'byte_order', input: 'select', label: 'dev.custom.byteOrder', options: ['ABCD', 'BADC', 'CDAB', 'DCBA'], scope: 'any',
-        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt'}},
-    {key: 'word_order', input: 'select', label: 'dev.config.wordOrder', options: ['big', 'little'], scope: 'any', advanced: true,
-        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt'}},
-    {key: 'max_read_registers', input: 'number', label: 'dev.config.maxReadRegisters', min: 1, max: 125, scope: 'any', advanced: true,
-        protocols: {'modbus-tcp': 'opt'}},
-    {key: 'inter_frame_ms', input: 'number', label: 'dev.config.interFrameMs', min: 10, max: 500, scope: 'any', advanced: true,
-        protocols: {'modbus-rtu': 'opt'}},
-    {key: 'topic_prefix', input: 'text', label: 'dev.custom.topicPrefix', maxlength: 200, scope: 'any',
-        protocols: {mqtt: 'req'}},
-    {key: 'client_id', input: 'text', label: 'dev.config.mqttClientId', maxlength: 100, scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'username', input: 'text', label: 'dev.custom.username', maxlength: 100, scope: 'any',
-        protocols: {mqtt: 'opt', http: 'opt'}},
-    {key: 'password', input: 'password', label: 'dev.custom.password', maxlength: 200, scope: 'any', secret: true,
-        protocols: {mqtt: 'opt', http: 'opt'}},
-    {key: 'state_topic', input: 'text', label: 'dev.custom.stateTopic', maxlength: 200, scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'status_topic', input: 'text', label: 'dev.custom.statusTopic', maxlength: 200, scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'qos', input: 'number', label: 'dev.config.mqttQos', min: 0, max: 2, scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'retain', input: 'checkbox', label: 'dev.config.mqttRetain', scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'keepalive', input: 'number', label: 'dev.config.mqttKeepalive', min: 10, max: 300, scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'presence', input: 'select', label: 'dev.config.presence', options: ['lwt', 'heartbeat', 'poll'], scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'tls', input: 'checkbox', label: 'dev.config.mqttTls', scope: 'any', advanced: true,
-        protocols: {mqtt: 'opt'}},
-    {key: 'auth', input: 'select', label: 'dev.custom.auth', options: ['none', 'basic', 'bearer'], scope: 'any',
-        protocols: {http: 'opt'}},
-    {key: 'token', input: 'password', label: 'dev.custom.token', maxlength: 300, scope: 'any', secret: true,
-        protocols: {http: 'opt'}},
-    {key: 'method', input: 'select', label: 'dev.config.httpMethod', options: ['GET', 'POST', 'PUT', 'PATCH'], scope: 'any',
-        protocols: {http: 'opt'}},
-    {key: 'poll_path', input: 'text', label: 'dev.config.httpPollPath', maxlength: 200, scope: 'any',
-        protocols: {http: 'opt'}},
-    {key: 'verify_tls', input: 'checkbox', label: 'dev.config.httpVerifyTls', scope: 'any', advanced: true,
-        protocols: {http: 'opt'}},
-    {key: 'reconnect_ms', input: 'number', label: 'dev.config.tcpReconnectMs', min: 500, max: 60000, scope: 'any', advanced: true,
-        protocols: {tcp: 'opt'}},
-    {key: 'local_port', input: 'number', label: 'dev.config.tcpLocalPort', min: 0, max: 65535, scope: 'any', advanced: true,
-        protocols: {tcp: 'opt'}},
-    {key: 'expect_reply', input: 'checkbox', label: 'dev.config.expectReply', scope: 'any', advanced: true,
-        protocols: {tcp: 'opt', udp: 'opt'}},
-    {key: 'timeout_ms', input: 'number', label: 'dev.custom.timeoutMs', min: 100, max: 60000, scope: 'any', advanced: true,
-        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', http: 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'retries', input: 'number', label: 'dev.custom.retries', min: 0, max: 3, scope: 'any', advanced: true,
-        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', tcp: 'opt', udp: 'opt'}},
-    {key: 'poll_interval_ms', input: 'number', label: 'dev.custom.pollInterval', min: 200, max: 600000, scope: 'any',
-        protocols: {'modbus-tcp': 'opt', 'modbus-rtu': 'opt', 'serial-server': 'opt', mqtt: 'opt', http: 'opt', tcp: 'opt', udp: 'opt'}}
-];
-
-/** 该连接项在本协议下是否产出，以及是否必填。 */
-export function connectionFieldRule(key, protocol) {
-    const field = CONNECTION_FIELDS.find(item => item.key === key);
-    if (!field) return null;
-    const rule = field.protocols[String(protocol)];
-    return rule ? field : null;
-}
-
-/**
  * 纯函数（门禁 T4）：返回某协议 + 接入通道下应产出的连接项描述符。
+ *
+ * 本表只决定「产出哪个控件、什么形态、是否必填、是否收进高级区」；
+ * 所有取值域（maxlength / min / max / 枚举候选 / 是否秘钥）一律来自服务端契约，
+ * 缺失时**不兜底**：宁可渲染出没有上限的输入框并由门禁报错，也好过再用一套界面自持的
+ * 假上限去骗用户（旧版的 60/100/200 就是这么和后端 300/200/500 漂开的）。
+ *
  * @param {string} protocol CUSTOM_PROTOCOLS 之一
  * @param {string} via connection.via（'local' | 'serial_server' | 'serial_bound' | ''）
+ * @param {Object<string, object>} [limits] 快照 `access.connection_fields`
  */
-export function customConnectionFields(protocol, via) {
+export function customConnectionFields(protocol, via, limits) {
     const proto = CUSTOM_PROTOCOLS.includes(String(protocol)) ? String(protocol) : 'modbus-tcp';
     const local = String(via || '') === 'local' && SERIAL_CAPABLE_PROTOCOLS.includes(proto);
     const out = [];
@@ -366,6 +372,7 @@ export function customConnectionFields(protocol, via) {
         if (!field.protocols[proto]) continue;
         if (field.scope === 'net' && local) continue;
         if (field.scope === 'local' && !local) continue;
+        const declared = (limits && limits[field.key]) || {};
         out.push({
             key: field.key,
             name: 'custom_conn_' + field.key,
@@ -373,11 +380,15 @@ export function customConnectionFields(protocol, via) {
             label: field.key === 'port' ? portLabelKey(proto) : field.label,
             required: field.protocols[proto] === 'req',
             advanced: field.advanced === true,
-            maxlength: field.maxlength,
-            min: field.min,
-            max: field.max,
-            options: field.options ? field.options.slice() : null,
-            secret: field.secret === true
+            maxlength: declared.maxlength,
+            min: declared.min,
+            max: declared.max,
+            // 后端强校验的枚举候选下发在上面；只有后端不校验取值的项（poll method）
+            // 才允许留在本表当界面候选值，两者不会同时出现。
+            options: declared.options ? declared.options.map(String)
+                : (field.options ? field.options.map(String) : null),
+            options_enforced: declared.options_enforced === true,
+            secret: declared.secret === true
         });
     }
     return out;
@@ -388,6 +399,14 @@ export function connectionKeysFor(protocol) {
     return Array.from(new Set(
         ['serial_server', 'local'].flatMap(via => customConnectionFields(protocol, via).map(item => item.key))
     ));
+}
+
+/**
+ * 本表声明的全部连接项键名（不依赖快照），供门禁逐键对账服务端契约：
+ * 表里出现而契约里没有的键 = 界面拿不到真实上限，等于又回到自持数字。
+ */
+export function connectionDeclaredKeys() {
+    return CONNECTION_FIELDS.map(field => field.key);
 }
 
 /** 串口形态无关的固定必缺项清单：这三条是用户质问的直接答案，必须由测试守住。 */

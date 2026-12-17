@@ -32,6 +32,8 @@ const access = require('../lib/devices/access.js');
 const model = require('../lib/devices/model.js');
 const service = require('../lib/devices/service.js');
 const schema = require('../lib/devices/custom/schema.js');
+/** 服务端下发的连接项取值域（B2）：界面矩阵必须能按它填出每一格的上限。 */
+const CONTRACT = schema.connectionFieldContract();
 const ampModels = require('../lib/devices/amp-models.js');
 const rotatorModels = require('../lib/devices/rotator-models.js');
 const switchModels = require('../lib/devices/switch-models.js');
@@ -168,11 +170,12 @@ function makeContext(initial) {
     return {store, get(key) { return store[key]; }, set(key, value) { store[key] = value; }};
 }
 
-test('T10 快照 access 下发三项契约，且与共享矩阵同值', () => {
+test('T10 快照 access 下发契约，且与共享矩阵同值', () => {
     const snapshot = service.snapshot(makeContext(), [], new Date('2026-12-16T12:00:00.000Z'));
     const contract = snapshot.access;
     assert.ok(contract, 'snapshot.access 缺失');
-    for (const key of ['method_options', 'access_mode_types', 'vendor_catalog_types']) {
+    for (const key of ['method_options', 'access_mode_types', 'vendor_catalog_types',
+        'connection_fields', 'field_contract']) {
         assert.ok(Object.prototype.hasOwnProperty.call(contract, key), `snapshot.access.${key} 缺失`);
     }
     for (const type of Object.keys(EXPECTED_METHOD_OPTIONS)) {
@@ -191,6 +194,18 @@ test('T10 快照 access 下发三项契约，且与共享矩阵同值', () => {
         'field_types', 'command_modes', 'presence_modes', 'presets', 'vendor', 'logger_sources', 'serial']) {
         assert.ok(Object.prototype.hasOwnProperty.call(contract, key), `既有契约 snapshot.access.${key} 丢失`);
     }
+    // B2：两份取值域是真的随快照下发（不是只存在于源码里），且与 schema 导出的那份逐字相同。
+    assert.deepEqual(contract.connection_fields, schema.connectionFieldContract(),
+        'snapshot.access.connection_fields 与 schema.connectionFieldContract() 不同源');
+    assert.deepEqual(contract.field_contract, schema.fieldContract(),
+        'snapshot.access.field_contract 与 schema.fieldContract() 不同源');
+    // 抽样：连接项的文本裁剪长度 / 秘钥标记 / 数值区间，以及字段编辑器的 id 长度。
+    assert.equal(contract.connection_fields.password.maxlength, 300);
+    assert.equal(contract.connection_fields.password.secret, true);
+    assert.equal(contract.connection_fields.host.maxlength, 200);
+    assert.equal(contract.connection_fields.baud.min, 300);
+    assert.equal(contract.connection_fields.baud.max, 921600);
+    assert.equal(contract.field_contract.id.maxlength, 32);
 });
 
 test('T10 前端只读快照契约，不再维护第二份类型/协议清单（U2 的机理）', () => {
@@ -218,20 +233,20 @@ const NET_KEYS = ['host', 'port'];
 /** 用户三条质问的直接答案，任何一条失败都说明「协议区不随协议裁剪」复发。 */
 test('T4 硬断言：HTTP 不长串口项、modbus-tcp 不长串口项、modbus-rtu 走本机不长 IP/端口', () => {
     for (const via of ['serial_server', 'local']) {
-        const http = matrix.customConnectionFields('http', via).map(item => item.key);
+        const http = matrix.customConnectionFields('http', via, CONTRACT).map(item => item.key);
         for (const banned of NET_KEYS.concat(SERIAL_KEYS, ['unit_id', 'byte_order', 'via'])) {
             assert.equal(http.includes(banned), false, `http(via=${via}) 产出了 ${banned}`);
         }
         assert.ok(http.includes('url'), 'http 必须产出 base url');
 
-        const tcpModbus = matrix.customConnectionFields('modbus-tcp', via).map(item => item.key);
+        const tcpModbus = matrix.customConnectionFields('modbus-tcp', via, CONTRACT).map(item => item.key);
         for (const banned of SERIAL_KEYS.concat(['via', 'serial_device_id', 'encoding', 'terminator'])) {
             assert.equal(tcpModbus.includes(banned), false, `modbus-tcp(via=${via}) 产出了 ${banned}`);
         }
         assert.ok(tcpModbus.includes('host') && tcpModbus.includes('port'), 'modbus-tcp 必须产出 host/port');
     }
 
-    const local = matrix.customConnectionFields('modbus-rtu', 'local').map(item => item.key);
+    const local = matrix.customConnectionFields('modbus-rtu', 'local', CONTRACT).map(item => item.key);
     for (const banned of NET_KEYS.concat(['serial_device_id'])) {
         assert.equal(local.includes(banned), false, `modbus-rtu via=local 产出了 ${banned}`);
     }
@@ -241,8 +256,8 @@ test('T4 硬断言：HTTP 不长串口项、modbus-tcp 不长串口项、modbus-
 test('T4 串口项只在有串口形态的协议上出现，且本机串口与网络互斥', () => {
     for (const protocol of matrix.CUSTOM_PROTOCOLS) {
         const serialCapable = matrix.SERIAL_CAPABLE_PROTOCOLS.includes(protocol);
-        const net = matrix.customConnectionFields(protocol, 'serial_server').map(item => item.key);
-        const local = matrix.customConnectionFields(protocol, 'local').map(item => item.key);
+        const net = matrix.customConnectionFields(protocol, 'serial_server', CONTRACT).map(item => item.key);
+        const local = matrix.customConnectionFields(protocol, 'local', CONTRACT).map(item => item.key);
         assert.equal(local.includes('serial_port'), serialCapable, `${protocol} via=local 的 serial_port`);
         assert.equal(net.includes('serial_port'), false, `${protocol} via=serial_server 不该有 serial_port`);
         if (serialCapable) {
@@ -260,7 +275,7 @@ test('T4 串口项只在有串口形态的协议上出现，且本机串口与�
 test('T4 描述符自洽：name 前缀、必填来自 req、端口标签按协议取键、秘钥项标 secret', () => {
     for (const protocol of matrix.CUSTOM_PROTOCOLS) {
         for (const via of ['serial_server', 'local']) {
-            for (const field of matrix.customConnectionFields(protocol, via)) {
+            for (const field of matrix.customConnectionFields(protocol, via, CONTRACT)) {
                 assert.equal(field.name, 'custom_conn_' + field.key, `${protocol}/${field.key} 的 name`);
                 assert.ok(field.label, `${protocol}/${field.key} 缺 label 键`);
                 assert.equal(typeof field.required, 'boolean');
@@ -286,8 +301,8 @@ test('T4 描述符自洽：name 前缀、必填来自 req、端口标签按协�
 });
 
 test('T4 未知协议回落而不是抛错（后端取值域是协议真值源，前端只做兜底）', () => {
-    assert.deepEqual(matrix.customConnectionFields('rotctld', 'serial_server').map(item => item.key),
-        matrix.customConnectionFields('modbus-tcp', 'serial_server').map(item => item.key));
+    assert.deepEqual(matrix.customConnectionFields('rotctld', 'serial_server', CONTRACT).map(item => item.key),
+        matrix.customConnectionFields('modbus-tcp', 'serial_server', CONTRACT).map(item => item.key));
     assert.deepEqual(matrix.CUSTOM_PROTOCOLS.slice(), schema.PROTOCOLS.slice(),
         '前端协议清单与 lib/devices/custom/schema.js 不一致');
 });
@@ -307,7 +322,7 @@ test('T4 连接项前后端闭环：界面能填的，后端 normalizeConnection
     };
     for (const protocol of matrix.CUSTOM_PROTOCOLS) {
         for (const via of ['serial_server', 'local']) {
-            const fields = matrix.customConnectionFields(protocol, via);
+            const fields = matrix.customConnectionFields(protocol, via, CONTRACT);
             const raw = {};
             for (const field of fields) {
                 if (field.key === 'via') raw.via = via; else raw[field.key] = VALUES[field.key];
@@ -1112,4 +1127,197 @@ test('T15 原厂型号表的连接项全部并进字段表，界面不再自持�
     const page = read(PAGE);
     assert.equal(page.includes('field.maxlength || 100'), false,
         '界面仍给型号表字段兜一个自持长度（第二份真值源）');
+});
+
+/* ================================== T16：连接项取值域同源（B2 缺陷 13 第 2 项） */
+
+/** 取 CONNECTION_FIELDS 字面量本体：静态扫描只看这张表，不牵连其它导出。 */
+function connectionBlock(source) {
+    const start = source.indexOf('const CONNECTION_FIELDS = [');
+    assert.notEqual(start, -1, '矩阵里找不到 CONNECTION_FIELDS');
+    const end = source.indexOf('\n];', start);
+    assert.notEqual(end, -1, 'CONNECTION_FIELDS 没有收尾');
+    return source.slice(start, end);
+}
+
+test('T16 矩阵声明的每个连接项，服务端契约都给出真实取值域', () => {
+    const declared = matrix.connectionDeclaredKeys();
+    assert.ok(declared.length >= 39, `连接项定义缩水为 ${declared.length} 项`);
+    for (const key of declared) {
+        const cell = CONTRACT[key];
+        assert.ok(cell, `界面会产出 ${key}，快照契约却没有这一格 —— 界面只能自持上限`);
+        const domain = Number.isFinite(cell.maxlength)
+            || (Number.isFinite(cell.min) && Number.isFinite(cell.max))
+            || Array.isArray(cell.options) || cell.boolean === true;
+        assert.ok(domain, `契约里 ${key} 一个取值域都没有`);
+    }
+});
+
+test('T16 描述符每项上限 = 后端归一化用的那份数字（逐协议 × 逐通道）', () => {
+    for (const protocol of matrix.CUSTOM_PROTOCOLS) {
+        for (const via of ['serial_server', 'local', '']) {
+            for (const field of matrix.customConnectionFields(protocol, via, CONTRACT)) {
+                const cell = CONTRACT[field.key];
+                if (['text', 'password'].includes(field.input)) {
+                    assert.equal(field.maxlength, schema.connectionTextLimit(field.key),
+                        `${protocol}/${via} ${field.key} 的长度不是后端那份`);
+                }
+                if (field.input === 'number') {
+                    const [low, high] = schema.CONNECTION_NUMERIC_LIMITS[field.key];
+                    assert.equal(field.min, low, `${field.key} 下界`);
+                    assert.equal(field.max, high, `${field.key} 上界`);
+                }
+                if (field.input === 'select') {
+                    assert.ok(Array.isArray(field.options) && field.options.length,
+                        `${protocol}/${via} ${field.key} 是下拉却没有候选值`);
+                }
+                if (field.input === 'checkbox') {
+                    assert.equal(cell.boolean, true, `${field.key} 出复选框，后端却不按布尔归一`);
+                }
+                if (field.input === 'password') {
+                    assert.equal(cell.secret, true,
+                        `${field.key} 用口令控件，却不在秘钥名单里（会被投影成明文回显）`);
+                }
+                assert.equal(field.secret, cell.secret === true, `${field.key} secret 标记不同源`);
+            }
+        }
+    }
+});
+
+test('T16 契约里的数字是后端真实行为：超长静默截断、越界拒收（实证）', () => {
+    // 文本：后端是 .slice() 截断，不是报错 —— 所以界面必须持同一份长度，否则用户以为存下了。
+    const long = schema.normalizeConnection('http', {
+        base_url: 'https://example.test', username: 'u'.repeat(900), password: 'p'.repeat(900),
+        poll_path: '/x'.repeat(500)
+    });
+    assert.equal(long.ok, true, '连接项归一化失败');
+    assert.equal(long.connection.username.length, CONTRACT.username.maxlength);
+    assert.equal(long.connection.password.length, CONTRACT.password.maxlength);
+    assert.equal(long.connection.poll_path.length, CONTRACT.poll_path.maxlength);
+    const host = schema.normalizeConnection('mqtt',
+        {host: 'h'.repeat(900), topic_prefix: 'dx/dash'});
+    assert.equal(host.connection.host.length, CONTRACT.host.maxlength);
+    const url = schema.normalizeConnection('http', {base_url: 'https://' + 'e'.repeat(900)});
+    assert.equal(url.connection.url.length, CONTRACT.url.maxlength);
+
+    // 数值：越界是 400（invalid-access-field），所以 min/max 必须原样交给界面。
+    const badPort = schema.normalizeConnection('modbus-tcp', {host: '127.0.0.1', port: 70000});
+    assert.equal(badPort.ok, false);
+    assert.equal(badPort.error, 'invalid-access-field');
+    const badUnit = schema.normalizeConnection('modbus-tcp', {host: '127.0.0.1', unit_id: 248});
+    assert.equal(badUnit.ok, false, 'unit_id 上界不是契约里那份');
+
+    // 枚举：strict 的键后端拒收；presence / method 后端只裁文本，契约不得谎称强校验。
+    for (const key of schema.CONNECTION_ENUMS_STRICT) {
+        assert.equal(CONTRACT[key].options_enforced, true, `${key} 后端会拒收，契约却没标`);
+    }
+    const badParity = schema.normalizeConnection('serial-server', {host: 'x', parity: 'mark'});
+    assert.equal(badParity.ok, false, 'parity 越界竟被接受');
+    assert.equal(CONTRACT.presence.options_enforced, false);
+    assert.equal(CONTRACT.method.options_enforced === undefined, true,
+        '后端对 poll method 只裁文本，契约不得冒充枚举校验');
+    const oddPresence = schema.normalizeConnection('mqtt',
+        {host: 'x', topic_prefix: 'dx/dash', presence: 'whatever'});
+    assert.equal(oddPresence.ok, true, 'presence 其实被后端拒了，options_enforced:false 是假话');
+});
+
+test('T16 界面矩阵不得再自持任何上限数字 / 秘钥标记', () => {
+    const block = connectionBlock(read(SHARED));
+    for (const token of ['maxlength:', 'min:', 'max:', 'secret:']) {
+        assert.equal(block.includes(token), false,
+            `CONNECTION_FIELDS 里仍写着 ${token}（第二份真值源，必然与后端漂移）`);
+    }
+    // 下拉候选只允许留后端不校验取值的那一个（poll method），其余一律来自契约。
+    const optionLines = block.split('\n').filter(line => line.includes('options:'));
+    assert.equal(optionLines.length, 1, `矩阵里还有 ${optionLines.length} 处自持候选值`);
+    assert.equal(optionLines[0].includes('GET'), true, '唯一允许自持候选值的是 poll method');
+});
+
+test('T16 页面确实按契约出控件：三参调用、无兜底数字', () => {
+    // 先剥掉注释：文档里提到 `customConnectionFields(protocol, via)` 不是调用点。
+    const page = read(PAGE).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const calls = (page.match(/customConnectionFields\([^)]*\)/g) || [])
+        .filter(call => call.includes(','));   // 去掉 import 列表与函数定义本身
+    assert.ok(calls.length >= 4, `页面里 customConnectionFields 调用只有 ${calls.length} 处`);
+    for (const call of calls) {
+        assert.equal(call.includes('connectionLimits()'), true,
+            `调用没有把服务端契约传进去：${call}`);
+    }
+    assert.equal(page.includes('field.maxlength || 200'), false,
+        '连接项仍给长度兜一个自持默认值（界面以为能填、后端却截断）');
+    assert.equal(page.includes('field.min)'), true, '数字项没有按契约出 min');
+    assert.equal(/name="field_id" maxlength="\d+"/.test(page), false, '字段 id 长度仍是页面写死');
+    assert.equal(/name="command_label" maxlength="\d+"/.test(page), false, '命令名长度仍是页面写死');
+});
+
+/* ================= T17：字段/命令编辑器的 id·类型·读写 同源（B2 缺陷 13 第 1、3 项） */
+
+test('T17 字段编辑器取值域来自后端契约，且与归一化实证一致', () => {
+    const contract = schema.fieldContract();
+    const fc = read(SHARED);
+    assert.ok(fc.includes('customConnectionFields'), '矩阵导出被误删');
+    // id：FIELD_ID = /^[a-z][a-z0-9_]{0,31}$/ 的总长度就是契约里的 maxlength。
+    assert.equal(contract.id.maxlength, 32);
+    const ok32 = schema.normalizeField({id: 'a' + 'b'.repeat(31), data_type: 'u16'}, 'modbus-tcp', new Set());
+    assert.equal(ok32.ok, true, '32 字符 id 后端应放行');
+    assert.equal(ok32.field.id.length, contract.id.maxlength);
+    const bad33 = schema.normalizeField({id: 'a' + 'b'.repeat(32), data_type: 'u16'}, 'modbus-tcp', new Set());
+    assert.equal(bad33.ok, false, '33 字符 id 后端应拒收');
+    assert.equal(bad33.error, 'invalid-access-field');
+    // label：超长截断（不是报错），所以 maxlength 必须等于后端裁剪长度。
+    const label = schema.normalizeField({id: 'f1', data_type: 'u16',
+        label: '标'.repeat(200)}, 'modbus-tcp', new Set());
+    assert.equal(label.field.label.length, contract.label.maxlength);
+    // 类型下拉与写入口径：界面拿的就是后端认的那份。
+    assert.deepEqual(contract.data_types, schema.FIELD_TYPES);
+    assert.deepEqual(contract.command_modes, schema.COMMAND_MODES);
+    assert.equal(contract.writable_default, false);
+    const plain = schema.normalizeField({id: 'f2', data_type: 'u16'}, 'modbus-tcp', new Set());
+    assert.equal(plain.field.writable, contract.writable_default,
+        '不勾「可写」时后端默认口径与契约不一致');
+    // unit / stale_ms：后端归一化，但界面不得为它们产出控件（零消费者，§1.3 裁定）。
+    const page = read(PAGE);
+    for (const name of ['field_unit', 'field_stale', 'cmd_stale_ms']) {
+        assert.equal(page.includes(`name="${name}"`), false, `界面为 ${name} 产出了零消费者控件`);
+    }
+});
+
+test('T17 秘钥名单一份：投影脱敏、连接项契约、schema 常量同表', () => {
+    assert.deepEqual(access.SECRET_KEYS, schema.ACCESS_SECRET_KEYS);
+    assert.deepEqual(schema.CONNECTION_SECRET_KEYS,
+        schema.CONNECTION_TEXT_KEYS.filter(key => schema.ACCESS_SECRET_KEYS.includes(key)));
+    for (const key of schema.CONNECTION_SECRET_KEYS) {
+        assert.equal(CONTRACT[key].secret, true, `${key} 在脱敏名单里，契约却没标`);
+    }
+    for (const key of Object.keys(CONTRACT)) {
+        if (CONTRACT[key].secret) {
+            assert.equal(schema.isAccessSecretKey(key), true, `契约把 ${key} 当秘钥，名单里却没有`);
+        }
+    }
+});
+
+test('T17 config_json 的读写口径由投影代码派生，且逐格自洽', () => {
+    const tables = require('../lib/devices/field-tables.js');
+    assert.deepEqual(tables.SELF_CHECK_PROBLEMS, []);
+    const contract = tables.fieldTableContract();
+    const wo = [];
+    for (const type of tables.FIELD_TABLE_TYPES) {
+        for (const field of contract[type] || []) {
+            if (model.WRITE_ONLY_CONFIG_KEYS.includes(field.key)) {
+                assert.equal(field.rw, 'wo', `${type}.${field.key} 是只写键却标成 ${field.rw}`);
+                wo.push(`${type}.${field.key}`);
+            }
+            if (field.input === 'none') assert.equal(field.rw, 'ro', `${type}.${field.key} 只读格`);
+        }
+    }
+    assert.ok(wo.length >= 2, `只写不回显的格子为 ${wo.length}，与 WRITE_ONLY_CONFIG_KEYS 不符`);
+    // 实证：publicDevice 确实把这些键删掉并派生 has_*，所以界面只能走「留空=沿用旧值」。
+    const pub = model.publicDevice({id: 'd1', type: 'switch', name: 'X', enabled: true,
+        config: {relay_token: 'secret-token', port_count: 4}});
+    assert.equal(pub.config.relay_token, undefined, '投影没删只写键（界面上会回显明文）');
+    assert.equal(pub.has_relay_token, true);
+    const pub2 = model.publicDevice({id: 'd2', type: 'amp', name: 'Y', enabled: true,
+        config: {password: 'pw'}});
+    assert.equal(pub2.config.password, undefined);
+    assert.equal(pub2.has_password, true);
 });

@@ -101,8 +101,87 @@
 
 **尚未落地的部分（不得写成已完成）**：界面仍按类型分支产出静态控件，只是长度/取值域改取契约；
 「整段按 `field_tables` 渲染、删掉 `configFieldsHtml` 的类型分支」属于 D1 要收的口，
-配套门禁从「源码静态扫描」升级为「渲染后 DOM 断言」。B2（字段 id/类型/单位与协议读写定义对齐）
-未开工。
+配套门禁从「源码静态扫描」升级为「渲染后 DOM 断言」。
+
+### 1.3 自定义设备：连接项 / 字段编辑器取值域同源（B2，2026-12-17 落地）
+
+B2 要收的口与 B1 同一条：**界面不得自持第二份取值域**。B1 管的是 `config_json`（12 类设备），
+本节管的是自定义设备的**连接项**（`access.connection`）与**字段/命令编辑器**（`access.fields` /
+`access.commands`）。改前状态是界面 [device-field-matrix.mjs](../public/shared/device-field-matrix.mjs)
+的 `CONNECTION_FIELDS` 自己手写了 `maxlength: 60/100/200`、`secret: true`、`BAUD_OPTIONS`、
+`PRESENCE_OPTIONS`，与 [schema.js](../lib/devices/custom/schema.js) 的真实归一化行为**没有任何一条对得上**。
+
+**这里与 B1 有一处必须写明的差异**（也是原实现为什么危险）：
+
+| 归一化函数 | 文本超长 | 数值越界 | 枚举越界 |
+|---|---|---|---|
+| `normalizeConfig`（`model.js`，B1） | **拒绝** `invalid-config-<key>` | 拒绝 | 拒绝 |
+| `normalizeConnection`（`custom/schema.js:153`，本节） | **静默截断** `.slice(0, n)` | 拒绝 `invalid-access-field` | 仅 `CONNECTION_ENUMS_STRICT` 拒绝 |
+
+连接项文本超长是截断而非报错，所以界面写小了用户「填不满还以为是默认值」，写大了用户
+「以为存进去了、尾部实际被吃掉」—— 两侧唯一的对法是由服务端下发**真实裁剪长度**
+（[schema.js:111](../lib/devices/custom/schema.js) `connectionTextLimit()`，默认 300 / `host` 200 / `url` 500，
+见 `:76` `CONNECTION_TEXT_LIMITS`）。
+
+**服务端真值源**（[lib/devices/custom/schema.js](../lib/devices/custom/schema.js)）：
+
+| 常量 / 函数 | 行号 | 含义 |
+|---|---|---|
+| `CONNECTION_TEXT_LIMITS` | :76 | `{default:300, host:200, url:500}` |
+| `CONNECTION_TEXT_KEYS` | :77 | 18 个按文本裁剪的键（含 `presence` / `method`） |
+| `CONNECTION_NUMERIC_LIMITS` | :80 | 15 个数值项的闭区间（`port` 1–65535、`unit_id` 1–247、`qos` 0–2、`baud` 300–921600 …） |
+| `CONNECTION_ENUMS` | :86 | 候选值来源 |
+| `CONNECTION_ENUMS_STRICT` | :93 | **后端真会拒收**的枚举：`parity/encoding/terminator/byte_order/word_order` |
+| `CONNECTION_SELECT_RANGES` | :98 | `data_bits`/`stop_bits`：界面上是下拉，后端却只按闭区间校验 → 候选值由区间现场枚举，不再另写 `[5,6,7,8]` |
+| `ACCESS_SECRET_KEYS` | :103 | 7 项秘钥名单，`access.js:80` 的 `SECRET_KEYS` 直接引用它 |
+| `connectionFieldContract()` | :242 | 40 键的连接项契约（`maxlength`/`min`/`max`/`options`/`options_enforced`/`secret`/`boolean`）；界面矩阵声明 39 键，**全部被覆盖**，契约多出的 1 键是 `read_timeout_ms`（后端有闭区间、界面已不产出该控件，故为真值源的合法超集） |
+| `fieldContract()` | :277 | 字段编辑器契约（`id` 32 + `FIELD_ID` 正则、`label` 60、`data_types`、`command_modes`、`max_fields` 等） |
+| `FIELD_LIMITS` | :309 | `normalizeField` 与 `fieldContract()` 共用同一份，杜绝「契约一套、切片另一套」 |
+
+**下发点**：[service.js:633/635](../lib/devices/service.js) 在 `snapshot.access` 增出
+`connection_fields` 与 `field_contract`（常量在 `:53/:54` 求值一次）。
+
+**界面侧**：
+- [device-field-matrix.mjs:258](../public/shared/device-field-matrix.mjs) `CONNECTION_FIELDS` **删光了所有上限数字**，
+  只留键名 / 控件形态 / 按协议显隐 / i18n 标签；`customConnectionFields(protocol, via, limits)`（`:367`）
+  把服务端契约合并进描述符（`:390` 透传 `options_enforced`）。
+- [devices-page.mjs:1915](../public/js/pages/devices-page.mjs) `connectionLimits()` / `:1921` `fieldContract()`
+  读快照，调用点 `:2158`、`:2174`、`:2346-2348` 一律三参；字段/命令行的 `maxlength` 由契约拼出
+  （`:2014` `field_id`、`:2050` `command_id`、`:2051` `command_label`），写死的 `maxlength="32"/"60"` 已删。
+  **无兜底数字** —— 契约缺失就是不产出该属性，而不是退回一个界面自持的数。
+
+**两项口径差异（如实登记，不得写成「已对齐」）**：
+1. `presence` 的候选值下发时标 `options_enforced: false` —— 后端对 `presence` 只裁文本、
+   **不校验取值**（`normalizeConnection` 里没有它的 `enumField`）。
+2. poll `method`（HTTP 的 `GET/POST/PUT/PATCH`）后端**既不裁长度也不校验枚举**（只作为 `CONNECTION_TEXT_KEYS`
+   的一员被裁到 300），因此候选值仍留在界面矩阵里（`matrix:255` 注释登记），契约**不给** `options_enforced`。
+
+**config 只写不回显的口径**（顺带收口，B1 的读写列）：`WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']`
+（[model.js:121](../lib/devices/model.js)）成为三处判定的唯一来源 —— 投影删除（`:595`）、派生
+`has_relay_token`（`:631`）/ `has_password`（`:636`）、以及字段表每格的 `rw`
+（[field-tables.js:755](../lib/devices/field-tables.js) `rwOf()`：`wo` / `ro`(`input:'none'`) / `rw`），
+并在 `selfCheck()`（`:817-824`）锁住「`wo` 必须是口令控件且 `submit:'password'`、口令控件必须在名单里」。
+实测 `wo` 格恰好 2 个：`camera.password`、`switch.relay_token`。
+
+**本节明确不做的两件事（附取证裁定，零消费者的控件不许造）**：
+- 自定义**字段定义**的 `unit` 与 `stale_ms`：全仓**零消费者**。读数链路
+  [custom/index.js:480](../lib/devices/custom/index.js) `fresh[field.id] = result.value` 是扁平标量，
+  `flow.json:6214` 的 `telemetryDiff` 映射不含 custom 字段，界面既无控件也无 i18n 键
+  → 契约里以 `not_editable` 登记（`fieldContract().not_editable`），**不产出编辑控件**。
+  `writable` 有真实消费者（落库 [schema.js:336](../lib/devices/custom/schema.js)、字段可写校验 `:367`、
+  命令绑定校验 `:420`、运行期抛 `access-field-not-writable` [custom/index.js:153](../lib/devices/custom/index.js)），
+  故保留在契约内。
+- `config_json` 字段表**不新增 `unit` 列**（同上，读数不带单位）。
+
+**已确认但本轮未修的缺陷（转 D1 / §12.1）**：
+- `collectFieldRow()`（[devices-page.mjs:2255](../public/js/pages/devices-page.mjs)）重建字段对象时静默丢弃
+  `unit/stale_ms/enum/expr/offset`；预设设备的字段由
+  [lib/devices/custom/presets/index.js:62](../lib/devices/custom/presets/index.js) 仅在 `fields` 为空时回填，
+  因此**预设设备一旦被编辑保存，这些键就永久丢失**。因零消费者而无功能影响，但属真缺陷。
+- 波特率仍有三份清单：界面 [devices-page.mjs:72](../public/js/pages/devices-page.mjs) `SERIAL_BAUD`（11 档、**无 300**）、
+  [model.js:126](../lib/devices/model.js) `SERIAL_BAUD`、[schema.js:27](../lib/devices/custom/schema.js) `BAUD_RATES`（12 档）。
+  连接项一侧本已可由契约的 `baud.options` 提供，但界面 `:1648-1670` 的 serial 手写分支在 `serial`
+  已属 `table_driven` 的前提下是**死代码** → 一并归 D1（整段改由契约渲染）处理。
 
 ## 2. 可见性分组语义（修 U1 / U4 的机制）
 
@@ -183,6 +262,7 @@
 | `access.access_mode_types` | `[swr, amp, rotator, tower, switch, matrix]` | `radio` / `serial` / `bpf` 已移除，符合 §3 + U6（E2） |
 | `access.vendor_catalog_types` | `[amp, rotator, switch, matrix]` | 三项契约由 `service.js:606 / 608 / 610` 下发；`snapshot.access.vendor.entries` 仅 5 条 rotator，**不能当型号表用**，型号表取 `*-models.js` 的 `catalog().brands[].models[]`（E2）。<br>**C1 更正（2026-12-16）**：那 5 条里有 2 条编号是凭印象造的（见 §6.1），已按真机实测重建，`entries` 现为 **12 条**且每条都有 `rotctl -l` 出处；同时修掉 `hamlibOf()` 返回键名 `model` 覆盖本平台型号 id 的缺陷（现在 `model`=本平台 id、`hamlib_model`=Hamlib 编号）。型号表本身仍不作结构改动。 |
 | 存量 `serial` / `camera` 行的 `access_method` | `''`（空） | 无接入方式选择器，符合 §8（E2） |
+| `access.connection_fields` / `access.field_contract` | **未在测试服实测** | B2 新增（`service.js:633 / 635` 下发），仅 E1 门禁已验（第 8、52–58 条）；`103.82.54.63:5758` 仍是旧版本，**部署后须复跑本表才算 E2**（见 §13.6 / E2 待办） |
 
 ## 4. 电台 radio（修问题 1 / 问题 2 / 问题 3）
 
@@ -442,12 +522,13 @@ dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST �
 | U6 serial 选项无对象 | §8 | 移出 `ACCESS_MODE_TYPES` + physical 组 | T9 |
 | U7 divider 死枚举 | §8 | `TYPE_BADGE` 清理 | T1 |
 
-### 11.1 门禁清单与结果（2026-12-16 收口）
+### 11.1 门禁清单与结果（2026-12-17 收口）
 
-测试文件：`tests/device-field-matrix.test.mjs`。**共 51 条用例，51 pass / 0 fail**（E1，Windows 侧单独跑该文件）；
+测试文件：`tests/device-field-matrix.test.mjs`。**共 59 条用例，59 pass / 0 fail**（E1，Windows 侧单独跑该文件；
+上一轮 51 条 + B2 的 T16 五条 / T17 三条）；
 另有 `tests/hamlib-model-map.test.js` **6 条用例 / 6 pass**（C1 的 hamlib 编号对账，见 §6.1）。
-全量 `node --test` 在 Windows（node v24.22.0）：**946 tests / 946 pass / 0 fail / 0 skipped**
-（上一轮 936 = B3/C1 收口后基线，+ B1 的 T15 十条）；
+全量 `npm test` 在 Windows（node v24.22.0）：**954 tests / 954 pass / 0 fail / 0 skipped**
+（上一轮 946 = B3/C1 收口后基线 + B1 的 T15 十条 = 946，本轮再 + B2 的 8 条 = 954）；
 Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
 与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
 
@@ -460,7 +541,7 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 5 | T9 后端 access.methodOptions 与前端共享矩阵同表 | T9 | §3 契约 |
 | 6 | T9 model.supportsAccessMode 必须委托同一份取值域 | T9 | §3 / U6 |
 | 7 | T9 型号表 / 仅自定义 / 无接入方式三份名单前后端一致 | T9 | §3 §8 |
-| 8 | T10 快照 access 下发三项契约，且与共享矩阵同值 | T10 | §3 契约 |
+| 8 | T10 快照 access 下发契约，且与共享矩阵同值（**本轮起含 `connection_fields` / `field_contract` 与 schema 导出逐字相同 + 抽样格**） | T10 | §3 契约 / §1.3 |
 | 9 | T10 前端只读快照契约，不再维护第二份类型/协议清单 | T10 | §3 契约 / U2 |
 | 10 | T4 硬断言：HTTP 不长串口项、modbus-tcp 不长串口项、modbus-rtu 走本机不长 IP/端口 | T4 | §7 |
 | 11 | T4 串口项只在有串口形态的协议上出现，且本机串口与网络互斥 | T4 | §7 / §7.1 |
@@ -504,11 +585,19 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 49 | T15 界面不再自持 config 文本长度：`cfgLimit()` 取契约，页面无写死的 `maxlength="数字"` | T15 | §1.2 |
 | 50 | T15 快照 `field_tables` 键集 = 12 类 + `table_driven`，不外泄 `consumers`，长度与后端常量同值 | T15 | §1.2 |
 | 51 | T15 原厂型号表的连接项全部并入字段表，`definition.fields` 声明的长度 = `CONFIG_TEXT_LIMITS`，界面无 `\|\| 100` 兜底 | T15 | §1.2 / §6 |
+| 52 | T16 界面矩阵声明的每个连接项（39 键）在服务端契约（40 键）里都取得到真实取值域，无漏登记 | T16 | §1.3 / §7 |
+| 53 | T16 描述符的 `maxlength`/`min`/`max`/`options`/`options_enforced`/`secret` 逐协议 × 逐通道 = 后端常量 | T16 | §1.3 / §7 |
+| 54 | T16 契约数字是后端真实行为（实证）：文本超长 `.slice` 截断、数值越界拒收、strict 枚举拒收、`presence` 不校验、poll `method` 无 `options_enforced` | T16 / T7 | §1.3 差异表 |
+| 55 | T16 界面矩阵不得再自持任何 `maxlength`/`min`/`max`/`secret`，`options:` 全局仅 1 处且是 HTTP method | T16 / T3 | §1.3 / §7.1 |
+| 56 | T16 页面确实按契约出控件：`customConnectionFields` 三处调用全含 `connectionLimits()`，无 `field.maxlength \|\| 200`，无写死的 `field_id maxlength` | T16 | §1.3 |
+| 57 | T17 字段编辑器取值域来自 `field_contract` 且与 `normalizeField` 实证一致（32 字符 id 放行 / 33 拒收、label 截到 60、`data_types`/`command_modes` 同表、`writable_default`） | T17 | §1.3 |
+| 58 | T17 秘钥名单一份：`access.SECRET_KEYS` deep-equal `schema.ACCESS_SECRET_KEYS`，契约里标 `secret` 的键 ⊆ 该名单 | T17 | §1.3 |
+| 59 | T17 `config_json` 读写口径由投影代码派生：`SELF_CHECK_PROBLEMS` 为空，逐格 `rw` 与 `WRITE_ONLY_CONFIG_KEYS` 同表，`publicDevice()` 实证删除原值并派生 `has_*` | T17 | §1.2 / §1.3 |
 
 > **A4 的服务端断言不在本文件**：「提交的 `access_mode` 一律忽略、按接入方式纯派生」这条
 > 落在 [tests/devices.test.js](../tests/devices.test.js) 的 `接入模式纯派生：不接入→manual、
 > 原厂/自定义→auto，提交的 access_mode 一律忽略`（第 4049 行）；本文件第 19 条只锁前端
-> `deriveAccessMode` 是唯一派生算法。本表 51 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
+> `deriveAccessMode` 是唯一派生算法。本表 59 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
 
 
 
@@ -536,6 +625,10 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 10 | tower 六项连接参数归 `conn` 还是 `custom` | **保持 `conn`（原推荐 `custom` 已翻案）**。翻案理由：`groupVisible('custom', ctx)` 的判定是 `method === 'custom'`，**完全不看 `mode`**（`device-field-matrix.mjs:98-99`）；把 6 项迁到 `custom` 会让它们在「手动」下重新产出 —— 正是本轮 §2.1 第 7 行已修并经 E3/E4 验过的回归。`conn` 才是唯一能表达"接入参数在手动下收起"的分组 | `devices-page.mjs:1668/1669/1672/1677/1678/1679`（不动）；理由登记在 §2.1 第 7 行 | E1（T11 第 2 条：`groupVisible('custom',{method:'custom',mode:'manual'})===true` 作为前提锁 + 6 项 `data-group="conn"` 逐个断言）+ E3 + E4。**（2026-12-16 追加：`mode` 维度已从 `groupVisible` 整体删除，见 §2.1 第 4 行；本条的结论不变——六项仍归 `conn`，只是收口改由 `method` 独立承担，前提锁 `groupVisible('custom',{method:'custom',mode:'manual'})===true` 已改为「传入矛盾的 mode 不改变结果」。）** |
 | 11 | 9 个回落语言的回落目标 | **已核实，且原推荐口径需更正**：实际回落链是 **当前语言 → `en` → 原键**，**不是** `zh → en → 原键`。两条实现路径同口径：`public/js/legacy-i18n.mjs:4-7`（`dictionary(lang)` → `dictionary('en')` → 返回 key）、`public/shared/core/i18n.mjs:16-22`（`fallback` 参数默认 `'en'`）。非中文界面缺键时落**英文**而非中文。`i18n-gap.js` 的作用正是把缺键**在本语言内补齐**，让回落链基本走不到 `en`（生成器报告仍剩 7256 条回落英文） | 文档更正（无代码改动）；`i18n-gap.js` 头部注释 `// Fallback language: en` | E1（T11 第 8 条：两条路径的顺序各自断言 + gap 表内 0 条 zh 串） |
 | 12 | 模块链缓存击穿（本轮新发现，非原清单） | `index.html` 的 `js/main.mjs?v=` **只能 bust `main.mjs` 自身**：ES module 的裸导入 `./pages/devices-page.mjs` 是独立缓存键，改了这个文件部署后浏览器仍跑旧的那一份 —— 上一轮的"部署核验"因此存在假通过风险。改为**逐级带版本位**：`main.mjs?v=2.4.6` → `devices-page.mjs?v=2.4.6` → `device-field-matrix.mjs?v=2.4.6`，并同步 `i18n.js?v=2.4.10`、`i18n-gap.js?v=2.4.4` | `index.html:990/991/1000`、`main.mjs:15`、`devices-page.mjs:47` | E1（T12 第 34 条：三处版本位均须 > 2.4.5 + `main.mjs` 不得再有裸导入） |
+| 13 | B2：连接项取值域放哪一侧（**2026-12-17 落地**） | **服务端下发、界面按契约出控件，界面侧数字全部删除**。关键判据：`normalizeConnection` 文本超长是**静默截断**而 `normalizeConfig` 是**拒绝**，所以连接项界面必须持后端的**真实裁剪长度**，否则用户看到的与落库的不是同一串。契约只声明后端"真实判定的是什么"，控件形态与按协议显隐仍属界面矩阵 | `custom/schema.js:76-108`（常量）/`:111`（`connectionTextLimit`）/`:242`（`connectionFieldContract`）；下发 `service.js:53/633`；界面 `device-field-matrix.mjs:258/:367/:390` + `devices-page.mjs:1915/:2158/:2174/:2346-2348` | E1（第 52–56 条：39 键全覆盖、逐协议×逐通道对账、后端实证、矩阵静态扫描 0 自持数字、页面三参调用） |
+| 14 | B2：`presence` / poll `method` 是否按枚举强校验 | **不假装对齐，契约如实标注差异**：`presence` 下发 `options_enforced:false`（后端只裁文本）；poll `method` 的 `GET/POST/PUT/PATCH` **候选值保留在界面**（后端既不进枚举校验也不单独裁长度），矩阵 `:255` 注释登记该差异。与之对照，`parity/encoding/terminator/byte_order/word_order` 属 `CONNECTION_ENUMS_STRICT`，后端真拒收 → `options_enforced:true` | `custom/schema.js:93`、`:242` 契约内的 `options_enforced` 分支；`device-field-matrix.mjs:255/:390` | E1（第 54 条实证：`presence:'bogus'` 被收下、`parity:'bogus'` 报 `invalid-access-field`、`method` 无 `options_enforced`） |
+| 15 | B2：字段的 `unit` / `stale_ms` 要不要做界面控件 | **不做**（零消费者的控件就是新缺陷）。取证：读数链路 `custom/index.js:480` 是扁平标量、`flow.json:6214` 的 `telemetryDiff` 不含 custom 字段、界面既无控件也无 i18n 键 → 契约按 `field_contract.not_editable` 登记，不产出编辑项。`writable` 有消费者，保留 | `custom/schema.js:277`（`fieldContract()` 的 `not_editable`）/`:309`（`FIELD_LIMITS`）；取证出处 `custom/index.js:480`、`schema.js:336/:367/:420` | E1（第 57 条：界面 `name="field_unit"`/`"field_stale"`/`"cmd_stale_ms"` 0 命中） |
+| 16 | B2：秘钥名单与只写不回显口径 | **各自收敛成一份**：`access.js:80` 的 `SECRET_KEYS` 改为直接引用 `schema.ACCESS_SECRET_KEYS`（7 项），不再另列 'password'/'token'；`model.js:121` 新增 `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']` 作为投影删除（`:595`）、`has_relay_token`/`has_password` 派生（`:631/:636`）与字段表 `rw`（`field-tables.js:755` `rwOf()`）三处判定的唯一来源，并由 `selfCheck()`（`:817-824`）锁死「`wo` ⇒ 口令控件」 | 同上 | E1（第 58 条 deep-equal + 第 59 条 `SELF_CHECK_PROBLEMS` 为空、逐格 `rw` 同表、`publicDevice()` 实证；实测 `wo` 格恰 2 个：`camera.password`、`switch.relay_token`） |
 
 
 1. **电台 manual 语义**：方案 A（移除，本表采用）还是 B（真切断报文）。
