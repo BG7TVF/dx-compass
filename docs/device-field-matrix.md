@@ -1295,6 +1295,18 @@ re-save 凭据复用全通过，4 台 fixture 设备已自清理。
 `tests/devices.test.js` 两条用例（rotate 的 `null/''/false` 全 400 且数字字符串仍 202；amp 的
 同三项全 400）。全量 `npm test` **959 tests / 959 pass / 0 fail**。
 
+**修复在测试服上的复测（部署 `a2eb0fd` 后，2026-12-17）**：`rotate` 的 `null` / `''` / `false` /
+`-5` / `'abc'` 全部 **400 `invalid-azimuth` 且仿真器无 M 帧**（修复前 `null` 是 202 + `M000;`）；
+`'45'` / `45` / `360` → 202，分别发 `M045;` / `M045;` / `M000;`（360 归一为 0）。e2e 仍
+41 PASS / 0 FAIL，服务 active、HEAD = `a2eb0fd`、`flow.json` 未回写。
+
+**一处必须写明的取证限制**：功放侧在服务器上**不能**用 KPA500 区分修复前后 ——
+`amp_set` 对非 MQTT 型号另有闸门（要求 delta 里必须有型号声明的 `action`、不接受裸字段），
+所以 `{pa_switch:null}` 修复前后都是 400。真正区分修复前后的是**仓库用例**：
+`tests/devices.test.js` 的 AMP1000（MQTT 型号）用例，旧代码会把 `pa_switch:null` 归一成 0
+并通过白名单。服务器侧只证明了「现在被拒」，不构成 ampDelta 修复的充分证据。
+
+
 **明确未覆盖（不得写成已通过）**
 
 1. **塔的二态状态机**：仿真器只有触点、无上下限位反馈，快照是
