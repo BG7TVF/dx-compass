@@ -324,7 +324,7 @@ function wxColors() {
         const styles = getComputedStyle(document.documentElement);
         const read = (name, fallback) => (styles.getPropertyValue(name) || '').trim() || fallback;
         wxPalette = {
-            line: read('--accent', '#37b6c9'),
+            line: read('--accent', '#35d6a4'),
             warn: read('--yellow', '#e8c547'),
             alert: read('--poor', '#e4572e')
         };

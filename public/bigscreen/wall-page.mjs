@@ -36,7 +36,7 @@ const $ = selector => document.querySelector(selector);
 /* 3D 地球上的三层：通联弧线（QSO）、本台 SPOT、对手 SPOT，都是 globe.gl 的三维
  * 对象。键名与 settings.wallLayers 完全一致，设置勾选直接生效。 */
 const LAYER_ORDER = ['qso', 'myspot', 'dxspot'];
-const COLORS = {qso: '#4cc38a', myspot: '#4aa8c8', dxspot: '#d9707a'};
+const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', dxspot: '#ff6b6b'};
 
 /* 地球图例的席位色块：与 opponentColorGradient() 同一手法（conic-gradient 硬分
  * 段）。球面上的 QSO 落点与弧线都按席位取色（见 wall-globe 的 seatColor），

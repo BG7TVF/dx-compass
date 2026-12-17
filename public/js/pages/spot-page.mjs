@@ -144,7 +144,7 @@ export function createSpotPage(ctx) {
         if (!layer) {
             layer = L.heatLayer([], {
                 ...heatOptions(),
-                gradient: {0.2: '#2b4bff', 0.4: '#37b6c9', 0.6: '#2ecc71',
+                gradient: {0.2: '#2b4bff', 0.4: '#00e5ff', 0.6: '#2ecc71',
                     0.75: '#f1c40f', 0.9: '#e67e22', 1: '#e74c3c'}
             });
             cell.heat[band] = layer;

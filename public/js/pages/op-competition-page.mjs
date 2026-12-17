@@ -15,7 +15,7 @@ import {drawMultiLine} from '../../bigscreen/wall-charts.mjs';
 const SORTS = ['qsos', 'mults', 'score'];
 const DEFAULTS = {rateLow1h: 30, rateHigh1h: 120, rateLow2h: 60, rateHigh2h: 240};
 // 趋势线配色：只给领跑的前若干名操作员上色，循环取用，避免多序列撞色难辨。
-const TREND_COLORS = ['#4cc38a', '#4aa8c8', '#d99a4e', '#9d84c9', '#d9707a', '#6fb9d6'];
+const TREND_COLORS = ['#35d6a4', '#4cc9f0', '#ffb347', '#c792ea', '#f07178', '#7aa8ff'];
 const TREND_MAX = 6;
 
 export function createOpCompetitionPage(ctx) {

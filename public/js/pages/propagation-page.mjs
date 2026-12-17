@@ -26,7 +26,7 @@ const SOURCES = [
 ];
 const MAP_COLORS = {
     bg: '#050b11', land: '#1b2932', line: '#7fb0c4', border: '#23404e',
-    accent: '#37b6c9', orange: '#ff9f43', yellow: '#ffd166'
+    accent: '#00e5ff', orange: '#ff9f43', yellow: '#ffd166'
 };
 const CARDS = [
     {key: 'sfi', label: 'SFI', i18n: 'pcSfi', unit: ''},
@@ -844,7 +844,7 @@ export function createPropagationPage(ctx) {
         $('#propSide').querySelectorAll('[data-card]').forEach(element => {
             const key = element.dataset.card, values = sparkValues(key);
             if (!values.length) return;
-            const color = key === 'bz' ? '#e74c3c' : key === 'kp' ? '#f1c40f' : '#37b6c9';
+            const color = key === 'bz' ? '#e74c3c' : key === 'kp' ? '#f1c40f' : '#00e5ff';
             drawSpark(element.querySelector('.pc-spark'), values, color, key === 'xray');
         });
     }

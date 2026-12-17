@@ -31,73 +31,28 @@
  *     measured ledger), because half a callsign is worse than no callsign.
 * ============================================================ */
 
-/* 自托管字体（离线，无 CDN）；汉字按 lang 落到系统 CJK 字体。
- * 授权见 public/fonts/OFL-IBM-Plex.txt。 */
-@font-face {
-    font-family: "IBM Plex Sans";
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url("/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-    font-family: "IBM Plex Sans";
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
-}
-@font-face {
-    font-family: "IBM Plex Sans";
-    font-style: normal;
-    font-weight: 600;
-    font-display: swap;
-    src: url("/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
-}
-@font-face {
-    font-family: "IBM Plex Mono";
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-    font-family: "IBM Plex Mono";
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
-}
-
 :root {
-    --ease: cubic-bezier(.22, 1, .36, 1);
-    --t-fast: 140ms;
-    --t-slow: 280ms;
-    /* 墙面底色：偏蓝的夜色换成冷石墨，把颜色全部让给地球和曲线。 */
-    --bg: #0a0b0d;
-    --panel: #121417;
-    --panel-2: #181b1f;
-    --line: rgba(214, 219, 226, 0.11);
-    --text: #e0e3e7;
-    /* 次级文字也要能被 3 米外的观众读出来：层级用字号与字重表达，不再靠调暗。 */
-    --dim: #99a0aa;
-    --accent: #37b6c9;
-    --map-land-fill: #161a1f;
-    --map-land-line: #2a323a;
-    --map-borders-color: #3b444d;
-    --good: #4cc38a;
-    --fair: #d7a83c;
-    --poor: #e0555a;
-    --qso: #37b6c9;
-    --my: #5aa7c4;
-    --dx: #d9707a;
-    /* 嵌套圆角：面板 14，卡内控件 6，读数盒 10。 */
-    --r: 14px;
-    --r-xs: 4px;
-    --r-sm: 6px;
-    --r-md: 10px;
-    --r-lg: 14px;
-    --sans: "IBM Plex Sans", "Segoe UI", "Microsoft YaHei", "PingFang SC", Roboto, Arial, sans-serif;
+    --bg: #05080f;
+    --panel: #0a121d;
+    --panel-2: #0e1826;
+    --line: rgba(122, 168, 255, 0.16);
+    --text: #dbe6f5;
+    /* 次级文字也要能被 3 米外的观众读出来：#7c8ca3 在 --panel 上只有 5.5:1，
+     * 抬到 #98a8bd 后对 --panel 为 7.7:1、对 --panel-2 为 7.4:1，全页最低档也
+     * 站在 7:1 之上。原来靠 rgba(124,140,163,.45~.85) 表达的「次要」层级改用
+     * 字号与字重表达——同一种灰，小一号就是次要，不必再调暗。 */
+    --dim: #98a8bd;
+    --accent: #35d6a4;
+    --map-land-fill: #0d1a29;
+    --map-land-line: #1b3550;
+    --map-borders-color: #3d5666;
+    --good: #35d6a4;
+    --fair: #e8c547;
+    --poor: #e4572e;
+    --qso: #35d6a4;
+    --my: #4cc9f0;
+    --dx: #ff6b6b;
+    --r: 8px;
 
     /* 小屏适配：整面墙按一个「设计像素」等比缩放，而不是换版面。
      * --u 是设计画布（1920×1080）的一个百分之一宽，--upx 就是它折算成的
@@ -112,35 +67,24 @@
     --u: min(1vw, 1.7778vh);
     --upx: clamp(0.5px, calc(var(--u) / 19.2), 2px);
 
-    /* Readouts are instrument figures: a self-hosted monospaced face keeps the
-     * columns of frequencies, headings and counters from jittering. */
-    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
-        "Liberation Mono", monospace;
-    /* 系列色只负责“是哪一路”，压掉霓虹明度，墙上最亮的东西应该是地球。 */
-    --amber: #d99a4e;
-    --mint: #4cc38a;
-    --cyan: #4aa8c8;
-    --violet: #8f83c4;
-    --red: #e0555a;
-    --yellow: #d7a83c;
+    /* Readouts are instrument figures: a monospaced face keeps the columns of
+     * frequencies, headings and counters from jittering as the values change. */
+    --mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas,
+        "Liberation Mono", "DejaVu Sans Mono", monospace;
+    --amber: #ffb347;
+    --mint: #35d6a4;
+    --cyan: #4cc9f0;
+    --violet: #a78bfa;
+    --red: #ff6b6b;
+    --yellow: #e8c547;
 
-    /* Brand mark on the wall panel: keeps the mark in family with the graphite
-       wall instead of importing the app neon. */
-    --brand-ring: #4d545c;
-    --brand-needle: #37b6c9;
-    --brand-needle-back: #14515c;
-    --brand-beacon: #4cc38a;
-    --brand-halo: #121417;
-
-    /* 对手监测栏（shared/opponents/opponents.css）：这套 token 在 OP 视图由
-     * op.css 提供，墙面此前全靠 opponents.css 里写死的旧蓝色兜底值，等于墙上
-     * 唯一一块还在用霓虹蓝的地方。收沉为石墨，与整面墙同一份墨色。 */
-    --opp-face: rgba(24, 27, 31, .62);
-    --opp-rule: rgba(214, 219, 226, .12);
-    --opp-scroll: rgba(214, 219, 226, .22);
-    --opp-ink: rgba(224, 227, 231, .78);
-    --opp-dim: rgba(224, 227, 231, .6);
-    --opp-dx-soft: rgba(217, 112, 122, .6);
+    /* Brand mark on the wall panel: the wall's own cyan/mint pair keeps the
+       mark in family with the mint headline instead of importing the app cyan. */
+    --brand-ring: #5a7f90;
+    --brand-needle: #4cc9f0;
+    --brand-needle-back: #14515f;
+    --brand-beacon: #35d6a4;
+    --brand-halo: #0a121d;
 
     /* Wall type scale. Every step is anchored to viewport height, so a 24/27
      * inch or 2K/4K wall screen grows the text instead of keeping the preview
@@ -166,7 +110,7 @@ html, body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: var(--sans);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     overflow: hidden;
 }
@@ -197,18 +141,18 @@ html, body {
 .brand-mark { height: clamp(calc(30 * var(--upx)), calc(43.200 * var(--upx)), 62px); width: auto; aspect-ratio: 1 / 1; display: block; flex: 0 0 auto; }
 .brand b {
     font-size: clamp(calc(22 * var(--upx)), calc(29.160 * var(--upx)), 52px);
-    letter-spacing: 0;
+    letter-spacing: calc(3 * var(--upx));
     color: var(--accent);
     white-space: nowrap;
 }
-.brand span { font-size: var(--fs-micro); letter-spacing: 0; color: var(--dim); }
+.brand span { font-size: var(--fs-micro); letter-spacing: calc(2 * var(--upx)); color: var(--dim); }
 /* the clock always sits at the far right edge: the brand's auto margin eats the
  * leftover header space, so the UTC block stays right-aligned whether or not
  * the countdown is shown */
 .clock { margin-inline-start: calc(12 * var(--upx)); display: flex; align-items: baseline; gap: calc(8 * var(--upx)); }
-.clock b { font-size: clamp(calc(22 * var(--upx)), calc(29.160 * var(--upx)), 52px); letter-spacing: 0; }
+.clock b { font-size: clamp(calc(22 * var(--upx)), calc(29.160 * var(--upx)), 52px); letter-spacing: calc(1 * var(--upx)); }
 .clock span { font-size: var(--fs-small); color: var(--dim); }
-.clock i { font-style: normal; font-size: var(--fs-micro); letter-spacing: 0; color: var(--accent); }
+.clock i { font-style: normal; font-size: var(--fs-micro); letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 
 /* contest countdown: framed figure between the brand and the UTC clock, fed
  * by the start/end times set on the settings page */
@@ -219,11 +163,11 @@ html, body {
     padding: calc(3 * var(--upx)) calc(12 * var(--upx));
     background: var(--panel-2);
     border: 1px solid var(--line);
-    ;
+    border-radius: 6px;
 }
 .timer[hidden] { display: none; }
-.timer label { font-size: var(--fs-micro); letter-spacing: 0; color: var(--dim); }
-.timer b { font-size: clamp(calc(21 * var(--upx)), calc(27.000 * var(--upx)), 54px); font-weight: 600; letter-spacing: 0; color: var(--accent); }
+.timer label { font-size: var(--fs-micro); letter-spacing: calc(1.5 * var(--upx)); color: var(--dim); }
+.timer b { font-size: clamp(calc(21 * var(--upx)), calc(27.000 * var(--upx)), 54px); font-weight: 600; letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 .timer.ended b { color: var(--poor); }
 .timer.ended label { color: var(--poor); }
 
@@ -251,22 +195,24 @@ html, body {
     padding: clamp(calc(3 * var(--upx)), calc(5.400 * var(--upx)), 8px) clamp(calc(9 * var(--upx)), calc(19.200 * var(--upx)), 20px);
     background: var(--panel-2);
     border: 1px solid var(--line);
-    border-radius: var(--r-sm);
+    border-radius: 6px;
+    border-inline-start: calc(3 * var(--upx)) solid var(--accent);
+    box-shadow: inset 0 -14px 22px -18px var(--accent);
 }
 .kpi span {
     font-size: var(--fs-micro);
-    letter-spacing: 0;
+    letter-spacing: calc(1.6 * var(--upx));
     color: var(--dim);
     white-space: nowrap;
 }
 .kpi b {
     font-family: var(--mono);
     font-size: clamp(calc(24 * var(--upx)), calc(35.640 * var(--upx)), 62px);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.02;
-    letter-spacing: calc(-.5 * var(--upx));
-    font-variant-numeric: tabular-nums;
+    letter-spacing: -calc(.5 * var(--upx));
     color: var(--text);
+    text-shadow: 0 0 18px rgba(122, 168, 255, .22);
     white-space: nowrap;
 }
 .kpi b i {
@@ -345,12 +291,13 @@ html, body {
  * 仍用 inset 阴影不用 border：流水表的列宽要按内容盒实测（measureTracks），border 会
  * 凭空吃掉一像素、把最后一列挤窄，而阴影不参与布局。 */
 .wall-body > .col-globe {
-    box-shadow: inset 1px 0 0 rgba(214, 219, 226, .12), inset -1px 0 0 rgba(214, 219, 226, .12);
+    box-shadow: inset 1px 0 0 rgba(122, 168, 255, .12),
+                inset -1px 0 0 rgba(122, 168, 255, .12);
 }
 /* 次要卡片退到背景层：同一套 --line 边框让每一栏看起来一模一样，主角（流水表）也就
  * 没有了主角。非主角卡的边框对比先降一档。选择器写在 .wall-body 而不是 .col 下面，
  * 是因为两张趋势卡已经不在任何 .col 里了。 */
-.wall-body .card:not(.log-card) { border-color: rgba(214, 219, 226, .085); }
+.wall-body .card:not(.log-card) { border-color: rgba(122, 168, 255, .085); }
 
 /* ---------- 3D 地球舞台 ----------
  * 地球取代了原来的 Leaflet 平面地图：这一栏里只有 wall-globe 塞进来的 globe.gl
@@ -366,7 +313,7 @@ html, body {
     min-height: calc(240 * var(--upx));
     /* 深空底色由这一层负责：globe.gl 的 backgroundColor 设成透明，星空渐变留在
      * 背后，大气辉光压到边缘时才有可读的过渡，而不是一坨死黑。 */
-    background: radial-gradient(118% 88% at 50% 44%, #171a1e 0%, #0f1113 46%, #08090a 100%);
+    background: radial-gradient(118% 88% at 50% 44%, #10203a 0%, #0a1424 46%, #060d16 100%);
     border: 0;
     border-radius: 0;
     overflow: hidden;
@@ -408,7 +355,7 @@ html, body {
 .bandocc-strip {
     padding: 0;
     background: var(--panel);
-    border: 1px solid rgba(214, 219, 226, .085);
+    border: 1px solid rgba(122, 168, 255, .085);
     border-radius: var(--r);
 }
 .bandocc-head {
@@ -425,7 +372,7 @@ html, body {
     margin: 0;
     font-size: var(--fs-body);
     font-weight: 600;
-    letter-spacing: 0;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
 .bandocc-legend {
@@ -445,7 +392,7 @@ html, body {
 .bandocc-legend .occ-key b {
     width: calc(10 * var(--upx));
     height: calc(10 * var(--upx));
-    ;
+    border-radius: 3px;
     border: 1px solid var(--line);
     background: var(--panel-2);
 }
@@ -478,16 +425,16 @@ html, body {
     gap: calc(1 * var(--upx));
     padding: calc(3 * var(--upx)) calc(2 * var(--upx)) calc(4 * var(--upx));
     border: 1px solid var(--line);
-    ;
+    border-radius: 6px;
     background: var(--panel-2);
 }
-.bandocc-cell.is-free { border-color: rgba(76, 195, 138, .5); background: rgba(76, 195, 138, .16); }
-.bandocc-cell.is-occupied { border-color: rgba(224, 85, 90, .72); background: rgba(224, 85, 90, .26); }
+.bandocc-cell.is-free { border-color: rgba(53, 214, 164, .5); background: rgba(53, 214, 164, .16); }
+.bandocc-cell.is-occupied { border-color: rgba(228, 87, 46, .72); background: rgba(228, 87, 46, .26); }
 .bandocc-cell.is-preempted { border-color: rgba(232, 197, 71, .72); background: rgba(232, 197, 71, .24); }
 .bandocc-band {
     font-family: var(--mono);
     font-size: var(--fs-small);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.15;
     color: var(--text);
 }
@@ -529,11 +476,11 @@ html, body {
     z-index: 900;
     padding: calc(3 * var(--upx)) calc(8 * var(--upx));
     font-size: var(--fs-small);
-    letter-spacing: 0;
+    letter-spacing: calc(1 * var(--upx));
     color: var(--accent);
     background: rgba(6, 13, 22, 0.82);
     border: 1px solid var(--line);
-    ;
+    border-radius: 5px;
     pointer-events: none;
 }
 /* 地球舞台只留右上角 .layer-tag 与左下角 .map-legend 两处浮层：同一手法——z-index
@@ -553,7 +500,7 @@ html, body {
     color: var(--dim);
     background: rgba(6, 13, 22, 0.82);
     border: 1px solid var(--line);
-    ;
+    border-radius: 6px;
     pointer-events: none;
     max-width: 70%;
 }
@@ -565,7 +512,7 @@ html, body {
     margin-right: calc(4 * var(--upx));
     vertical-align: middle;
 }
-.map-legend .grad { width: clamp(calc(84 * var(--upx)), calc(97.200 * var(--upx)), 160px); height: clamp(calc(7 * var(--upx)), calc(8.640 * var(--upx)), 14px); ; }
+.map-legend .grad { width: clamp(calc(84 * var(--upx)), calc(97.200 * var(--upx)), 160px); height: clamp(calc(7 * var(--upx)), calc(8.640 * var(--upx)), 14px); border-radius: 3px; }
 
 /* 自转角标：地球面板右下角那颗可点的按钮。外观与右上角 .layer-tag 同一套，
  * 差别只在 pointer-events 要打开——这是这一栏唯一的交互。观众按住球体本来就能
@@ -579,11 +526,11 @@ html, body {
     padding: calc(3 * var(--upx)) calc(9 * var(--upx));
     font: inherit;
     font-size: var(--fs-small);
-    letter-spacing: 0;
+    letter-spacing: calc(1 * var(--upx));
     color: var(--accent);
     background: rgba(6, 13, 22, 0.82);
     border: 1px solid var(--line);
-    ;
+    border-radius: 5px;
     cursor: pointer;
 }
 .spin-tag:hover { color: var(--text); border-color: var(--accent); }
@@ -610,7 +557,7 @@ html, body {
     padding: 0 calc(2 * var(--upx)) calc(3 * var(--upx));
     font-size: var(--fs-title);
     font-weight: 600;
-    letter-spacing: 0;
+    letter-spacing: calc(1.5 * var(--upx));
     color: var(--dim);
     border-bottom: 1px solid var(--line);
 }
@@ -623,7 +570,7 @@ html, body {
 .group-head .legend-hint {
     font-style: normal;
     font-size: var(--fs-micro);
-    letter-spacing: 0;
+    letter-spacing: calc(.4 * var(--upx));
     color: var(--dim);
     margin-left: auto;
     white-space: normal;
@@ -658,7 +605,7 @@ html, body {
     margin: 0 0 clamp(calc(5 * var(--upx)), calc(6.480 * var(--upx)), 9px);
     font-size: var(--fs-body);
     font-weight: 600;
-    letter-spacing: 0;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
 
@@ -708,8 +655,8 @@ html, body {
     color: var(--accent);
     font-size: var(--fs-micro);
     font-weight: 600;
-    letter-spacing: 0;
-
+    letter-spacing: calc(.5 * var(--upx));
+    text-transform: uppercase;
 }
 .sw-card .prop-upd {
     color: var(--dim);
@@ -738,12 +685,12 @@ html, body {
     background: var(--panel-2);
     border: 1px solid var(--line);
     border-left: calc(3 * var(--upx)) solid var(--sev, var(--good));
-    ;
+    border-radius: 5px;
 }
 .sw-card .prop-scale b {
     color: var(--sev, var(--good));
     font-size: var(--fs-micro);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.25;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -807,7 +754,7 @@ html, body {
     padding: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 5px) 5px clamp(calc(1 * var(--upx)), calc(2.160 * var(--upx)), 3px);
     background: var(--panel-2);
     border: 1px solid var(--line);
-    ;
+    border-radius: 5px;
     container-type: size;
 }
 .sw-card .prop-card.alert { border-color: var(--red); }
@@ -825,7 +772,7 @@ html, body {
     min-width: 0;
     color: var(--dim);
     font-size: clamp(calc(14 * var(--upx)), 8cqh, 22px);
-    letter-spacing: 0;
+    letter-spacing: calc(.5 * var(--upx));
     line-height: 1.15;
     overflow-wrap: break-word;
 }
@@ -834,7 +781,7 @@ html, body {
     color: var(--text);
     font-family: var(--mono);
     font-size: clamp(calc(16 * var(--upx)), 11cqh, 32px);
-    font-weight: 600;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.15;
     white-space: nowrap;
@@ -854,6 +801,7 @@ html, body {
     min-height: calc(18 * var(--upx));
 }
 .sw-card .prop-card.no-spark .pc-spark { display: none; }
+
 
 /* 波段预测条件：列数不在样式里写死，由 wall-cards.mjs 的 renderBands 现场量出来
  * 写进 --band-cols（16 格 → 4 列，11 格 → 3 列，3 格 → 2 列）。每换一次列数就
@@ -881,7 +829,7 @@ html, body {
      * 都按行数让出像素；这里的余量是用探针逐格量过 scrollHeight 的。 */
     padding: clamp(calc(2 * var(--upx)), calc(3.240 * var(--upx)), 6px) clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 6px);
     border: 1px solid var(--line);
-    ;
+    border-radius: 5px;
     background: var(--panel-2);
     min-width: 0;
     min-height: 0;
@@ -897,7 +845,7 @@ html, body {
 .band-bar.wrap-names .band b { white-space: normal; overflow-wrap: anywhere; }
 .band > span {
     font-size: var(--fs-micro);
-    letter-spacing: 0;
+    letter-spacing: calc(.3 * var(--upx));
     text-align: right;
     /* 传播状态词在不同语言里长短不一（如「propagation perturbée」），
      * 宁可折行也绝不省略号——观众看到 "prop…" 反而是噪音。 */
@@ -914,8 +862,8 @@ html, body {
 }
 .band .meter u {
     height: clamp(calc(3 * var(--upx)), calc(4.320 * var(--upx)), 7px);
-    ;
-    background: rgba(214, 219, 226, .13);
+    border-radius: 3px;
+    background: rgba(122, 168, 255, .13);
 }
 .band.good > span { color: var(--good); }
 .band.fair > span { color: var(--fair); }
@@ -949,7 +897,7 @@ html, body {
     flex: 0 0 auto;
     font-family: var(--mono);
     font-size: var(--fs-micro);
-    letter-spacing: 0;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
     text-align: center;
 }
@@ -961,7 +909,7 @@ html, body {
     align-items: baseline;
     gap: calc(6 * var(--upx));
     font-size: var(--fs-tiny);
-    letter-spacing: 0;
+    letter-spacing: calc(.5 * var(--upx));
     color: var(--dim);
 }
 .chart-head b { margin-left: auto; font-size: clamp(calc(16 * var(--upx)), calc(20.520 * var(--upx)), 40px); font-weight: 600; color: var(--text); }
@@ -1010,7 +958,7 @@ html, body {
     margin-left: calc(2 * var(--upx));
     font-family: var(--mono);
     font-size: clamp(calc(15 * var(--upx)), calc(19.440 * var(--upx)), 34px);
-    font-weight: 600;
+    font-weight: 700;
 }
 .chart-head .dot {
     display: inline-block;
@@ -1019,10 +967,10 @@ html, body {
     border-radius: 50%;
     align-self: center;
 }
-.chart-head .dot.score { background: var(--amber); }
-.chart-head .dot.qso { background: var(--mint); }
+.chart-head .dot.score { background: var(--amber); box-shadow: 0 0 8px rgba(255, 179, 71, .6); }
+.chart-head .dot.qso { background: var(--mint); box-shadow: 0 0 8px rgba(53, 214, 164, .6); }
 /* SPOT 序列与地球上的本台 SPOT 点同一颜色，图例与图形对得上。 */
-.chart-head .dot.spot { background: var(--cyan); }
+.chart-head .dot.spot { background: var(--cyan); box-shadow: 0 0 8px rgba(76, 201, 240, .6); }
 
 /* ---------- QSO 流水（观众墙的主角） ----------
  * 一条通联一行，12 个实测列：时间 / 席位 / 操作员 / 呼号 / 波段 / 频率 /
@@ -1044,7 +992,7 @@ html, body {
     overflow: hidden;
     border-color: transparent;
     background: rgba(16, 27, 43, .92);
-    box-shadow: inset 2px 0 0 var(--good);
+    box-shadow: inset 2px 0 0 var(--green), inset 0 0 0 1px rgba(122, 168, 255, .08);
 }
 .qso-log {
     /* 兜底栅格只在量出真实列宽之前用一帧：席位列要放下「形状 + 数字」，
@@ -1078,11 +1026,11 @@ html, body {
     padding-block: 0 calc(4 * var(--upx));
     margin-bottom: calc(3 * var(--upx));
     /* 表头要一眼认出是表头：一条底色带 + 加粗，代替原来那根 hairline。 */
-    background: rgba(214, 219, 226, .08);
+    background: rgba(122, 168, 255, .08);
     border-bottom: 1px solid var(--line);
     font-size: var(--fs-micro);
-    font-weight: 600;
-    letter-spacing: 0;
+    font-weight: 700;
+    letter-spacing: calc(.4 * var(--upx));
     color: var(--dim);
 }
 .qso-head .num { text-align: right; }
@@ -1101,16 +1049,16 @@ html, body {
      * 走。地板必须乘 --upx，否则小屏上这一栏会反过来比别的卡大一号。 */
     font-size: max(calc(15 * var(--upx)), var(--fs-row, var(--fs-small)));
     line-height: 1.3;
-    border-bottom: 1px solid rgba(214, 219, 226, .055);
+    border-bottom: 1px solid rgba(122, 168, 255, .055);
 }
 /* 奇偶行约 3% 斑马底：长表里横向读行时不至于串行。 */
-.qso-row:nth-child(odd) { background: rgba(214, 219, 226, .03); }
+.qso-row:nth-child(odd) { background: rgba(122, 168, 255, .03); }
 /* 呼号校验三档：色条与行首同色，观众隔着三米扫一眼左边缘就知道这一行有没有问题。
  * 用的是全页共用的 --good/--poor/--fair 状态色，不引入第四套颜色语义。 */
 .qso-row.v-ok { --verify: var(--good); }
 .qso-row.v-bad { --verify: var(--poor); }
 .qso-row.v-wait { --verify: var(--fair); }
-.qso-row .call { color: var(--text); font-weight: 600; }
+.qso-row .call { color: var(--text); font-weight: 700; }
 .qso-row .num { text-align: right; }
 /* 校验不通过的行把呼号也标红：色条只有 3px，站在右边只能看出「这行颜色不对」，
  * 看不出问题出在呼号上。 */
@@ -1121,24 +1069,24 @@ html, body {
 .qso-row .op,
 .qso-row .band,
 .qso-row .mode,
-.qso-row .entity { color: var(--dim); }
+.qso-row .entity { color: rgba(124, 140, 163, .85); }
 .qso-row .seat-cell {
     /* 席位列以前是「彩色形状 + 数字」，形状和行首色条一起表达同一个席位号；
      * 行首色条改成呼号校验之后，形状只会与色条撞色，观众分不清哪个颜色说的是
      * 席位、哪个说的是校验。这里只留序号，居中、加粗、用主文字色。 */
     justify-content: center;
     color: var(--text);
-    font-weight: 600;
+    font-weight: 700;
     white-space: nowrap;
 }
-.qso-row .score { color: var(--text); font-weight: 600; }
+.qso-row .score { color: var(--text); font-weight: 700; }
 /* 倍率星标 ★ 不在等宽字体里，浏览器会回退到中文字形，行盒因此被撑到 30px 高。
  * 钉成 inline-block 并把 line-height 收到 1，它就只能占自己那一小格，
  * 一行始终是一行——流水卡靠这个才装得下三十条通联。 */
 .qso-row .score i {
     display: inline-block;
     font-style: normal;
-    font-weight: 600;
+    font-weight: 700;
     font-size: .92em;
     line-height: 1;
     vertical-align: -.06em;
@@ -1146,10 +1094,10 @@ html, body {
     margin-inline-start: calc(2 * var(--upx));
 }
 /* 新通联上屏时整行绿闪一下再熄灭，观众能看见"刚刚打进一条"。 */
-.qso-row.fresh { animation: qsoIn 2.8s var(--ease) 1; }
+.qso-row.fresh { animation: qsoIn 2.8s ease-out 1; }
 @keyframes qsoIn {
-    from { background: rgba(76, 195, 138, .34); }
-    to { background: rgba(76, 195, 138, 0); }
+    from { background: rgba(53, 214, 164, .34); }
+    to { background: rgba(53, 214, 164, 0); }
 }
 .qso-empty {
     margin-block: auto;
@@ -1204,7 +1152,7 @@ html, body {
     color: var(--dim);
     overflow-wrap: anywhere;
 }
-.opp-mx-head .opp-mx-band { color: var(--dim); }
+.opp-mx-head .opp-mx-band { color: rgba(124, 140, 163, .7); }
 /* 列头呼号：形状 + 颜色与地球上的对手标记同源同序，呼号整词可折行。 */
 .opp-mx-call {
     display: flex;
@@ -1228,14 +1176,14 @@ html, body {
     padding: calc(3 * var(--upx)) calc(2 * var(--upx));
     min-width: 0;
     border: 1px solid var(--line);
-    ;
+    border-radius: 4px;
     background-color: var(--panel-2);
     overflow-wrap: anywhere;
 }
-.opp-mx-cell.lv1 { background-image: linear-gradient(rgba(214, 219, 226, 0.07), rgba(214, 219, 226, 0.07)); }
-.opp-mx-cell.lv2 { background-image: linear-gradient(rgba(214, 219, 226, 0.16), rgba(214, 219, 226, 0.16)); }
-.opp-mx-cell.lv3 { background-image: linear-gradient(rgba(214, 219, 226, 0.30), rgba(214, 219, 226, 0.30)); }
-.opp-mx-cell.off { color: var(--dim); }
+.opp-mx-cell.lv1 { background-image: linear-gradient(rgba(196, 216, 244, 0.07), rgba(196, 216, 244, 0.07)); }
+.opp-mx-cell.lv2 { background-image: linear-gradient(rgba(196, 216, 244, 0.16), rgba(196, 216, 244, 0.16)); }
+.opp-mx-cell.lv3 { background-image: linear-gradient(rgba(196, 216, 244, 0.30), rgba(196, 216, 244, 0.30)); }
+.opp-mx-cell.off { color: rgba(124, 140, 163, .55); }
 
 /* ---------- footer ---------- */
 .wall-foot {
@@ -1251,8 +1199,8 @@ html, body {
     overflow: hidden;
     white-space: nowrap;
 }
-.wall-foot .foot-credit { font-family: var(--mono); color: var(--dim); }
-.wall-foot .foot-right { margin-left: auto; font-family: var(--mono); color: var(--dim); }
+.wall-foot .foot-credit { letter-spacing: calc(1 * var(--upx)); color: rgba(53, 214, 164, .78); }
+.wall-foot .foot-right { margin-left: auto; letter-spacing: calc(1 * var(--upx)); color: var(--accent); }
 
 /* ---------- short viewports ----------
  * 这一档以前用 `@media (max-height: 900px)` 收紧留白、改行轨比例（2.2 : 0.85 : 1 →

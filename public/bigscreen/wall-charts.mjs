@@ -2,7 +2,7 @@
  * module owns binning and drawing only, never transport or business lookups. */
 
 const $ = selector => document.querySelector(selector);
-const COLORS = {qso: '#4cc38a', myspot: '#4aa8c8', score: '#d99a4e'};
+const COLORS = {qso: '#35d6a4', myspot: '#4cc9f0', score: '#ffb347'};
 
 export function canvasBox(cv) {
     const dpr = window.devicePixelRatio || 1;
@@ -87,7 +87,7 @@ export function drawBars(selector, bins, color) {
     const peak = Math.max(0, ...bins);
     const max = Math.max(1, peak);
     const bw = w / bins.length;
-    ctx.fillStyle = 'rgba(214,219,226,0.14)';
+    ctx.fillStyle = 'rgba(122,168,255,0.14)';
     ctx.fillRect(0, h - 1, w, 1);
     bins.forEach((value, i) => {
         const bh = (value / max) * (h - 6);
@@ -229,7 +229,7 @@ function drawGroupedBars(cv, series, now) {
     const group = w / bins;
     const bar = Math.max(1.5, (group - 3) / series.length);
 
-    ctx.fillStyle = 'rgba(214,219,226,0.2)';
+    ctx.fillStyle = 'rgba(122,168,255,0.26)';
     ctx.fillRect(0, baseY, w, 1);
 
     series.forEach((entry, slot) => {

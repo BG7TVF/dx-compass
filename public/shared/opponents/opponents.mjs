@@ -33,7 +33,7 @@ const identity = key => key;
 
 export const WALL_BAND_COLORS = {
     '160M': '#b565d8', '80M': '#e67e22', '60M': '#fd79a8', '40M': '#f1c40f',
-    '30M': '#1abc9c', '20M': '#37b6c9', '17M': '#3498db', '15M': '#9b59b6',
+    '30M': '#1abc9c', '20M': '#00e5ff', '17M': '#3498db', '15M': '#9b59b6',
     '12M': '#e84393', '10M': '#e17055', '6M': '#dfe6e9', '2M': '#55efc4'
 };
 

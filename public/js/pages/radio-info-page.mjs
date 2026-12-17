@@ -13,7 +13,7 @@ import {drawLine} from '../../bigscreen/wall-charts.mjs';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const STATUS = ['idle', 'tx', 'split', 'run'];
-const TREND_COLOR = '#4cc38a';
+const TREND_COLOR = '#35d6a4';
 
 function safeId(value) {
     return String(value || 'radio').replace(/[^a-zA-Z0-9_-]/g, '');
