@@ -62,7 +62,7 @@
 |---|---|---|
 | 真值源 | `FIELD_TABLES`（12 类，键数 = `CONFIG_ALLOWED[type]` 逐格相等） | 每行登记 `key / control / label / group / input / submit / consumers`，长度与数值边界一律引用 `model.js` 常量（`CONFIG_TEXT_LIMITS`、`SERIAL_BAUD`、`CONFIG_PROTOCOLS`） |
 | 装载自检 | `SELF_CHECK_PROBLEMS`，`service.js` 装载即 `throw` | 键不在白名单、白名单有键未登记、分组/提交语义/控件类型未登记、无 label、无消费者出处、数值项缺 min/max、下拉无 options、型号表声明的长度 ≠ `CONFIG_TEXT_LIMITS` —— 任一命中就起不来 |
-| 下发 | `GET /api/devices/snapshot` → `snapshot.field_tables` + `snapshot.table_driven` | 紧凑契约（`fieldTableContract()`），**不外泄 `consumers`**；`table_driven` = 界面可整段按表渲染、不需查型号表的类型（8 类含 bpf/combiner，其含义是「一个控件都不出」） |
+| 下发 | **`GET /api/devices`**（[flow.json:5633/5715](../flow.json) 的 http-in → `service.snapshot()`；`/api/devices/snapshot` 这个路由**不存在**，实测 404，见 §13.8）→ `snapshot.field_tables`；`table_driven` 是 **`field_tables` 内部的键**（[field-tables.js:765/776](../lib/devices/field-tables.js)），不是 snapshot 顶层键 | 紧凑契约（`fieldTableContract()`），**不外泄 `consumers`**；`table_driven` = 界面可整段按表渲染、不需查型号表的类型（8 类含 bpf/combiner，其含义是「一个控件都不出」） |
 | 界面 | [field-table-render.mjs](../public/shared/field-table-render.mjs)（**D1 起为唯一出口**，见 §1.4） | 每一格由渲染模块按表产出：页面不再有 `cfgLimit()`、`SERIAL_BAUD`、`CAMERA_PROTOCOLS`、`ampFieldHtml` 与九段类型分支字面量，也不再有写死的 `maxlength="数字"` 或 `field.maxlength \|\| 100` 自持兜底（T15 #49/#51 + T18 #60–#63） |
 
 三种行形态（互斥，自检按形态要求不同列）：
@@ -433,7 +433,12 @@ T18 仍按任务书同时断言两个名字 0 命中，防止将来有人补一�
   > 原稿写的「读取时降级 + 快照 `access_degraded: true`」**未实现**，快照里没有该键；以本表为准。
   > E1 依据：门禁 T1「越界取值回落默认而不是原样透出」；E2 依据：真机快照 `method_options.swr = [none, custom]`。
 
-### 3.1 契约实测值（E2，2026-12-16 测试服 `103.82.54.63`，`GET /api/devices/snapshot`）
+### 3.1 契约实测值（E2，2026-12-16 测试服 `103.82.54.63`，`GET /api/devices`）
+
+> **口径更正（2026-12-17 部署复核时发现）**：本节原标题写的是 `GET /api/devices/snapshot`，
+> 该路由在服务器上实测**不存在（404）**；快照是 `GET /api/devices` 的响应体，下表数值本身是
+> 从该响应取到的，结论不受影响，只是端点名写错了。同类错误还有一处：`table_driven` 在
+> `field_tables` 里面，不在 snapshot 顶层（§1.2 已同步更正）。
 
 | 快照键 | 实测值 | 一致性 |
 |---|---|---|
@@ -1166,6 +1171,88 @@ cc2458b  chore(release): v0.4.13   ← tag v0.4.13 已含该流（GitHub 上就�
 | A 重切同号 | `git tag -f v0.4.13 39dca97 && git push -f origin refs/tags/v0.4.13` | 已发布的 `v0.4.13` 换对象；老目标 `cc2458b` 仍在 main 祖先链上，可从 `39dca97` 恢复，**不是不可逆**，但凡是照着 `v0.4.13` 拉过的人不会自动感知 |
 | B 新号弃旧号 | `git tag v0.4.14 39dca97`（`package.json:4` 同步 `0.4.13→0.4.14`） | 历史里留一个"含未验收 UI"的 `v0.4.13`（可加 GitHub release note 标 `superseded`）；不动任何已发布对象 |
 
-当前本地状态：`main = 39dca97`，`origin/main = ef02bd8`（本地领先 2 条：`77c6fa2` D1 + `39dca97` E1），
-**均未 push**；push main 本身是快进，不含破坏性动作。E2 部署前先把 main 推上去是必须的。
+当前本地状态：`main = 8a3d2fb`（`39dca97` 撤销 + 本节文档），已快进推到 `origin/main`
+（`ef02bd8..8a3d2fb`，无破坏性动作）；**两个 tag 一个都没动**，A/B 仍待拍板。
+
+### 13.8 E2 部署与核验（2026-12-17，测试服 `103.82.54.63:5758`）
+
+**先备份再动**：`/root/backups/pre-deploy-20261217-123357.tgz`（328 231 字节，md5
+`217fb33e5e80ef274c909ad106d4492d`，57 个成员）内含改前 `git diff`（329 734 字节 / 21 文件
+2473+ 418-）、`status --porcelain`、`HEAD.txt=b90c5ed`、以及服务器上 37 个未跟踪源码文件的
+全量。905MB 的库（`/opt/dx-compass/dxcompass`，1 014 480 896 字节）未拷、未删、未改名。
+
+**没有原样跑 `scripts/apply-update.sh`**：它 reset 之后会调 `install.sh`，而 `install.sh` 会
+`apt-get install`、`chown -R`、重写两个 systemd unit，并把当前 **inactive 的墙屏服务(5859) 拉起来**
+—— 超出本轮范围。改为等价的窄序列：`systemctl stop dx-compass.service` → `git fetch --depth 1
+origin main` → `git reset --hard origin/main` → `npm install --omit=dev --no-audit --no-fund`
+（相对 `b90c5ed` 唯一新增是 `optionalDependencies.serialport ^13.0.0`，盘上已是 13.0.0，npm 报
+up to date）→ `systemctl start`。结果：服务器 `HEAD = 8a3d2fb`，`package.json` version
+`0.4.10 → 0.4.13`，`git status --porcelain -uall` 只剩 `?? dx-compass.db`（0 字节历史残留）与
+`?? flow.json.clean` 两个未跟踪项，**无任何 `M`**；`flow.json` 未被回写。起服后
+`dx-compass.service` active、`curl http://127.0.0.1:5758/` = 200、`journalctl --since "-25 min"`
+error/throw 计数 0、`dx-compass-wall.service` 仍 inactive（未动）。
+
+**三方 md5（本地仓库 / 服务器磁盘 / HTTP 实际下发）8 项全一致**，且同值等于
+`git archive origin/main` 的解包版（四路闭环）：
+
+| 文件 | MD5（三列同值） |
+|---|---|
+| `public/index.html` | `b1e1b128f516a4f7e99d40e74d374358` |
+| `public/js/main.mjs`（带 `?v=2.4.12` 复测同值） | `aba8f2e742c9334b225714f819430dc6` |
+| `public/js/pages/devices-page.mjs` | `e11049613f8578c21a34f8a9c14c31e1` |
+| `public/shared/field-table-render.mjs` | `a58a802878782375e658c790f8004434` |
+| `public/shared/device-field-matrix.mjs` | `738a38a14425b3770eb5bd096bf0ca86` |
+| `public/js/i18n.js` | `73d205d4f8af0c9ea4a1d77cb5133f9f` |
+| `public/css/style.css` | `43478573d2a96714572b29a9cd01854d` |
+| `public/css/devices.css` | `29e41b9825b823759f1012128104d310` |
+
+（本表取代 §13.6 里那批已过期的 md5。）
+
+**契约下发实测**（服务器 admin 会话取 `GET /api/devices` → `/tmp/dxc-snapshot.json`，
+与本地 `node` 里 `fieldTableContract()` / `connectionFieldContract()` / `fieldContract()` 的
+递归排序 canonical JSON 比对）：
+
+| 对象 | canonical MD5 | 结论 |
+|---|---|---|
+| `field_tables` | `d33eabb0fde3236eedb15f661b19d405` | 与本地一致 |
+| `access.connection_fields` | `d495d5a33e94f970fd274539011fc9df` | 与本地一致，**40 键** |
+| `access.field_contract` | `f9436ab67c588c7c691ebcc666a2013a` | 与本地一致 |
+| `field_tables.table_driven` | `90775aa9ab919a826c84e439dd51f11d` | 与本地一致，8 类 |
+
+逐格抽样：`field_tables` 行数 radio=1 / swr=2 / serial=7 / camera=9 / antenna=2 / tower=7 /
+bpf=0 / combiner=0 / amp=11 / rotator=13 / switch=18 / matrix=19 —— 与 §1.2 覆盖率表逐项相等；
+`password = {maxlength:300, secret:true}`、`host.maxlength = 200`、`baud = 300..921600`
+且 `options_enforced:true`、`field_contract.id.maxlength = 32`（pattern `^[a-z][a-z0-9_]{0,31}$`）。
+**§3.1 表末那两行「未在测试服实测」的新增键，本轮已补测通过。**
+
+**回归**：`cd /root/dx-sim && timeout 300 node e2e.cjs` → 退出码 0，**41 步 PASS / 0 FAIL**
+（与历史基线一致），日志 `/root/dx-sim/e2e-post-deploy.log`；`none` 门控
+（`access-not-custom`）、unknown-command / invalid-arg 拒绝、http·modbus-tcp·mqtt 下发与回读、
+re-save 凭据复用全通过，4 台 fixture 设备已自清理。
+
+**两条必须登记的新事实**
+
+1. 服务器磁盘此前一直在跑「去 AI 味」流的 `public/index.html` 与 `public/css/devices.css`
+   **未提交变体**（当年是直接 scp 覆盖上去的）。也就是说 `d8e1cd2` 提交信息里「未部署到测试服」
+   那句**与事实不符**：界面变体曾在测试服在线。本轮 E1 撤销 + 部署后，服务器界面回到
+   `v0.4.12` 之前那套样式。
+2. 58 个分歧候选（21 脏跟踪 + 37 未跟踪）里：30 个与 `8a3d2fb` 逐字节相同；27 个不一致的
+   里 **17 个是仓库历史提交的旧版本**（`lib/devices/access.js`、`lib/devices/custom/*` 九个、
+   `lib/storage/devices-sql.js`、`package.json`、`public/js/main.mjs`、3 份 tests）→ 覆盖即升级，
+   不丢内容；另 **10 个是「从未提交过」的版本**：`public/index.html`、`public/css/devices.css`
+   （第 1 条那两个 UI 变体）、`public/js/i18n.js` +39/−51、`public/js/i18n-gap.js` +19/−19、
+   `tests/custom-kernel.test.js`、`tests/custom-transport.test.js`、4 份 docs，加上仓库里
+   根本不存在的 `flow.json.clean`。**功能性 `lib/**` 源码没有「仓库缺失、只在服务器做过」的改动**；
+   这 10 份的磁盘版本全部在上面的备份 tgz 里，需要认领的只有 `i18n.js` / `i18n-gap.js`
+   两份（文案键可能含测试期补的键），其余是文档/样式/测试的旧变体。
+
+**附带发现（非缺陷，登记备查）**：`index.html` 里 `main.mjs?v=2.4.12` 这条缓存位与 app 版本
+`0.4.13` 不同步 —— 缓存位是独立编号链（T12 只管 main.mjs → devices-page → 渲染模块逐级带版本），
+不跟随 semver。
+
+**E2 之后仍未做的（不得写成已验收）**：E3 浏览器实操（部署后界面渲染、`required` 是否真拦截
+提交、分组剪枝后的可见性）本轮**没跑**；D2 的转子/功放/天线切换器下发真机回归**没跑**
+（`e2e.cjs` 只覆盖 custom 的 http / modbus-tcp / mqtt 三型，不含 `dx-sim` 的 tcp 18083 串口服务器
+与转子链路）。
+
 
