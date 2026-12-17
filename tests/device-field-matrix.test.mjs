@@ -32,6 +32,9 @@ const access = require('../lib/devices/access.js');
 const model = require('../lib/devices/model.js');
 const service = require('../lib/devices/service.js');
 const schema = require('../lib/devices/custom/schema.js');
+const ampModels = require('../lib/devices/amp-models.js');
+const rotatorModels = require('../lib/devices/rotator-models.js');
+const switchModels = require('../lib/devices/switch-models.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -855,4 +858,258 @@ test('T12 模块链缓存位必须逐级递增（index.html → main.mjs → dev
     assert.equal(notOlder(htmlV, '2.4.5'), true, `index.html 的 main.mjs 缓存位未递增：?v=${htmlV}`);
     assert.equal(main.match(/\.\/pages\/devices-page\.mjs(?!\?v=)/), null,
         'main.mjs 仍有裸导入 devices-page（旧模块会被浏览器复用）');
+});
+
+/* ============ T15：12 类设备预置字段表（B1，docs §12.1 · 阶段 2） */
+
+const fieldTables = require('../lib/devices/field-tables.js');
+
+/** 探后端真校验器：该类型是否接受这个 config 取值（数字/长度/枚举一律走 normalizeConfig）。 */
+function accepts(type, key, value) {
+    return model.normalizeConfig({[key]: value}, {}, type).ok === true;
+}
+
+/**
+ * 造一个「刚好 n 个字符」的合法取值：取流地址要先过 scheme 校验才轮到长度校验，
+ * 直接塞 n 个裸字符会在 scheme 那一步就被拒，探到的就不是长度边界了。
+ */
+const URL_KEYS = {snapshot_url: 'https://', stream_url: 'rtsp://', relay_url: 'http://'};
+
+function textOfLength(key, n) {
+    const scheme = URL_KEYS[key];
+    if (!scheme) return 'x'.repeat(n);
+    return scheme + 'x'.repeat(Math.max(1, n - scheme.length));
+}
+
+/** 表里所有需要渲染的登记行（widget 不是 config 键，存量行界面不产出）。 */
+function registeredFields(type) {
+    return fieldTables.fieldsFor(type).filter(field => field.input !== 'widget' && field.key);
+}
+
+test('T15 字段表覆盖的类型集 = config 白名单类型集，且装载自检零问题（白名单改了表没改就该炸在启动期）', () => {
+    assert.deepEqual(fieldTables.SELF_CHECK_PROBLEMS, [],
+        `字段表自检未过：${fieldTables.SELF_CHECK_PROBLEMS.join('；')}`);
+    const allowed = Object.keys(model.CONFIG_ALLOWED);
+    for (const type of allowed) {
+        assert.ok(fieldTables.FIELD_TABLE_TYPES.includes(type),
+            `model.CONFIG_ALLOWED 有 ${type}，字段表却没这一类`);
+    }
+    // 表可以比白名单多：多出来的必须是无 config 键的无源件（bpf / combiner），
+    // 它们在界面上仍有席位归属等列字段，表里出空数组就是「一格都不产出」的书面声明。
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        if (allowed.includes(type)) continue;
+        assert.deepEqual(model.CONFIG_ALLOWED[type], undefined,
+            `字段表多出 ${type}，白名单却给了它 config 键`);
+        assert.deepEqual(fieldTables.fieldsFor(type), [], `${type} 无 config 键，表里必须为空`);
+    }
+    assert.equal(fieldTables.FIELD_TABLE_TYPES.length, 12, 'B1 要覆盖 12 类设备');
+});
+
+test('T15 键集合双向对账：表里的键白名单真允许，白名单里界面能填的键不得漏登记（防静默字段）', () => {
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        const allowed = model.CONFIG_ALLOWED[type] || [];
+        const registered = fieldTables.fieldsFor(type).filter(field => field.input !== 'widget' && field.key);
+        const seen = new Set();
+        for (const field of registered) {
+            assert.ok(allowed.includes(field.key),
+                `${type}.${field.key} 不在 model.CONFIG_ALLOWED 里，界面却产出控件`);
+            assert.equal(seen.has(field.key), false, `${type}.${field.key} 重复登记`);
+            seen.add(field.key);
+        }
+        const derived = registered.some(field => field.derived === 'vendor_catalog');
+        if (derived) {
+            // 随原厂型号定义产出连接项的类型：brand/model 必须在表里，否则连原厂下拉都不出。
+            for (const key of ['brand', 'model']) {
+                assert.ok(seen.has(key), `${type} 提供 vendor 取值却未登记 ${key}`);
+            }
+        }
+        // 型号表连接项已在 field-tables 里从 `*-models.js` 派生并入本表，
+        // 所以四类原厂设备同样要求全覆盖 —— 白名单放行却没人认领的键一个都不留。
+        assert.deepEqual(allowed.filter(key => !seen.has(key)), [],
+            `${type} 白名单里有键未登记进字段表：界面产不出，落库路径却通着`);
+    }
+});
+
+test('T15 文本长度逐格探后端：表的 maxlength 就是校验上界，越界一字后端真拒（界面不再自持数字）', () => {
+    let probed = 0;
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of registeredFields(type)) {
+            if (field.input === 'none' || typeof field.maxlength !== 'number') continue;
+            probed += 1;
+            assert.equal(field.maxlength, model.CONFIG_TEXT_LIMITS[field.key],
+                `${type}.${field.key} 的长度与 model.CONFIG_TEXT_LIMITS 不符`);
+            assert.equal(accepts(type, field.key, textOfLength(field.key, field.maxlength)), true,
+                `${type}.${field.key} 的上界值 ${field.maxlength} 被后端拒绝`);
+            assert.equal(accepts(type, field.key, textOfLength(field.key, field.maxlength + 1)), false,
+                `${type}.${field.key} 越过上界后端却放行（字段表写了假边界）`);
+        }
+    }
+    assert.ok(probed >= 12, `探到的文本字段过少（${probed}），说明字段表没带上界`);
+});
+
+test('T15 数值边界逐格探后端：min/max 是后端真会用的数，不是界面自己想的数', () => {
+    let probed = 0;
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of registeredFields(type)) {
+            if (field.input === 'none' || field.input !== 'number') continue;
+            if (typeof field.min !== 'number' || typeof field.max !== 'number') continue;
+            probed += 1;
+            assert.equal(accepts(type, field.key, field.min), true,
+                `${type}.${field.key} 下界 ${field.min} 被后端拒绝`);
+            assert.equal(accepts(type, field.key, field.min - 1), false,
+                `${type}.${field.key} 低于下界后端却放行（字段表 ${field.min} 是假的）`);
+            assert.equal(accepts(type, field.key, field.max), true,
+                `${type}.${field.key} 上界 ${field.max} 被后端拒绝`);
+            assert.equal(accepts(type, field.key, field.max + 1), false,
+                `${type}.${field.key} 越过上界后端却放行（字段表 ${field.max} 是假的）`);
+        }
+    }
+    assert.ok(probed >= 10, `探到的数值字段过少（${probed}）`);
+});
+
+test('T15 下拉取值域 = 后端枚举：表里写的每个选项后端都真接受，表外的值真拒绝', () => {
+    const enums = {
+        'serial.baud': model.SERIAL_BAUD,
+        'serial.parity': model.SERIAL_PARITY,
+        'camera.protocol': model.CONFIG_PROTOCOLS.camera
+    };
+    const lookup = new Map();
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of registeredFields(type)) {
+            lookup.set(`${type}.${field.key}`, field);
+        }
+    }
+    for (const [name, domain] of Object.entries(enums)) {
+        const [type, key] = name.split('.');
+        const field = lookup.get(name);
+        assert.ok(field, `字段表缺 ${name}，后端却按这份枚举校验`);
+        // 下拉的 value 在 DOM 里天然是字符串，比对按字符串口径，取值域本身必须同表。
+        assert.deepEqual(field.options.map(String), domain.map(String),
+            `${name} 的取值域与后端常量不同表`);
+        for (const option of domain) {
+            assert.equal(accepts(type, key, option), true, `${name} 的选项 ${option} 被后端拒绝`);
+        }
+        assert.equal(accepts(type, key, 'not-a-choice'), false, `${name} 的非法值后端却放行`);
+    }
+});
+
+test('T15 消费者出处必须落在真实文件且行号不越界（§9 的教训：出处不许编）', () => {
+    const PATH_REF = /^((?:lib|public)\/[\w./-]+\.(?:js|mjs))(?::(\d+))?/;
+    const cache = new Map();
+    const lineCount = file => {
+        if (!cache.has(file)) {
+            cache.set(file, read(file).split(/\r?\n/).length);
+        }
+        return cache.get(file);
+    };
+    let anchored = 0;
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of fieldTables.fieldsFor(type)) {
+            const name = `${type}.${field.key || field.control || 'widget'}`;
+            assert.ok(Array.isArray(field.consumers) && field.consumers.length > 0,
+                `${name} 没有消费者出处（§12.1 #2：每格都要注明消费者）`);
+            let matched = 0;
+            for (const ref of field.consumers) {
+                const hit = PATH_REF.exec(ref);
+                if (!hit) continue;
+                matched += 1;
+                assert.ok(fs.existsSync(path.join(ROOT, hit[1])), `${name} 的消费者 ${hit[1]} 不存在`);
+                if (hit[2]) {
+                    assert.ok(Number(hit[2]) <= lineCount(hit[1]),
+                        `${name} 的消费者 ${hit[1]}:${hit[2]} 行号越界`);
+                }
+            }
+            // 存量/自定义控件行允许只写说明，其余必须至少锚定一处真实代码。
+            if (field.input !== 'none' && !String(field.consumers[0]).startsWith('§')) {
+                assert.ok(matched > 0, `${name} 的消费者全是口头说明，没有可核的出处`);
+            }
+            anchored += matched;
+        }
+    }
+    assert.ok(anchored >= 60, `可核出处过少（${anchored}），字段表没有真正对上消费者`);
+});
+
+test('T15 控件名双向对账：表里登记的控件界面真产出，界面产出的控件表里真登记', () => {
+    const page = read(PAGE);
+    const registered = new Map();
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of fieldTables.fieldsFor(type)) {
+            if (field.control) registered.set(field.control, {type, input: field.input});
+        }
+    }
+    for (const [control, field] of registered) {
+        // widget 行登记的是界面挂事件的钩子（data-*），不是表单控件名。
+        const hook = field.input === 'widget' ? control : `name="${control}"`;
+        assert.ok(page.includes(hook),
+            `字段表给 ${field.type} 登记了 ${hook}，界面却没有它`);
+    }
+    // cfg_computer / cfg_model 是电台身份，落 access_json.identity 而不是 config_json（§4）。
+    const IDENTITY_CONTROLS = ['cfg_computer', 'cfg_model'];
+    for (const control of new Set([...page.matchAll(/name="(cfg_[a-z0-9_]+)"/g)].map(item => item[1]))) {
+        if (IDENTITY_CONTROLS.includes(control)) continue;
+        assert.ok(registered.has(control),
+            `界面产出 ${control} 却未在字段表登记 —— 又一份没人认领的字段`);
+    }
+});
+
+test('T15 界面不再自持 config 文本长度，长度一律取服务端字段表契约', () => {
+    const page = read(PAGE);
+    assert.match(page, /snapshot\.field_tables/, '界面未读取 field_tables 契约');
+    assert.equal(/name="cfg_[a-z0-9_]+"[^>]*maxlength="\d+"/.test(page), false,
+        '界面仍给 config 控件写死 maxlength（第二份长度真值源）');
+});
+
+test('T15 快照下发字段表契约：12 类齐全、不外泄消费者出处、table_driven 名单如实', () => {
+    const snapshot = service.snapshot(makeContext(), [], new Date('2026-12-17T12:00:00.000Z'));
+    const tables = snapshot.field_tables;
+    assert.ok(tables, 'snapshot.field_tables 缺失');
+    assert.deepEqual(Object.keys(tables).sort(),
+        fieldTables.FIELD_TABLE_TYPES.concat(['table_driven']).sort());
+    assert.deepEqual(tables.table_driven.slice().sort(),
+        fieldTables.FIELD_TABLE_TYPES.filter(type => fieldTables.isTableDriven(type)).sort(),
+        'table_driven 名单与字段表判定不同表');
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        assert.equal(tables[type].length, fieldTables.fieldsFor(type).length, `${type} 的下发行数不符`);
+        for (const field of tables[type]) {
+            assert.equal(field.consumers, undefined, `${type} 的下发表不得带消费者出处`);
+        }
+    }
+    const username = tables.camera.find(field => field.key === 'username');
+    assert.equal(username.maxlength, model.CONFIG_TEXT_LIMITS.username,
+        '摄像头口令长度未随契约下发（界面曾自持 60）');
+});
+
+
+test('T15 原厂型号表的连接项全部并进字段表，界面不再自持兜底长度（B1 摘掉第三份真值源）', () => {
+    const catalogs = {
+        amp: ampModels.catalog(),
+        rotator: rotatorModels.catalog(),
+        switch: switchModels.catalog('switch'),
+        matrix: switchModels.catalog('matrix')
+    };
+    for (const [type, catalog] of Object.entries(catalogs)) {
+        const rows = new Map(fieldTables.fieldsFor(type)
+            .filter(field => field.derived === 'vendor_catalog' && field.key)
+            .map(field => [field.key, field]));
+        const seen = new Set();
+        for (const field of fieldTables.catalogFieldsFor(type)) {
+            if (seen.has(field.key)) continue;
+            seen.add(field.key);
+            const row = rows.get(field.key);
+            assert.ok(row, `${type} 型号表产出 ${field.key}，字段表却没登记（界面有控件、契约无此格）`);
+            assert.ok(model.CONFIG_ALLOWED[type].includes(field.key),
+                `${type} 型号表产出 ${field.key}，白名单却不收（保存即静默丢弃）`);
+            if (['text', 'password'].includes(field.type)) {
+                // 型号表声明的长度必须等于后端常量，界面才能只有一份数。
+                assert.equal(field.maxlength, model.CONFIG_TEXT_LIMITS[field.key],
+                    `型号表 ${type}.${field.key}.maxlength 与 model.CONFIG_TEXT_LIMITS 不同表`);
+                assert.equal(row.maxlength, model.CONFIG_TEXT_LIMITS[field.key],
+                    `${type}.${field.key} 下发契约里的长度不是后端那份`);
+            }
+        }
+        assert.ok(rows.size >= 5, `${type} 派生的连接项过少（${rows.size}）`);
+    }
+    const page = read(PAGE);
+    assert.equal(page.includes('field.maxlength || 100'), false,
+        '界面仍给型号表字段兜一个自持长度（第二份真值源）');
 });

@@ -589,9 +589,12 @@ export function createDevicesPage(ctx) {
             return `<label data-group="vendor" data-conn="1">${esc(label)}<select name="cfg_${esc(field.key)}">${options}</select></label>`;
         }
         const type = field.type === 'password' ? 'password' : 'text';
+        // 长度取型号表声明的那份 —— field-tables 自检已保证它等于 model.js 的 CONFIG_TEXT_LIMITS，
+        // 界面不再兜一个自持数字（原 `|| 100` 就是第二份真值源）。
+        const maxlength = field.maxlength ? ` maxlength="${esc(field.maxlength)}"` : '';
         const extra = field.type === 'password'
-            ? ` autocomplete="off" placeholder="${esc(t(field.placeholder || 'dev.config.keepPassword'))}" value="${esc(shown)}"`
-            : ` maxlength="${esc(field.maxlength || 100)}" value="${esc(shown)}"`;
+            ? `${maxlength} autocomplete="off" placeholder="${esc(t(field.placeholder || 'dev.config.keepPassword'))}" value="${esc(shown)}"`
+            : `${maxlength} value="${esc(shown)}"`;
         return `<label data-group="vendor" data-conn="1">${esc(label)}<input name="cfg_${esc(field.key)}" type="${type}"${extra}></label>`;
     }
 
@@ -1595,6 +1598,17 @@ export function createDevicesPage(ctx) {
         return holder.innerHTML;
     }
 
+    /**
+     * 文本长度上限取自服务端字段表（B1：`snapshot.field_tables`）。
+     * 界面不再自持 maxlength 数字——同一条规则存两处必然漂移（摄像头口令曾写 60、
+     * 服务端限 100；取流地址曾写 300、服务端限 500）。契约里没有就不出该属性。
+     */
+    function cfgLimit(type, key) {
+        const fields = (snapshot && snapshot.field_tables && snapshot.field_tables[type]) || [];
+        const field = fields.find(item => item.key === key);
+        return field && field.maxlength ? ` maxlength="${field.maxlength}"` : '';
+    }
+
     function configFieldsHtml(value, ctx) {
         const config = value.config || {};
         if (value.type === 'radio') {
@@ -1636,7 +1650,7 @@ export function createDevicesPage(ctx) {
         if (value.type === 'swr') {
             // 上报来源地址归 report（§5）：method==='none' 收起，custom 保留。
             // cfg_port 已删除——swr 的 config.port 全 lib 零消费者（§5 已核实条目）。
-            return `<label data-group="report">${t('dev.config.reportHost')}<input name="cfg_host" maxlength="100" value="${esc(config.host || '')}"></label>`;
+            return `<label data-group="report">${t('dev.config.reportHost')}<input name="cfg_host"${cfgLimit('swr', 'host')} value="${esc(config.host || '')}"></label>`;
         }
         if (value.type === 'rotator') {
             return rotatorConfigFields(config);
@@ -1646,7 +1660,7 @@ export function createDevicesPage(ctx) {
             const option = (list, current) => list.map(item =>
                 `<option value="${item}"${String(item) === current ? ' selected' : ''}>${item}</option>`).join('');
             // 串口服务器没有接入方式/接入模式选择器（§8），地址与串口参数全是物理属性：恒显示。
-            return `<label data-group="physical">${t('dev.config.host')}<input name="cfg_host" maxlength="100" value="${esc(config.host || '')}"></label>
+            return `<label data-group="physical">${t('dev.config.host')}<input name="cfg_host"${cfgLimit('serial', 'host')} value="${esc(config.host || '')}"></label>
                 <label data-group="physical">${t('dev.config.listenPort')}<input name="cfg_port" type="number" min="1" max="65535" step="1" value="${esc(config.port || '')}"></label>
                 <label data-group="physical">${t('dev.config.serialPorts')}<input name="cfg_port_count" type="number" min="1" max="16" step="1" value="${esc(config.port_count === undefined ? 4 : config.port_count)}"></label>
                 <label data-group="physical">${t('dev.config.baud')}<select name="cfg_baud">${option(SERIAL_BAUD, baud)}</select></label>
@@ -1676,8 +1690,8 @@ export function createDevicesPage(ctx) {
                      <option value="NC"${config.limit_switch_type === 'NC' ? ' selected' : ''}>${t('dev.config.limitNC')}</option>
                    </select></label>`
                 : '';
-            return `<label data-group="conn">${t('dev.config.relayUrl')}<input name="cfg_relay_url" maxlength="300" value="${esc(config.relay_url || '')}"></label>
-                <label data-group="conn">${t('dev.config.relayToken')}<input name="cfg_relay_token" type="password" autocomplete="off" placeholder="${esc(t('dev.config.keepToken'))}"></label>
+            return `<label data-group="conn">${t('dev.config.relayUrl')}<input name="cfg_relay_url"${cfgLimit('tower', 'relay_url')} value="${esc(config.relay_url || '')}"></label>
+                <label data-group="conn">${t('dev.config.relayToken')}<input name="cfg_relay_token" type="password" autocomplete="off" placeholder="${esc(t('dev.config.keepToken'))}"${cfgLimit('tower', 'relay_token')}></label>
                 <label data-group="conn">${t('dev.config.pulse')}<input name="cfg_pulse_ms" type="number" min="50" max="5000" step="1" value="${esc(config.pulse_ms || '')}"></label>
                 ${limit}${counts}${channels}`;
         }
@@ -1686,13 +1700,13 @@ export function createDevicesPage(ctx) {
             const option = item => `<option value="${item}"${item === protocol ? ' selected' : ''}>${item}</option>`;
             // 摄像头没有接入方式选择器（§8），字段一律 physical 恒显示；
             // cfg_brand / cfg_model 已删除：后端白名单已删、全 lib 零消费者（§8 / U5）。
-            return `<label data-group="physical">${t('dev.cam.host')}<input name="cfg_host" maxlength="100" value="${esc(config.host || '')}"></label>
+            return `<label data-group="physical">${t('dev.cam.host')}<input name="cfg_host"${cfgLimit('camera', 'host')} value="${esc(config.host || '')}"></label>
                 <label data-group="physical">${t('dev.cam.port')}<input name="cfg_port" type="number" min="1" max="65535" step="1" value="${esc(config.port === undefined ? '' : config.port)}"></label>
                 <label data-group="physical">${t('dev.cam.protocol')}<select name="cfg_protocol">${CAMERA_PROTOCOLS.map(option).join('')}</select></label>
-                <label data-group="physical">${t('dev.cam.user')}<input name="cfg_username" maxlength="60" autocomplete="off" value="${esc(config.username || '')}"></label>
-                <label data-group="physical">${t('dev.cam.pass')}<input name="cfg_password" type="password" autocomplete="off" placeholder="${esc(t('dev.config.keepPassword'))}"></label>
-                <label data-group="physical">${t('dev.cam.snapshotUrl')}<input name="cfg_snapshot_url" maxlength="300" value="${esc(config.snapshot_url || '')}"></label>
-                <label data-group="physical">${t('dev.cam.streamUrl')}<input name="cfg_stream_url" maxlength="300" value="${esc(config.stream_url || '')}"></label>
+                <label data-group="physical">${t('dev.cam.user')}<input name="cfg_username"${cfgLimit('camera', 'username')} autocomplete="off" value="${esc(config.username || '')}"></label>
+                <label data-group="physical">${t('dev.cam.pass')}<input name="cfg_password" type="password" autocomplete="off" placeholder="${esc(t('dev.config.keepPassword'))}"${cfgLimit('camera', 'password')}></label>
+                <label data-group="physical">${t('dev.cam.snapshotUrl')}<input name="cfg_snapshot_url"${cfgLimit('camera', 'snapshot_url')} value="${esc(config.snapshot_url || '')}"></label>
+                <label data-group="physical">${t('dev.cam.streamUrl')}<input name="cfg_stream_url"${cfgLimit('camera', 'stream_url')} value="${esc(config.stream_url || '')}"></label>
                 <label data-group="physical">${t('dev.cam.fps')}<input name="cfg_fps" type="number" min="1" max="30" step="1" value="${esc(config.fps === undefined ? '' : config.fps)}"></label>
                 <div class="dev-candidate-row" data-group="physical">
                     <button class="dev-btn" type="button" data-cam-discover="1">${esc(t('dev.cam.discover'))}</button>

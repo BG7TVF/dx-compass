@@ -50,6 +50,60 @@
 3. `OFFSET_TYPES` / `TRAVEL_TYPES` / `BAND_TYPES` 三组常量前端不再自持副本，
    与后端 `model.js` 的同名导出由 T14.2 断言逐格同表。
 
+### 1.2 `config_json` 字段登记表（B1，2026-12-17 落地）
+
+§1 这张表此前只存在于文档里：`config_json` 到底有哪些键、每个键怎么填，代码里只有两份互不对账的
+实现 —— `model.js` 的 `CONFIG_ALLOWED`（只管落库放行）与 `devices-page.mjs` 的 `if (value.type === …)`
+分支（只管界面）。§5 的 `cfg_port`、§12.1 #4 的口令长度都是这么漂的。
+
+**唯一真值源已升格为代码**：[lib/devices/field-tables.js](../lib/devices/field-tables.js)
+
+| 环节 | 落点 | 口径 |
+|---|---|---|
+| 真值源 | `FIELD_TABLES`（12 类，键数 = `CONFIG_ALLOWED[type]` 逐格相等） | 每行登记 `key / control / label / group / input / submit / consumers`，长度与数值边界一律引用 `model.js` 常量（`CONFIG_TEXT_LIMITS`、`SERIAL_BAUD`、`CONFIG_PROTOCOLS`） |
+| 装载自检 | `SELF_CHECK_PROBLEMS`，`service.js` 装载即 `throw` | 键不在白名单、白名单有键未登记、分组/提交语义/控件类型未登记、无 label、无消费者出处、数值项缺 min/max、下拉无 options、型号表声明的长度 ≠ `CONFIG_TEXT_LIMITS` —— 任一命中就起不来 |
+| 下发 | `GET /api/devices/snapshot` → `snapshot.field_tables` + `snapshot.table_driven` | 紧凑契约（`fieldTableContract()`），**不外泄 `consumers`**；`table_driven` = 界面可整段按表渲染、不需查型号表的类型（8 类含 bpf/combiner，其含义是「一个控件都不出」） |
+| 界面 | [cfgLimit](../public/js/pages/devices-page.mjs)、`ampFieldHtml` | 文本长度取契约，页面不再有写死的 `maxlength="数字"`，也不再有 `field.maxlength \|\| 100` 这类自持兜底（T15 #49/#51） |
+
+三种行形态（互斥，自检按形态要求不同列）：
+
+1. **静态行** —— `control` 写死真实控件名，T15 #48 双向对账：表里登记的界面真产出，界面产出的表里真登记。
+2. **型号表派生行**（`derived:'vendor_catalog'` + `submit:'vendor-field'`）—— amp/rotator/switch/matrix 的
+   `host / port / device_id / switch_id / topic_prefix / username / password / relay_url / serial_port /
+   link_access / pulse_ms / status_port / radio` 等连接项**不手写**，装载时直接从
+   `amp-models.js` / `rotator-models.js` / `switch-models.js` 的 `catalog()` 派生（`catalogFieldsFor()`），
+   长度取 `model.js` 那份、型号表自己那份由自检对账。抄进本表 = 造出第三份真值源。
+3. **内部键行**（`input:'none'`）—— 白名单放行但界面不产出控件的键，必须写明为什么不产出与真实消费者：
+   `swr.port`（存量，全 lib 零消费者）、`tower.relay_type`（存量，建链走 `relay_url`）、
+   `amp/rotator.hamlib_model` + `hamlib_backend`（`custom/vendor.js:37/40` 取型号自带编号）、
+   `amp/switch/matrix.protocol`（由型号 `definition.protocol` 决定，界面只显示解析结果）、
+   `rotator.baud/data_bits/stop_bits/parity`（转子串口参数由建链侧按串口服务器配置取值，
+   `control.js:157-160`，面板不重复一份）。
+
+覆盖率（实测 `node -e` 打印，2026-12-17）：
+
+| type | 表行数 | `CONFIG_ALLOWED` 键数 | 静态行 | 派生行 | 内部行 | `table_driven` |
+|---|---|---|---|---|---|---|
+| radio | 1 | 1 | 1 | 0 | 0 | 是 |
+| swr | 2 | 2 | 1 | 0 | 1 | 是 |
+| serial | 7 | 7 | 7 | 0 | 0 | 是 |
+| camera | 9 | 8 | 9 | 0 | 0 | 是 |
+| antenna | 2 | 2 | 2 | 0 | 0 | 是 |
+| tower | 7 | 7 | 6 | 0 | 1 | 是 |
+| bpf / combiner | 0 | 0 | 0 | 0 | 0 | 是（不出控件） |
+| amp | 11 | 11 | 0 | 8 | 3 | 否 |
+| rotator | 13 | 13 | 0 | 7 | 6 | 否 |
+| switch | 18 | 18 | 4 | 13 | 1 | 否 |
+| matrix | 19 | 19 | 5 | 13 | 1 | 否 |
+
+> camera 行数 9 > 键数 8：多的一行是「发现摄像头」按钮（`key:null`，`input:'widget'`，钩子
+> `data-cam-discover`），无落库键但有消费者（`POST /api/devices/cameras/discover`）。
+
+**尚未落地的部分（不得写成已完成）**：界面仍按类型分支产出静态控件，只是长度/取值域改取契约；
+「整段按 `field_tables` 渲染、删掉 `configFieldsHtml` 的类型分支」属于 D1 要收的口，
+配套门禁从「源码静态扫描」升级为「渲染后 DOM 断言」。B2（字段 id/类型/单位与协议读写定义对齐）
+未开工。
+
 ## 2. 可见性分组语义（修 U1 / U4 的机制）
 
 | group | 显示条件（**不产出 DOM，而非 CSS 隐藏**） |
@@ -390,10 +444,10 @@ dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST �
 
 ### 11.1 门禁清单与结果（2026-12-16 收口）
 
-测试文件：`tests/device-field-matrix.test.mjs`。**共 41 条用例，41 pass / 0 fail**（E1，Windows 侧单独跑该文件）；
+测试文件：`tests/device-field-matrix.test.mjs`。**共 51 条用例，51 pass / 0 fail**（E1，Windows 侧单独跑该文件）；
 另有 `tests/hamlib-model-map.test.js` **6 条用例 / 6 pass**（C1 的 hamlib 编号对账，见 §6.1）。
-全量 `node --test` 在 Windows（node v24.22.0）：**936 tests / 936 pass / 0 fail / 0 skipped**
-（上一轮 924 = A 系列收口后基线，+ C1 的 6 条 + B3 的 6 条）；
+全量 `node --test` 在 Windows（node v24.22.0）：**946 tests / 946 pass / 0 fail / 0 skipped**
+（上一轮 936 = B3/C1 收口后基线，+ B1 的 T15 十条）；
 Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
 与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
 
@@ -440,11 +494,21 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 39 | T14.5 数值边界与 `model.js` 校验常量同值（`MAX_NAME`/`MAX_NOTES`/行程 5–3600/默认 120） | T14 | §1.1 |
 | 40 | T14.6 渲染与提交两侧按表裁剪（按位置取证，不再写死 `=== 'antenna'`）；`editor=form` 必须有控件、`editor=canvas` 必须**没有**控件 | T14 / T3 | §1.1 / §2.1 |
 | 41 | T12 模块链缓存位逐级递增（index.html → main.mjs → devices-page → 共享矩阵） | T12 | §12.1 #12 |
+| 42 | T15 字段表类型集 ⊇ `CONFIG_ALLOWED`（多出的 bpf/combiner 必须白名单为空且表为空），12 类齐全，装载自检零问题 | T15 | §1.2 |
+| 43 | T15 键集合双向对账：表里的键白名单真允许；白名单里的键（含型号表派生项）不得漏登记 | T15 | §1.2 |
+| 44 | T15 文本长度探后端：`maxlength` 值后端真接受、越界一字真拒（≥12 格，含 URL 类必须带 scheme） | T15 | §1.2 |
+| 45 | T15 数值边界探后端：`min`/`max` 通过、`min-1`/`max+1` 被拒（≥10 格） | T15 | §1.2 |
+| 46 | T15 下拉取值域 = 后端枚举（`baud` / `parity` / `camera.protocol` 逐格同表，按 `String` 口径） | T15 | §1.2 |
+| 47 | T15 消费者出处落在真实文件且行号不越界，锚定到代码的行数 ≥60（§9 教训：出处不许编） | T15 | §1.2 |
+| 48 | T15 控件名双向对账：表里登记的 `cfg_*` 界面真产出，界面产出的表里真登记（widget 行按钩子串核） | T15 | §1.2 |
+| 49 | T15 界面不再自持 config 文本长度：`cfgLimit()` 取契约，页面无写死的 `maxlength="数字"` | T15 | §1.2 |
+| 50 | T15 快照 `field_tables` 键集 = 12 类 + `table_driven`，不外泄 `consumers`，长度与后端常量同值 | T15 | §1.2 |
+| 51 | T15 原厂型号表的连接项全部并入字段表，`definition.fields` 声明的长度 = `CONFIG_TEXT_LIMITS`，界面无 `\|\| 100` 兜底 | T15 | §1.2 / §6 |
 
 > **A4 的服务端断言不在本文件**：「提交的 `access_mode` 一律忽略、按接入方式纯派生」这条
 > 落在 [tests/devices.test.js](../tests/devices.test.js) 的 `接入模式纯派生：不接入→manual、
 > 原厂/自定义→auto，提交的 access_mode 一律忽略`（第 4049 行）；本文件第 19 条只锁前端
-> `deriveAccessMode` 是唯一派生算法。本表 41 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
+> `deriveAccessMode` 是唯一派生算法。本表 51 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
 
 
 
