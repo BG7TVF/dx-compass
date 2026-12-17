@@ -689,6 +689,29 @@ test('command channel requires seat identity and rejects malformed requests', as
     assert.match(result.sql[0], /accepted/);
 });
 
+test('rotate 缺方位（null/空串/false）不得被当成 0 真的下发', async () => {
+    // D2 回归在测试服上发现的洞：Number(null) === 0 通过了区间闸门，
+    // 于是「没给方位」被当成「转到正北」并真的发出 M000;。
+    fakeTransports();
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [deviceRow({id: 'rotator-1', name: 'Rotator', type: 'rotator', bands: ''})];
+    const headers = {'X-DX-Seat': 'OP-A'};
+
+    for (const azimuth of [null, '', false]) {
+        const result = await service.handleCommand(globalCtx, rows, 'rotator-1',
+            {command: 'rotate', azimuth}, headers, now);
+        assert.equal(result.status, 400, `azimuth=${JSON.stringify(azimuth)} 被判成合法值`);
+        assert.equal(result.payload.error, 'invalid-azimuth');
+    }
+
+    // 数字与数字字符串仍然接受，不能把正常调用一并收紧掉。
+    const accepted = await service.handleCommand(globalCtx, rows, 'rotator-1',
+        {command: 'rotate', azimuth: '45'}, headers, now);
+    assert.equal(accepted.status, 202);
+    assert.equal(accepted.payload.target_azimuth, 45);
+});
+
 test('device lease allows one seat, renews and expires after 30s', async () => {
     fakeTransports();
     const now = new Date('2026-03-01T12:00:00.000Z');
@@ -2989,6 +3012,14 @@ test('AMP1000 下发命令只走白名单，校准/工程参数一律拒绝', as
         {command: 'amp_set', args: {}}, headers, now);
     assert.equal(result.status, 400);
     assert.equal(result.payload.error, 'empty-command');
+
+    // 与 rotate 同类：Number(null) === 0 会让 pa_switch / tune_mode 被静默写成 0。
+    for (const bad of [null, '', false]) {
+        result = await service.handleCommand(globalCtx, rows, 'amp-1',
+            {command: 'amp_set', args: {pa_switch: bad}}, headers, now);
+        assert.equal(result.status, 400, `pa_switch=${JSON.stringify(bad)} 被判成合法值`);
+        assert.equal(result.payload.error, 'invalid-arg');
+    }
 
     result = await service.handleCommand(globalCtx, rows, 'amp-1',
         {command: 'amp_calibrate'}, headers, now);

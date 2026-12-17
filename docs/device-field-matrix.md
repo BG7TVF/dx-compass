@@ -711,8 +711,9 @@ dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST �
 测试文件：`tests/device-field-matrix.test.mjs`。**共 63 条用例，63 pass / 0 fail**（E1，Windows 侧单独跑该文件；
 上一轮 59 条 + D1 的 T18 四条，见 §1.4）；
 另有 `tests/hamlib-model-map.test.js` **6 条用例 / 6 pass**（C1 的 hamlib 编号对账，见 §6.1）。
-全量 `npm test` 在 Windows（node v24.22.0）：**958 tests / 958 pass / 0 fail / 0 skipped**
-（上一轮 946 = B3/C1 收口后基线 + B1 的 T15 十条 = 946，再 + B2 的 8 条 = 954，本轮 D1 的 T18 四条 = 958）；
+全量 `npm test` 在 Windows（node v24.22.0）：**959 tests / 959 pass / 0 fail / 0 skipped**
+（上一轮 946 = B3/C1 收口后基线 + B1 的 T15 十条 = 946，再 + B2 的 8 条 = 954，D1 的 T18 四条 = 958，
+D2 修 `rotate`/`amp_set` 把 `null` 当 0 的洞时新增 1 条 = 959，见 §13.9）；
 Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
 与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
 
@@ -823,6 +824,9 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 16 | B2：秘钥名单与只写不回显口径 | **各自收敛成一份**：`access.js:80` 的 `SECRET_KEYS` 改为直接引用 `schema.ACCESS_SECRET_KEYS`（7 项），不再另列 'password'/'token'；`model.js:121` 新增 `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']` 作为投影删除（`:595`）、`has_relay_token`/`has_password` 派生（`:631/:636`）与字段表 `rw`（`field-tables.js:755` `rwOf()`）三处判定的唯一来源，并由 `selfCheck()`（`:817-824`）锁死「`wo` ⇒ 口令控件」 | 同上 | E1（第 58 条 deep-equal + 第 59 条 `SELF_CHECK_PROBLEMS` 为空、逐格 `rw` 同表、`publicDevice()` 实证；实测 `wo` 格共 7 个（静态 `camera.password` / `tower.relay_token` + 派生 5 个，见 §1.3；旧文"恰 2 个"已按实测更正）） |
 | 17 | D1：config 区怎么改成按字段表渲染，radio 身份控件放哪 | **新建纯函数模块 + 页面单一入口**：`public/shared/field-table-render.mjs`（239 行，零依赖、不碰 DOM、不 import i18n，取值域一律读 row）导出 `renderConfigFields`（`:112`）/ `renderFieldRow`（`:136`）；页面 `configFieldsHtml(value, ctx)`（`devices-page.mjs:1651`）成为 12 类唯一出口，行来源只有 `fieldRows(type)`（`:1608`）一处，problems 经 `reportFieldProblems()`（`:1615`）打警告不静默。**radio 身份控件仍留在表外**（新函数 `radioIdentityHtml(value, seatBlock)` `:1679`）—— 字段表登记的是 `config_json` 的键，而 `cfg_computer`/`cfg_model`/`radio_*` 落库到 `access_json.identity`（`model.js:65-66` 的 `CONFIG_ALLOWED.radio=['seat']` 白名单外即丢，写入路径 `devices-page.mjs:2956-2966`），塞进 config 表等于造假登记表；`cfg_seat` 是唯一确实属于 config 的一格，仍由表产出后按原 DOM 位置插回（`:1701`）。**原厂四类维持"型号表选键 + 字段表给取值域"**（`vendorRowScope()` `:575-600`），品牌/型号/协议选择器与提示段落作组合件走 `prefix`。删除界面自持：`SERIAL_BAUD`、`CAMERA_PROTOCOLS`、`cfgLimit()`、`ampFieldHtml`、九段类型分支字面量。**刻意不做**：提交侧 `formConfig()`（`:3017`）仍 per-type（顶部注释 `:3009-3016` 已写明这是本案留下的一半）；`collectFieldRow()` 丢预设键未修；不新增任何 i18n 键（表里 55 个键实测 0 缺失）；checkbox 不产 hidden（`readFlag` 会先命中 hidden，见 §1.4.5） | §1.4（机制）+ 本表 #16（秘钥口径不变） | E1（第 60–63 条：真模块 + 真表在 node 里产 HTML 后逐格对账，含 problems 为空、控件集合与顺序 = 表、`data-group` 一致、required 计数一致、取值域只在表里、页面静态扫描 0 手写 markup、模块无 DOM/无样式/无自持数字）。**E2/E3 未跑**：浏览器里的 `field_tables` 到位、剪枝后可见性、`required` 是否真拦截提交，本轮未验收 |
 | 18 | E1：未验收的界面「去 AI 味」改动流（`d8e1cd2` + 后续 `94d70bf`）已随 v0.4.13 进了发布物 | **前向撤销，不改写历史**：`git revert` 两个提交合成一条 **`39dca97`**，GitHub 上已存在的提交与 tag 对象一个都不动。撤销后该流的 22 个正文文件与 `d8e1cd2^` **逐 blob 相同**（`git hash-object` 比对），该流新增的 `public/fonts/**`（5 个 woff2 + OFL 授权）删除，`bigscreen/server.js` 的 `/fonts` 静态路由回退。顺带升 `public/index.html` 四张样式表的缓存位（`style.css 3.0.0→3.0.1`、`op.css 1.5.0→1.5.1`、`stats.css 1.1.0→1.1.1`、`opponents.css 2.5.0→2.5.1`）—— 该流改了这四张表的正文**却没升缓存位**，其提交信息里"缓存位递增"一句与磁盘不符（`index.html` 根本不在它的改动清单内），从 GitHub main 拉过新样式的客户端必须重新取；`devices.css` 未被该流改动，保持 `2.1.0`。**tag 归属仍待拍板**（见 §13.7） | `public/index.html:12/14/16/17`；撤销提交 `39dca97` | E1（`npm test` **958 tests / 958 pass / 0 fail**；blob 逐文件比对）。**E3 未跑**：撤销后的界面外观本轮未在浏览器复核（回退到的正是 v0.4.12 之前一直在线的那套样式，风险低但不等于已验收） |
+| 19 | D2：控制链（转子/塔/切换器/矩阵/功放）怎么在没有真机的情况下回归 | **按真实协议写仿真器 + 走真 HTTP API**：新建 `/root/dx-sim/ctl-sim.cjs` 提供 GS-232 TCP(18500)、继电器 HTTP(18501)、KPA500 ASCII TCP(18502)，建 6 台 `d2-*` 设备下发后全删。83 项断言 PASS / 0 FAIL，`device_commands` 留 110 行审计。**明确未覆盖 5 项**（塔的限位状态机、切换器回读、rotctld/route/TX 互锁、GS-232 真实回包容错、功放解析与 MQTT 型），详见 §13.9 | `/root/dx-sim/ctl-sim.cjs`、`d2-regression.cjs`（测试服，不入库）；协议依据 [rotator-link.js:60/91](../lib/devices/rotator-link.js)、[relay.js:9](../lib/devices/relay.js)、[amp-link.js](../lib/devices/amp-link.js) | E4（真机链路的传输层已通：日志逐帧对账）。**E4 不完整**：无真机硬件，仿真器的回包语义是取舍，不得写成"真机验收通过" |
+| 20 | D2 回归里发现：`rotate` 的方位与 `amp_set` 的 0/1 字段会把 `null` / `''` / `false` 当 `0` | **修**：方位先按类型口径归一（只接受 number 或非空数字字符串，`clear_alarm` 走布尔）再进区间闸门；`ampDelta` 同样先归一（`AMP_FIELD_CHECKS` 不再收到 `Number(null)` 得来的 0）。行为证据：测试服上 `azimuth:null` 曾返回 202 并真的发出 `M000;` | [commands.js:544-553](../lib/devices/commands.js)（rotate）、`:112-123`（ampDelta） | E1（`tests/devices.test.js` 新增 1 条 rotate 用例 + 原 amp 用例扩 3 个坏值断言；全量 **959 tests / 959 pass / 0 fail**） |
+
 
 
 1. **电台 manual 语义**：方案 A（移除，本表采用）还是 B（真切断报文）。
@@ -1251,8 +1255,63 @@ re-save 凭据复用全通过，4 台 fixture 设备已自清理。
 不跟随 semver。
 
 **E2 之后仍未做的（不得写成已验收）**：E3 浏览器实操（部署后界面渲染、`required` 是否真拦截
-提交、分组剪枝后的可见性）本轮**没跑**；D2 的转子/功放/天线切换器下发真机回归**没跑**
-（`e2e.cjs` 只覆盖 custom 的 http / modbus-tcp / mqtt 三型，不含 `dx-sim` 的 tcp 18083 串口服务器
-与转子链路）。
+提交、分组剪枝后的可见性）本轮**没跑**；D2 见 §13.9（已跑，但有 5 项明确未覆盖）。
+
+### 13.9 D2 下发控制真机回归（2026-12-17，测试服 `103.82.54.63`）
+
+`e2e.cjs` 只覆盖自定义协议的 http / modbus-tcp / mqtt，**不含**设备控制链（转子 / 塔 / 切换器 /
+矩阵 / 功放）。本轮在测试服新建独立仿真器 `/root/dx-sim/ctl-sim.cjs`（不碰既有的
+`sim.cjs` / `dxc-sim.service`），按真实协议收发包，再用真实 HTTP API 下发：
+
+| 端口 | 仿真内容 | 依据 |
+|---|---|---|
+| TCP 18500 | GS-232 文本：`C2;`→`AZ=nnn EL=0`、`M###;`→置位并回位置行、`S;`→冻结 | [rotator-link.js:60/91](../lib/devices/rotator-link.js) `formatGs232Set` / `parseGs232Position` + 120ms 静默窗 |
+| HTTP 18501 | 继电器：`POST` JSON `{channel, action, pulse_ms}` + `X-Relay-Token` | [relay.js:9](../lib/devices/relay.js) 的请求契约 |
+| TCP 18502 | KPA500 ASCII：`^OS;^BN;^WS;…` 回读，接受 `^OS1;^OS0;^ON0;^FLC;` 与裸 `P` | [amp-link.js](../lib/devices/amp-link.js) |
+
+**建了 6 台 `d2-*` 设备**（全走 `POST /api/devices` `action:'save'`，首建 201；跑完全删）：
+`d2-rot`（yaesu gs-232b / gs232 / 127.0.0.1:18500）、`d2-tower`（gen4 tower-4 + relay_url/token）、
+`d2-switch` / `d2-matrix`（**未选型号的通用继电器板**，因为实测 `brand:'generic',model:'relay-box'`
+被 `400 invalid-switch-brand` 拒，且 `switchModels.transportOf()` 只有"未选型号"才返回 `relay`）、
+`d2-amp`（elecraft kpa500 / 18502）、`d2-amp-ro`（kpa1500，只读型号）。
+
+**通过项**（服务端结果 + 仿真器日志双向对账，脚本 `d2-regression.cjs` **83 项 PASS / 0 FAIL**）：
+
+| 链路 | 实测 |
+|---|---|
+| 转子 | `rotate 90`→202 并发 `M090;`；运动中再转→409 `rotator-moving`、无帧；到位后 `rotate 270`→202 `M270;`；重复同向→200 `duplicate`、无帧；`rotate 360`→目标 **0**、发 `M000;`；`stop`→`S;` 且位置冻结 |
+| 塔 | `tower_hold up`→先 `off(ch6)` 再 `on(ch5)`，`token_ok=true`；心跳续期 `dispatched:false` 无新帧；`tower_release`→`off(ch5)`；1s 内反向→409 `direction-switch-too-fast`、无帧；**看门狗**：hold 后不续期，`on(ch6)` 15:03:50.389 → `off(ch6)` 15:03:52.255（Δ1866ms），journal 有 `tower heartbeat timeout` |
+| 切换器 / 矩阵 | `select`→202，继电器日志 `{channel:11, action:pulse, pulse_ms:400, token_ok:true}` / `{channel:21,…}`，与 `channels` 映射一致 |
+| 功放 | `amp_set{action:'operate'}`→202 发 `^OS1;`；`power_on`→202 发裸 `P`（该型号实机无分号） |
+| 错误路径 | 非法方位 `400`/`-5`/`"abc"`→400 `invalid-azimuth` 且无帧；越界通道→400 `unknown-port` / `unknown-channel` / `invalid-direction` 且无帧；类型闸门 `rotate`→tower/amp、`select`→rotator→400 `invalid-device-type`；缺席位→401 `seat-required`；他席占用→409 `device-locked`；功放未知动作/越权字段/只读型号→400 `invalid-arg` 无写入帧 |
+| 审计 | `device_commands` 里 `d2-*` 共 **110 行**，含 `accepted` / `rejected` / `duplicate` 三类 |
+
+**回归中发现并修掉的一个真洞（已在仓库修，含门禁用例）**：`rotate` 的方位参数直接走 `Number()`，
+而 `Number(null) / Number('') / Number(false)` 都等于 `0` —— 于是「没给方位」被当成「转到正北」，
+**真的下发了 `M000;`**（测试服实测 202，非理论推演）。同一类问题在 `amp_set` 上也有
+（`AMP_FIELD_CHECKS.pa_switch` 会把 `null` 当 0 通过并写成 0）。修法：先按类型口径归一
+（只接受 number 或非空数字字符串，`clear_alarm` 走布尔），再交给白名单/区间判定
+（[commands.js:544-553/112-123](../lib/devices/commands.js)）；新增
+`tests/devices.test.js` 两条用例（rotate 的 `null/''/false` 全 400 且数字字符串仍 202；amp 的
+同三项全 400）。全量 `npm test` **959 tests / 959 pass / 0 fail**。
+
+**明确未覆盖（不得写成已通过）**
+
+1. **塔的二态状态机**：仿真器只有触点、无上下限位反馈，快照是
+   `state:"unknown", reason:"no-limit-feedback"`；「到位 / 超时 / 冲突」三种状态无证据。
+2. **切换器 / 矩阵的回读**：所用型号 `readback:false`，`select` 恒为 `state:"unverified"`
+   —— 只证明"已下发"，不证明"已确认"。
+3. **rotctld 通道**未测（只跑 gs232）；`route`（天线反推链路）、TX 互锁 `tx-active`
+   （本环境无 TX 源，`interlock:"not-enabled"`）未覆盖。
+4. **GS-232 回包形态是仿真取舍**：真实机型对 `M` / `S` 是否回包、无回包机型的超时行为未核实；
+   仿真器回位置行只是为了让 120ms 静默窗正常结束。
+5. **功放只到线级**：`^OS1;` / `P` 确实发出去了，但未断言快照解析出的 `power_on` / `operating`，
+   也未验证串口服务器透传与真机无回显差异；MQTT 型功放（amp1000）未测。
+
+清理：6 台 `d2-*` 全部删除（快照 20 台、`select ... where id like 'd2-%'` 为空；
+`device_commands` 的 110 行审计**故意保留作证据**），`ctl-sim.cjs` 进程已停、18500/18501/18502
+端口已释放，`dx-compass.service` 仍 active；证据留在 `/root/dx-sim/`
+（`ctl-sim.cjs`、`ctl-sim.log` 1796 行、`d2-regression.cjs`、`d2-result.txt` 等）。
+
 
 
