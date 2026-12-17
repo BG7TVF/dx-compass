@@ -817,6 +817,7 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 15 | B2：字段的 `unit` / `stale_ms` 要不要做界面控件 | **不做**（零消费者的控件就是新缺陷）。取证：读数链路 `custom/index.js:480` 是扁平标量、`flow.json:6214` 的 `telemetryDiff` 不含 custom 字段、界面既无控件也无 i18n 键 → 契约按 `field_contract.not_editable` 登记，不产出编辑项。`writable` 有消费者，保留 | `custom/schema.js:277`（`fieldContract()` 的 `not_editable`）/`:309`（`FIELD_LIMITS`）；取证出处 `custom/index.js:480`、`schema.js:336/:367/:420` | E1（第 57 条：界面 `name="field_unit"`/`"field_stale"`/`"cmd_stale_ms"` 0 命中） |
 | 16 | B2：秘钥名单与只写不回显口径 | **各自收敛成一份**：`access.js:80` 的 `SECRET_KEYS` 改为直接引用 `schema.ACCESS_SECRET_KEYS`（7 项），不再另列 'password'/'token'；`model.js:121` 新增 `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']` 作为投影删除（`:595`）、`has_relay_token`/`has_password` 派生（`:631/:636`）与字段表 `rw`（`field-tables.js:755` `rwOf()`）三处判定的唯一来源，并由 `selfCheck()`（`:817-824`）锁死「`wo` ⇒ 口令控件」 | 同上 | E1（第 58 条 deep-equal + 第 59 条 `SELF_CHECK_PROBLEMS` 为空、逐格 `rw` 同表、`publicDevice()` 实证；实测 `wo` 格共 7 个（静态 `camera.password` / `tower.relay_token` + 派生 5 个，见 §1.3；旧文"恰 2 个"已按实测更正）） |
 | 17 | D1：config 区怎么改成按字段表渲染，radio 身份控件放哪 | **新建纯函数模块 + 页面单一入口**：`public/shared/field-table-render.mjs`（239 行，零依赖、不碰 DOM、不 import i18n，取值域一律读 row）导出 `renderConfigFields`（`:112`）/ `renderFieldRow`（`:136`）；页面 `configFieldsHtml(value, ctx)`（`devices-page.mjs:1651`）成为 12 类唯一出口，行来源只有 `fieldRows(type)`（`:1608`）一处，problems 经 `reportFieldProblems()`（`:1615`）打警告不静默。**radio 身份控件仍留在表外**（新函数 `radioIdentityHtml(value, seatBlock)` `:1679`）—— 字段表登记的是 `config_json` 的键，而 `cfg_computer`/`cfg_model`/`radio_*` 落库到 `access_json.identity`（`model.js:65-66` 的 `CONFIG_ALLOWED.radio=['seat']` 白名单外即丢，写入路径 `devices-page.mjs:2956-2966`），塞进 config 表等于造假登记表；`cfg_seat` 是唯一确实属于 config 的一格，仍由表产出后按原 DOM 位置插回（`:1701`）。**原厂四类维持"型号表选键 + 字段表给取值域"**（`vendorRowScope()` `:575-600`），品牌/型号/协议选择器与提示段落作组合件走 `prefix`。删除界面自持：`SERIAL_BAUD`、`CAMERA_PROTOCOLS`、`cfgLimit()`、`ampFieldHtml`、九段类型分支字面量。**刻意不做**：提交侧 `formConfig()`（`:3017`）仍 per-type（顶部注释 `:3009-3016` 已写明这是本案留下的一半）；`collectFieldRow()` 丢预设键未修；不新增任何 i18n 键（表里 55 个键实测 0 缺失）；checkbox 不产 hidden（`readFlag` 会先命中 hidden，见 §1.4.5） | §1.4（机制）+ 本表 #16（秘钥口径不变） | E1（第 60–63 条：真模块 + 真表在 node 里产 HTML 后逐格对账，含 problems 为空、控件集合与顺序 = 表、`data-group` 一致、required 计数一致、取值域只在表里、页面静态扫描 0 手写 markup、模块无 DOM/无样式/无自持数字）。**E2/E3 未跑**：浏览器里的 `field_tables` 到位、剪枝后可见性、`required` 是否真拦截提交，本轮未验收 |
+| 18 | E1：未验收的界面「去 AI 味」改动流（`d8e1cd2` + 后续 `94d70bf`）已随 v0.4.13 进了发布物 | **前向撤销，不改写历史**：`git revert` 两个提交合成一条 **`39dca97`**，GitHub 上已存在的提交与 tag 对象一个都不动。撤销后该流的 22 个正文文件与 `d8e1cd2^` **逐 blob 相同**（`git hash-object` 比对），该流新增的 `public/fonts/**`（5 个 woff2 + OFL 授权）删除，`bigscreen/server.js` 的 `/fonts` 静态路由回退。顺带升 `public/index.html` 四张样式表的缓存位（`style.css 3.0.0→3.0.1`、`op.css 1.5.0→1.5.1`、`stats.css 1.1.0→1.1.1`、`opponents.css 2.5.0→2.5.1`）—— 该流改了这四张表的正文**却没升缓存位**，其提交信息里"缓存位递增"一句与磁盘不符（`index.html` 根本不在它的改动清单内），从 GitHub main 拉过新样式的客户端必须重新取；`devices.css` 未被该流改动，保持 `2.1.0`。**tag 归属仍待拍板**（见 §13.7） | `public/index.html:12/14/16/17`；撤销提交 `39dca97` | E1（`npm test` **958 tests / 958 pass / 0 fail**；blob 逐文件比对）。**E3 未跑**：撤销后的界面外观本轮未在浏览器复核（回退到的正是 v0.4.12 之前一直在线的那套样式，风险低但不等于已验收） |
 
 
 1. **电台 manual 语义**：方案 A（移除，本表采用）还是 B（真切断报文）。
@@ -1125,4 +1126,46 @@ TCP 侧）、camera 取流、以及 `travel_timeout_sec` 在真实塔台上的�
         不是验收单里写的「令牌」「行程超时」→ 键与译文都正确，**是我的清单错**，非 i18n 缺陷。
         `browser_select_option` 回读失败 = change 处理器整体重渲染换掉 select 节点的自动化副作用。
 ```
+
+### 13.7 发布物收口（E1 任务，2026-12-17）
+
+界面「去 AI 味」改动流（`d8e1cd2` 自托管字体/低饱和配色/图标中性化 + 后续 `94d70bf` 表格内边距）
+只有 E1 级覆盖，从未部署测试服、未做 E3/E4，却被 v0.4.12 / v0.4.13 两个 tag 收进了发布物。
+本节登记摘除动作与**尚未拍板的 tag 归属**。
+
+**提交链（实测 `git log` / `git ls-remote`，2026-12-17）**
+
+```
+d8e1cd2  feat(ui): 自托管字体、配色与图标中性化        ← 未验收流，28 文件
+0e03e7c  docs: …（第四轮）
+40a2272  chore(release): v0.4.12   ← tag v0.4.12 已含该流
+94d70bf  fix(ui): 表格单元格内边距 8px→6px             ← 同一条流
+cc2458b  chore(release): v0.4.13   ← tag v0.4.13 已含该流（GitHub 上就是这个对象）
+9129c1e / ba39b2c / 1f1c278 / f5f3c90 / 80b7f4a / ef02bd8 / 77c6fa2   ← A1–A7 / B1 / B2 / C1 / D1
+39dca97  revert(ui): 摘出未验收的界面「去 AI 味」改动流（E1）        ← 本轮
+```
+
+**三条实测事实（决定摘除方式）**
+
+1. **冲突面**：`d8e1cd2` 的 28 个文件与其后所有提交的交集只有 `public/css/style.css`
+   （且只被 `94d70bf` 再动 3 行）→ 先 revert `94d70bf` 再 revert `d8e1cd2`，**两次都零冲突**。
+2. **撤销是真干净的**：撤销后该流的 22 个正文文件与 `d8e1cd2^` 的 blob 逐条相同
+   （`git hash-object` 对 `git rev-parse d8e1cd2~1:<path>`），其余 6 个是该流新增的
+   `public/fonts/**`，已随之删除；`npm test` = **958 tests / 958 pass / 0 fail**。
+3. **部署取的是分支不是 tag**：[scripts/apply-update.sh:36](../scripts/apply-update.sh)
+   `BRANCH="${DXC_BRANCH:-main}"` → 测试服 E2 更新拉 main 的 HEAD。**只要 main 上有 `39dca97`，
+   部署出去就已经不含该流**，tag 怎么处理不影响 E2 的产物内容。
+
+**待拍板（唯一没做的一步，属改写 GitHub 公开状态）**
+
+`v0.4.13` 与 `v0.4.12` 两个 tag 都已推到 `origin`（`v0.4.13` 解引用后 = `cc2458b`）。
+「重出 v0.4.13」有两种落法，都要动已发布对象：
+
+| 方案 | 动作 | 代价 |
+|---|---|---|
+| A 重切同号 | `git tag -f v0.4.13 39dca97 && git push -f origin refs/tags/v0.4.13` | 已发布的 `v0.4.13` 换对象；老目标 `cc2458b` 仍在 main 祖先链上，可从 `39dca97` 恢复，**不是不可逆**，但凡是照着 `v0.4.13` 拉过的人不会自动感知 |
+| B 新号弃旧号 | `git tag v0.4.14 39dca97`（`package.json:4` 同步 `0.4.13→0.4.14`） | 历史里留一个"含未验收 UI"的 `v0.4.13`（可加 GitHub release note 标 `superseded`）；不动任何已发布对象 |
+
+当前本地状态：`main = 39dca97`，`origin/main = ef02bd8`（本地领先 2 条：`77c6fa2` D1 + `39dca97` E1），
+**均未 push**；push main 本身是快进，不含破坏性动作。E2 部署前先把 main 推上去是必须的。
 
