@@ -63,7 +63,7 @@
 | 真值源 | `FIELD_TABLES`（12 类，键数 = `CONFIG_ALLOWED[type]` 逐格相等） | 每行登记 `key / control / label / group / input / submit / consumers`，长度与数值边界一律引用 `model.js` 常量（`CONFIG_TEXT_LIMITS`、`SERIAL_BAUD`、`CONFIG_PROTOCOLS`） |
 | 装载自检 | `SELF_CHECK_PROBLEMS`，`service.js` 装载即 `throw` | 键不在白名单、白名单有键未登记、分组/提交语义/控件类型未登记、无 label、无消费者出处、数值项缺 min/max、下拉无 options、型号表声明的长度 ≠ `CONFIG_TEXT_LIMITS` —— 任一命中就起不来 |
 | 下发 | `GET /api/devices/snapshot` → `snapshot.field_tables` + `snapshot.table_driven` | 紧凑契约（`fieldTableContract()`），**不外泄 `consumers`**；`table_driven` = 界面可整段按表渲染、不需查型号表的类型（8 类含 bpf/combiner，其含义是「一个控件都不出」） |
-| 界面 | [cfgLimit](../public/js/pages/devices-page.mjs)、`ampFieldHtml` | 文本长度取契约，页面不再有写死的 `maxlength="数字"`，也不再有 `field.maxlength \|\| 100` 这类自持兜底（T15 #49/#51） |
+| 界面 | [field-table-render.mjs](../public/shared/field-table-render.mjs)（**D1 起为唯一出口**，见 §1.4） | 每一格由渲染模块按表产出：页面不再有 `cfgLimit()`、`SERIAL_BAUD`、`CAMERA_PROTOCOLS`、`ampFieldHtml` 与九段类型分支字面量，也不再有写死的 `maxlength="数字"` 或 `field.maxlength \|\| 100` 自持兜底（T15 #49/#51 + T18 #60–#63） |
 
 三种行形态（互斥，自检按形态要求不同列）：
 
@@ -99,9 +99,11 @@
 > camera 行数 9 > 键数 8：多的一行是「发现摄像头」按钮（`key:null`，`input:'widget'`，钩子
 > `data-cam-discover`），无落库键但有消费者（`POST /api/devices/cameras/discover`）。
 
-**尚未落地的部分（不得写成已完成）**：界面仍按类型分支产出静态控件，只是长度/取值域改取契约；
-「整段按 `field_tables` 渲染、删掉 `configFieldsHtml` 的类型分支」属于 D1 要收的口，
-配套门禁从「源码静态扫描」升级为「渲染后 DOM 断言」。
+**D1 收口状态（2026-12-17，详见 §1.4）**：渲染侧已整段改为按 `field_tables` 产出，
+`configFieldsHtml` 的类型分支与九段手写 markup 已删除，配套门禁 T18 断言的是**渲染模块 + 真表跑出来的 HTML**，
+不再是"源码里搜得到这串字面量"。
+**仍未收口（不得写成已完成）**：提交侧 `formConfig()` 依然按类型分支组装 body；
+`collectFieldRow()` 丢弃预设键的缺陷未修（§1.3 末）；真机 DOM 渲染与浏览器验收（E2/E3）本轮未跑。
 
 ### 1.3 自定义设备：连接项 / 字段编辑器取值域同源（B2，2026-12-17 落地）
 
@@ -161,7 +163,12 @@ B2 要收的口与 B1 同一条：**界面不得自持第二份取值域**。B1 
 `has_relay_token`（`:631`）/ `has_password`（`:636`）、以及字段表每格的 `rw`
 （[field-tables.js:755](../lib/devices/field-tables.js) `rwOf()`：`wo` / `ro`(`input:'none'`) / `rw`），
 并在 `selfCheck()`（`:817-824`）锁住「`wo` 必须是口令控件且 `submit:'password'`、口令控件必须在名单里」。
-实测 `wo` 格恰好 2 个：`camera.password`、`switch.relay_token`。
+实测 `wo` 格共 **7 个**（`node -e` 打印 `fieldTableContract()`，2026-12-17 复核）：
+静态 2 个 —— `camera.password`（[field-tables.js:314-318](../lib/devices/field-tables.js)）、
+`tower.relay_token`（`:412-416`）；型号表派生 5 个 —— `amp.password`、`switch.password`、
+`switch.relay_token`、`matrix.password`、`matrix.relay_token`（`vendorRow()` 在
+`:97` 按 `field.type === 'password'` 打上 `submit:'password'`）。
+T17 第 59 条只断言 `wo.length >= 2`（测试 `:1408`），故"恰 2 个"是旧文的口径错误，此处按实测更正。
 
 **本节明确不做的两件事（附取证裁定，零消费者的控件不许造）**：
 - 自定义**字段定义**的 `unit` 与 `stale_ms`：全仓**零消费者**。读数链路
@@ -174,14 +181,186 @@ B2 要收的口与 B1 同一条：**界面不得自持第二份取值域**。B1 
 - `config_json` 字段表**不新增 `unit` 列**（同上，读数不带单位）。
 
 **已确认但本轮未修的缺陷（转 D1 / §12.1）**：
-- `collectFieldRow()`（[devices-page.mjs:2255](../public/js/pages/devices-page.mjs)）重建字段对象时静默丢弃
+- `collectFieldRow()`（[devices-page.mjs:2231](../public/js/pages/devices-page.mjs)，D1 删码后行号由 2255 位移）重建字段对象时静默丢弃
   `unit/stale_ms/enum/expr/offset`；预设设备的字段由
   [lib/devices/custom/presets/index.js:62](../lib/devices/custom/presets/index.js) 仅在 `fields` 为空时回填，
   因此**预设设备一旦被编辑保存，这些键就永久丢失**。因零消费者而无功能影响，但属真缺陷。
-- 波特率仍有三份清单：界面 [devices-page.mjs:72](../public/js/pages/devices-page.mjs) `SERIAL_BAUD`（11 档、**无 300**）、
-  [model.js:126](../lib/devices/model.js) `SERIAL_BAUD`、[schema.js:27](../lib/devices/custom/schema.js) `BAUD_RATES`（12 档）。
-  连接项一侧本已可由契约的 `baud.options` 提供，但界面 `:1648-1670` 的 serial 手写分支在 `serial`
-  已属 `table_driven` 的前提下是**死代码** → 一并归 D1（整段改由契约渲染）处理。
+- 波特率原有三份清单，**界面那份已随 D1 删除**（§1.4）：`devices-page.mjs` 的 `SERIAL_BAUD`（11 档、无 300）
+  与 serial 手写分支一并清掉，baud 候选现由字段表
+  [field-tables.js:223](../lib/devices/field-tables.js)（`options: model.SERIAL_BAUD.map(String)`）下发，界面不再持副本。
+  仍存的两份在后端：[model.js:126](../lib/devices/model.js) `SERIAL_BAUD`（11 档，无 300）与
+  [schema.js:27](../lib/devices/custom/schema.js) `BAUD_RATES`（12 档，含 300）—— 差异就是 300，
+  属连接项侧遗留，登记为 §1.4 缺口 **G2**。
+
+### 1.4 config 区改为按字段表渲染（D1，2026-12-17 落地）
+
+§1.2 交付时字段表只当**取值域来源**用：页面仍自己手写每一格（`configFieldsHtml` 里九段
+`if (value.type === …)` 的 HTML 字面量 + `cfgLimit()` + `SERIAL_BAUD` + `CAMERA_PROTOCOLS` + `ampFieldHtml`）。
+只要界面还留着第二段 markup，表与界面就还会漂 —— 这正是 T15 只能用"源码里搜得到 `name="cfg_x"`"
+来断言的原因，而那种断言在表改字段时会**假绿**。D1 把"一格怎么变成 HTML"收成一个纯函数，
+页面不再手写 config 格，门禁改为对**真实渲染产物**断言（§11.1 T18）。
+
+#### 1.4.1 新模块与 ctx 契约
+
+[public/shared/field-table-render.mjs](../public/shared/field-table-render.mjs)（239 行，零依赖）
+
+| 导出 | 位置 | 职责 |
+|---|---|---|
+| `renderConfigFields(rows, ctx) → {html, problems}` | `:112` | 按**表序**产格，包成 `<div class="dev-config-fields" id="${ctx.containerId}">prefix…cells…suffix</div>`；一行都不出且无 prefix/suffix 时**整段返回空串**（不留空壳） |
+| `renderFieldRow(row, ctx) → {html, problem}` | `:136` | 单格；控件名 `row.control \|\| 'cfg_' + row.key`（与 `field-tables.js:91` 的 `control:null` 模板口径一致）；未知 `input` 不静默产出空 label，而是返回 problem |
+
+硬约束（由 T18 #63 静态扫描锁死，扫描前 `stripComments`）：不碰 DOM（无 `document.` / `querySelector` /
+`window.` / `innerHTML` / `addEventListener`）、不带样式（无 `style=` / `<style`）、无顶层以外副作用、
+**不自持任何数字型取值域**（`maxlength` / `min` / `max` / `step` 一律读 row，缺属性就不产该属性）。
+i18n 也不 import —— 翻译与转义由 ctx 注入，因此 `node --test` 可以直接调用它产 HTML 再断言。
+
+ctx 契约（模块头注释 `:15-33` 是唯一说明处）：
+
+| 字段 | 含义 | 页面实际传值（`renderRows` [devices-page.mjs:1619](../public/js/pages/devices-page.mjs)） |
+|---|---|---|
+| `t` / `esc` | 翻译 / 转义 | 页面顶部的 `t` 与 `esc`（`ui.mjs`） |
+| `values` | `{[row.key]: 回显值}` | 该设备的 `config`（radio 额外注入运行期的 `seat`） |
+| `options` | `{[row.optionsFrom]: [{value,label}]}`，另有 `devices` | 席位候选 `seatChoices()` `:1632`；绑定设备候选 `realDevices(value.id)` |
+| `widgets` | `{[row.widget]: 已渲染片段}` | 仅 camera：`cameraDiscoverBlock()` `:1644` |
+| `activeKeys` | `Set\|null` —— 非 null 时只渲染命中的键 | 原厂四类由型号表 `definition.fields` 给（`vendorRowScope()` `:575`）；其余类型传 null，语义 = 表里 `submit!=='vendor-field'` 的格全出 |
+| `requiredKeys` | `Set`，与 `row.required` 取并集 | 型号表 `definition.fields.filter(f=>f.required)` |
+| `defaults` | `{[row.key]: 型号表默认值}` | **只用于 `submit:'vendor-field'` 的格回显**（各型号自带的 9007/50334/4533… 端口，`row.display` 是通用默认，用错就预填错端口） |
+| `labelOverrides` | `{[row.key]: i18n 键}` | §6 标签域隔离：真值是已解析的 `config.protocol`，rotctld/mqtt 下的 host/port 分别落 `dev.config.rotctldHost`(`i18n.js:7549`) / `dev.config.mqttHost`(`:7567`) 等，其余键回落型号表自己的 `field.label` |
+| `manual` | 仅 text/password/url/textarea 加 `class="is-manual"` | 页面**恒传 false**（`:1623`）—— 改造前的 config 格本来也没有该类（git HEAD 里 `is-manual` 只挂在 form 上：`:1969` 的 `form.classList.toggle` 与 `:2481` 的 form class 拼接，外加 `:1581` 一条注释），保留此入参只为将来 |
+| `containerId` | 容器 id | 默认 `devConfigFields`；切换器/矩阵沿用旧 id `devSwitchConfigFields`（`:492`） |
+| `prefix` / `suffix` | 容器内组合件，原样拼入 | 品牌/型号/协议选择器、只读提示段落、切换器的固定端口与"端口数已重算"告警 |
+| `literals` | 非 i18n 的原样提示 | 两处 JSON 格式示例（`antenna_bands` / `key_map`），它们是格式样例而不是文案键，翻它反而造出假 i18n 键 |
+
+#### 1.4.2 12 类逐格怎么接管
+
+唯一入口 `configFieldsHtml(value, ctx)`（[devices-page.mjs:1651](../public/js/pages/devices-page.mjs)），
+行来源只有一处：`fieldRows(type)`（`:1608`）= `snapshot.field_tables[type] || []`（下发链
+`field-tables.js:762 fieldTableContract()` → `service.js:39` → `service.js:615`）。
+渲染出来的 problems 不静默：`reportFieldProblems()`（`:1615`）`console.warn` 打出"表的哪一格界面产不出来"。
+
+| type | 表行数 | 接管路径 | 说明 |
+|---|---|---|---|
+| radio | 1 | `:1652-1658` | 表里只有 `seat` 一格（`optionsFrom:'seats'`）；身份控件在表外，见 §1.4.3 |
+| swr | 2 | `:1663-1665` 通用路径 | `host` 出 text，`port` 是 `input:'none'` → 零产出（与改造前一致） |
+| serial | 7 | 通用路径 | baud/data_bits/stop_bits/parity 的候选全部来自表（`field-tables.js:223` 起） |
+| camera | 9 | 通用路径 + `ctx.widgets` | `input:'widget'` 行（`control:'data-cam-discover'`）按表序插回发现按钮那一段 |
+| antenna | 2 | 通用路径 | `preferred` → checkbox（**不产 hidden**，理由见 §1.4.5）；`camera` → `devices-select`，候选按 `row.pickType==='camera'` 过滤 |
+| tower | 7 | 通用路径 | 六格继电器项带 `data-group="conn"`（§12.1 #10），`channels` 为 `input:'none'` |
+| bpf / combiner | 0 | 通用路径 | 表空 → `renderConfigFields` 返回空串，容器都不产出 |
+| amp | 11 | `ampConfigFields` `:596`，`renderRows` 调用点 `:617` | 见 §1.4.4 |
+| rotator | 13 | `rotatorConfigFields` `:363`，调用点 `:386` | 见 §1.4.4 |
+| switch | 18 | `switchConfigFields` `:441`，调用点 `:490` | 见 §1.4.4；条件键 `out_count/channels/antenna_bands/key_map` 由 `activeKeys` 追加（`:483-488`） |
+| matrix | 19 | 同上（`type` 参数化） | 额外追加 `in_count`（`:484`） |
+
+分组语义没有被这次改动搬走：`data-group` 现在由模块按 `row.group` 产出（`:144`），
+页面仍在外面过一次 `pruneFieldGroups()`（`:1589`）—— 它用 `document.createElement` 解析，
+所以**必须留在页面**，不能搬进纯函数模块（否则违反 §1.4.1 的硬约束）。
+radio 走 `configFields()`（`:1579-1586`）：先按表产 `cfg_seat`，再拼进身份段，整体过一次剪枝。
+
+#### 1.4.3 为什么电台身份控件仍在表外
+
+`cfg_computer` / `cfg_model` / `radio_callsign` / `radio_station` / `radio_nr` 以及候选行、
+实时读数提示、「高级」小节，整段搬进 `radioIdentityHtml(value, seatBlock)`
+（[devices-page.mjs:1679](../public/js/pages/devices-page.mjs)，markup 与改造前的 radio 分支逐属性一致）。
+
+**理由：字段表登记的是 `config_json` 的键，而这些控件落库到 `access_json.identity`。**
+把 radio 其余控件塞进 config 表就是造假登记表：
+
+- [model.js:65-66](../lib/devices/model.js) `CONFIG_ALLOWED.radio = ['seat']` —— radio 的 config 只放行 `seat`，
+  余下的键写了也会被 `normalizeConfig` 丢掉；
+- `formValues()`（[devices-page.mjs:2956-2966](../public/js/pages/devices-page.mjs)）把
+  `cfg_computer→identity.computer`、`cfg_model→identity.radio_name`、`radio_callsign→identity.callsign`、
+  `radio_station→identity.station_name`、`radio_nr→identity.radio_nr` 收进 `device.access = {identity}`，
+  根本不经过 config 侧；
+- 回显方向同理按 `identity.x ?? config.x` 取（`:1683-1685`，§4 的双真值源迁移结果）。
+
+`cfg_seat` 则**确实在表里**（radio 唯一一行），所以它由渲染模块产出，再以 `seatBlock` 参数插回
+改造前的 DOM 位置（「高级」小节与候选行之间，`:1701`）。
+实时读数候选（`snapshot.access.logger_sources.live`）、`candidateComputers()` / `candidateRadiosFor()`
+都是运行期数据，不是 config 键 —— 同样不入表。
+
+#### 1.4.4 原厂四类：型号表选键，字段表给取值域
+
+分工没有因为 D1 改变，只是把"每一格怎么画"从页面搬进模块：
+
+| 谁负责 | 内容 | 出处 |
+|---|---|---|
+| 型号表（`catalog()`） | 这个型号**有哪些** config 键、键的必填、默认值、标签、协议候选 | `amp-models.js:619`、`rotator-models.js:242`、`switch-models.js:591`；经 `service.js:609/611/613` 下发 |
+| 字段表 | 这些键的**控件类型与取值域**（input / min / max / maxlength / group / submit 语义 / rw） | `field-tables.js:87-101 vendorRow()` —— 派生行的 `control` 故意为 `null`，因为控件名是 `cfg_<key>` 模板而非静态登记 |
+| 交集判定 | `activeKeys` / `requiredKeys` / `defaults` / `labelOverrides` | 页面 `vendorRowScope()` `:575-600`，一次算好后 `Object.assign` 进 ctx |
+
+因此 `renderRows(type, fieldRows(type), scope)` 只画"型号表认账的键"：
+库里存了但当前型号没有的键（换型号后的残留）**不会**被界面临时造出来。
+品牌 / 型号 / 协议三个选择器和 hint 段落仍是组合件 —— 它们的候选值来自 `catalog()`，字段表里没有，
+只能走 `prefix`（rotator 的协议见 §1.4.6 G1）。
+`switch` / `matrix` 的固定端口说明与"端口数已重算"告警走 `suffix`（`:500`）。
+
+#### 1.4.5 删除的界面自持清单（本轮实测全仓零引用）
+
+| 删除项 | 原职责 | 现在的真值 |
+|---|---|---|
+| `SERIAL_BAUD`（页面常量，11 档） | serial 波特率候选 | `field-tables.js:223` |
+| `CAMERA_PROTOCOLS`（页面常量） | 摄像头协议候选 | 表行 `camera.protocol` 的 `options` + `submitDefault` |
+| `cfgLimit(type, key)` | 从 `snapshot.field_tables[type]` 里捞 `maxlength` 拼属性（真值 = [model.js:104](../lib/devices/model.js) `CONFIG_TEXT_LIMITS`，经 [field-tables.js:49-51](../lib/devices/field-tables.js) `len()` 入表；与 `snapshot.access.connection_fields` 那份**按字段名扁平**的自定义采集契约无关） | 模块直接读 `row.maxlength`（`:212/:219`） |
+| `ampFieldHtml()` | 手画型号表派生格 | `vendorRowScope()` + 渲染模块 |
+| 九段类型分支 HTML 字面量 | 每个类型手写 config 区 | `configFieldsHtml()` 单一入口 |
+
+`configLimit()` 这个名字在 §11.1 #49 的旧文里出现过，**磁盘上从来没有这个函数**（真名 `cfgLimit`）；
+T18 仍按任务书同时断言两个名字 0 命中，防止将来有人补一个回去。
+
+**checkbox 不产 hidden input**（与 D1 任务书的描述不同，按磁盘现状裁定）：提交侧
+`readFlag(form, name)`（[devices-page.mjs:3003-3007](../public/js/pages/devices-page.mjs)）用
+`form.querySelector('input[name="…"]')` 取**第一个**同名元素再读 `.checked`，
+同名 hidden 会被先命中而恒得 `false`（勾选也读成未勾选）；改造前 `cfg_preferred` 也没有 hidden
+（git HEAD 实测），§11.1 #29 / §12.1 #5 的"取消勾选显式落 `false`"是靠**元素存在性**
+（`preferred !== null` → `config.preferred = false`，`:3023-3024`）而非 hidden 实现的。
+
+#### 1.4.6 与改造前 markup 的已知差异 + 遗留缺口
+
+如实登记，不当作"零差异"宣传：
+
+1. **原厂格 DOM 顺序改为表序**。旧代码先手写数量格再拼 `ampFieldHtml`，现在 switch/matrix 的
+   `out_count` / `channels` / `antenna_bands` / `key_map` 排在 `host` / `port` **之前**。
+   落库与提交路径不受影响（`formConfig` 按 name 取值），但 E3 的目视顺序核对需要重做。
+2. **textarea `rows` 统一为 3**（模块 `:233` 写死）。改造前 `cfg_key_map` 是 `rows="2"`（git HEAD 实测），
+   现为 3。`rows` 未进字段表 → 登记缺口 **G3**：要按格定制就得先给表加 `rows` 列。
+3. **`antenna_bands` 空值格子显示 `{}`**（表里 `submit:'json-object'`，模块 `:229-232`），改造前留空
+   （git HEAD 实测 `${esc(JSON.stringify(config.antenna_bands \|\| ''))}`）。提交结果不变：
+   旧路径空串走 `trimmed === '' → config.antenna_bands = {}`（[devices-page.mjs:3124](../public/js/pages/devices-page.mjs)），
+   新路径 `'{}'` 解析后同为 `{}`。`key_map`（`submit:'json-array'`）仍留空，无变化。
+4. **password 格恒不回显**（`value=""` + `autocomplete="off"`，模块 `:209-215`）—— 与 `rw='wo'`
+   一致（`publicDevice()` 投影删除明文，[model.js:121](../lib/devices/model.js) `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']`）。
+   静态登记为 `input:'password'` 的只有两格：[field-tables.js:314-318](../lib/devices/field-tables.js)（camera `password`）与
+   `:412-416`（**tower** `relay_token`）；amp / switch / matrix 的 `password`、`relay_token` 共 5 格由
+   `vendorRow()` 依 `field.type === 'password'` 派生（`field-tables.js:95`），同样走这段产出，
+   所以换型号后也不会把口令回填到输入框（合计 7 格 `rw='wo'`，见 §1.3）。
+5. **`step="1"` 不再普遍产出**：模块只在表里真登记 `step` 时产该属性（`:205`）。
+   实测带 `step` 的 number 格 = radio `seat`、amp/rotator/switch/matrix `port`、switch `status_port`、
+   tower `pulse_ms`；改造前的 tower `up_channel`/`down_channel`/`pulse_ms` 与 camera `port`/`fps` 手写
+   `step="1"`（git HEAD 实测），现在 `up_channel`/`down_channel`/`fps` 不再带该属性（表未登记）。
+   行为等价：`type="number"` 的默认 step 就是 1，浏览器仍拦小数；
+   这属于"表没登记就不假装"的正确结果，若后端确有整数约束应补进**表**而非补进界面。
+6. **G1（字段表缺口）**：`rotator.protocol` 行登记了 `control:'cfg_rotator_protocol'` + `input:'select'`
+   却**没登记候选值** —— 候选来自型号表 `definition.protocols`（`rotator-models.js:191`，经
+   `:251` 随 `catalog()` 下发）。渲染模块对"select 无 options 无 optionsFrom"是报 problem，
+   所以页面把它留在 `prefix` 里手写，并靠 `activeKeys`（= `definition.fields`，不含 protocol）天然不重复产出。
+   补法要么给表加 `optionsFrom:'protocols'` 并由快照下发，要么把该行改成 `input:'none'` + 页面组合件；
+   本轮**未动表**（改表要同步 §1.2 覆盖率与自检）。
+7. **G2（后端遗留）**：`model.js:126 SERIAL_BAUD`（11 档）与 `schema.js:27 BAUD_RATES`（12 档，含 300）仍不同表。
+8. **G4（未做）**：提交侧 `formConfig()`（`:3017`）**仍是 per-type** —— 本轮只改渲染。
+   函数顶部注释（`:3009-3016`）已写明"渲染按表、提交按类型"这个不一致是本案故意留下的一半，
+   并把它登记为另案。风险面：新增一个 config 键时，表 + 渲染会自动出控件，但 `formConfig` 不会自动收该键。
+9. **G5（未做）**：§1.3 的 `collectFieldRow()` 丢弃预设键缺陷未修（本轮无关）。
+10. **E2/E3 未跑**：T18 是 E1（node 里用真模块 + 真表产 HTML 再断言）。
+    浏览器里 `snapshot.field_tables` 是否真到位、分组剪枝后的可见性、`required` 是否真拦截提交
+    （页面有 3 个 `type="submit"` 保存按钮），本轮**未在测试服与浏览器验收**，§13.3 的分母未回填。
+11. **文案零劣化实测**：表里用到的 i18n 键共 55 个（`label` / `placeholder` / `noneLabel` / `optionLabels`），
+    在 `i18n.js` + `i18n-gap.js` 中 0 缺失；`labelOverrides` 用到的 4 个协议域标签（
+    `dev.config.rotctldHost/rotctldPort/mqttHost/mqttPort`）与 2 个口令占位
+    （`dev.config.keepPassword` `i18n.js:7607` / `keepToken` `:7616`）同样在位。**本轮未新增任何 i18n 键**。
+    唯一曾经的文案风险是 amp 的 `host`：表登记 `dev.config.brokerHost`，型号表 `definition.fields` 登记
+    `dev.config.host` —— `vendorRowScope` 对 `definition.fields` 的每个键都写 `labelOverrides`，
+    所以原厂格标签仍以型号表那份为准（与改造前 `ampFieldHtml` 完全一致），差异不会表面化。
 
 ## 2. 可见性分组语义（修 U1 / U4 的机制）
 
@@ -524,11 +703,11 @@ dictionary block`（逐行正则收集 `'key' :` 后按块查重，不做 AST �
 
 ### 11.1 门禁清单与结果（2026-12-17 收口）
 
-测试文件：`tests/device-field-matrix.test.mjs`。**共 59 条用例，59 pass / 0 fail**（E1，Windows 侧单独跑该文件；
-上一轮 51 条 + B2 的 T16 五条 / T17 三条）；
+测试文件：`tests/device-field-matrix.test.mjs`。**共 63 条用例，63 pass / 0 fail**（E1，Windows 侧单独跑该文件；
+上一轮 59 条 + D1 的 T18 四条，见 §1.4）；
 另有 `tests/hamlib-model-map.test.js` **6 条用例 / 6 pass**（C1 的 hamlib 编号对账，见 §6.1）。
-全量 `npm test` 在 Windows（node v24.22.0）：**954 tests / 954 pass / 0 fail / 0 skipped**
-（上一轮 946 = B3/C1 收口后基线 + B1 的 T15 十条 = 946，本轮再 + B2 的 8 条 = 954）；
+全量 `npm test` 在 Windows（node v24.22.0）：**958 tests / 958 pass / 0 fail / 0 skipped**
+（上一轮 946 = B3/C1 收口后基线 + B1 的 T15 十条 = 946，再 + B2 的 8 条 = 954，本轮 D1 的 T18 四条 = 958）；
 Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮尚未在 Linux 侧复跑，
 与 Windows 的 3 条计数差额**仍未定位**（见 §13.1 脚注，不得写成两端等价）。
 
@@ -582,7 +761,7 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 46 | T15 下拉取值域 = 后端枚举（`baud` / `parity` / `camera.protocol` 逐格同表，按 `String` 口径） | T15 | §1.2 |
 | 47 | T15 消费者出处落在真实文件且行号不越界，锚定到代码的行数 ≥60（§9 教训：出处不许编） | T15 | §1.2 |
 | 48 | T15 控件名双向对账：表里登记的 `cfg_*` 界面真产出，界面产出的表里真登记（widget 行按钩子串核） | T15 | §1.2 |
-| 49 | T15 界面不再自持 config 文本长度：`cfgLimit()` 取契约，页面无写死的 `maxlength="数字"` | T15 | §1.2 |
+| 49 | T15 界面不再自持 config 文本长度：页面无写死的 `maxlength="数字"`（D1 后 `cfgLimit()` 也已删除，长度只能由渲染模块读表） | T15 | §1.2 |
 | 50 | T15 快照 `field_tables` 键集 = 12 类 + `table_driven`，不外泄 `consumers`，长度与后端常量同值 | T15 | §1.2 |
 | 51 | T15 原厂型号表的连接项全部并入字段表，`definition.fields` 声明的长度 = `CONFIG_TEXT_LIMITS`，界面无 `\|\| 100` 兜底 | T15 | §1.2 / §6 |
 | 52 | T16 界面矩阵声明的每个连接项（39 键）在服务端契约（40 键）里都取得到真实取值域，无漏登记 | T16 | §1.3 / §7 |
@@ -593,11 +772,15 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 57 | T17 字段编辑器取值域来自 `field_contract` 且与 `normalizeField` 实证一致（32 字符 id 放行 / 33 拒收、label 截到 60、`data_types`/`command_modes` 同表、`writable_default`） | T17 | §1.3 |
 | 58 | T17 秘钥名单一份：`access.SECRET_KEYS` deep-equal `schema.ACCESS_SECRET_KEYS`，契约里标 `secret` 的键 ⊆ 该名单 | T17 | §1.3 |
 | 59 | T17 `config_json` 读写口径由投影代码派生：`SELF_CHECK_PROBLEMS` 为空，逐格 `rw` 与 `WRITE_ONLY_CONFIG_KEYS` 同表，`publicDevice()` 实证删除原值并派生 `has_*` | T17 | §1.2 / §1.3 |
+| 60 | T18 逐类型渲染 = 表：8 个 `table_driven` 类型 problems 为空、`name="cfg_*"` 集合（含顺序）= 表里该产出的控件、每格带表里的 `data-group`、required 格数一致、bpf/combiner 零控件 | T18 | §1.4 |
+| 61 | T18 取值域只在表里：渲染产物的 `maxlength`/`min`/`max` 与表逐格对账，秘钥格（camera `password` / tower `relay_token`）渲染为 `type="password"`、`value=""`、带 placeholder | T18 | §1.4 / §1.2 |
+| 62 | T18 页面不再手写 config 格：`SERIAL_BAUD`/`cfgLimit`/`CAMERA_PROTOCOLS` 与五段改造前手写控件字面量 0 命中，`configFieldsHtml` 体内无 `<label`/`<input` 且不含 `cfg_computer`（身份控件不得混进表入口），`radioIdentityHtml(value, seatBlock)` 在位 | T18 | §1.4 / §1.3 |
+| 63 | T18 渲染模块纯净：`stripComments` 后无 DOM/样式/事件绑定，`maxlength="`/`min="`/`max="`/`step="` 后不接数字（取值域不得自持），未知 `input` 必须报 problem | T18 | §1.4 |
 
 > **A4 的服务端断言不在本文件**：「提交的 `access_mode` 一律忽略、按接入方式纯派生」这条
 > 落在 [tests/devices.test.js](../tests/devices.test.js) 的 `接入模式纯派生：不接入→manual、
 > 原厂/自定义→auto，提交的 access_mode 一律忽略`（第 4049 行）；本文件第 19 条只锁前端
-> `deriveAccessMode` 是唯一派生算法。本表 59 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
+> `deriveAccessMode` 是唯一派生算法。本表 63 条覆盖「前端矩阵 / 界面产出 / 前后端同表」这一层。
 
 
 
@@ -608,6 +791,10 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 > **注意**：本节的 `devices-page.mjs` / `device-field-matrix.mjs` 行号是**改名与插码前**的快照，
 > 本轮改动后已整体位移（如 `cfg_brand`→`cfg_amp_brand` 使 `:610`→`:613`、
 > 新增 `readFlag`/`formConfig` 使提交区 `:2999`→`:3020`）；当前实测行号见 §13.6「引用」块。
+> **2026-12-17 D1 再位移一次**（删九段手写 markup，页面 4287 → 4267 行，见 §1.4）：
+> #8 的 `cfg_amp_brand` 现为渲染 `:619`、监听 `:635`、提交读值 `:3036`、联动 `:4159`
+> （rotator `:388/:405/:3062/:4163`、switch `:494/:518/:3088/:4167`）；
+> #5 的 `readFlag` 现为 `:3003-3007`、`formConfig` 为 `:3017`。本节正文仍保留原快照，按此换算。
 
 ### 12.1 裁定表（本轮落地口径；代码以本节为准）
 
@@ -628,7 +815,8 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
 | 13 | B2：连接项取值域放哪一侧（**2026-12-17 落地**） | **服务端下发、界面按契约出控件，界面侧数字全部删除**。关键判据：`normalizeConnection` 文本超长是**静默截断**而 `normalizeConfig` 是**拒绝**，所以连接项界面必须持后端的**真实裁剪长度**，否则用户看到的与落库的不是同一串。契约只声明后端"真实判定的是什么"，控件形态与按协议显隐仍属界面矩阵 | `custom/schema.js:76-108`（常量）/`:111`（`connectionTextLimit`）/`:242`（`connectionFieldContract`）；下发 `service.js:53/633`；界面 `device-field-matrix.mjs:258/:367/:390` + `devices-page.mjs:1915/:2158/:2174/:2346-2348` | E1（第 52–56 条：39 键全覆盖、逐协议×逐通道对账、后端实证、矩阵静态扫描 0 自持数字、页面三参调用） |
 | 14 | B2：`presence` / poll `method` 是否按枚举强校验 | **不假装对齐，契约如实标注差异**：`presence` 下发 `options_enforced:false`（后端只裁文本）；poll `method` 的 `GET/POST/PUT/PATCH` **候选值保留在界面**（后端既不进枚举校验也不单独裁长度），矩阵 `:255` 注释登记该差异。与之对照，`parity/encoding/terminator/byte_order/word_order` 属 `CONNECTION_ENUMS_STRICT`，后端真拒收 → `options_enforced:true` | `custom/schema.js:93`、`:242` 契约内的 `options_enforced` 分支；`device-field-matrix.mjs:255/:390` | E1（第 54 条实证：`presence:'bogus'` 被收下、`parity:'bogus'` 报 `invalid-access-field`、`method` 无 `options_enforced`） |
 | 15 | B2：字段的 `unit` / `stale_ms` 要不要做界面控件 | **不做**（零消费者的控件就是新缺陷）。取证：读数链路 `custom/index.js:480` 是扁平标量、`flow.json:6214` 的 `telemetryDiff` 不含 custom 字段、界面既无控件也无 i18n 键 → 契约按 `field_contract.not_editable` 登记，不产出编辑项。`writable` 有消费者，保留 | `custom/schema.js:277`（`fieldContract()` 的 `not_editable`）/`:309`（`FIELD_LIMITS`）；取证出处 `custom/index.js:480`、`schema.js:336/:367/:420` | E1（第 57 条：界面 `name="field_unit"`/`"field_stale"`/`"cmd_stale_ms"` 0 命中） |
-| 16 | B2：秘钥名单与只写不回显口径 | **各自收敛成一份**：`access.js:80` 的 `SECRET_KEYS` 改为直接引用 `schema.ACCESS_SECRET_KEYS`（7 项），不再另列 'password'/'token'；`model.js:121` 新增 `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']` 作为投影删除（`:595`）、`has_relay_token`/`has_password` 派生（`:631/:636`）与字段表 `rw`（`field-tables.js:755` `rwOf()`）三处判定的唯一来源，并由 `selfCheck()`（`:817-824`）锁死「`wo` ⇒ 口令控件」 | 同上 | E1（第 58 条 deep-equal + 第 59 条 `SELF_CHECK_PROBLEMS` 为空、逐格 `rw` 同表、`publicDevice()` 实证；实测 `wo` 格恰 2 个：`camera.password`、`switch.relay_token`） |
+| 16 | B2：秘钥名单与只写不回显口径 | **各自收敛成一份**：`access.js:80` 的 `SECRET_KEYS` 改为直接引用 `schema.ACCESS_SECRET_KEYS`（7 项），不再另列 'password'/'token'；`model.js:121` 新增 `WRITE_ONLY_CONFIG_KEYS = ['password','relay_token']` 作为投影删除（`:595`）、`has_relay_token`/`has_password` 派生（`:631/:636`）与字段表 `rw`（`field-tables.js:755` `rwOf()`）三处判定的唯一来源，并由 `selfCheck()`（`:817-824`）锁死「`wo` ⇒ 口令控件」 | 同上 | E1（第 58 条 deep-equal + 第 59 条 `SELF_CHECK_PROBLEMS` 为空、逐格 `rw` 同表、`publicDevice()` 实证；实测 `wo` 格共 7 个（静态 `camera.password` / `tower.relay_token` + 派生 5 个，见 §1.3；旧文"恰 2 个"已按实测更正）） |
+| 17 | D1：config 区怎么改成按字段表渲染，radio 身份控件放哪 | **新建纯函数模块 + 页面单一入口**：`public/shared/field-table-render.mjs`（239 行，零依赖、不碰 DOM、不 import i18n，取值域一律读 row）导出 `renderConfigFields`（`:112`）/ `renderFieldRow`（`:136`）；页面 `configFieldsHtml(value, ctx)`（`devices-page.mjs:1651`）成为 12 类唯一出口，行来源只有 `fieldRows(type)`（`:1608`）一处，problems 经 `reportFieldProblems()`（`:1615`）打警告不静默。**radio 身份控件仍留在表外**（新函数 `radioIdentityHtml(value, seatBlock)` `:1679`）—— 字段表登记的是 `config_json` 的键，而 `cfg_computer`/`cfg_model`/`radio_*` 落库到 `access_json.identity`（`model.js:65-66` 的 `CONFIG_ALLOWED.radio=['seat']` 白名单外即丢，写入路径 `devices-page.mjs:2956-2966`），塞进 config 表等于造假登记表；`cfg_seat` 是唯一确实属于 config 的一格，仍由表产出后按原 DOM 位置插回（`:1701`）。**原厂四类维持"型号表选键 + 字段表给取值域"**（`vendorRowScope()` `:575-600`），品牌/型号/协议选择器与提示段落作组合件走 `prefix`。删除界面自持：`SERIAL_BAUD`、`CAMERA_PROTOCOLS`、`cfgLimit()`、`ampFieldHtml`、九段类型分支字面量。**刻意不做**：提交侧 `formConfig()`（`:3017`）仍 per-type（顶部注释 `:3009-3016` 已写明这是本案留下的一半）；`collectFieldRow()` 丢预设键未修；不新增任何 i18n 键（表里 55 个键实测 0 缺失）；checkbox 不产 hidden（`readFlag` 会先命中 hidden，见 §1.4.5） | §1.4（机制）+ 本表 #16（秘钥口径不变） | E1（第 60–63 条：真模块 + 真表在 node 里产 HTML 后逐格对账，含 problems 为空、控件集合与顺序 = 表、`data-group` 一致、required 计数一致、取值域只在表里、页面静态扫描 0 手写 markup、模块无 DOM/无样式/无自持数字）。**E2/E3 未跑**：浏览器里的 `field_tables` 到位、剪枝后可见性、`required` 是否真拦截提交，本轮未验收 |
 
 
 1. **电台 manual 语义**：方案 A（移除，本表采用）还是 B（真切断报文）。
@@ -636,9 +824,11 @@ Linux（node v20.20.2）上一轮为 **907 tests / 907 pass / 0 fail**，本轮�
    `port` 无消费者，从界面删除（见 §5）。
 3. **combiner 波段落库**：真机核验（§8）。
 4. **9 个回落语言的回落目标**：核实是否统一回落英文（§10 附带问题）。
-5. **`cfg_preferred` 取消勾选的清库语义**：`devices-page.mjs:2987` 只在勾选时写
-   `config.preferred = true`，**取消勾选不落 `false`** → 取消后库里旧值仍在。待拍板：补 `else delete
-   config.preferred` 还是显式写 `false`（需与 `model.js` 白名单/`CONFIG_ALLOWED` 核对后定）。
+5. ~~**`cfg_preferred` 取消勾选的清库语义**~~ → **已闭合**（原文指向的 `devices-page.mjs:2987` 现为
+   `readInput` 的注释，D1 删码后行号位移）：antenna 分支现用 `readFlag(form,'cfg_preferred')`
+   （[devices-page.mjs:3023-3024](../public/js/pages/devices-page.mjs)）**显式写 `false`**，
+   服务端 `normalizeConfig`（[model.js:358-360](../lib/devices/model.js)，取消勾选即 `delete config.preferred`，
+   config 里不留 `false`）；门禁见 §11.1 第 29 条。渲染侧因此**不需要**为 checkbox 产 hidden（§1.4.5）。
 6. **`dev.error.transport-not-configured` 文案偏窄**：该键现只覆盖"未配置传输"一种语义，
    是否拆分待核。
 7. **品牌控件命名不对称（本轮 E3 顺带查出，E0 + E3）**：amp 用通用名 `cfg_brand`

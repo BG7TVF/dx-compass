@@ -26,6 +26,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
 import * as matrix from '../public/shared/device-field-matrix.mjs';
+import {renderConfigFields, renderFieldRow} from '../public/shared/field-table-render.mjs';
 
 const require = createRequire(import.meta.url);
 const access = require('../lib/devices/access.js');
@@ -51,6 +52,53 @@ function branch(source, marker) {
     assert.notEqual(start, -1, `界面里找不到分支 ${marker}`);
     const next = source.indexOf('if (value.type ===', start + marker.length);
     return source.slice(start, next === -1 ? start + 3000 : next);
+}
+
+/* ---------------------------------------------------- D1：真实渲染产物（替代源码正则）
+ *
+ * config 区的格子自 D1 起由服务端字段表经 public/shared/field-table-render.mjs 产出，
+ * 页面源码里不再有这些控件的字面量。继续用「源码里搜得到 name="cfg_xxx"」当门禁会假绿：
+ * 表改一个字段，页面源码搜不到却仍能渲染出来；页面偷偷写回一格，源码搜得到却不再渲染。
+ * 因此这里用**同一个渲染模块 + 同一份字段表**在 node 里产出真实 HTML，再对它断言。
+ * 组合件（品牌/型号/协议选择器、电台身份控件）不在表里，仍按源码扫描。
+ */
+const FT = require('../lib/devices/field-tables.js');
+const RENDER_SRC = fs.readFileSync(path.join(ROOT, 'public/shared/field-table-render.mjs'), 'utf8');
+const RENDER_CODE = stripComments(RENDER_SRC);
+const GROUP_ALLOWED = ['identity', 'physical', 'conn', 'vendor', 'custom', 'report'];
+
+/**
+ * 原厂类型里由「型号目录」决定候选值的格（品牌/型号/协议）：
+ * 字段表登记了控件名却没登记候选值（协议候选来自型号表的 protocols），
+ * 渲染模块无从产出，所以它们在页面上是组合件，按改造前的 markup 手写。
+ */
+function compositeRow(row) {
+    return row.derived === 'vendor_catalog' && row.control;
+}
+
+/** 与页面 renderRows 同构的默认 ctx；t 直接回显键名，断言时按键名而非译文比对。 */
+function renderCtx(extra) {
+    return Object.assign({
+        t: key => key,
+        esc: text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+        values: {}, options: {}, widgets: {'camera-discover': '<div data-cam-discover="1"></div>'},
+        literals: {}, defaults: {}, labelOverrides: {},
+        requiredKeys: new Set(), activeKeys: null, manual: false
+    }, extra || {});
+}
+
+/** 按表渲染某个类型的 config 区（activeKeys=null 即「表里没有型号覆盖」的默认口径）。 */
+function renderType(type, extra) {
+    return renderConfigFields(FT.fieldsFor(type), renderCtx(extra));
+}
+
+/** 表里应当产出的控件名：input 非 none、不是型号表专属格、不是事件钩子 widget（顺序即表序）。 */
+function expectedControls(type) {
+    return FT.fieldsFor(type)
+        .filter(field => field.input !== 'none' && field.submit !== 'vendor-field' && field.input !== 'widget')
+        .map(field => field.control)
+        .filter(Boolean);
 }
 
 /* ==================================================== T1：类型 × 取值域全表 */
@@ -371,10 +419,13 @@ test('T8 分组可见性真值表（§2）：只看接入方式，mode 维度已
 
 test('T8 界面标注的分组只允许矩阵里的六个值，且确实交给 pruneFieldGroups 剔除', () => {
     const page = read(PAGE);
-    const groups = Array.from(page.matchAll(/data-group="([a-z]+)"/g)).map(hit => hit[1]);
+    // 分组标注有两处来源：页面里的组合件（品牌/型号/协议/身份）与渲染模块按表产出的格子。
+    // 只数页面字面量会在 D1 之后假红（格子已不在源码里），只数渲染产物又测不到组合件漏标。
+    const rendered = FT.FIELD_TABLE_TYPES
+        .map(type => renderType(type, {activeKeys: null}).html).join('');
+    const groups = Array.from((page + rendered).matchAll(/data-group="([a-z]+)"/g)).map(hit => hit[1]);
     assert.ok(groups.length >= 40, `界面标注的分组过少（${groups.length}），可能漏标回退到全显`);
-    const allowed = ['identity', 'physical', 'conn', 'vendor', 'custom', 'report'];
-    const illegal = Array.from(new Set(groups)).filter(item => !allowed.includes(item));
+    const illegal = Array.from(new Set(groups)).filter(item => !GROUP_ALLOWED.includes(item));
     assert.deepEqual(illegal, [], `界面出现了矩阵外的分组：${illegal.join(', ')}`);
     assert.match(page, /configFields\(value, ctx\)[\s\S]{0,200}pruneFieldGroups/,
         'configFields 未走「不产出 DOM」的剔除路径');
@@ -385,25 +436,36 @@ test('T8 界面标注的分组只允许矩阵里的六个值，且确实交给 p
 test('T8 无消费者的字段不得出现在界面上（问题 4 / U5）', () => {
     const code = stripComments(read(PAGE));
     assert.equal(code.includes('custom_notes'), false, '界面仍产出无人消费的备注字段（问题 4）');
-    // swr 的 config.port 在 lib 内零消费者（§5 已查实），界面不得再产出该控件。
-    const swrBranch = stripComments(branch(read(PAGE), "value.type === 'swr'"));
-    assert.equal(swrBranch.includes('name="cfg_port"'), false, '驻波表仍产出端口输入框');
-    assert.match(swrBranch, /dev\.config\.reportHost/, '驻波表上报地址未改用域内标签（U4）');
-    // 摄像头品牌/型号无消费者（§8）；amp 的 cfg_amp_brand 是型号表入口，属合法控件（#8 已统一命名）。
-    const cameraBranch = stripComments(branch(read(PAGE), "value.type === 'camera'"));
-    assert.equal(cameraBranch.includes('cfg_brand'), false, '摄像头仍产出品牌');
-    assert.equal(cameraBranch.includes('cfg_amp_brand'), false, '摄像头仍产出品牌（改名后）');
-    assert.equal(cameraBranch.includes('cfg_model'), false, '摄像头仍产出型号');
+    // swr 的 config.port 在 lib 内零消费者（§5 已查实）：字段表把它登记成 input='none'，
+    // 渲染模块必须真的不产出这一格，否则驻波表又会多出一个没人读的端口输入框。
+    const swr = renderType('swr').html;
+    assert.equal(swr.includes('name="cfg_port"'), false, '驻波表仍产出端口输入框');
+    assert.match(swr, /dev\.config\.reportHost/, '驻波表上报地址未改用域内标签（U4）');
+    assert.match(swr, /name="cfg_host"/, '驻波表连上报地址都不产出了');
+    // 摄像头品牌/型号无消费者（§8）：表里没登记，渲染产物里就不该出现，页面也不该再手写。
+    const camera = renderType('camera').html;
+    for (const control of ['cfg_brand', 'cfg_amp_brand', 'cfg_model']) {
+        assert.equal(camera.includes(`name="${control}"`), false, `摄像头仍产出 ${control}`);
+        assert.equal(swr.includes(`name="${control}"`), false, `驻波表仍产出 ${control}`);
+    }
 });
 
 test('T8 电台不再产出 auto/manual，且身份字段落在 access.identity', () => {
     const page = read(PAGE);
     // radio 的接入方式下拉由 radio_source 承载，不允许再出现同名 access_method 控件重复产出。
     assert.match(page, /value\.type !== 'radio'/, 'radio 仍在产出 access_method 下拉（与报文来源双真值源）');
-    const radioBranch = page.slice(page.indexOf("if (value.type === 'radio')"),
-        page.indexOf("if (value.type === 'radio')") + 4000);
+    /* D1 之后电台的 config 格只剩表里登记的 seat，其余身份控件搬进 radioIdentityHtml：
+     * 字段表登记的是 config_json 的键，而身份控件落库到 access_json.identity，
+     * 把它们塞进 config 表等于造假登记表，所以这一段仍按源码扫描函数体。 */
+    const start = page.indexOf('function radioIdentityHtml');
+    assert.notEqual(start, -1, '电台身份控件已无归属（radioIdentityHtml 不存在）');
+    const radioBranch = page.slice(start, start + 4000);
     assert.match(radioBranch, /name="radio_callsign"/, '电台身份覆盖控件缺失');
     assert.match(radioBranch, /source === 'n1mm'/, '电台序号未按来源收口（问题 2）');
+    // config 区按表渲染后只剩 cfg_seat；computer/model 属身份段，不算 config 控件。
+    const seatCell = renderType('radio', {values: {}}).html;
+    assert.match(seatCell, /name="cfg_seat"/, '电台席位格未由字段表产出');
+    assert.equal(seatCell.includes('name="cfg_computer"'), false, '身份控件混进了 config 字段表');
     // 双真值源消除：config.computer / config.model 不再入库，身份只走 access_json.identity，
     // radio 的 config 白名单只剩 seat。
     const radio = model.normalizeDevice({
@@ -575,14 +637,19 @@ test('T11 tower 继电器六项归 conn 而非 custom：conn 按接入方式收�
         'mode 维度未删除：none + auto 仍被翻成可见');
     assert.equal(matrix.groupVisible('conn', {method: 'custom', mode: 'manual'}), true,
         'mode 维度未删除：原厂/自定义 + 手动仍在左右 conn');
-    const towerBranch = stripComments(branch(read(PAGE), "if (RELAY_TYPES.includes(value.type))"));
+    /* 塔控六项的分组标注现在由字段表决定（§1.4 / D1）：断言真实渲染产物，
+     * 而不是页面源码里的字面量——表里把 group 写错，源码扫描是看不见的。 */
+    const towerHtml = renderType('tower').html;
     for (const name of ['cfg_relay_url', 'cfg_relay_token', 'cfg_pulse_ms',
         'cfg_up_channel', 'cfg_down_channel', 'cfg_limit_switch_type']) {
-        const at = towerBranch.indexOf(`name="${name}"`);
-        assert.notEqual(at, -1, `塔控分支缺少 ${name}`);
-        const head = towerBranch.slice(Math.max(0, at - 160), at);
+        const at = towerHtml.indexOf(`name="${name}"`);
+        assert.notEqual(at, -1, `塔控渲染缺少 ${name}`);
+        const head = towerHtml.slice(Math.max(0, at - 160), at);
         assert.match(head, /data-group="conn"/, `${name} 未标在 conn 组（手动态将无法摘除）`);
     }
+    // 塔控格不得再由页面手写：页面里出现 cfg_pulse_ms 的字面量就是回退到第二份真值源。
+    assert.equal(stripComments(read(PAGE)).includes('name="cfg_pulse_ms"'), false,
+        '页面仍手写塔控格（config 区应全部由字段表渲染）');
 });
 
 // #4 优先天线取消勾选 = 显式清除，而不是"FormData 没带键"导致旧值粘住。
@@ -1052,17 +1119,45 @@ test('T15 控件名双向对账：表里登记的控件界面真产出，界面�
             if (field.control) registered.set(field.control, {type, input: field.input});
         }
     }
+    /* D1 之后 config 格的产出地是渲染模块，「界面真产出」只能按渲染产物算：
+     * 页面源码里搜得到 cfg_host 反而说明有人绕过表手写了一格。
+     * 型号表专属格（submit='vendor-field'）在界面上要等选中型号才出现，
+     * 这里把 activeKeys 摆成「该型号声明了这些键」，等价于选中具体型号时的界面。 */
+    const renderedAll = fieldTables.FIELD_TABLE_TYPES.map(type => {
+        const rows = fieldTables.fieldsFor(type);
+        /* 型号表专属格要等选中型号才出现，这里摆成「该型号声明了这些键」的界面；
+         * 但 brand/model 两格是页面里的组合件（候选值来自型号目录，不是字段表），
+         * 强行让表渲染它们只会产出一个没有候选值的空下拉，所以按 activeKeys 排除在外。 */
+        const vendor = rows.some(row => row.submit === 'vendor-field');
+        const out = renderType(type, vendor
+            ? {activeKeys: new Set(rows.filter(row => row.key && !compositeRow(row))
+                .map(row => row.key))}
+            : {});
+        assert.deepEqual(out.problems, [], `${type} 的字段表渲染报告了问题，格子会被静默丢掉`);
+        return out.html;
+    }).join('');
+    const produced = page + renderedAll;
     for (const [control, field] of registered) {
         // widget 行登记的是界面挂事件的钩子（data-*），不是表单控件名。
         const hook = field.input === 'widget' ? control : `name="${control}"`;
-        assert.ok(page.includes(hook),
+        assert.ok(produced.includes(hook),
             `字段表给 ${field.type} 登记了 ${hook}，界面却没有它`);
     }
     // cfg_computer / cfg_model 是电台身份，落 access_json.identity 而不是 config_json（§4）。
     const IDENTITY_CONTROLS = ['cfg_computer', 'cfg_model'];
-    for (const control of new Set([...page.matchAll(/name="(cfg_[a-z0-9_]+)"/g)].map(item => item[1]))) {
+    /* 反向对账要把渲染产物也算进来。控件名的命名口径与渲染模块一致：
+     * 表里显式登记 control 的用它（cfg_amp_brand 这类不叫 cfg_brand），没登记的走 cfg_<key>。 */
+    const declared = new Set();
+    for (const type of fieldTables.FIELD_TABLE_TYPES) {
+        for (const field of fieldTables.fieldsFor(type)) declared.add(field.control || `cfg_${field.key}`);
+    }
+    const names = new Set([
+        ...[...page.matchAll(/name="(cfg_[a-z0-9_]+)"/g)].map(item => item[1]),
+        ...[...renderedAll.matchAll(/name="(cfg_[a-z0-9_]+)"/g)].map(item => item[1])
+    ]);
+    for (const control of names) {
         if (IDENTITY_CONTROLS.includes(control)) continue;
-        assert.ok(registered.has(control),
+        assert.ok(declared.has(control),
             `界面产出 ${control} 却未在字段表登记 —— 又一份没人认领的字段`);
     }
 });
@@ -1320,4 +1415,140 @@ test('T17 config_json 的读写口径由投影代码派生，且逐格自洽', (
         config: {password: 'pw'}});
     assert.equal(pub2.config.password, undefined);
     assert.equal(pub2.has_password, true);
+});
+
+/* ============================================================================
+ * T18：config 区改为按服务端字段表渲染（D1）
+ *
+ * 这一段测的是**渲染产物**而不是页面源码：D1 之后界面上那些格子的 HTML
+ * 由 public/shared/field-table-render.mjs 现场产出，源码里搜不到字面量。
+ * 继续扫源码会出现两种假象——表改了取值域而源码没动（该红的没红），
+ * 或有人偷偷写回一格而它根本不再被渲染（该挂的没挂）。
+ * ========================================================================== */
+
+const TABLE_DRIVEN_TYPES = ['radio', 'swr', 'serial', 'camera', 'antenna', 'tower', 'bpf', 'combiner'];
+
+test('T18 逐类型渲染 = 表：控件集合、格子顺序、分组标注、required 计数全部与表一致', () => {
+    for (const type of TABLE_DRIVEN_TYPES) {
+        const rows = fieldTables.fieldsFor(type);
+        const out = renderType(type);
+        assert.deepEqual(out.problems, [],
+            `${type} 渲染报告了问题，这些格子会被静默丢掉：${out.problems.join('；')}`);
+        const produced = [...out.html.matchAll(/name="(cfg_[a-z0-9_]+)"/g)].map(item => item[1]);
+        assert.deepEqual(produced, expectedControls(type),
+            `${type} 渲染出的控件与表里登记的不一致（多了自持的格，或少了表里的格）`);
+        for (const field of rows) {
+            if (field.input === 'none' || field.submit === 'vendor-field') continue;
+            if (field.input === 'widget') {
+                assert.ok(out.html.includes(field.control), `${type} 的钩子 ${field.control} 没产出`);
+                continue;
+            }
+            const at = out.html.indexOf(`name="${field.control}"`);
+            assert.notEqual(at, -1, `${type} 丢了表里登记的 ${field.control}`);
+            const head = out.html.slice(Math.max(0, at - 200), at);
+            assert.ok(head.includes(`data-group="${field.group}"`),
+                `${type} 的 ${field.control} 没带上表里的分组 ${field.group}（分组门控会失效）`);
+        }
+        const wanted = rows.filter(field => field.required && field.input !== 'none'
+            && field.submit !== 'vendor-field').length;
+        assert.equal((out.html.match(/ required>/g) || []).length, wanted,
+            `${type} 的 required 格数与表不符（表说必填却没标，或表没说要必填却拦了提交）`);
+    }
+    // bpf / combiner 的表是空的：config 区一个控件都不该有（§8）。
+    for (const type of ['bpf', 'combiner']) {
+        const out = renderType(type);
+        assert.equal(out.html, '', `${type} 的表为空却仍产出了 config 区`);
+        assert.equal(/name="(cfg_|radio_)/.test(out.html), false, `${type} 仍产出控件`);
+    }
+});
+
+test('T18 取值域只在表里：渲染产物的 maxlength/min/max 与表逐格对账，秘钥格按 wo 空值回显', () => {
+    for (const type of TABLE_DRIVEN_TYPES) {
+        const html = renderType(type).html;
+        for (const field of fieldTables.fieldsFor(type)) {
+            if (!field.control || field.input === 'none' || field.input === 'widget') continue;
+            const at = html.indexOf(`name="${field.control}"`);
+            if (at === -1) continue;
+            const tag = html.slice(at, html.indexOf('>', at) + 1);
+            const attrs = field.input === 'number' ? ['min', 'max', 'step']
+                : ['text', 'textarea', 'password'].includes(field.input) ? ['maxlength'] : [];
+            for (const attr of attrs) {
+                const hit = tag.match(new RegExp(` ${attr}="([^"]*)"`));
+                if (field[attr] === undefined) {
+                    assert.equal(hit, null,
+                        `${type} 的 ${field.control} 凭空多出 ${attr}="${hit && hit[1]}"——界面又兜了一份表里没有的取值域`);
+                    continue;
+                }
+                assert.ok(hit && hit[1] === String(field[attr]),
+                    `${type} 的 ${field.control} 的 ${attr} 应为 ${field[attr]}，产物是 ${hit && hit[1]}`);
+            }
+        }
+    }
+    for (const [html, name, placeholder] of [
+        [renderType('camera').html, 'cfg_password', 'dev.config.keepPassword'],
+        [renderType('tower').html, 'cfg_relay_token', 'dev.config.keepToken']
+    ]) {
+        const at = html.indexOf(`name="${name}"`);
+        assert.notEqual(at, -1, `渲染产物缺少 ${name}`);
+        const tag = html.slice(at, html.indexOf('>', at) + 1);
+        assert.match(tag, /type="password"/, `${name} 不是密码框`);
+        assert.match(tag, /value=""/, `${name} 回显了已存的秘钥（rw=wo 要求空值 + placeholder）`);
+        assert.ok(tag.includes(`placeholder="${placeholder}"`), `${name} 缺少占位提示`);
+    }
+});
+
+test('T18 页面不再手写 config 格：自持清单删净，configFieldsHtml 里没有控件字面量', () => {
+    const page = stripComments(read(PAGE));
+    assert.equal(page.includes('SERIAL_BAUD'), false,
+        '页面仍自持波特率清单——它是表之外的第二份取值域，改表不会生效');
+    assert.equal(page.includes('cfgLimit('), false,
+        '页面仍用自持上限助手，长度不再由表决定');
+    assert.equal(page.includes('configLimit('), false, '页面仍存在 configLimit 助手');
+    assert.equal(page.includes('CAMERA_PROTOCOLS'), false, '页面仍自持摄像头协议清单');
+    /* 改造前这五段是手写 HTML，各自带着 maxlength/min/max/step 的字面量；
+     * 它们回到页面上就意味着这一类又变成「界面说了算」，表改了没人知道。 */
+    for (const literal of [
+        'name="cfg_host"${cfgLimit(\'swr\', \'host\')}',
+        'option(SERIAL_BAUD, baud)',
+        '<input name="cfg_password" type="password" autocomplete="off" placeholder=',
+        '<input name="cfg_pulse_ms" type="number" min="50" max="5000" step="1"',
+        '<input class="set-check" type="checkbox" name="cfg_preferred"'
+    ]) {
+        assert.equal(page.includes(literal), false, `页面仍手写了改造前的控件：${literal}`);
+    }
+    const start = page.indexOf('function configFieldsHtml');
+    const end = page.indexOf('function radioIdentityHtml');
+    assert.notEqual(start, -1, 'configFieldsHtml 不存在（config 区的唯一入口被拆掉了）');
+    assert.notEqual(end, -1, 'radioIdentityHtml 不存在（电台身份段没有归属）');
+    const body = page.slice(start, end);
+    assert.equal(body.includes('`<label'), false, 'configFieldsHtml 仍在自己写 label');
+    assert.equal(body.includes('<input'), false, 'configFieldsHtml 仍在自己写 input');
+    assert.match(body, /renderRows\(/, 'configFieldsHtml 未走渲染模块（renderRows 是唯一入口）');
+    assert.equal(body.includes('cfg_computer'), false, '身份控件混进了 config 字段表入口');
+    assert.match(page, /function radioIdentityHtml\(value, seatBlock\)/, '身份段的席位格未由表传入');
+});
+
+test('T18 渲染模块纯净：不碰 DOM、不带样式、不自持数字取值域，未知控件必须报告', () => {
+    for (const banned of ['document.', 'querySelector', 'window.', 'style=', '<style', 'innerHTML',
+        'addEventListener']) {
+        assert.equal(RENDER_CODE.includes(banned), false,
+            `渲染模块出现了 ${banned}——它必须能在 node 里跑出与浏览器等价的产物，门禁才测得到真东西`);
+    }
+    assert.equal(/^import /m.test(RENDER_CODE), false,
+        '渲染模块引入了依赖（t/esc 等一律由 ctx 注入，否则测试环境跑不起来）');
+    for (const banned of ['maxlength="', 'min="', 'max="', 'step="']) {
+        assert.equal(new RegExp(`${banned}\\d`).test(RENDER_SRC), false,
+            `渲染模块自持了 ${banned} 数字——取值域只能来自字段表`);
+    }
+    assert.equal(RENDER_SRC.includes('|| 100'), false, '渲染模块兜了默认长度');
+    assert.equal(typeof renderConfigFields, 'function', '未导出 renderConfigFields');
+    assert.equal(typeof renderFieldRow, 'function', '未导出 renderFieldRow');
+    const bare = renderFieldRow({key: 'host', label: 'l', group: 'physical', input: 'text'}, renderCtx());
+    assert.match(bare.html, /name="cfg_host"/, 'renderFieldRow 未产出这一格');
+    assert.equal(bare.html.includes('devConfigFields'), false,
+        'renderFieldRow 自己包了容器——外壳由 renderConfigFields 负责，否则原厂类型会套两层 div');
+    const unknown = renderFieldRow({key: 'x', control: 'cfg_x', label: 'l', group: 'physical',
+        input: 'toggle'}, renderCtx());
+    assert.ok(unknown.problem, '未知控件类型没有报告问题（表写错会被静默丢格）');
+    assert.equal(unknown.html, '', '未知控件类型仍产出了 HTML');
 });
