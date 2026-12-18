@@ -35,7 +35,6 @@ import {getSeatIdentities} from '../../shared/data/station.mjs';
  * 协议×连接项描述符全部从这里取（修缺陷 U1 / U2 / U4 / U6）。
  */
 import {
-    NO_METHOD_TYPES,
     CUSTOM_PROTOCOLS,
     BAND_TYPES,
     OFFSET_TYPES,
@@ -69,8 +68,6 @@ const TYPE_BADGE = {
     radio: 'RIG', swr: 'SW', bpf: 'BP', amp: 'PA', antenna: 'AN', tower: 'TW', rotator: 'RT',
     switch: 'CX', matrix: 'MX', divider: 'DV', combiner: 'CB', serial: 'SS', camera: 'CAM', other: 'OT'
 };
-// 控制口之间的连线表达“串口设备 → 串口服务器”的从属关系；与 RF 链路无关。
-const CONTROL_TYPES = ['rotator', 'tower', 'switch', 'matrix', 'amp', 'swr', 'serial'];
 // 唯一波段来源与 lib/radio/bands.js 保持一致；一律勾选，不允许手输。
 const BAND_OPTIONS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '2m', '70cm'];
 // 哪些类型有波段 / 安装偏移 / 行程超时 = 共享矩阵的 BAND_TYPES / OFFSET_TYPES / TRAVEL_TYPES
@@ -233,8 +230,6 @@ let customHiddenOwner = '';
 let accessDraftOverride = null;
 /** 上面两项草稿覆盖归属的选中对象 key；选中对象一变，覆盖自动失效（问题 5.4 的「立即清空」）。 */
 let draftOverrideOwner = '';
-// 无数据接入也无控制通道的类型：选了自动也不会有读数，界面上要讲清楚（由矩阵的 NO_METHOD_TYPES 派生）。
-const NO_ACCESS_TYPES = NO_METHOD_TYPES.filter(type => !['radio', 'camera', 'serial'].includes(type));
 const SWITCH_STATE_KEYS = {
     verified: 'dev.switch.stateVerified',
     pending: 'dev.switch.statePending',
@@ -1027,12 +1022,6 @@ export function createDevicesPage(ctx) {
             .concat(draftCtlLinks.map(link => Object.assign({}, link, {pending: true})));
     }
 
-    function controlAddress(deviceId) {
-        const map = (snapshot && snapshot.control_addresses) || {};
-        if (map[deviceId]) return map[deviceId];
-        return draftAddresses[deviceId] || null;
-    }
-
     /** 控制口坐标：卡片左缘竖排；圆形只连控制口，不参与 RF。 */
     function controlPortPoint(deviceId, portKey) {
         const device = nodeById(deviceId);
@@ -1708,22 +1697,6 @@ export function createDevicesPage(ctx) {
         renderInspector();
     }
 
-    function parentLabel(device) {
-        if (!device || !device.parent_id) return t('dev.form.root');
-        const parent = deviceById(device.parent_id);
-        return parent ? parent.name : device.parent_id;
-    }
-
-    function radioSeatLabel(value) {
-        if (!value || value.type !== 'radio') return '';
-        // 快照的 seat_no 是 seatPlan 派生结果：未手填席位号的电台也会自动拿到席位。
-        const no = value.seat_no;
-        if (no !== null && no !== undefined && no !== '') {
-            return value.seat ? t('dev.seat.no', {no}) : t('dev.seat.autoAssigned', {no});
-        }
-        return value.seat || t('dev.radio.unbound');
-    }
-
     function bandPicker(value) {
         const chosen = new Set((value.bands || []).map(band => String(band).toLowerCase()));
         return `<fieldset class="dev-bands"><legend>${t('dev.form.bands')}</legend>
@@ -2143,25 +2116,6 @@ export function createDevicesPage(ctx) {
         showToast(`${t('dev.cam.found', {count: camFound.length})} · ${t('dev.cam.foundHint')}`);
     }
 
-    function controlAddressLabel(value, id) {
-        if (!value || !CONTROL_TYPES.includes(value.type)) return '';
-        const address = controlAddress(id || value.id);
-        if (!address || address.mode === 'unconfigured') return t('dev.control.unconfigured');
-        if (address.mode === 'direct') {
-            if (address.url) return t('dev.control.directUrl', {url: address.url});
-            return t('dev.control.directAddress', {host: address.host, port: address.port});
-        }
-        const serial = address.serial || {};
-        return t('dev.control.serialAddress', {
-            host: address.host,
-            port: address.port,
-            serial: address.serial_port,
-            baud: serial.baud,
-            format: `${serial.data_bits || 8}${String(serial.parity || 'none').charAt(0).toUpperCase()}${serial.stop_bits || 1}`,
-            via: address.via
-        });
-    }
-
     /**
      * 该类型可选的接入方式列表（U2）：取值域只读后端 snapshot.access.method_options；
      * 后端明确不给该类型出键 = 界面不产出选择器（camera/serial/antenna/bpf/combiner…）。
@@ -2563,11 +2517,15 @@ export function createDevicesPage(ctx) {
             ${parts.advanced}
             ${protocolHasSerial(protocol) ? serialProbeHint() : ''}
             <h4>${t('dev.custom.fields')}</h4>
-            ${customFieldHeader(kind)}
-            ${accessRowsHtml(draft.fields, 'field', protocol)}
+            <div class="dev-custom-table">
+                ${customFieldHeader(kind)}
+                ${accessRowsHtml(draft.fields, 'field', protocol)}
+            </div>
             <button class="dev-btn" type="button" data-add-row="field">${esc(t('dev.custom.addField'))}</button>
             <h4>${t('dev.custom.commands')}</h4>
-            ${accessRowsHtml(draft.commands, 'command', protocol)}
+            <div class="dev-custom-table">
+                ${accessRowsHtml(draft.commands, 'command', protocol)}
+            </div>
             <button class="dev-btn" type="button" data-add-row="command">${esc(t('dev.custom.addCommand'))}</button>
             <details class="dev-advanced">
                 <summary>${t('dev.custom.advanced')}</summary>
@@ -2812,9 +2770,6 @@ export function createDevicesPage(ctx) {
         const travel = TRAVEL_TYPES.includes(value.type)
             ? `<label>${t('dev.form.travel')}<input name="travel_timeout_sec" type="number" min="5" max="3600" step="1" value="${esc(value.travel_timeout_sec || 120)}"></label>`
             : '';
-        const seat = value.type === 'radio'
-            ? `<p class="dev-note">${t('dev.form.seat')} · ${esc(radioSeatLabel(value))}</p>`
-            : '';
         const methods = accessMethodsFor(value.type);
         // 草稿覆盖优先：刚改过下拉但还没保存时，重画要按界面上的值渲染。
         const method = effectiveMethod(value);
@@ -2829,21 +2784,17 @@ export function createDevicesPage(ctx) {
             ? `<label>${t('dev.form.accessMethod')}<select name="access_method">${
                 methods.map(item => `<option value="${esc(item)}"${item === method ? ' selected' : ''}>${esc(accessMethodLabel(item))}</option>`).join('')
             }</select></label>` : '';
-        const accessHint = noAccess
-            ? `<p class="dev-note">${esc(t('dev.access.noneHint'))}</p>` : '';
         /* 库里残留的越界接入方式（例如 swr/tower 的 vendor）由矩阵回落，界面必须说明这不是用户选的。 */
         const staleMethod = accessMethodStale(value)
             ? `<p class="dev-note dev-warn">${esc(t('dev.access.noVendorCatalog'))}</p>` : '';
-        const noAccessHint = NO_ACCESS_TYPES.includes(value.type)
-            ? `<p class="dev-note">${esc(t('dev.form.noAccessHint'))}</p>` : '';
         /* 不接入 = 系统不建链路、不轮询、不下发、不收上报，与旧的「手动」同一套字段收起规则；
          * 门控与 `mode` 都只由接入方式派生，取值必须来自下拉（含草稿覆盖），
          * 不能读 `value.access_mode`，否则改下拉重绘后分组已收起而控件值还留在 DOM 里。 */
         const manual = noAccess;
         // 门控上下文交给 configFields / customAccessHtml：分组不成立就根本不产出 DOM（§2）。
         const ctx = {type: value.type, method};
-        /* 不接入时 §8.2 只保留名称/备注/波段/偏移/超时/父设备/RF 端口与电台席位：
-         * config 区（品牌、型号、协议、地址、端口、通道等）整段不产出；地址行也属于协议信息。 */
+        /* 不接入时 §8.2 只保留名称/波段/偏移/超时与电台席位：
+         * config 区（品牌、型号、协议、地址、端口、通道等）整段不产出。 */
         return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (['vendor', 'custom'].includes(method) ? method : 'auto'))}">
             <h3>${t(isDraft ? 'dev.form.new' : 'dev.form.edit')}</h3>
             <div class="dev-form-type"><span class="dev-node-badge">${esc(TYPE_BADGE[value.type] || 'O')}</span>${esc(typeLabel(value.type))}</div>
@@ -2856,15 +2807,7 @@ export function createDevicesPage(ctx) {
                 ${travel}
             </div>
             ${customAccessHtml(value, method)}
-            ${accessHint}
             ${staleMethod}
-            ${noAccessHint}
-            ${seat}
-            ${noAccess ? '' : `<p class="dev-note">${t('dev.form.address')} · ${esc(controlAddressLabel(value, isDraft ? key : value.id) || '—')}</p>`}
-            <p class="dev-note">${t('dev.form.parentFixed')} · ${esc(isDraft ? '—' : parentLabel(value))}</p>
-            <p class="dev-note">${t('dev.form.rfPorts')} · ${esc(isDraft ? '—' : (rfPorts(value.id).map(port => port.band ? `${port.key} (${port.band})` : port.key).join(' · ') || '—'))}</p>
-            ${value.notes ? `<p class="dev-note">${t('dev.form.notes')} · ${esc(value.notes)}</p>` : ''}
-            <label>${t('dev.form.notes')}<input name="notes" maxlength="200" value="${esc(value.notes)}"></label>
             <p class="dev-form-error hidden" id="devFormError"></p>
             <div class="dev-form-actions">
                 <button class="dev-btn primary" type="submit">${t('save')}</button>
@@ -3404,7 +3347,11 @@ export function createDevicesPage(ctx) {
         // 没有接入方式选择器的类型（电台/无源/摄像头/串口服务器）不提交该键，
         // 服务端按 existing 沿用，避免一次改名把已回填的来源或 none 冲掉。
         const method = data.get('access_method') === null ? '' : String(data.get('access_method') || '');
-        const device = {type, name: String(data.get('name') || ''), notes: String(data.get('notes') || '')};
+        const device = {type, name: String(data.get('name') || '')};
+        /* 属性面板不再产出备注控件：控件缺失时不提交该键，服务端沿用库里的备注，
+         * 避免一次保存把已有备注清空。 */
+        const notes = readInput(data, 'notes');
+        if (notes !== null) device.notes = notes;
         /* 界面不再提交 access_mode：它由服务端按接入方式派生（none→manual，其余→auto）。
          * 电台的 access_method 就是报文来源（四选），与控件同名，直接沿用。 */
         if (method) device.access_method = method;

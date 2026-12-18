@@ -208,6 +208,8 @@ html, body {
     transition: all .15s;
 }
 .action-btn:hover, .mini-btn:hover { background: var(--hover); }
+/* 内联图标：16px 图标盒，描边跟随文字颜色，路径不填充。 */
+.ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; }
 .action-btn:active, .mini-btn:active, .primary-btn:active, .layout-btn:active { transform: translateY(1px); }
 .primary-btn {
     background: var(--accent);
