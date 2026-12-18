@@ -68,7 +68,7 @@ export async function startWallPage() {
         build: ''
     };
     /* 地球舞台节点由页面传入：wall-globe 只负责往里塞 globe.gl 自己的 canvas。 */
-    const globe = createWallGlobe($('#globeStage'));
+    const globe = createWallGlobe($('#globeStage'), $('#globeStatus'));
     /* 新 QSO 的判定：记住上一轮画过的行标识，只给新增的那几条补一圈脉冲。 */
     let lastQsoKeys = new Set();
     /* 同一个方位角函数既喂共享渲染器，也喂 buildOpponents 的家数判定，

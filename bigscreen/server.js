@@ -30,6 +30,7 @@ const net = require('net');
 const tls = require('tls');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const PORT = Number(process.env.BIGSCREEN_PORT || 5859);
 const UPSTREAM = new URL(process.env.BIGSCREEN_UPSTREAM || 'http://127.0.0.1:5758');
@@ -198,22 +199,88 @@ function sendJson(res, status, body) {
     res.end(text);
 }
 
-function sendStatic(req, res, meta) {
+/* ---------- 静态资源：gzip/br + 缓存 ----------
+ * 大屏首屏要等 i18n.js（约 670KB）与 globe.gl（约 1MB），慢链路下未压缩
+ * 会空白几十秒。这里按 Accept-Encoding 协商 br/gzip，并缓存压缩结果；
+ * 带版本号的 vendor 资源长缓存，页面模块用 ETag 重新验证，部署后不会卡在旧文件。 */
+const COMPRESSIBLE = /^(?:text\/|application\/(?:javascript|json|xml)|image\/svg\+xml)/;
+const BR_QUALITY = 5;
+const compressedCache = new Map();
+const COMPRESSED_CACHE_LIMIT = 48;
+
+function cacheControlFor(pathname) {
+    if (pathname.startsWith('/vendor/globe/')) return 'public, max-age=604800, immutable';
+    if (pathname.startsWith('/vendor/')) return 'public, max-age=86400';
+    if (pathname === '/' || pathname.endsWith('.html')) return 'no-cache';
+    return 'public, max-age=0, must-revalidate';
+}
+
+function pickEncoding(req, type, size) {
+    if (size < 1024 || !COMPRESSIBLE.test(type)) return null;
+    const accept = String(req.headers['accept-encoding'] || '').toLowerCase();
+    if (/(?:^|,)\s*br\s*(?:;|,|$)/.test(accept)) return 'br';
+    if (/(?:^|,)\s*gzip\s*(?:;|,|$)/.test(accept)) return 'gzip';
+    return null;
+}
+
+function compressBody(key, buf, encoding) {
+    const cacheKey = key + ':' + encoding;
+    const hit = compressedCache.get(cacheKey);
+    if (hit) return hit;
+    const body = encoding === 'br'
+        ? zlib.brotliCompressSync(buf, {
+            params: {[zlib.constants.BROTLI_PARAM_QUALITY]: BR_QUALITY}
+        })
+        : zlib.gzipSync(buf, {level: 6});
+    compressedCache.set(cacheKey, body);
+    if (compressedCache.size > COMPRESSED_CACHE_LIMIT) {
+        const oldest = compressedCache.keys().next().value;
+        compressedCache.delete(oldest);
+    }
+    return body;
+}
+
+function sendStatic(req, res, meta, pathname) {
     const [name, type, base] = meta;
     const dir = base ? BASES[base] : ROOT;
-    fs.readFile(path.join(dir, name), (err, buf) => {
-        if (err) {
+    const file = path.join(dir, name);
+    fs.stat(file, (statError, stat) => {
+        if (statError || !stat.isFile()) {
             log(req, 500);
             sendJson(res, 500, {error: 'cannot read ' + name});
             return;
         }
-        res.writeHead(200, {
-            'content-type': type,
-            'cache-control': 'no-cache',
-            'content-length': buf.length
+        const etag = '"' + stat.size.toString(16) + '-' + Math.round(stat.mtimeMs).toString(16) + '"';
+        const cacheControl = cacheControlFor(pathname);
+        const baseHeaders = {
+            'cache-control': cacheControl,
+            etag,
+            'last-modified': stat.mtime.toUTCString(),
+            vary: 'accept-encoding'
+        };
+        if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, baseHeaders);
+            log(req, 304);
+            res.end();
+            return;
+        }
+        fs.readFile(file, (err, buf) => {
+            if (err) {
+                log(req, 500);
+                sendJson(res, 500, {error: 'cannot read ' + name});
+                return;
+            }
+            const encoding = pickEncoding(req, type, buf.length);
+            const body = encoding ? compressBody(file + ':' + stat.size + ':' + stat.mtimeMs, buf, encoding) : buf;
+            const headers = Object.assign({}, baseHeaders, {
+                'content-type': type,
+                'content-length': body.length
+            });
+            if (encoding) headers['content-encoding'] = encoding;
+            res.writeHead(200, headers);
+            log(req, 200);
+            res.end(req.method === 'HEAD' ? undefined : body);
         });
-        log(req, 200);
-        res.end(req.method === 'HEAD' ? undefined : buf);
     });
 }
 
@@ -336,7 +403,7 @@ const server = http.createServer((req, res) => {
 
     const meta = STATIC[url.pathname];
     if (meta) {
-        sendStatic(req, res, meta);
+        sendStatic(req, res, meta, url.pathname);
         return;
     }
 

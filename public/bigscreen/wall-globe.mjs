@@ -79,6 +79,7 @@ function dxLatLonOf(row) {
  *
  * @param {HTMLElement} container 由调用方（wall-page）传入的舞台节点；本模块
  *        只往里面放 globe.gl 自己生成的 canvas，不做任何选择器查询。
+ * @param {HTMLElement} [statusEl] 舞台上方的状态层（加载中 / 无 WebGL / 失败）。
  * @returns {{
  *   setVisible: (layers: Record<string, boolean>) => void,
  *   drawQso: (rows: any[], grid: string, model: any, opts: any) => number,
@@ -92,17 +93,20 @@ function dxLatLonOf(row) {
  *   isReady: () => boolean
  * }}
  */
-export function createWallGlobe(container) {
+export function createWallGlobe(container, statusEl) {
     if (!container) return inert();
 
     /* ---- 状态（全部在闭包内，声明先于任何使用） ---- */
     let globe = null;
     let failed = false;
+    let ready = false;
+    let initStarted = false;
     let spinning = true;
     let painted = false;
     let home = null;
     let cameraPlaced = false;
     let resizeObserver = null;
+    let watchdog = null;
 
     /* 可见图层：qso / myspot / dxspot 三层，全部由 wall-page 的图层轮播驱动。
      * 键名跟设置里的 wallLayers 一字不差，页面侧不需要任何映射表，设置里
@@ -125,23 +129,117 @@ export function createWallGlobe(container) {
         return typeof globalThis.Globe === 'function' ? globalThis.Globe : null;
     }
 
-    /** 纹理走 import.meta.url 解析，页面从 /bigscreen/ 或子路径加载都能命中。 */
+    /** 纹理走 import.meta.url 解析，页面从 /bigscreen/ 或子路径加载都能命中。
+     *  ?v= 与 wall 服务的 immutable 缓存配套：换贴图时改版本号即可。 */
     function textureUrl(name) {
-        return new URL('../vendor/globe/' + name, import.meta.url).href;
+        return new URL('../vendor/globe/' + name + '?v=3', import.meta.url).href;
     }
 
-    /* 球起不来时给观众一句话，而不是留一块空白面板。文案要真的插进 DOM，
-     * 异常也要留在控制台里，否则一轮实测下来画面是空的、日志却是干净的，
-     * 排查只能靠猜。 */
-    function degrade(error) {
+    /* 球起不来时给观众一句可操作的话，而不是留一块空白面板，也不能把「正在
+     * 加载」误报成「未加载」。三态：
+     *   loading  —— 页面静态层先显示，模块接管后继续保持；
+     *   no-webgl —— 浏览器没有可用的 WebGL 上下文；
+     *   failed   —— 运行库/贴图没到、初始化超时，给「重试」按钮。 */
+    function statusNode() {
+        if (statusEl) return statusEl;
+        return typeof document !== 'undefined' ? document.getElementById('globeStatus') : null;
+    }
+
+    function setStatus(state) {
+        const node = statusNode();
+        if (!node) return;
+        node.classList.remove('is-loading', 'is-no-webgl', 'is-failed');
+        if (state === 'ready') {
+            node.hidden = true;
+            return;
+        }
+        node.hidden = false;
+        node.classList.add('is-' + state);
+        node.replaceChildren();
+
+        if (state === 'loading') {
+            const spinner = document.createElement('span');
+            spinner.className = 'globe-spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            const title = document.createElement('p');
+            title.className = 'globe-status-title';
+            title.dataset.i18n = 'wall.globe.loading';
+            title.textContent = tr('wall.globe.loading', '正在加载 3D 地球…');
+            node.append(spinner, title);
+            return;
+        }
+
+        const noWebgl = state === 'no-webgl';
+        const title = document.createElement('p');
+        title.className = 'globe-status-title';
+        title.dataset.i18n = noWebgl ? 'wall.globe.noWebgl' : 'wall.globe.failed';
+        title.textContent = noWebgl
+            ? tr('wall.globe.noWebgl', '当前浏览器无法使用 WebGL')
+            : tr('wall.globe.failed', '3D 地球加载失败');
+        const hint = document.createElement('p');
+        hint.className = 'globe-status-hint';
+        hint.dataset.i18n = noWebgl ? 'wall.globe.noWebglHint' : 'wall.globe.failedHint';
+        hint.textContent = noWebgl
+            ? tr('wall.globe.noWebglHint',
+                '请开启浏览器硬件加速，或使用支持 WebGL 的 Chromium 启动大屏，然后重试。')
+            : tr('wall.globe.failedHint',
+                '运行库或地球贴图未能载入，请检查网络后重试。');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'globe-status-retry';
+        retry.dataset.i18n = 'wall.globe.retry';
+        retry.textContent = tr('wall.globe.retry', '重试');
+        retry.addEventListener('click', () => location.reload());
+        node.append(title, hint, retry);
+    }
+
+    function isWebglError(error) {
+        return /webgl|context/i.test(String((error && (error.message || error)) || ''));
+    }
+
+    /* three/globe.gl 需要 WebGL 上下文。先探测再把运行时接上，能明确区分
+     * 「浏览器没开 WebGL」和「资源没加载完」，避免都落到同一句「未加载」。 */
+    function hasWebgl() {
+        try {
+            const canvas = document.createElement('canvas');
+            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+            if (!gl) return false;
+            const lose = gl.getExtension('WEBGL_lose_context');
+            if (lose) lose.loseContext();
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    /* 先自己把贴图拉进 HTTP 缓存，再让 globe.gl 用同一个 URL 创建材质：
+     * 贴图失败能立刻报「加载失败」，不用等球初始化超时；贴图成功后
+     * globe.gl 再请求时直接命中缓存，不会在慢链路上重复下载。 */
+    function preloadTexture(url) {
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            const timer = setTimeout(() => {
+                image.src = '';
+                reject(new Error('earth texture timeout: ' + url));
+            }, 30000);
+            image.onload = () => { clearTimeout(timer); resolve(); };
+            image.onerror = () => { clearTimeout(timer); reject(new Error('earth texture failed: ' + url)); };
+            image.src = url;
+        });
+    }
+
+    function fail(error, noWebgl) {
+        if (failed) return;
         failed = true;
+        if (watchdog) {
+            clearTimeout(watchdog);
+            watchdog = null;
+        }
         container.classList.add('globe-missing');
-        const note = document.createElement('div');
-        note.className = 'globe-note';
-        note.textContent = tr('wall.globe.unavailable', '3D 地球运行时未加载');
-        container.appendChild(note);
-        if (error) console.error('[wall-globe] 3D 地球初始化失败', error);
-        return null;
+        setStatus(noWebgl ? 'no-webgl' : 'failed');
+        if (error) {
+            console.error('[wall-globe] ' + (noWebgl ? 'WebGL 不可用' : '3D 地球加载失败'), error);
+        }
     }
 
     /* globe.gl 的画布尺寸默认跟 window 走，不跟容器走：570×473 的舞台里会先
@@ -153,10 +251,7 @@ export function createWallGlobe(container) {
         if (width && height) target.width(width).height(height);
     }
 
-    function build() {
-        const Ctor = globeCtor();
-        if (!Ctor) return degrade(null);
-
+    function build(Ctor) {
         let instance = null;
         try {
             /* 必须写成 Ctor()(container)。globe.gl 的 UMD 暴露的是 kapsule
@@ -195,17 +290,9 @@ export function createWallGlobe(container) {
              * 接法又变了，宁可降级成一句提示，也不要留一块看着像坏了的空白。 */
             if (!container.firstChild) throw new Error('globe.gl mounted no DOM into the stage');
         } catch (error) {
-            return degrade(error);
+            fail(error, isWebglError(error));
+            return null;
         }
-
-        /* 先给镜头定位：globe.gl 的 scene/camera 在构造时就绪，纹理是异步的，
-         * 所以数据可以在 onGlobeReady 之前推，画面只等贴图。 */
-        applyCamera();
-        instance.onGlobeReady(() => {
-            applyCamera();
-            applySpin();
-        });
-        applySpin();
 
         const controls = instance.controls();
         if (controls) {
@@ -227,9 +314,62 @@ export function createWallGlobe(container) {
         return instance;
     }
 
+    /* 初始化顺序：
+     *   1. 先看 WebGL（没有就立即给「开启硬件加速」的提示）；
+     *   2. 看 UMD 运行时是否已执行（脚本失败给「资源加载失败 + 重试」）；
+     *   3. 预加载贴图（慢链路下最多等 30 秒，加载中保持「正在加载」）；
+     *   4. 建球，等 onGlobeReady 后切到 ready；20 秒还没 ready 才报失败。 */
+    async function init() {
+        setStatus('loading');
+        if (!hasWebgl()) {
+            fail(new Error('WebGL context unavailable'), true);
+            return;
+        }
+
+        const Ctor = globeCtor();
+        if (!Ctor) {
+            fail(new Error('globe.gl runtime not loaded'));
+            return;
+        }
+
+        try {
+            await preloadTexture(textureUrl('earth-blue-marble.jpg'));
+        } catch (error) {
+            fail(error);
+            return;
+        }
+        if (failed) return;
+
+        globe = build(Ctor);
+        if (!globe) return;
+
+        applyCamera();
+        globe.onGlobeReady(() => {
+            ready = true;
+            if (watchdog) {
+                clearTimeout(watchdog);
+                watchdog = null;
+            }
+            container.classList.remove('globe-missing');
+            setStatus('ready');
+            applyCamera();
+            applySpin();
+            paint();
+        });
+        applySpin();
+
+        watchdog = setTimeout(() => {
+            watchdog = null;
+            if (!ready && !failed) fail(new Error('globe ready timeout'));
+        }, 20000);
+    }
+
     function ensure() {
         if (globe || failed) return globe;
-        globe = build();
+        if (!initStarted) {
+            initStarted = true;
+            init().catch(error => fail(error, isWebglError(error)));
+        }
         return globe;
     }
 
@@ -526,16 +666,21 @@ export function createWallGlobe(container) {
     }
 
     function destroy() {
+        if (watchdog) {
+            clearTimeout(watchdog);
+            watchdog = null;
+        }
         if (resizeObserver) {
             resizeObserver.disconnect();
             resizeObserver = null;
         }
         if (globe && typeof globe._destructor === 'function') globe._destructor();
         globe = null;
+        ready = false;
     }
 
     function isReady() {
-        return !!globe && !failed;
+        return ready;
     }
 
     /* 让球尽快起来：wall-page 在 DOM 就绪后立刻调用一次。 */
