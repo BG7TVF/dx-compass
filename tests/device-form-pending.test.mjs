@@ -187,8 +187,8 @@ test('切换选中/新建草稿前会把当前表单写回草稿，批量保存�
 
 test('保存成功有反馈、刚保存的选中项不被旧快照清掉', async () => {
     const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
-    assert.match(source, /showToast\(t\('dev\.saved'\)\)/,
-        '保存成功后必须给出已保存提示');
+    assert.match(source, /showToast\(t\('dev\.saved'\), 1800\)/,
+        '保存成功后必须给出会自动消失的已保存提示');
     assert.match(source, /key !== keepSelectionId/,
         '旧快照轮询不得清掉刚保存设备的选中态');
     assert.match(source, /keepSelectionId = id/,
@@ -217,4 +217,20 @@ test('旋转器本地串口字段带示例 placeholder', async () => {
     const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
     assert.match(source, /placeholder: 'dev\.config\.serialPortPlaceholder'/,
         '本地串口要给出 COM3 / /dev/ttyUSB0 示例');
+});
+
+test('保存失败在表单内提示、先清旧成功提示、标题立即更新', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /addEventListener\('invalid'/,
+        '原生 required 拦截时要转成表单内提示');
+    assert.match(source, /hideToast\(\)/,
+        '下一次保存尝试或校验失败前要清掉旧成功提示');
+    assert.match(source, /dev\.form\.required/,
+        '必填提示要指出具体字段');
+    assert.match(source, /dev\.custom\.minimumHint/,
+        '自定义最少必填提示要覆盖从站号');
+    assert.match(source, /titleOverride/,
+        '保存后标题要立即更新且不被旧快照退回');
+    assert.match(source, /label\.style\.display = local \? 'none'/,
+        '本地 COM 要隐藏地址/端口但保留输入值');
 });

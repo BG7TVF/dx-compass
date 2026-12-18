@@ -358,6 +358,8 @@ export function createDevicesPage(ctx) {
     let selectedKeys = new Set();
     /* 刚保存的设备 id：旧快照可能还没带上它，轮询清理不得因此清掉选中态（否则属性面板会闪关）。 */
     let keepSelectionId = '';
+    /* 刚保存的新名称：旧快照回来时标题不能退回旧名，等快照名称追上后再解除。 */
+    let titleOverride = null;
     // 选中的连线：{kind: 'rf'|'ctl'|'parent', id}。画布上同时只选中一条线。
     let selectedWire = null;
     let commandSeat = null;
@@ -581,6 +583,7 @@ export function createDevicesPage(ctx) {
         const values = readRotatorConfigValues(box);
         if (!Object.prototype.hasOwnProperty.call(values, 'protocol')) delete values.protocol;
         box.outerHTML = rotatorConfigFields(values);
+        applyRotatorLocalState(document.getElementById('devFormEl'));
         formDirty = true;
     }
 
@@ -1303,6 +1306,48 @@ export function createDevicesPage(ctx) {
         if (run()) return;
         // 轮询重建/刷新后节点才出现时补一次。
         window.requestAnimationFrame?.(() => run());
+    }
+
+    /** 下一次保存尝试前先收掉上一次的成功提示，失败时不能残留。 */
+    function hideToast() {
+        const element = $('#toast');
+        if (!element) return;
+        clearTimeout(element._timer);
+        element.classList.remove('show');
+        element.textContent = '';
+    }
+
+    /** 保存成功后立即把标题换成新名字，旧快照返回时也不退回旧名。 */
+    function setInspectorTitle(name, id) {
+        const key = id || (selectedKeys.size === 1 ? [...selectedKeys][0] : '');
+        titleOverride = (key && !isDraftKey(key) && name) ? {id: key, name} : null;
+        const title = $('#devInspectorTitle');
+        if (title && name) title.textContent = name;
+    }
+
+    /** 从字段所在的 label 里取可见文案，用于表单内必填提示。 */
+    function fieldLabelOf(field) {
+        const label = field && field.closest ? field.closest('label') : null;
+        if (!label) return (field && field.name) || '';
+        const text = Array.from(label.childNodes)
+            .filter(node => node.nodeType === 3)
+            .map(node => node.textContent)
+            .join('')
+            .trim();
+        return text || (field && field.name) || '';
+    }
+
+    /** 本地 COM 时隐藏地址/端口（只改样式，输入值仍留在 DOM，切回网络可继续用）。 */
+    function applyRotatorLocalState(form) {
+        if (!form) return;
+        const link = form.querySelector('select[name="cfg_link_access"]');
+        const local = Boolean(link && link.value === 'local');
+        form.classList.toggle('rotator-local', local);
+        for (const name of ['cfg_host', 'cfg_port']) {
+            const input = form.querySelector(`[name="${name}"]`);
+            const label = input && input.closest ? input.closest('label') : null;
+            if (label) label.style.display = local ? 'none' : '';
+        }
     }
 
     function wirePath(from, to) {
@@ -3123,7 +3168,8 @@ export function createDevicesPage(ctx) {
         const preserving = !value && keepSelectionId &&
             selectedKeys.size === 1 && [...selectedKeys][0] === keepSelectionId;
         const title = $('#devInspectorTitle');
-        if (title && !preserving) title.textContent = value ? value.name : t('dev.inspector.title');
+        const shownName = value && titleOverride && value.id === titleOverride.id ? titleOverride.name : (value ? value.name : '');
+        if (title && !preserving) title.textContent = shownName || t('dev.inspector.title');
         const formBox = $('#devForm');
         if (!formBox) return;
         if (!value) {
@@ -3164,6 +3210,7 @@ export function createDevicesPage(ctx) {
                 }
             }
         }
+        applyRotatorLocalState(formBox);
         renderControl();
     }
 
@@ -3247,8 +3294,12 @@ export function createDevicesPage(ctx) {
             for (const key of [...selectedKeys]) {
                 if (!isDraftKey(key) && !deviceById(key) && key !== keepSelectionId) selectedKeys.delete(key);
             }
-            // 新快照已经带上刚保存的设备，保护可以解除。
+            // 新快照已经带上刚保存的设备，保护可以解除；名称追上后标题覆盖也解除。
             if (keepSelectionId && deviceById(keepSelectionId)) keepSelectionId = '';
+            if (titleOverride) {
+                const saved = deviceById(titleOverride.id);
+                if (saved && saved.name === titleOverride.name) titleOverride = null;
+            }
             pruneDraftLinks();
             if (stale || pollFailures) { stale = false; pollFailures = 0; }
             nextPollAt = 0;
@@ -3538,6 +3589,8 @@ export function createDevicesPage(ctx) {
 
     async function submitForm(event) {
         event.preventDefault();
+        // 本次保存先收掉上一次的「设备已保存」，失败时不会残留成功提示。
+        hideToast();
         const form = event.target;
         const errorBox = $('#devFormError');
         if (errorBox) {
@@ -3574,7 +3627,8 @@ export function createDevicesPage(ctx) {
                 clearPendingForm();
                 render();
                 if (savedId) revealNode(savedId);
-                showToast(t('dev.saved'));
+                setInspectorTitle(values.name, savedId);
+                showToast(t('dev.saved'), 1800);
                 await refresh({force: true});
                 await refreshDraftPreview();
                 return;
@@ -3609,7 +3663,8 @@ export function createDevicesPage(ctx) {
             formSignature = null;
             ctrlSignature = null;
             clearPendingForm();
-            showToast(t('dev.saved'));
+            setInspectorTitle((result.device && result.device.name) || values.name, id);
+            showToast(t('dev.saved'), 1800);
             await refresh({force: true});
             revealNode(id);
         } catch (error) {
@@ -3626,6 +3681,7 @@ export function createDevicesPage(ctx) {
      */
     async function saveAllDrafts() {
         if (!drafts.length) return;
+        hideToast();
         const key = selectedKeys.size === 1 ? [...selectedKeys][0] : '';
         const current = draftByKey(key);
         const form = $('#devFormEl');
@@ -3649,6 +3705,8 @@ export function createDevicesPage(ctx) {
                 return;
             }
             const savedIds = Object.values(result.id_map || {});
+            const firstSaved = drafts.find(item => (result.id_map || {})[item.key] === savedIds[0]);
+            const firstSavedName = firstSaved ? firstSaved.device.name : '';
             drafts = [];
             draftRfLinks = [];
             draftCtlLinks = [];
@@ -3661,7 +3719,8 @@ export function createDevicesPage(ctx) {
             ctrlSignature = null;
             clearPendingForm();
             render();
-            showToast(t('dev.saved'));
+            setInspectorTitle(firstSavedName, savedIds[0]);
+            showToast(t('dev.saved'), 1800);
             await refresh({force: true});
             // 批量保存可能产生多张新卡：单张精确 reveal，多张直接按包围盒适应视口。
             if (savedIds.length > 1) fitAll();
@@ -4518,7 +4577,24 @@ export function createDevicesPage(ctx) {
         window.addEventListener('blur', stopTower);
 
         $('#devForm').addEventListener('submit', submitForm);
-        $('#devForm').addEventListener('input', () => { formDirty = true; });
+        // 浏览器原生 required 拦截时，在表单内给出字段级中文提示，而不是只弹「请填写此字段」。
+        $('#devForm').addEventListener('invalid', event => {
+            event.preventDefault();
+            const box = $('#devFormError');
+            hideToast();
+            if (!box || box.textContent) return;
+            box.textContent = t('dev.form.required', {field: fieldLabelOf(event.target)});
+            box.classList.remove('hidden');
+            event.target.scrollIntoView?.({block: 'nearest'});
+        }, true);
+        $('#devForm').addEventListener('input', () => {
+            formDirty = true;
+            const box = $('#devFormError');
+            if (box && box.textContent) {
+                box.textContent = '';
+                box.classList.add('hidden');
+            }
+        });
         $('#devForm').addEventListener('change', event => {
             if (!event.target) return;
             // 切手动或切到「不接入」立刻收起只服务于自动接入的字段；只改可见性，输入值原样保留。
