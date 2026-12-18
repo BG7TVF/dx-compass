@@ -234,3 +234,25 @@ test('保存失败在表单内提示、先清旧成功提示、标题立即更�
     assert.match(source, /label\.style\.display = local \? 'none'/,
         '本地 COM 要隐藏地址/端口但保留输入值');
 });
+
+test('自定义设备切本地 COM 再切回网络时保留地址/端口', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /captureCustomHiddenConnection\(form\)/,
+        '切物理链路前要采集 host/port 到 pending');
+    assert.match(source, /Object\.assign\(state\.connection, customHiddenConn\)/,
+        '局部重绘要把 pending 地址/端口回填到连接项');
+    assert.match(source, /connection\[key\] = customHiddenConn\[key\]/,
+        '保存本地 COM 时也要带上 pending 地址/端口');
+});
+
+test('必填校验失败滚动到字段并标红，错误提示贴近字段', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /showFieldError\(event\.target/,
+        'invalid 事件要定位到具体字段');
+    assert.match(source, /scrollIntoView\?\.\(\{block: 'center'\}\)/,
+        '错误字段要滚动到可见区');
+    assert.match(source, /dev-field-error/,
+        '错误提示要贴在字段旁');
+    assert.match(source, /clearFieldErrors/,
+        '输入修正后要清除红框与提示');
+});

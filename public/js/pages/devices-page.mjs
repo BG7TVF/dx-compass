@@ -221,6 +221,10 @@ export function applyDraftFormValues(draft, values) {
  * 渲染函数不再回写任何模块级状态（现函数内原先的 currentCustomKind 赋值已删除）。
  */
 let customDraftKindOverride = '';
+/* 自定义设备切到本地 COM 后 host/port 不再渲染，但它们的值要留到切回网络/保存时使用。 */
+let customHiddenConn = {};
+/* pending 归属的选中对象，换设备/换草稿时清空，避免地址串台。 */
+let customHiddenOwner = '';
 /**
  * 接入方式 / 接入模式的草稿覆盖（事故 0a）：{method, mode}，只作用于当前选中对象。
  * 分组门控靠「不产出 DOM」实现，所以改这两个下拉必须重画表单；重画的取值来自 DOM
@@ -1335,6 +1339,40 @@ export function createDevicesPage(ctx) {
             .join('')
             .trim();
         return text || (field && field.name) || '';
+    }
+
+    /** 清掉字段级红框与内联错误，输入修正后立即恢复。 */
+    function clearFieldErrors(form) {
+        if (!form) return;
+        for (const node of form.querySelectorAll('.dev-field-error')) node.remove();
+        for (const node of form.querySelectorAll('.is-invalid')) node.classList.remove('is-invalid');
+        const box = $('#devFormError');
+        if (box) {
+            box.textContent = '';
+            box.classList.add('hidden');
+        }
+    }
+
+    /** 在第一个校验失败字段旁显示错误，滚动并聚焦，避免提示落在表单最底部看不到。 */
+    function showFieldError(field, message) {
+        if (!field) return;
+        const form = field.form || $('#devFormEl');
+        if (form && form.querySelector('.is-invalid')) return;
+        field.classList.add('is-invalid');
+        const label = field.closest ? field.closest('label') : null;
+        if (label) {
+            label.classList.add('is-invalid');
+            const note = document.createElement('span');
+            note.className = 'dev-field-error';
+            note.textContent = message;
+            label.appendChild(note);
+        }
+        field.scrollIntoView?.({block: 'center'});
+        try {
+            field.focus({preventScroll: true});
+        } catch (error) {
+            field.focus?.();
+        }
     }
 
     /** 本地 COM 时隐藏地址/端口（只改样式，输入值仍留在 DOM，切回网络可继续用）。 */
@@ -2497,7 +2535,8 @@ export function createDevicesPage(ctx) {
         };
         const protocol = draft.protocol;
         const kind = protocolKind(protocol);
-        const connection = draft.connection || {};
+        // 物理链路切到本地 COM 时 host/port 不在 DOM 里，用 pending 值补回，切回网络仍可见。
+        const connection = Object.assign({}, customHiddenConn, draft.connection || {});
         const protocols = customProtocols();
         const presetList = customPresetsFor(value.type);
         const preset = String(draft.preset || '');
@@ -2665,6 +2704,10 @@ export function createDevicesPage(ctx) {
             const value = String(input.value || '').trim();
             if (value) connection[field.key] = value;
         }
+        // 本地 COM 不渲染 host/port，但提交时仍带上 pending，避免保存本地模式时清掉网络地址。
+        for (const key of ['host', 'port']) {
+            if (!(key in connection) && customHiddenConn[key]) connection[key] = customHiddenConn[key];
+        }
         access.connection = connection;
         access.fields = [...form.querySelectorAll('[data-kind="field"]')]
             .map(row => collectFieldRow(row, kind)).filter(Boolean);
@@ -2703,6 +2746,18 @@ export function createDevicesPage(ctx) {
     }
 
     /**
+     * 切物理链路前先把 host/port 收进 pending：本地 COM 分支不渲染这两个控件，
+     * 不先采集的话切回网络只能拿到空串（问题：地址/端口被清空）。
+     */
+    function captureCustomHiddenConnection(form) {
+        if (!form) return;
+        for (const key of ['host', 'port']) {
+            const input = form.querySelector(`[name="custom_conn_${key}"]`);
+            if (input) customHiddenConn[key] = String(input.value || '');
+        }
+    }
+
+    /**
      * 换协议 / 换物理链路只重画 .dev-custom-block 内部（问题 5.4）：
      * 不调用 renderInspector()，因此波段、端口、连线、台账与表单滚动位置都不动；
      * 重画前先 captureCustomState，重画后同名控件的值由描述符渲染时回填。
@@ -2711,8 +2766,10 @@ export function createDevicesPage(ctx) {
         const block = form ? form.querySelector('.dev-custom-block') : null;
         const value = selectedValue();
         if (!block || !value) return;
+        captureCustomHiddenConnection(form);
         const oldProtocol = String(block.dataset.protocol || customProtocolOf(value));
         const state = captureCustomState(form, oldProtocol);
+        Object.assign(state.connection, customHiddenConn);
         setDraftOverlays({kind: state.protocol, access: draftOverlays().access});
         const holder = document.createElement('div');
         holder.innerHTML = customAccessHtml(value, 'custom', state);
@@ -3189,7 +3246,21 @@ export function createDevicesPage(ctx) {
         }
         const signature = [value.id || 'draft', value.type, value.access_method || ''].join('|');
         if (!formDirty && signature !== formSignature) {
+            const owner = selectedKeys.size === 1 ? [...selectedKeys][0] : '';
+            if (owner !== customHiddenOwner) {
+                customHiddenOwner = owner;
+                customHiddenConn = {};
+            }
             formBox.innerHTML = formHtml();
+            // 已保存设备即使当前是本地 COM，也要把库里的 host/port 记下来，切回网络时才能回填。
+            const access = accessOf(value);
+            if (access && access.connection && typeof access.connection === 'object') {
+                for (const key of ['host', 'port']) {
+                    if (access.connection[key] !== undefined && access.connection[key] !== null) {
+                        customHiddenConn[key] = String(access.connection[key]);
+                    }
+                }
+            }
             // 表单换成另一台设备了，上一台的发现结果不再有落脚点。
             camFound = [];
             formSignature = signature;
@@ -4580,23 +4651,16 @@ export function createDevicesPage(ctx) {
         // 浏览器原生 required 拦截时，在表单内给出字段级中文提示，而不是只弹「请填写此字段」。
         $('#devForm').addEventListener('invalid', event => {
             event.preventDefault();
-            const box = $('#devFormError');
             hideToast();
-            if (!box || box.textContent) return;
-            box.textContent = t('dev.form.required', {field: fieldLabelOf(event.target)});
-            box.classList.remove('hidden');
-            event.target.scrollIntoView?.({block: 'nearest'});
+            showFieldError(event.target, t('dev.form.required', {field: fieldLabelOf(event.target)}));
         }, true);
-        $('#devForm').addEventListener('input', () => {
+        $('#devForm').addEventListener('input', event => {
             formDirty = true;
-            const box = $('#devFormError');
-            if (box && box.textContent) {
-                box.textContent = '';
-                box.classList.add('hidden');
-            }
+            clearFieldErrors(event.target.form);
         });
         $('#devForm').addEventListener('change', event => {
             if (!event.target) return;
+            clearFieldErrors(event.target.form);
             // 切手动或切到「不接入」立刻收起只服务于自动接入的字段；只改可见性，输入值原样保留。
             /* 分组改成「不产出 DOM」以后，改这两个下拉必须重画表单——只改 class 不成立（§2 / 事故 0a）。
              * 下拉当前值先抓进草稿覆盖，重建时按覆盖值渲染，否则会弹回库里那份。 */

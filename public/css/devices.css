@@ -273,6 +273,20 @@
     color: var(--text-dim);
 }
 
+/* 必填校验失败：字段本身标红，错误提示紧贴字段而不是落在表单最底部。 */
+.dev-form label.is-invalid { color: var(--red); }
+.dev-form label.is-invalid input,
+.dev-form label.is-invalid select,
+.dev-form label.is-invalid textarea {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px var(--red);
+}
+.dev-field-error {
+    color: var(--red);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
 .dev-seat-label { display: inline; }
 
 .dev-form input,
