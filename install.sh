@@ -22,6 +22,16 @@
 
 set -euo pipefail
 
+# 页面内更新由 scripts/apply-update.sh 通过 systemd-run 启动本脚本。transient unit
+# 不会继承调用方的 HOME（systemd 只给带 User= 的 unit 设 $HOME），而 set -u 下
+# 任何一个 ${HOME} 都会让安装在做完 git reset、还没装依赖时直接退出——页面第一次
+# 点击就是这样失败的。缺 HOME 时按当前用户补一个，别让升级路径依赖调用环境。
+if [[ -z "${HOME:-}" ]]; then
+    HOME="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"
+    [[ -n "${HOME}" ]] || HOME="/root"
+    export HOME
+fi
+
 # --------------------------------------------------------------------------- #
 # Constants
 # --------------------------------------------------------------------------- #

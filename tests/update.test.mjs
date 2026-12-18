@@ -546,6 +546,97 @@ test('a finished update settles instead of parking a green box on the panel', ()
         '新任务不能被上一轮待触发的自动收尾抹掉');
 });
 
+/* 回归：4b341aa 把 running 收敛进 jobState 时丢了「已有结论就不算运行中」这一半，
+ * 于是一次已经失败的安装在 phase 仍是「新鲜」的 15 分钟内被持续报成运行中：
+ * 页面收不了尾、安装按钮一直隐藏，重试还会被 busy 守卫挡下。 */
+test('a verdict ends the job even while its phase is still fresh', t => {
+    const repo = withFakeRepo(t);
+    const now = Date.now();
+    const sec = Math.floor(now / 1000);
+    writeState(repo.files, {jobId: 'update-v1', kind: 'update', startedAt: now - 4000, from: {}});
+    writePhase(repo.files, 'install', sec, 'npm ci');
+    writeResult(repo.files, 'fail', sec, 'install.sh-exit-1');
+
+    const view = apply.status({now});
+    assert.equal(view.status, 'failed');
+    const failed = apply.publicState();
+    assert.equal(failed.running, false, '有结论的安装不能被报成仍在运行');
+    assert.equal(failed.phase, null);
+
+    writeResult(repo.files, 'ok', sec, '9.9.9');
+    assert.equal(apply.status({now}).status, 'success');
+    assert.equal(apply.publicState().running, false, '成功同样要立刻收尾');
+});
+
+/* 首次点击失败的回归：失败结论落盘后必须马上允许重试，而不是等 phase 过期。 */
+test('a failed install can be retried at once', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const now = Date.now();
+    writeState(repo.files, {jobId: 'update-r1', kind: 'update', startedAt: now - 3000, from: {}});
+    writePhase(repo.files, 'install', Math.floor(now / 1000), '');
+    writeResult(repo.files, 'fail', Math.floor(now / 1000), 'install.sh-exit-1');
+    assert.equal(apply.publicState().running, false);
+
+    const launches = [];
+    apply.setLaunchFactory(() => {
+        launches.push(1);
+        return {ok: true};
+    });
+    const retry = apply.start({confirm: true});
+    assert.equal(retry.ok, true, JSON.stringify(retry));
+    assert.equal(retry.started, true);
+    assert.equal(launches.length, 1);
+});
+
+/* 连续两次点击：跑到一半时第二次必须被 busy 挡下；第一次收尾后第二次要能真正起来。 */
+test('two consecutive clicks run one updater at a time and the retry starts', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const launches = [];
+    apply.setLaunchFactory(() => {
+        launches.push(1);
+        return {ok: true};
+    });
+
+    assert.equal(apply.start({confirm: true}).ok, true);
+    assert.equal(launches.length, 1);
+    const blocked = apply.start({confirm: true});
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.error, 'busy');
+    assert.equal(launches.length, 1, '运行中的任务不能因为第二次点击再起一个 updater');
+
+    const sec = Math.floor(Date.now() / 1000);
+    writePhase(repo.files, 'install', sec, '');
+    writeResult(repo.files, 'fail', sec, 'install.sh-exit-1');
+    const closed = apply.publicState();
+    assert.equal(closed.running, false, '收尾后页面才能重新露出安装按钮');
+
+    const second = apply.start({confirm: true});
+    assert.equal(second.ok, true, JSON.stringify(second));
+    assert.equal(launches.length, 2);
+});
+
+/* 页面内安装由 systemd-run 起 transient unit，它不继承调用方的 HOME；而 install.sh
+ * 在 set -u 下直接引用 ${HOME}，缺了它整次安装会在 reset 之后、装依赖之前退出。 */
+test('the updater hands install.sh a HOME so set -u cannot abort it', t => {
+    const repo = withFakeRepo(t);
+    withLinux(t);
+    const seen = [];
+    apply.setSpawnFactory((command, args) => {
+        seen.push({command, args});
+        return {on() {}, unref() {}};
+    });
+    assert.equal(apply.start({confirm: true}).ok, true);
+    const home = process.env.HOME;
+    assert.ok(home, '测试机自身要有 HOME 才能校验透传');
+    assert.ok(seen[0].args.includes('--setenv=HOME=' + home),
+        'transient unit 必须显式拿到 HOME，不能指望 systemd-run 继承调用方环境');
+    const installer = readRepo('install.sh');
+    assert.match(installer, /if \[\[ -z "\$\{HOME:-\}" \]\]/,
+        '安装脚本自己也要兜住缺失的 HOME，手动 systemd-run 调用时同样安全');
+});
+
 test('public status leaks no paths, logs or git internals', t => {
     const repo = withFakeRepo(t);
     const now = Math.floor(Date.now() / 1000);
