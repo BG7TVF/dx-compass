@@ -289,6 +289,11 @@ export function createDevicesPage(ctx) {
         return label === key ? String(type || '') : label;
     }
 
+    /** 电台的身份字段与其它类型走不同落库路径（access_json.identity），渲染入口要分开。 */
+    function isRadioType(type) {
+        return String(type || '').trim().toLowerCase() === 'radio';
+    }
+
     function errorText(code, params) {
         const key = ERROR_KEYS[code];
         return key ? t(key, params) : t('dev.error.generic');
@@ -375,21 +380,25 @@ export function createDevicesPage(ctx) {
             .concat(models.map(model =>
                 `<option value="${esc(model.id)}"${modelValue === model.id ? ' selected' : ''}>${esc(model.name)}</option>`))
             .concat([`<option value="other"${modelValue === 'other' ? ' selected' : ''}>${esc(t('dev.config.modelOther'))}</option>`]);
-        const definition = rotatorDefinitionFor(Object.assign({}, merged, {model: modelValue}));
+        const chosen = Boolean(brandId && modelValue);
+        const definition = chosen ? rotatorDefinitionFor(Object.assign({}, merged, {model: modelValue})) : null;
         const protocols = rotatorProtocols(definition);
         const current = protocols.includes(String(merged.protocol || '')) ? String(merged.protocol) : protocols[0];
         const protocolOptions = protocols.map(item =>
             `<option value="${esc(item)}"${item === current ? ' selected' : ''}>${esc(item.toUpperCase())}</option>`).join('');
         const fields = (definition && definition.fields) || [];
         /* 品牌/型号/协议三个选择器与 hint 段落是组合件（协议在只有一个候选时降级为只读提示），
-         * 不是「某个 config 键的一格」，留在渲染模块之外；其余格按表序产出。 */
+         * 不是「某个 config 键的一格」，留在渲染模块之外；其余格按表序产出。
+         * 未选全品牌与型号时只出这两个目录选择器，避免先展示通用 rotctld 端口。 */
         return renderRows('rotator', fieldRows('rotator'), Object.assign(vendorRowScope(fields, merged), {
             values: merged,
             prefix: `<label data-group="vendor">${t('dev.config.brand')}<select name="cfg_rotator_brand">${brandOptions.join('')}</select></label>
             <label data-group="vendor">${t('dev.config.rotatorModel')}<select name="cfg_rotator_model">${modelOptions.join('')}</select></label>` +
-                (protocols.length > 1
-                    ? `<label data-group="vendor" data-conn="1">${t('dev.config.protocol')}<select name="cfg_rotator_protocol">${protocolOptions}</select></label>`
-                    : `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: current.toUpperCase()})}</p>`) +
+                (chosen
+                    ? (protocols.length > 1
+                        ? `<label data-group="vendor" data-conn="1">${t('dev.config.protocol')}<select name="cfg_rotator_protocol">${protocolOptions}</select></label>`
+                        : `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: current.toUpperCase()})}</p>`)
+                    : '') +
                 (definition && definition.hint ? `<p class="dev-note" data-group="vendor">${esc(t(definition.hint))}</p>` : '')
         }));
     }
@@ -438,7 +447,7 @@ export function createDevicesPage(ctx) {
     }
 
     /** 切换器/矩阵配置：型号决定字段；通用继电器板保留 relay/channels。 */
-    function switchConfigFields(value) {
+    function switchConfigFields(value, method) {
         const type = value.type;
         const config = value.config || {};
         const brandId = String(config.brand || '');
@@ -455,19 +464,26 @@ export function createDevicesPage(ctx) {
             .concat(models.map(item =>
                 `<option value="${esc(item.id)}"${modelValue === item.id ? ' selected' : ''}>${esc(item.name)}</option>`))
             .concat([`<option value="other"${modelValue === 'other' ? ' selected' : ''}>${esc(t('dev.config.modelOther'))}</option>`]);
-        const definition = switchDefinitionFor(type, {brand: brandId, model: modelValue});
-        const generic = !definition || definition.id === 'relay-board';
-        const fields = (definition && definition.fields) || [];
+        /* 自定义分支的端口数由用户填写（§4C），与库里残留的品牌/型号无关；
+         * 原厂分支必须先选全品牌和型号，才按型号能力显示设置。 */
+        const custom = method === 'custom';
+        const chosen = Boolean(brandId && modelValue);
+        const definition = (custom || chosen)
+            ? switchDefinitionFor(type, {brand: brandId, model: modelValue})
+            : null;
+        const generic = custom || (chosen && (!definition || definition.id === 'relay-board'));
+        const fields = (!custom && chosen && !generic && definition) ? (definition.fields || []) : [];
         const plan = value.port_plan && value.port_plan.source === 'model' ? value.port_plan : null;
         // 有型号时路数由型号定义给出，面板只读展示；未选型号或选「其他」才允许手填。
-        const planned = definition && definition.ports ? definition.ports : null;
+        const planned = !custom && chosen && definition && definition.ports ? definition.ports : null;
         /* 固定路数提示 / 端口重算告警不是控件，是只读段落，留在渲染模块之外。 */
-        const notes = (generic ? ''
-            : `<p class="dev-note" data-group="vendor">${t('dev.switch.fixedPorts', {
+        const notes = (!custom && chosen && !generic
+            ? `<p class="dev-note" data-group="vendor">${t('dev.switch.fixedPorts', {
                 in: planned ? planned.in : (config.in_count === undefined ? '—' : config.in_count),
                 out: planned ? planned.out : (config.out_count === undefined ? '—' : config.out_count)
-            })}</p>`) +
-            (!generic && plan && plan.mismatch
+            })}</p>`
+            : '') +
+            (!custom && chosen && !generic && plan && plan.mismatch
                 ? `<p class="dev-note dev-warn">${esc(t('dev.switch.portsRecalculated', {
                         manual_in: plan.manual_in === null ? '—' : plan.manual_in,
                         manual_out: plan.manual_out === null ? '—' : plan.manual_out,
@@ -479,11 +495,11 @@ export function createDevicesPage(ctx) {
         /* 「哪些格该出现」字段表答不了：路数与通道映射取决于是否按型号固定端口，
          * 键名映射只有 station-genius 才有。页面把这个条件翻译成 activeKeys 交给渲染模块，
          * 但仍然不自己写任何一格 HTML。 */
-        if (generic) {
+        if (generic && (custom || chosen)) {
             scope.activeKeys.add('out_count');
             if (type === 'matrix') scope.activeKeys.add('in_count');
             scope.activeKeys.add('channels');
-        } else {
+        } else if (!custom && chosen) {
             scope.activeKeys.add('antenna_bands');
             if (definition && definition.id === 'station-genius') scope.activeKeys.add('key_map');
         }
@@ -493,10 +509,12 @@ export function createDevicesPage(ctx) {
             literals: {antenna_bands: '{"1":["20m","15m"]}', key_map: '["7","8","9","/","*","-","0"]'},
             prefix: `<label data-group="vendor">${t('dev.config.brand')}<select name="cfg_switch_brand">${brandOptions.join('')}</select></label>
             <label data-group="vendor">${t('dev.config.switchModel')}<select name="cfg_switch_model">${modelOptions.join('')}</select></label>` +
-                (definition && definition.protocol
+                (!custom && chosen && definition && definition.protocol
                     ? `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: definition.protocol.toUpperCase()})}</p>`
                     : '') +
-                (definition && definition.hint ? `<p class="dev-note" data-group="vendor">${esc(t(definition.hint))}</p>` : ''),
+                (!custom && chosen && definition && definition.hint
+                    ? `<p class="dev-note" data-group="vendor">${esc(t(definition.hint))}</p>`
+                    : ''),
             suffix: notes
         }));
     }
@@ -520,7 +538,10 @@ export function createDevicesPage(ctx) {
         values.brand = brandSelect ? brandSelect.value : '';
         values.model = modelSelect ? modelSelect.value : '';
         const selected = selectedValue();
-        box.outerHTML = switchConfigFields(Object.assign({}, selected || {}, {config: values}));
+        const form = document.getElementById('devFormEl');
+        const methodSelect = form ? form.querySelector('select[name="access_method"]') : null;
+        const method = methodSelect ? String(methodSelect.value || '') : accessMethodOf(selected);
+        box.outerHTML = switchConfigFields(Object.assign({}, selected || {}, {config: values}), method);
         formDirty = true;
     }
 
@@ -609,8 +630,11 @@ export function createDevicesPage(ctx) {
             .concat(models.map(model =>
                 `<option value="${esc(model.id)}"${modelValue === model.id ? ' selected' : ''}>${esc(model.name)}</option>`))
             .concat([`<option value="other"${modelValue === 'other' ? ' selected' : ''}>${esc(t('dev.config.modelOther'))}</option>`]);
-        const definition = ampDefinitionFor(Object.assign({}, merged, {model: modelValue}));
-        const protocol = definition ? String(definition.protocol || 'mqtt') : 'mqtt';
+        /* 「选定品牌和型号后才显示该型号支持的设置」：未选全时只渲染两个目录选择器，
+         * 不把通用型号（MQTT 兼容路径）的参数提前当成该型号的能力。 */
+        const chosen = Boolean(brandId && modelValue);
+        const definition = chosen ? ampDefinitionFor(Object.assign({}, merged, {model: modelValue})) : null;
+        const protocol = definition ? String(definition.protocol || 'mqtt') : '';
         const fields = definition ? (definition.fields || []) : [];
         /* 品牌/型号选择器、型号下架提示、协议只读提示、hint 段落都是组合件，
          * 由页面按原样拼在容器头部；型号表登记的键一律交给渲染模块。 */
@@ -618,8 +642,8 @@ export function createDevicesPage(ctx) {
             values: merged,
             prefix: `<label data-group="vendor">${t('dev.config.brand')}<select name="cfg_amp_brand">${brandOptions.join('')}</select></label>
             <label data-group="vendor">${t('dev.config.ampModel')}<select name="cfg_amp_model">${modelOptions.join('')}</select></label>` +
-                (removed ? `<p class="dev-note" data-group="vendor">${esc(t('dev.config.ampModelRemoved'))}</p>` : '') +
-                `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: protocol.toUpperCase()})}</p>` +
+                (chosen && removed ? `<p class="dev-note" data-group="vendor">${esc(t('dev.config.ampModelRemoved'))}</p>` : '') +
+                (chosen ? `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: protocol.toUpperCase()})}</p>` : '') +
                 (definition && definition.hint ? `<p class="dev-note" data-group="vendor">${esc(t(definition.hint))}</p>` : '')
         }));
     }
@@ -1659,8 +1683,8 @@ export function createDevicesPage(ctx) {
         // 原厂四类还要先解析型号表：型号表决定「有哪些键」，字段表决定「每格的取值域与标签」。
         if (value.type === 'amp') return ampConfigFields(value.config, null, value.amp_model_removed);
         if (value.type === 'rotator') return rotatorConfigFields(value.config);
-        if (value.type === 'switch' || value.type === 'matrix') return switchConfigFields(value);
-        const extra = {values: value.config || {}, options: {devices: realDevices(value.id)}};
+        if (value.type === 'switch' || value.type === 'matrix') return switchConfigFields(value, ctx && ctx.method);
+        const extra = {values: value.config || {}, options: {devices: realDevices(value.id)}, widgets: {}};
         if (value.type === 'camera') extra.widgets['camera-discover'] = cameraDiscoverBlock();
         return renderRows(value.type, rows, extra);
     }
@@ -1684,7 +1708,8 @@ export function createDevicesPage(ctx) {
         const computer = String(identity.computer || config.computer || '');
         const model = String(identity.radio_name || config.model || '');
         // 报文来源即接入方式（四选），控件在表单主区，这里只出「等谁的数据」的实况提示。
-        const source = accessMethodOf(value);
+        // 取草稿覆盖后的值，切换下拉后提示与 radio_nr 的显示条件才会同步变化。
+        const source = effectiveMethod(value);
         const live = ((snapshot && snapshot.access && snapshot.access.logger_sources &&
             snapshot.access.logger_sources.live) || []).filter(item => item.family === source);
         // callsign / station 折叠进「高级」小节（§4 第 1 条）：只有日志软件没上报身份时才生效。
@@ -1850,6 +1875,19 @@ export function createDevicesPage(ctx) {
         if (methods.includes(stored)) return stored;
         const resolved = resolveMethod(type, stored);
         return methods.includes(resolved) ? resolved : methods[0];
+    }
+
+    /**
+     * 表单当前生效的接入方式（含草稿覆盖）。
+     * 下拉、字段门控与控制面板必须读同一份结果，否则改下拉后会出现
+     * 「表单已收起但控制面板还在」的错位。
+     */
+    function effectiveMethod(value) {
+        const methods = accessMethodsFor(value && value.type);
+        if (!methods.length) return '';
+        const draft = draftOverlays().access || {};
+        const method = methods.includes(draft.method) ? draft.method : accessMethodOf(value);
+        return method;
     }
 
     /** 库里的原值不在取值域内：界面要说明这是回落显示，而不是用户选了这一项。 */
@@ -2185,8 +2223,8 @@ export function createDevicesPage(ctx) {
         return `<section class="dev-custom-block" data-protocol="${esc(protocol)}">
             <h4>${t('dev.custom.title')}</h4>
             <div class="dev-grid" data-conn="1">
-                ${presetSelect}
                 <label>${t('dev.custom.protocol')}<select name="custom_protocol">${protocolOptions}</select></label>
+                ${presetSelect}
                 ${parts.core}
             </div>
             ${parts.advanced}
@@ -2428,8 +2466,7 @@ export function createDevicesPage(ctx) {
             : '';
         const methods = accessMethodsFor(value.type);
         // 草稿覆盖优先：刚改过下拉但还没保存时，重画要按界面上的值渲染。
-        const draft = draftOverlays().access || {};
-        const method = methods.includes(draft.method) ? draft.method : accessMethodOf(value);
+        const method = effectiveMethod(value);
         const noAccess = method === 'none';
         /* 接入方式只有一个下拉（R1），三选：不接入 / 原厂协议 / 自定义设备；
          * 电台在同一位置出四选（N1MM / HRD / DXLog / TR4W 报文，R6），不再另出一个
@@ -2454,23 +2491,25 @@ export function createDevicesPage(ctx) {
         const manual = noAccess;
         // 门控上下文交给 configFields / customAccessHtml：分组不成立就根本不产出 DOM（§2）。
         const ctx = {type: value.type, method};
+        /* 不接入时 §8.2 只保留名称/备注/波段/偏移/超时/父设备/RF 端口与电台席位：
+         * config 区（品牌、型号、协议、地址、端口、通道等）整段不产出；地址行也属于协议信息。 */
         return `<form id="devFormEl" class="dev-form${manual ? ' is-manual' : ''}${noAccess ? ' is-noaccess' : ''}" data-dev-id="${esc(isDraft ? '' : value.id)}" data-draft="${isDraft ? '1' : '0'}" data-access="${esc(noAccess ? 'none' : (['vendor', 'custom'].includes(method) ? method : 'auto'))}">
             <h3>${t(isDraft ? 'dev.form.new' : 'dev.form.edit')}</h3>
             <div class="dev-form-type"><span class="dev-node-badge">${esc(TYPE_BADGE[value.type] || 'O')}</span>${esc(typeLabel(value.type))}</div>
             <div class="dev-grid">
                 <label>${t('dev.form.name')}<input name="name" maxlength="60" required value="${esc(value.name)}"></label>
                 ${methodSelect}
-                ${configFields(value, ctx)}
+                ${noAccess ? '' : configFields(value, ctx)}
                 ${bands}
                 ${offset}
-                ${groupVisible('conn', ctx) ? travel : ''}
+                ${travel}
             </div>
             ${customAccessHtml(value, method)}
             ${accessHint}
             ${staleMethod}
             ${noAccessHint}
             ${seat}
-            <p class="dev-note">${t('dev.form.address')} · ${esc(controlAddressLabel(value, isDraft ? key : value.id) || '—')}</p>
+            ${noAccess ? '' : `<p class="dev-note">${t('dev.form.address')} · ${esc(controlAddressLabel(value, isDraft ? key : value.id) || '—')}</p>`}
             <p class="dev-note">${t('dev.form.parentFixed')} · ${esc(isDraft ? '—' : parentLabel(value))}</p>
             <p class="dev-note">${t('dev.form.rfPorts')} · ${esc(isDraft ? '—' : (rfPorts(value.id).map(port => port.band ? `${port.key} (${port.band})` : port.key).join(' · ') || '—'))}</p>
             ${value.notes ? `<p class="dev-note">${t('dev.form.notes')} · ${esc(value.notes)}</p>` : ''}
@@ -2514,11 +2553,11 @@ export function createDevicesPage(ctx) {
         return seats.map(seat => `<option value="${esc(seat.seat)}"${seat.seat === commandSeat ? ' selected' : ''}>${esc(seat.seat)}</option>`).join('');
     }
 
-    function controlHtml(device) {
+    function controlHtml(device, method) {
         if (!device || !['rotator', 'matrix', 'switch', 'tower', 'amp'].includes(device.type)) return '';
-        /* 「不接入」不再整块隐藏面板：它就是旧口径里的「手动」，面板照常出，
-         * 按钮照常可点——点下去不是下发，而是把人工操作登记为已生效并广播给所有席位
-         * （commands.js 的 manual 分支）。把它藏起来等于把人工登记这个能力一起删掉。 */
+        /* 不接入的设备没有可下发的链路，控制面板整块不渲染（§8.2 / §8.5）。 */
+        const effective = method === undefined ? effectiveMethod(device) : String(method || '');
+        if (effective === 'none') return '';
         const status = '<p class="dev-ctrl-status" id="devCtrlStatus"></p>';
         const error = '<p class="dev-form-error hidden" id="devCtrlError"></p>';
         const seat = `<label>${t('dev.control.seat')}<select id="devCtrlSeat">${commandSeatOptions()}</select></label>`;
@@ -2710,10 +2749,12 @@ export function createDevicesPage(ctx) {
         }
         // 面板按接入方式重画；接入方式是它的派生列，存量未回填的行还要靠 access_mode 兜底，
         // 所以两列都进签名，避免服务端派生后按钮区停在旧口径。
-        const signature = [value.id, value.type, value.access_method || '', value.access_mode || 'auto',
+        const method = effectiveMethod(value);
+        const signature = [value.id, value.type, method,
+            value.access_method || '', value.access_mode || 'auto',
             (value.config && value.config.brand) || '', (value.config && value.config.model) || ''].join('|');
         if (signature !== ctrlSignature) {
-            container.innerHTML = controlHtml(value);
+            container.innerHTML = controlHtml(value, method);
             ctrlSignature = signature;
         }
         updateControlStatus(value);
@@ -3102,15 +3143,14 @@ export function createDevicesPage(ctx) {
                     }
                     config[field.key] = value;
                 }
-                const generic = !definition || definition.id === 'relay-board';
-                if (generic) {
-                    const outCount = readInput(data, 'cfg_out_count');
-                    if (outCount !== null) config.out_count = outCount;
-                    if (type === 'matrix') {
-                        const inCount = readInput(data, 'cfg_in_count');
-                        if (inCount !== null) config.in_count = inCount;
-                    }
-                }
+            }
+            /* §4C：自定义设备允许用户填写端口数，原厂通用型号同样可填；
+             * 控件不在 DOM（原厂具体型号只读）时 readInput 返回 null，不覆盖已存值。 */
+            const outCount = readInput(data, 'cfg_out_count');
+            if (outCount !== null) config.out_count = outCount;
+            if (type === 'matrix') {
+                const inCount = readInput(data, 'cfg_in_count');
+                if (inCount !== null) config.in_count = inCount;
             }
             // 下面三项的控件在 vendor 分组内：没产出就整块跳过，不能退回 {} / [] 覆盖已存映射。
             const bandsText = readInput(data, 'cfg_antenna_bands');
