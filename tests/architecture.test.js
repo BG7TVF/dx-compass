@@ -915,6 +915,18 @@ test('QSO 顶栏/速率/落点的数据口径', () => {
 
     // “我的 SPOT”历史按新→旧回放，超出上限必须按到期时间淘汰最早一条。
     assert.match(qso, /entry\._dieAt < oldest/);
+
+    // 地图上的“我的 SPOT”点：spot_call 是被听的台（本台），de 才是监听台；
+    // tooltip 与告警卡片的 DE 都必须用 de，缺失时用占位符而不是本台呼号。
+    const spotter = (/    function spotterOf\(spot\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];
+    assert.ok(spotter, 'spotterOf 必须存在');
+    assert.match(spotter, /spot\.de/);
+    assert.doesNotMatch(spotter, /spot_call/);
+    const addSpot = (/    function addMySpot\(spot, bornAt\) \{[\s\S]*?\n    \}/.exec(qso) || [''])[0];
+    assert.ok(addSpot, 'addMySpot 必须存在');
+    assert.match(addSpot, /spotterOf\(spot\) \|\| '—'/);
+    assert.doesNotMatch(addSpot, /spot\.spot_call/);
+    assert.match(qso, /const de = spotterOf\(spot\);/);
 });
 
 test('大屏地球的 SPOT/QSO 落点字段与数据规范一致', () => {

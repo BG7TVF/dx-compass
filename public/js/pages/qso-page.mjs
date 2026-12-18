@@ -255,6 +255,12 @@ export function createQsoPage(ctx) {
         return [spot.spot_call || '?', spot.band || '', spot.freq || '', spot.timestamp || ''].join('|');
     }
 
+    /* spots DTO 里 spot_call 是被听到的台（本台呼号），de 才是监听台。
+     * 监听台缺失时返回空串，由展示层用占位符处理，绝不能再回退到本台呼号。 */
+    function spotterOf(spot) {
+        return String((spot && spot.de) || '').trim().toUpperCase();
+    }
+
     /* bornAt lets history/backfill restore the spot's real age so a reloaded
      * page keeps the remaining part of mySpotTtl instead of extending it. */
     function addMySpot(spot, bornAt) {
@@ -273,7 +279,7 @@ export function createQsoPage(ctx) {
                 {L, color: '#e74c3c', weight: 2, opacity: 0.9, interactive: false}));
         }
         const marker = L.marker([lat, lon], {icon: ctx.spot.dotIcon('#e74c3c', 12)}).addTo(state.map);
-        marker.bindTooltip([spot.spot_call, bandLabel(spot.band, Number(spot.freq)), spot.mode]
+        marker.bindTooltip([spotterOf(spot) || '—', bandLabel(spot.band, Number(spot.freq)), spot.mode]
             .filter(Boolean).join(' · '), {direction: 'top'});
         layers.push(marker);
         const entry = {layers, spot, _dieAt: born + survival, _bornAt: born};
@@ -861,7 +867,7 @@ export function createQsoPage(ctx) {
         $('#saBand').textContent = spot.band || '';
         $('#saMode').textContent = spot.mode || '';
         $('#saFreq').textContent = spot.freq ? `${spot.freq} kHz` : '';
-        const de = own ? spot.spot_call || spot.de || '' : spot.de || '';
+        const de = spotterOf(spot);
         $('#saDe').textContent = de ? `DE ${de}` : '';
         $('#saSnr').textContent = spot.snr !== null && spot.snr !== undefined
             ? `SNR ${spot.snr} dB` : spot.signal || '';
