@@ -3,9 +3,11 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 
 import {
+    applyDraftFormValues,
     mergeFormValues,
     readFormValues,
     readRotatorConfigValues,
+    rotatorFieldRows,
     writeFormValues
 } from '../public/js/pages/devices-page.mjs';
 
@@ -140,4 +142,45 @@ test('接入方式切换后旋转器本地 COM 仍按当前表单重绘', async 
         '旋转器配置采集必须同时覆盖 select（本地 COM 是下拉）');
     assert.match(source, /const values = readRotatorConfigValues\(box\)/,
         'refreshRotatorConfigFields 必须用统一的采集函数');
+});
+
+test('旋转器本地 COM 取消地址/端口必填，改为要求串口', () => {
+    const rows = [
+        {key: 'host', required: true},
+        {key: 'port', required: true},
+        {key: 'link_access'},
+        {key: 'serial_port'}
+    ];
+    const local = rotatorFieldRows(rows, 'local');
+    assert.equal(local.find(row => row.key === 'host').required, false);
+    assert.equal(local.find(row => row.key === 'port').required, false);
+    assert.equal(local.find(row => row.key === 'serial_port').required, true);
+
+    const tcp = rotatorFieldRows(rows, 'tcp');
+    assert.equal(tcp.find(row => row.key === 'host').required, true);
+    assert.equal(tcp.find(row => row.key === 'port').required, true);
+    assert.equal(tcp.find(row => row.key === 'serial_port').required, false);
+});
+
+test('多草稿各自改名/改配置后保存全部不会互相覆盖', () => {
+    const drafts = [
+        {device: {name: '摄像头 1', config: {fps: 2}}},
+        {device: {name: '摄像头 1', config: {fps: 2}}}
+    ];
+    applyDraftFormValues(drafts[0], {name: 'AAA-DRAFT', config: {fps: 5}});
+    applyDraftFormValues(drafts[1], {name: 'BBB-DRAFT', config: {fps: 1}});
+    assert.deepEqual(drafts.map(item => item.device.name), ['AAA-DRAFT', 'BBB-DRAFT']);
+    assert.deepEqual(drafts.map(item => item.device.config.fps), [5, 1]);
+});
+
+test('切换选中/新建草稿前会把当前表单写回草稿，批量保存后多卡适配视口', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /function selectNode\([\s\S]{0,300}syncSelectedDraftFromForm/,
+        '切换选中对象前必须写回当前草稿');
+    assert.match(source, /function createDraft\([\s\S]{0,300}syncSelectedDraftFromForm/,
+        '新建草稿前必须写回上一份草稿');
+    assert.match(source, /savedIds\.length > 1\) fitAll\(\)/,
+        '批量保存后多张新卡要整体适应视口');
+    assert.match(source, /scope\.requiredKeys\.delete\('host'\)/,
+        '本地 COM 必须同步撤掉型号表声明的地址/端口必填');
 });

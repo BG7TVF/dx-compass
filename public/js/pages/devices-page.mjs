@@ -188,6 +188,29 @@ export function readRotatorConfigValues(box) {
 }
 
 /**
+ * 旋转器字段的必填随物理链路切换：
+ * 本地 COM 不需要地址/端口（它们是网络链路参数），改为要求串口路径；
+ * 网络（串口服务器）仍要求地址/端口，串口路径不参与校验。
+ */
+export function rotatorFieldRows(rows, linkAccess) {
+    const local = String(linkAccess || '') === 'local';
+    return (rows || []).map(row => {
+        if (row.key === 'host' || row.key === 'port') {
+            return Object.assign({}, row, {required: local ? false : row.required});
+        }
+        if (row.key === 'serial_port') return Object.assign({}, row, {required: local});
+        return row;
+    });
+}
+
+/** 草稿编辑写回：切换选中/新建草稿前调用，避免只保存当前选中草稿的改动。 */
+export function applyDraftFormValues(draft, values) {
+    if (!draft || !draft.device || !values || typeof values !== 'object') return draft;
+    Object.assign(draft.device, values);
+    return draft;
+}
+
+/**
  * 自定义区「当前协议」的草稿态覆盖（修问题 5.4 的弹回）：
  * 存的是用户在下拉里选的**协议名**，只作用于当前选中设备/草稿，切换选中对象即清空。
  * 渲染函数不再回写任何模块级状态（现函数内原先的 currentCustomKind 赋值已删除）。
@@ -480,10 +503,19 @@ export function createDevicesPage(ctx) {
         const protocolOptions = protocols.map(item =>
             `<option value="${esc(item)}"${item === current ? ' selected' : ''}>${esc(item.toUpperCase())}</option>`).join('');
         const fields = (definition && definition.fields) || [];
+        const scope = vendorRowScope(fields, merged);
+        // 本地 COM：型号表声明的 host/port 必填要一并撤掉，改为要求串口路径。
+        if (String(merged.link_access || '') === 'local') {
+            scope.requiredKeys.delete('host');
+            scope.requiredKeys.delete('port');
+            scope.requiredKeys.add('serial_port');
+        } else {
+            scope.requiredKeys.delete('serial_port');
+        }
         /* 品牌/型号/协议三个选择器与 hint 段落是组合件（协议在只有一个候选时降级为只读提示），
          * 不是「某个 config 键的一格」，留在渲染模块之外；其余格按表序产出。
          * 未选全品牌与型号时只出这两个目录选择器，避免先展示通用 rotctld 端口。 */
-        return renderRows('rotator', fieldRows('rotator'), Object.assign(vendorRowScope(fields, merged), {
+        return renderRows('rotator', rotatorFieldRows(fieldRows('rotator'), merged.link_access), Object.assign(scope, {
             values: merged,
             prefix: `<label data-group="vendor">${t('dev.config.brand')}<select name="cfg_rotator_brand">${brandOptions.join('')}</select></label>
             <label data-group="vendor">${t('dev.config.rotatorModel')}<select name="cfg_rotator_model">${modelOptions.join('')}</select></label>` +
@@ -1345,6 +1377,8 @@ export function createDevicesPage(ctx) {
     }
 
     function createDraft(type, x, y) {
+        // 新建会切换选中对象，先把上一份草稿的未保存编辑写回。
+        syncSelectedDraftFromForm();
         const slot = defaultSlot();
         const pos = {
             x: Math.max(0, Math.round(Number.isFinite(x) ? x : slot.x)),
@@ -1490,8 +1524,26 @@ export function createDevicesPage(ctx) {
         render();
     }
 
+    /**
+     * 把当前属性面板里未保存的编辑写回所选草稿。
+     * 切换选中对象、新建其它草稿或框选前调用：表单只服务一个选中对象，
+     * 不同步的话「保存全部」只会带上最后一个草稿的改动（A 改名后加 B 会丢 A）。
+     */
+    function syncSelectedDraftFromForm() {
+        const key = selectedKeys.size === 1 ? [...selectedKeys][0] : '';
+        const draft = draftByKey(key);
+        const form = $('#devFormEl');
+        if (!draft || !form) return;
+        try {
+            applyDraftFormValues(draft, formValues(form));
+        } catch (error) {
+            // 表单暂时不完整时保留上一次有效值，保存全部仍会再校验当前草稿。
+        }
+    }
+
     function selectNode(key, additive) {
         // 选设备会取消连线选择，避免 Delete 落到另一种对象上。
+        syncSelectedDraftFromForm();
         selectedWire = null;
         if (additive) {
             if (selectedKeys.has(key)) selectedKeys.delete(key);
@@ -1509,6 +1561,7 @@ export function createDevicesPage(ctx) {
 
     /** 全选画布上的全部卡片（草稿与已保存设备），供整组拖动与批量删除使用。 */
     function selectAllNodes() {
+        syncSelectedDraftFromForm();
         const keys = new Set(canvasNodes().map(node => node.key));
         if (!keys.size) return;
         selectedWire = null;
@@ -3539,8 +3592,10 @@ export function createDevicesPage(ctx) {
             ctrlSignature = null;
             clearPendingForm();
             render();
-            if (savedIds.length) revealNode(savedIds[0]);
             await refresh({force: true});
+            // 批量保存可能产生多张新卡：单张精确 reveal，多张直接按包围盒适应视口。
+            if (savedIds.length > 1) fitAll();
+            else if (savedIds.length) revealNode(savedIds[0]);
         } catch (error) {
             showToast(apiError(error));
         }
@@ -4033,6 +4088,8 @@ export function createDevicesPage(ctx) {
     }
 
     function startMarquee(event) {
+        // 框选会替换选中对象，先把当前草稿的编辑写回。
+        syncSelectedDraftFromForm();
         // 在空白处拖框：先取消连线选中，框选只作用于卡片。
         if (selectedWire) {
             selectedWire = null;
@@ -4424,7 +4481,7 @@ export function createDevicesPage(ctx) {
                 refreshAmpConfigFields();
                 return;
             }
-            if (event.target.matches('select[name="cfg_rotator_brand"], select[name="cfg_rotator_model"], select[name="cfg_rotator_protocol"]')) {
+            if (event.target.matches('select[name="cfg_rotator_brand"], select[name="cfg_rotator_model"], select[name="cfg_rotator_protocol"], select[name="cfg_link_access"]')) {
                 refreshRotatorConfigFields();
                 return;
             }
