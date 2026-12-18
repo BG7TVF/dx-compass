@@ -69,6 +69,44 @@
 .dev-btn.primary { border-color: var(--accent); color: var(--accent); }
 .dev-btn.danger { border-color: var(--red); color: var(--red); }
 
+/* 「添加设备」的类型选择菜单：先选类型再生成草稿，不再固定某个类型。 */
+.dev-new-wrap { position: relative; }
+.dev-type-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    width: 300px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    max-height: 360px;
+    overflow: auto;
+}
+.dev-type-menu .dev-note {
+    grid-column: 1 / -1;
+    margin: 0 0 4px;
+}
+.dev-type-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.dev-type-option:hover { background: var(--hover); border-color: var(--border); }
+
 .dev-body {
     flex: 1;
     min-height: 0;
@@ -235,6 +273,20 @@
     color: var(--text-dim);
 }
 
+/* 必填校验失败：字段本身标红，错误提示紧贴字段而不是落在表单最底部。 */
+.dev-form label.is-invalid { color: var(--red); }
+.dev-form label.is-invalid input,
+.dev-form label.is-invalid select,
+.dev-form label.is-invalid textarea {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px var(--red);
+}
+.dev-field-error {
+    color: var(--red);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
 .dev-seat-label { display: inline; }
 
 .dev-form input,
@@ -305,10 +357,17 @@
     font-size: 12px;
 }
 
+/* 保存/删除吸底：属性面板很长时，首屏也能直接保存或删除。 */
 .dev-form-actions {
     display: flex;
     gap: 8px;
     margin-top: 12px;
+    position: sticky;
+    bottom: -16px;
+    z-index: 2;
+    padding: 10px 0 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--row-border);
 }
 
 .dev-table {
