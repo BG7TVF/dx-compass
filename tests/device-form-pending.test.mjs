@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
     mergeFormValues,
     readFormValues,
+    readRotatorConfigValues,
     writeFormValues
 } from '../public/js/pages/devices-page.mjs';
 
@@ -99,4 +100,44 @@ test('接入方式切换处理器先抓取、重绘后回填 pendingForm', async
         '切换接入方式前必须先抓取当前表单');
     assert.match(source, /restorePendingForm\(formBox\)/,
         '重绘后必须回填 pendingForm');
+});
+
+test('旋转器切型号/切接入方式时保留「本地 COM」下拉值', () => {
+    const box = formOf([
+        control({name: 'cfg_rotator_brand', tagName: 'SELECT', type: 'select-one', value: 'yaesu',
+            options: options(['', 'yaesu'])}),
+        control({name: 'cfg_rotator_model', tagName: 'SELECT', type: 'select-one', value: 'g-800dxa',
+            options: options(['', 'g-800dxa'])}),
+        control({name: 'cfg_rotator_protocol', tagName: 'SELECT', type: 'select-one', value: 'gs232',
+            options: options(['gs232', 'rotctld'])}),
+        control({name: 'cfg_link_access', tagName: 'SELECT', type: 'select-one', value: 'local',
+            options: options(['tcp', 'local'])}),
+        control({name: 'cfg_serial_port', value: '/dev/ttyUSB0'}),
+        control({name: 'cfg_host', value: '192.0.2.9'}),
+        control({name: 'cfg_port', value: '4533'})
+    ]);
+
+    // 重绘前采集：只采 input 会让 link_access 缺席，重绘后回落为网络。
+    const values = readRotatorConfigValues(box);
+    assert.equal(values.brand, 'yaesu');
+    assert.equal(values.model, 'g-800dxa');
+    assert.equal(values.protocol, 'gs232');
+    assert.equal(values.link_access, 'local', '本地 COM 必须随下拉一起采集');
+    assert.equal(values.serial_port, '/dev/ttyUSB0');
+
+    // 切接入方式走 pendingForm：重绘后同名下拉必须回填为 local，而不是库里的网络。
+    const rebuilt = formOf([
+        control({name: 'cfg_link_access', tagName: 'SELECT', type: 'select-one', value: 'tcp',
+            options: options(['tcp', 'local'])})
+    ]);
+    writeFormValues(rebuilt, readFormValues(box));
+    assert.equal(rebuilt.querySelectorAll()[0].value, 'local');
+});
+
+test('接入方式切换后旋转器本地 COM 仍按当前表单重绘', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /select\[name\^="cfg_"\]/,
+        '旋转器配置采集必须同时覆盖 select（本地 COM 是下拉）');
+    assert.match(source, /const values = readRotatorConfigValues\(box\)/,
+        'refreshRotatorConfigFields 必须用统一的采集函数');
 });
