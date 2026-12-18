@@ -343,6 +343,62 @@ html, body {
     border-radius: var(--r);
 }
 
+/* 地球状态层：加载中 / WebGL 不可用 / 资源加载失败。
+ * 它盖在 canvas 之上、图例和角标之下（z-index 800 < 900），加载时先给一句话，
+ * 不把「正在加载」误显示成「未加载」。 */
+.globe-status {
+    position: absolute;
+    inset: 0;
+    z-index: 800;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(10 * var(--upx));
+    padding: calc(18 * var(--upx));
+    text-align: center;
+    background: radial-gradient(118% 88% at 50% 44%, rgba(16, 32, 58, 0.72) 0%, rgba(10, 20, 36, 0.86) 46%, rgba(6, 13, 22, 0.92) 100%);
+}
+.globe-status[hidden] { display: none; }
+.globe-status-title {
+    margin: 0;
+    font-size: var(--fs-body);
+    line-height: 1.5;
+    color: var(--text);
+}
+.globe-status-hint {
+    max-width: 36em;
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.55;
+    color: var(--text-dim);
+}
+.globe-spinner {
+    width: calc(30 * var(--upx));
+    height: calc(30 * var(--upx));
+    min-width: 22px;
+    min-height: 22px;
+    border: 2px solid rgba(0, 229, 255, 0.18);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: globeSpin 0.9s linear infinite;
+}
+.globe-status.is-no-webgl .globe-spinner,
+.globe-status.is-failed .globe-spinner { display: none; }
+.globe-status-retry {
+    margin-top: calc(2 * var(--upx));
+    padding: calc(5 * var(--upx)) calc(14 * var(--upx));
+    font: inherit;
+    font-size: var(--fs-small);
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: var(--r);
+    cursor: pointer;
+}
+.globe-status-retry:hover { background: rgba(0, 229, 255, 0.12); }
+@keyframes globeSpin { to { transform: rotate(360deg); } }
+
 /* ---------- 波段占用带（OP 视图 #opBandOcc 的大屏版）----------
  * 口径跟着 OP 走，只回答「此刻哪个波段被占着」，不再统计通了多少条：
  *   free      没有席位占着          → 绿
