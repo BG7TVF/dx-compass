@@ -583,7 +583,3 @@ node scripts/n1mm-relay.mjs --help
 ### 许可
 
 [MIT License](LICENSE)
-
----
-
-> （注：部分内容由豆包 AI 生成）
