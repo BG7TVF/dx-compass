@@ -452,8 +452,9 @@ test('T8 无消费者的字段不得出现在界面上（问题 4 / U5）', () =
 
 test('T8 电台不再产出 auto/manual，且身份字段落在 access.identity', () => {
     const page = read(PAGE);
-    // radio 的接入方式下拉由 radio_source 承载，不允许再出现同名 access_method 控件重复产出。
-    assert.match(page, /value\.type !== 'radio'/, 'radio 仍在产出 access_method 下拉（与报文来源双真值源）');
+    // 电台的报文来源与接入方式共用同一个 access_method 控件（见 T13），
+    // 这里确认该控件按类型取值域产出，不允许再长出一个只给 radio 的第二控件。
+    assert.match(page, /const methodSelect = methods\.length/, '接入方式下拉未按类型取值域产出');
     /* D1 之后电台的 config 格只剩表里登记的 seat，其余身份控件搬进 radioIdentityHtml：
      * 字段表登记的是 config_json 的键，而身份控件落库到 access_json.identity，
      * 把它们塞进 config 表等于造假登记表，所以这一段仍按源码扫描函数体。 */
@@ -896,13 +897,28 @@ test('T14.6 界面确实按表产出这些控件，且不再有写死的类型�
     // 控件名必须与表里的列名一字不差（提交体直接按 name 读键）；editor=canvas 的列不产出控件。
     for (const field of matrix.COL_FIELDS) {
         if (field.editor !== 'form') continue;
+        /* notes 仍是矩阵里的列字段、也仍由服务端保存，但属性面板按需求不再产出备注输入框；
+         * 因此这里反向取证：界面不得出现该控件，且提交侧必须在控件缺失时不写这个键。 */
+        if (field.key === 'notes') {
+            assert.equal(page.includes('name="notes"'), false, '属性面板已移除备注输入框');
+            assert.match(page, /const notes = readInput\(data, 'notes'\);/);
+            assert.match(page, /if \(notes !== null\) device\.notes = notes;/);
+            continue;
+        }
         assert.ok(new RegExp(`name="${field.key}"`).test(page), `界面没有产出 ${field.key} 控件`);
     }
     // canvas 编辑的列：界面只出只读说明，改值走连线保存，不得凭空多出一个可编辑控件。
     for (const field of matrix.COL_FIELDS.filter(item => item.editor === 'canvas')) {
         assert.equal(page.includes(`name="${field.key}"`), false,
             `${field.key} 由画布连线编辑，表单里不该出现同名控件`);
-        assert.match(page, new RegExp(`t\\('${field.label}'\\)`), `${field.key} 的只读说明没渲染`);
+        /* 父节点由连线决定，属性面板里那条「父节点由连线决定 · （根节点）」摘要按需求去掉；
+         * 其余 canvas 列仍保留只读说明。 */
+        if (field.key === 'parent_id') {
+            assert.equal(page.includes("t('dev.form.parentFixed')"), false,
+                '属性面板已移除父节点摘要');
+        } else {
+            assert.match(page, new RegExp(`t\\('${field.label}'\\)`), `${field.key} 的只读说明没渲染`);
+        }
         assert.match(page, new RegExp(`saveDevice\\(\\{id: childId, ${field.key}: parentId\\}\\)`),
             `${field.key} 没有连线保存路径`);
     }

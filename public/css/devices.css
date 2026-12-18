@@ -441,13 +441,21 @@
 
 .dev-custom-block h4:first-of-type { margin-top: 0; }
 
-/* 表头与数据行共用同一套列宽，避免输入框和标题错位。 */
+/* 表头与数据行共用同一套列宽，避免输入框和标题错位。
+ * 属性面板只有 330px，9~10 列按等分挤到 20 多像素根本没法填：
+ * 这里给每列一个可读的最小宽度，由外层 .dev-custom-table 横向滚动。 */
+.dev-custom-table {
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
 .dev-custom-head,
 .dev-custom-row {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: 92px 80px 72px 76px repeat(6, minmax(96px, 1fr));
     gap: 8px;
     align-items: center;
+    min-width: 880px;
 }
 
 .dev-custom-head {
@@ -467,7 +475,10 @@
     padding: 4px 4px;
 }
 
-.dev-custom-rows { max-height: 240px; overflow: auto; }
+/* 行尾的删除按钮只占一个图标宽，不跟着列宽拉伸。 */
+.dev-custom-row > .dev-btn { justify-self: start; padding: 4px 8px; }
+
+.dev-custom-rows { min-width: 880px; }
 
 .dev-flag {
     display: flex;
