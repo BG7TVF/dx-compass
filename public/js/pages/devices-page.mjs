@@ -198,7 +198,12 @@ export function rotatorFieldRows(rows, linkAccess) {
         if (row.key === 'host' || row.key === 'port') {
             return Object.assign({}, row, {required: local ? false : row.required});
         }
-        if (row.key === 'serial_port') return Object.assign({}, row, {required: local});
+        if (row.key === 'serial_port') {
+            return Object.assign({}, row, {
+                required: local,
+                placeholder: 'dev.config.serialPortPlaceholder'
+            });
+        }
         return row;
     });
 }
@@ -351,6 +356,8 @@ export function createDevicesPage(ctx) {
     let snapshot = null;
     let drafts = [];
     let selectedKeys = new Set();
+    /* 刚保存的设备 id：旧快照可能还没带上它，轮询清理不得因此清掉选中态（否则属性面板会闪关）。 */
+    let keepSelectionId = '';
     // 选中的连线：{kind: 'rf'|'ctl'|'parent', id}。画布上同时只选中一条线。
     let selectedWire = null;
     let commandSeat = null;
@@ -419,7 +426,40 @@ export function createDevicesPage(ctx) {
     function statusText(status) {
         const value = status || {};
         const label = t(STATUS_KEYS[value.state] || STATUS_KEYS.unknown);
-        return value.error ? t('dev.status.withError', {status: label, reason: errorText(value.error)}) : label;
+        return value.error ? t('dev.status.withError', {status: label, reason: statusReason(value.error)}) : label;
+    }
+
+    /** 去掉句末标点，避免「通信中断（操作失败。）」这种括号内再带句号的文案。 */
+    function trimReason(text) {
+        return String(text === undefined || text === null ? '' : text).replace(/[。．｡.]+$/u, '').trim();
+    }
+
+    /**
+     * 连接失败原因：先查已知错误码，再按原始错误文本归类为
+     * 地址/端口、串口或设备无响应，彻底避免只给一个「操作失败」。
+     */
+    function statusReason(code) {
+        const raw = String(code === undefined || code === null ? '' : code);
+        // 常见链路错误先归到三类可操作原因，避免只显示「设备通信失败」。
+        const known = {
+            'transport-not-configured': 'dev.status.errAddress',
+            'transport-connect': 'dev.status.errAddress',
+            'transport-url': 'dev.status.errAddress',
+            'transport-timeout': 'dev.status.errTimeout',
+            'transport-port-open': 'dev.status.errSerial',
+            'transport-port-busy': 'dev.status.errSerial',
+            'transport-unavailable': 'dev.status.errSerial'
+        }[raw];
+        if (known) return t(known);
+        const key = ERROR_KEYS[raw];
+        if (key) return trimReason(t(key));
+        const text = raw.toLowerCase();
+        if (/timeout|timedout|ack-timeout/.test(text)) return t('dev.status.errTimeout');
+        if (/serial|tty|com\d|no such file|eacces|permission|ebusy|串口/.test(text)) return t('dev.status.errSerial');
+        if (/not-configured|econnrefused|ehostunreach|enotfound|network|socket|connect|transport-error/.test(text)) {
+            return t('dev.status.errAddress');
+        }
+        return t('dev.status.errGeneric');
     }
 
     /** 数值读数格式化：缺失时给 —，避免卡片出现 NaN。 */
@@ -524,6 +564,8 @@ export function createDevicesPage(ctx) {
                         ? `<label data-group="vendor" data-conn="1">${t('dev.config.protocol')}<select name="cfg_rotator_protocol">${protocolOptions}</select></label>`
                         : `<p class="dev-note" data-group="vendor" data-conn="1">${t('dev.config.resolvedProtocol', {protocol: current.toUpperCase()})}</p>`)
                     : `<p class="dev-note" data-group="vendor">${esc(t('dev.vendor.modelHint'))}</p>`) +
+                (String(merged.link_access || '') === 'local'
+                    ? `<p class="dev-note" data-group="vendor">${esc(t('dev.config.localNoAddress'))}</p>` : '') +
                 (definition && definition.hint ? `<p class="dev-note" data-group="vendor">${esc(t(definition.hint))}</p>` : '') +
                 (chosen ? `<p class="dev-note" data-group="vendor">${esc(t('dev.vendor.diagnose'))}</p>` : '')
         }));
@@ -1095,7 +1137,9 @@ export function createDevicesPage(ctx) {
     function nodeMeta(device) {
         const parts = [];
         if (device.type === 'radio' && device.seat) parts.push(t('dev.node.seat', {seat: device.seat}));
-        if (device.type === 'radio' && !device.seat) parts.push(t('dev.radio.unbound'));
+        else if (device.type === 'radio' && device.seat_no !== null && device.seat_no !== undefined && device.seat_no !== '') {
+            parts.push(t('dev.seat.autoAssigned', {no: device.seat_no}));
+        } else if (device.type === 'radio') parts.push(t('dev.radio.unbound'));
         if (device.type === 'radio' && snapshot) {
             const live = radioLiveText(snapshot.status[device.id]);
             if (live) parts.push(live);
@@ -1379,6 +1423,7 @@ export function createDevicesPage(ctx) {
     function createDraft(type, x, y) {
         // 新建会切换选中对象，先把上一份草稿的未保存编辑写回。
         syncSelectedDraftFromForm();
+        keepSelectionId = '';
         const slot = defaultSlot();
         const pos = {
             x: Math.max(0, Math.round(Number.isFinite(x) ? x : slot.x)),
@@ -1415,6 +1460,7 @@ export function createDevicesPage(ctx) {
         drafts = drafts.filter(item => item.key !== key);
         dropDraftLinksFor(key);
         if (selectedKeys.delete(key)) {
+            keepSelectionId = '';
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;
@@ -1544,6 +1590,7 @@ export function createDevicesPage(ctx) {
     function selectNode(key, additive) {
         // 选设备会取消连线选择，避免 Delete 落到另一种对象上。
         syncSelectedDraftFromForm();
+        keepSelectionId = '';
         selectedWire = null;
         if (additive) {
             if (selectedKeys.has(key)) selectedKeys.delete(key);
@@ -1562,6 +1609,7 @@ export function createDevicesPage(ctx) {
     /** 全选画布上的全部卡片（草稿与已保存设备），供整组拖动与批量删除使用。 */
     function selectAllNodes() {
         syncSelectedDraftFromForm();
+        keepSelectionId = '';
         const keys = new Set(canvasNodes().map(node => node.key));
         if (!keys.size) return;
         selectedWire = null;
@@ -1585,6 +1633,11 @@ export function createDevicesPage(ctx) {
 
     function radioSeatLabel(value) {
         if (!value || value.type !== 'radio') return '';
+        // 快照的 seat_no 是 seatPlan 派生结果：未手填席位号的电台也会自动拿到席位。
+        const no = value.seat_no;
+        if (no !== null && no !== undefined && no !== '') {
+            return value.seat ? t('dev.seat.no', {no}) : t('dev.seat.autoAssigned', {no});
+        }
         return value.seat || t('dev.radio.unbound');
     }
 
@@ -1897,6 +1950,7 @@ export function createDevicesPage(ctx) {
             <label data-group="identity">${t('dev.form.model')}<select name="cfg_model">${candidateOptions(candidateRadiosFor(computer), model, candidatePlaceholder(computer))}</select></label>
             <p class="dev-note" data-group="identity">${esc(t(live.length ? 'dev.logger.live' : 'dev.logger.waiting', {source: t('dev.logger.' + source)}))}</p>
             <p class="dev-note" data-group="identity">${esc(t('dev.radio.udpNote'))}</p>
+            ${source === 'hrd' ? `<p class="dev-note" data-group="identity">${esc(t('dev.radio.hrdNote'))}</p>` : ''}
             ${source === 'n1mm' ? `<label data-group="identity">${t('dev.form.radioNr')}<input name="radio_nr" type="number" min="1" max="16" step="1" value="${esc(identity.radio_nr || '')}"></label>` : ''}
             ${advanced}
             ${seatBlock}
@@ -3066,11 +3120,19 @@ export function createDevicesPage(ctx) {
 
     function renderInspector() {
         const value = selectedValue();
+        const preserving = !value && keepSelectionId &&
+            selectedKeys.size === 1 && [...selectedKeys][0] === keepSelectionId;
         const title = $('#devInspectorTitle');
-        if (title) title.textContent = value ? value.name : t('dev.inspector.title');
+        if (title && !preserving) title.textContent = value ? value.name : t('dev.inspector.title');
         const formBox = $('#devForm');
         if (!formBox) return;
         if (!value) {
+            /* 刚保存的设备还没进入这一份快照时，保留原表单，避免轮询把面板闪成「未选中」；
+             * 下一份快照带上它后再正常重建。 */
+            if (preserving) {
+                renderControl();
+                return;
+            }
             formBox.innerHTML = selectedKeys.size > 1
                 ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>`
                 : `<p class="dev-empty">${t('dev.inspector.none')}</p>`;
@@ -3183,8 +3245,10 @@ export function createDevicesPage(ctx) {
             const seats = snapshot.ownership.seats;
             if (commandSeat && !seats.some(seat => seat.seat === commandSeat)) commandSeat = null;
             for (const key of [...selectedKeys]) {
-                if (!isDraftKey(key) && !deviceById(key)) selectedKeys.delete(key);
+                if (!isDraftKey(key) && !deviceById(key) && key !== keepSelectionId) selectedKeys.delete(key);
             }
+            // 新快照已经带上刚保存的设备，保护可以解除。
+            if (keepSelectionId && deviceById(keepSelectionId)) keepSelectionId = '';
             pruneDraftLinks();
             if (stale || pollFailures) { stale = false; pollFailures = 0; }
             nextPollAt = 0;
@@ -3503,12 +3567,14 @@ export function createDevicesPage(ctx) {
                 drafts = drafts.filter(item => item.key !== draft.key);
                 if (savedId) remapDraftLinks(draft.key, savedId);
                 selectedKeys = savedId ? new Set([savedId]) : new Set();
+                keepSelectionId = savedId;
                 formDirty = false;
                 formSignature = null;
                 ctrlSignature = null;
                 clearPendingForm();
                 render();
                 if (savedId) revealNode(savedId);
+                showToast(t('dev.saved'));
                 await refresh({force: true});
                 await refreshDraftPreview();
                 return;
@@ -3538,10 +3604,12 @@ export function createDevicesPage(ctx) {
             }
             const id = result.device && result.device.id ? result.device.id : values.id;
             selectedKeys = new Set([id]);
+            keepSelectionId = id;
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;
             clearPendingForm();
+            showToast(t('dev.saved'));
             await refresh({force: true});
             revealNode(id);
         } catch (error) {
@@ -3587,11 +3655,13 @@ export function createDevicesPage(ctx) {
             draftPorts = {rf: {}, ctl: {}};
             draftAddresses = {};
             selectedKeys = savedIds.length ? new Set([savedIds[0]]) : new Set();
+            keepSelectionId = savedIds[0] || '';
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;
             clearPendingForm();
             render();
+            showToast(t('dev.saved'));
             await refresh({force: true});
             // 批量保存可能产生多张新卡：单张精确 reveal，多张直接按包围盒适应视口。
             if (savedIds.length > 1) fitAll();
@@ -3625,6 +3695,7 @@ export function createDevicesPage(ctx) {
             }
         }
         selectedKeys.clear();
+        keepSelectionId = '';
         formDirty = false;
         formSignature = null;
         ctrlSignature = null;
@@ -4150,6 +4221,7 @@ export function createDevicesPage(ctx) {
         }
         // 单击空白：清空选择。
         selectedKeys.clear();
+        keepSelectionId = '';
         selectedWire = null;
         render();
     }
@@ -4221,6 +4293,7 @@ export function createDevicesPage(ctx) {
                 return;
             }
             selectedKeys.clear();
+            keepSelectionId = '';
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;

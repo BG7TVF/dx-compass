@@ -184,3 +184,37 @@ test('切换选中/新建草稿前会把当前表单写回草稿，批量保存�
     assert.match(source, /scope\.requiredKeys\.delete\('host'\)/,
         '本地 COM 必须同步撤掉型号表声明的地址/端口必填');
 });
+
+test('保存成功有反馈、刚保存的选中项不被旧快照清掉', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /showToast\(t\('dev\.saved'\)\)/,
+        '保存成功后必须给出已保存提示');
+    assert.match(source, /key !== keepSelectionId/,
+        '旧快照轮询不得清掉刚保存设备的选中态');
+    assert.match(source, /keepSelectionId = id/,
+        '保存成功后要保护本次保存的设备 id');
+});
+
+test('电台显示派生席位、HRD 说明只在 HRD 来源出现', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /dev\.seat\.autoAssigned/,
+        '自动分配的席位要显示为派生席位号');
+    assert.match(source, /source === 'hrd'/,
+        'HRD 限制说明只在 HRD 来源下产出');
+    assert.match(source, /dev\.radio\.udpNote/,
+        '电台表单保留 UDP 监听与远端电脑说明');
+});
+
+test('状态原因去掉句末标点并区分地址/串口/超时', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /replace\(\/\[。．｡\.\]\+\$\/u/, '状态原因要裁掉句末标点');
+    assert.match(source, /dev\.status\.errAddress/);
+    assert.match(source, /dev\.status\.errSerial/);
+    assert.match(source, /dev\.status\.errTimeout/);
+});
+
+test('旋转器本地串口字段带示例 placeholder', async () => {
+    const source = await readFile(new URL('../public/js/pages/devices-page.mjs', import.meta.url), 'utf8');
+    assert.match(source, /placeholder: 'dev\.config\.serialPortPlaceholder'/,
+        '本地串口要给出 COM3 / /dev/ttyUSB0 示例');
+});
