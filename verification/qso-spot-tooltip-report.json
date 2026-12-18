@@ -1,0 +1,155 @@
+{
+  "url": "http://103.82.54.63:5758/",
+  "myCall": "A33AA",
+  "pass": true,
+  "uniqueSpotters": [
+    "VK5ARG-2",
+    "HS0ZPO",
+    "WX7V",
+    "VE6WZ-3",
+    "OH7KB",
+    "WA2MZX"
+  ],
+  "apiSpotCount": 100,
+  "apiSpotters": [
+    "VK5ARG-2",
+    "HS0ZPO",
+    "WX7V",
+    "VE6WZ-3",
+    "EA5E",
+    "EA2KV",
+    "JH6VJM",
+    "K0RF",
+    "JA2FSM",
+    "W8HW",
+    "OH7KB",
+    "WA2MZX",
+    "HB9BQP",
+    "R6NA",
+    "VK2IM",
+    "VK3EW",
+    "I7WL",
+    "IU4FJI",
+    "VU2TUM",
+    "VU2DED"
+  ],
+  "moduleInfo": {
+    "length": 45487,
+    "hasSpotterOf": true,
+    "usesSpotterInTooltip": true,
+    "hasOldSpotCallTooltip": false,
+    "snippet": "function spotterOf(spot) {\n        return String((spot && spot.de) || '').trim().toUpperCase();\n    }\n\n    /* bornAt lets history/backfill restore the spot's real age so a reloaded\n     * page keeps the remaining part of mySpotTtl instead of ex"
+  },
+  "checked": [
+    {
+      "spotter": "VK5ARG-2",
+      "tooltip": "VK5ARG-2 · 17M · DIGI",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 774,
+      "y": 634
+    },
+    {
+      "spotter": "HS0ZPO",
+      "tooltip": "HS0ZPO · 17M · DIGI",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 682,
+      "y": 515
+    },
+    {
+      "spotter": "WX7V",
+      "tooltip": "WX7V · 40M · CW",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 203,
+      "y": 464
+    },
+    {
+      "spotter": "VE6WZ-3",
+      "tooltip": "VE6WZ-3 · 40M · CW",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 159,
+      "y": 398
+    },
+    {
+      "spotter": "OH7KB",
+      "tooltip": "OH7KB · 40M",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 504,
+      "y": 347
+    },
+    {
+      "spotter": "WA2MZX",
+      "tooltip": "WA2MZX · 40M",
+      "inApi": true,
+      "equalsMyCall": false,
+      "x": 239,
+      "y": 477
+    }
+  ],
+  "hovered": [
+    {
+      "x": 774,
+      "y": 634,
+      "tips": [
+        "VK5ARG-2 · 17M · DIGI"
+      ]
+    },
+    {
+      "x": 682,
+      "y": 515,
+      "tips": [
+        "HS0ZPO · 17M · DIGI"
+      ]
+    },
+    {
+      "x": 203,
+      "y": 464,
+      "tips": [
+        "WX7V · 40M · CW"
+      ]
+    },
+    {
+      "x": 159,
+      "y": 398,
+      "tips": [
+        "VE6WZ-3 · 40M · CW"
+      ]
+    },
+    {
+      "x": 504,
+      "y": 347,
+      "tips": [
+        "OH7KB · 40M"
+      ]
+    },
+    {
+      "x": 239,
+      "y": 477,
+      "tips": [
+        "WA2MZX · 40M"
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "file": "/workspace/dx-compass-4np2p36k/verification/qso-spot-tooltip-1.png",
+      "spotter": "VK5ARG-2",
+      "tooltip": "VK5ARG-2 · 17M · DIGI"
+    },
+    {
+      "file": "/workspace/dx-compass-4np2p36k/verification/qso-spot-tooltip-2.png",
+      "spotter": "HS0ZPO",
+      "tooltip": "HS0ZPO · 17M · DIGI"
+    },
+    {
+      "file": "/workspace/dx-compass-4np2p36k/verification/qso-spot-tooltip-3.png",
+      "spotter": "WX7V",
+      "tooltip": "WX7V · 40M · CW"
+    }
+  ],
+  "pageErrors": []
+}
