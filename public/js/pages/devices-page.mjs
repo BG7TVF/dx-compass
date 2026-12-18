@@ -99,6 +99,75 @@ const ACCESS_METHOD_LABELS = {
 };
 
 /**
+ * 读取表单里所有具名控件的当前值（§8.3）。
+ * 同名控件（波段复选框、自定义字段行）按文档顺序保存，重绘后按同序回填。
+ */
+export function readFormValues(form) {
+    const values = new Map();
+    if (!form) return values;
+    for (const element of form.querySelectorAll('input, select, textarea')) {
+        const name = element.name;
+        if (!name) continue;
+        const list = values.get(name) || [];
+        if (element.type === 'checkbox' || element.type === 'radio') {
+            list.push({checked: Boolean(element.checked)});
+        } else if (element.tagName === 'SELECT' && element.multiple) {
+            list.push({selected: Array.from(element.selectedOptions || [], option => option.value)});
+        } else {
+            list.push({value: element.value});
+        }
+        values.set(name, list);
+    }
+    return values;
+}
+
+/** 合并两批表单快照：后一批覆盖同名控件，前一批独有的字段保留。 */
+export function mergeFormValues(target, source) {
+    const merged = target || new Map();
+    for (const [name, list] of source || []) merged.set(name, list);
+    return merged;
+}
+
+/**
+ * 把 pendingForm 回填到重绘后的表单：只写仍然存在的控件，返回实际回填数量。
+ * 不触发 input/change，避免回填本身把表单再次标脏或触发二次重绘。
+ */
+export function writeFormValues(form, values) {
+    if (!form || !values) return 0;
+    const grouped = new Map();
+    for (const element of form.querySelectorAll('input, select, textarea')) {
+        const name = element.name;
+        if (!name) continue;
+        const list = grouped.get(name) || [];
+        list.push(element);
+        grouped.set(name, list);
+    }
+    let applied = 0;
+    for (const [name, saved] of values) {
+        const controls = grouped.get(name) || [];
+        controls.forEach((element, index) => {
+            const entry = saved[index];
+            if (!entry) return;
+            if (entry.checked !== undefined) {
+                element.checked = entry.checked;
+            } else if (entry.selected) {
+                const selected = new Set(entry.selected);
+                for (const option of Array.from(element.options || [])) {
+                    option.selected = selected.has(option.value);
+                }
+            } else if (element.tagName === 'SELECT') {
+                const exists = Array.from(element.options || []).some(option => option.value === entry.value);
+                if (exists) element.value = entry.value;
+            } else {
+                element.value = entry.value;
+            }
+            applied += 1;
+        });
+    }
+    return applied;
+}
+
+/**
  * 自定义区「当前协议」的草稿态覆盖（修问题 5.4 的弹回）：
  * 存的是用户在下拉里选的**协议名**，只作用于当前选中设备/草稿，切换选中对象即清空。
  * 渲染函数不再回写任何模块级状态（现函数内原先的 currentCustomKind 赋值已删除）。
@@ -245,6 +314,10 @@ export function createDevicesPage(ctx) {
     let draftSeq = 0;
     let formDirty = false;
     let formSignature = null;
+    /* §8.3：接入方式切换前的未保存表单值。合并保存（不是覆盖），
+     * 这样 vendor → none → vendor 时，中间态不存在的地址/品牌等字段也不会丢。 */
+    let pendingForm = null;
+    let pendingFormOwner = '';
     let ctrlSignature = null;
     let canvasSignature = null;
     let wiresSignature = null;
@@ -1389,6 +1462,7 @@ export function createDevicesPage(ctx) {
         formDirty = false;
         formSignature = null;
         ctrlSignature = null;
+        clearPendingForm();
         render();
     }
 
@@ -2847,6 +2921,28 @@ export function createDevicesPage(ctx) {
         if (device) void sendCommand(device, {command: 'tower_release'});
     }
 
+    function clearPendingForm() {
+        pendingForm = null;
+        pendingFormOwner = '';
+    }
+
+    /** 切换接入方式前抓取当前表单：按字段名合并，保留上一次切换时被折叠掉的字段。 */
+    function capturePendingForm(form) {
+        if (!form) return;
+        pendingForm = mergeFormValues(pendingForm, readFormValues(form));
+        pendingFormOwner = currentOwnerKey();
+    }
+
+    /** 重绘后回填仍存在的字段；切换了选中对象则直接丢弃上一台的 pendingForm。 */
+    function restorePendingForm(form) {
+        if (!pendingForm) return 0;
+        if (pendingFormOwner !== currentOwnerKey()) {
+            clearPendingForm();
+            return 0;
+        }
+        return writeFormValues(form, pendingForm);
+    }
+
     function renderInspector() {
         const value = selectedValue();
         const title = $('#devInspectorTitle');
@@ -2858,6 +2954,7 @@ export function createDevicesPage(ctx) {
                 ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>`
                 : `<p class="dev-empty">${t('dev.inspector.none')}</p>`;
             formSignature = null;
+            clearPendingForm();
             renderControl();
             return;
         }
@@ -2867,10 +2964,21 @@ export function createDevicesPage(ctx) {
             // 表单换成另一台设备了，上一台的发现结果不再有落脚点。
             camFound = [];
             formSignature = signature;
+            // §8.3：重绘后先回填切换前的未保存值，再做类型相关的候选/型号刷新。
+            const restored = restorePendingForm(formBox);
+            if (restored) formDirty = true;
             if (value.type === 'radio') {
                 // 先用缓存渲染，再异步刷新候选；下拉改由服务端候选集驱动。
                 refreshCandidateControls();
                 void loadCandidates(false);
+            } else if (restored) {
+                // 品牌/型号也是未保存值：按回填后的选择重算型号字段，地址/凭据随同名控件保留。
+                const method = effectiveMethod(value);
+                if (method === 'vendor') {
+                    if (value.type === 'amp') refreshAmpConfigFields();
+                    else if (value.type === 'rotator') refreshRotatorConfigFields();
+                    else if (value.type === 'switch' || value.type === 'matrix') refreshSwitchConfigFields();
+                }
             }
         }
         renderControl();
@@ -3275,6 +3383,7 @@ export function createDevicesPage(ctx) {
                 formDirty = false;
                 formSignature = null;
                 ctrlSignature = null;
+                clearPendingForm();
                 render();
                 await refresh({force: true});
                 await refreshDraftPreview();
@@ -3308,6 +3417,7 @@ export function createDevicesPage(ctx) {
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;
+            clearPendingForm();
             await refresh({force: true});
         } catch (error) {
             if (errorBox) {
@@ -3355,6 +3465,7 @@ export function createDevicesPage(ctx) {
             formDirty = false;
             formSignature = null;
             ctrlSignature = null;
+            clearPendingForm();
             render();
             await refresh({force: true});
         } catch (error) {
@@ -3387,6 +3498,7 @@ export function createDevicesPage(ctx) {
         formDirty = false;
         formSignature = null;
         ctrlSignature = null;
+        clearPendingForm();
         await refresh({force: true});
         await refreshDraftPreview();
     }
@@ -4176,6 +4288,8 @@ export function createDevicesPage(ctx) {
              * 下拉当前值先抓进草稿覆盖，重建时按覆盖值渲染，否则会弹回库里那份。 */
             if (event.target.matches('select[name="access_method"]')) {
                 const methodEl = event.target.form.querySelector('[name="access_method"]');
+                // §8.3：先抓当前表单值，重绘后回填名称/备注/波段/地址/电台身份等仍存在的控件。
+                capturePendingForm(event.target.form);
                 const overlays = draftOverlays();
                 setDraftOverlays({
                     // 切出 custom 分支就把协议草稿覆盖清掉，回来时按库里那份渲染（0a 的三分支互斥）。
@@ -4185,6 +4299,8 @@ export function createDevicesPage(ctx) {
                 formDirty = false;
                 formSignature = null;
                 renderInspector();
+                // 接入方式本身仍是未保存修改；重绘只是为了让字段分组立即生效。
+                formDirty = true;
                 return;
             }
             /* 协议/链路换了，读写映射的列集与连接项集合都变：只重画 .dev-custom-block 内部，
