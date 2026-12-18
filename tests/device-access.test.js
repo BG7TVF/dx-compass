@@ -483,6 +483,28 @@ test('devices table carries exactly two new columns and round-trips them', () =>
     assert.equal(missing.filter(sql => sql.includes('access_json')).length, 1);
 });
 
+/* 回归（0.4.18 现场事故）：sqlite 节点的 batch 模式走 `db.exec()`，整段文本按分号
+ * 切语句。缺列的旧库曾拼出没有分号的 ALTER，exec 报 near "ALTER": syntax error，
+ * 迁移一句都不执行，schema 探针 30s 后把整个站点判成 schema-init-failed。 */
+test('device migration batch is semicolon-separated so db.exec can run it', () => {
+    const rows = [
+        {tbl: 'devices', col: 'id'},
+        {tbl: 'devices', col: 'access_mode'},
+        {tbl: 'tx_sources', col: 'source_id'}
+    ];
+    const statements = storage.devices.addMissingColumns(rows)
+        .concat(storage.devices.legacyMigrations(rows));
+    assert.ok(statements.some(sql => sql.includes('access_method')), '缺列时必须生成 access_method 的 ALTER');
+    assert.ok(statements.some(sql => sql.includes('access_json')));
+    for (const sql of statements) {
+        assert.match(sql.trim(), /;$/, '每条迁移语句都要以分号结尾，否则 batch 拼出来的 SQL 无法执行：' + sql);
+    }
+    const batch = statements.join('\n');
+    for (const line of batch.split('\n')) {
+        if (line.trim()) assert.match(line.trim(), /;$/, 'batch 的每一行都必须能独立结束');
+    }
+});
+
 test('insert, update and read keep access_method and access_json aligned', () => {
     const device = {
         id: 'sw-1', name: 'Switch', type: 'switch', bands: '',

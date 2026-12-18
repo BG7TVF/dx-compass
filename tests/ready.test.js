@@ -59,6 +59,26 @@ test('missing tolerates column casing and non-array payloads', () => {
         .reduce((sum, table) => sum + ready.COLUMNS[table].length, 0));
 });
 
+/* 回归（0.4.18 现场事故）：flow context 里的 probe 起点会跨重启保留。上一次启动
+ * 失败留下的旧起点如果被复用，重启后的第一次探测（迁移还没跑）就会按“已等了几分钟”
+ * 判超时，库补好了也起不来。 */
+test('probe start from an earlier boot is discarded', () => {
+    const boot = 1_000_000;
+    assert.equal(ready.probeStart(0, boot + 500, boot), boot + 500);
+    assert.equal(ready.probeStart(boot - 60000, boot + 500, boot), boot + 500,
+        '上一轮留下的起点不能让重启后的第一次探测直接判超时');
+    assert.equal(ready.probeStart(boot + 100, boot + 500, boot), boot + 100,
+        '同一进程内的起点要继续沿用，超时窗口才生效');
+    assert.equal(ready.probeStart('abc', boot + 500, boot), boot + 500);
+    assert.ok(ready.BOOTED_AT <= Date.now());
+});
+
+test('schema probe node uses probeStart for the persisted start', () => {
+    const source = require('node:fs').readFileSync(
+        require('node:path').join(__dirname, '..', 'flow.json'), 'utf8');
+    assert.match(source, /dx\.ready\.probeStart\(flow\.get\('schemaProbeStart'\)\)/);
+});
+
 test('gate stays pending until markReady', async () => {
     const gate = ready.createGate();
     let settled = false;
