@@ -2763,7 +2763,12 @@ export function createOpPage(ctx) {
         }
         const id = state.towerHold;
         state.towerHold = null;
-        if (id) void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()});
+        if (id) {
+            /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
+             * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。 */
+            void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()})
+                .catch(() => null);
+        }
     }
 
     function startTowerHold(card, device, direction) {
@@ -2774,7 +2779,10 @@ export function createOpPage(ctx) {
                 stopTowerHold();
                 return;
             }
-            void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()});
+            /* 重复帧只维持"按住"，失败必须静默：否则设备未配置时每 500ms
+             * 抛一次未捕获 Promise 拒绝，把控制台刷满。 */
+            void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()})
+                .catch(() => null);
         }, 500);
         void runDeviceCommand(card, device, {command: 'tower_hold', direction});
     }
