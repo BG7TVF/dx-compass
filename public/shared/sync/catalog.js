@@ -88,9 +88,7 @@
         {
             id: 'eqsl', name: 'eQSL.cc', realtime: false, adif: true, experimental: true,
             doc: 'https://www.e-qsl.com/',
-            endpoint: 'https://www.eqsl.cc/qslcard/importADIF.cfm',
             fields: [
-                {key: 'url', label: 'Import URL', labelKey: 'sync.fld.importUrl', type: 'url', default: 'https://www.eqsl.cc/qslcard/importADIF.cfm'},
                 {key: 'callsign', label: 'Callsign', labelKey: 'sync.fld.callsign', type: 'text', required: true, upper: true},
                 {key: 'password', label: 'Password', labelKey: 'sync.fld.password', type: 'password', secret: true, required: true},
                 {key: 'qthnick', label: 'QTH nickname', labelKey: 'sync.fld.qthNick', type: 'text', upper: true}
@@ -98,7 +96,7 @@
             hints: {
                 password: 'eQSL has no documented API: credentials travel inside the ADIF header of a GET '
                     + 'request to the import queue, one QSO per request, so it can stop working without notice. '
-                    + 'Set the URL to “-” to keep the queue for manual upload only.'
+                    + 'The import address is fixed to the platform default.'
             }
         },
         {
@@ -117,18 +115,16 @@
         {
             id: 'lotw', name: 'ARRL LoTW', realtime: false, adif: true, signed: true,
             doc: 'https://lotw.arrl.org/',
-            endpoint: 'https://lotw.arrl.org/lotw/upload',
             /* 呼号与 DXCC 从 .p12 证书里读，台站网格继承「台站网格」设置，都不再手填。
              * CQ/ITU 分区在 LoTW 的 tSTATION 里是必有项，系统里没有可继承的数据，保留必填。
              * IOTA、州/省、县/郡、PROP_MODE、SAT_NAME 等只影响特定奖项的选填项已移除；
-             * 卫星 QSO 的 PROP_MODE/SAT_NAME 仍按 QSO 自身字段写入。 */
+             * 卫星 QSO 的 PROP_MODE/SAT_NAME 仍按 QSO 自身字段写入。
+             * 上传地址固定用 lotw.UPLOAD_URL，不在设置页暴露。 */
             fields: [
                 {key: 'cert', label: 'Callsign certificate (.p12)', labelKey: 'sync.fld.cert',
                     type: 'certificate', secret: true, required: true},
                 {key: 'cqz', label: 'CQ zone', labelKey: 'sync.fld.cqz', type: 'text', required: true},
-                {key: 'ituz', label: 'ITU zone', labelKey: 'sync.fld.ituz', type: 'text', required: true},
-                {key: 'url', label: 'Upload endpoint', labelKey: 'sync.fld.endpoint', type: 'url',
-                    default: 'https://lotw.arrl.org/lotw/upload'}
+                {key: 'ituz', label: 'ITU zone', labelKey: 'sync.fld.ituz', type: 'text', required: true}
             ]
         },
         {

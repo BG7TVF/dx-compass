@@ -334,13 +334,9 @@ test('pushLotw: 过期证书熔断并说明原因', async () => {
     assert.match(got.block.reason, /过期/);
 });
 
-test('pushLotw: URL 填 “-” 时不外发（仍可离线导出 .tq8）', async () => {
+test('pushLotw: 签名后仍可离线导出 .tq8', async () => {
     const info = imported(makeCert({}), 'secret');
     const ctx = contextOf(info);
-    ctx.target.values.url = '-';
-    const got = await uploaders.lotw.push(ctx, ROWS);
-    assert.equal(got.block, null);
-    assert.equal(got.results[0].status, 'skipped');
     const file = uploaders.lotw.tq8(ctx, ROWS);
     assert.match(file.tq8, /<SIGN_LOTW_V2\.0:175:6>/);
     assert.equal(file.signed, 2);
@@ -409,7 +405,8 @@ test('catalog: LoTW 不再是 exportOnly，证书 + CQ/ITU 分区是必填', () 
     assert.equal(p.realtime, false);
     assert.ok(catalog.secretKeys('lotw').includes('cert'));
     const target = catalog.defaultTarget('lotw');
-    assert.equal(target.values.url, 'https://lotw.arrl.org/lotw/upload');
+    /* 上传地址固定走内部常量，不再作为可编辑字段回填。 */
+    assert.equal(target.values.url, undefined);
     target.enabled = true;
     /* 呼号与 DXCC 从证书读、网格继承台站设置，不再有这三个手填字段。 */
     assert.equal(target.values.callsign, undefined);

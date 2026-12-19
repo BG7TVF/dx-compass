@@ -43,12 +43,16 @@ test('catalog: 总开关取消，平台字段按真实上传方式声明', () =>
     assert.deepEqual(wavelog.map(f => f.key), ['url', 'token', 'format']);
     assert.equal(wavelog.find(f => f.key === 'token').required, true);
     assert.equal(wavelog.find(f => f.key === 'format').default, 'adif');
-    // LoTW：呼号/DXCC 来自证书、网格继承台站设置，不再手填；只保留证书、CQ/ITU 分区与端点。
+    // LoTW：呼号/DXCC 来自证书、网格继承台站设置，不再手填；只保留证书与 CQ/ITU 分区。
     const lotw = catalog.byId('lotw').fields;
-    assert.deepEqual(lotw.map(f => f.key), ['cert', 'cqz', 'ituz', 'url']);
+    assert.deepEqual(lotw.map(f => f.key), ['cert', 'cqz', 'ituz']);
     assert.equal(lotw.find(f => f.key === 'cqz').required, true);
     assert.equal(lotw.find(f => f.key === 'ituz').required, true);
     assert.equal(lotw.find(f => f.key === 'cert').required, true);
+    // eQSL 导入地址固定为平台默认端点，不再暴露可编辑字段。
+    assert.deepEqual(catalog.byId('eqsl').fields.map(f => f.key),
+        ['callsign', 'password', 'qthnick']);
+    assert.equal(catalog.byId('eqsl').endpoint, undefined);
     // Club Log 的实时上传端点是 clublog.org/realtime.php。
     assert.equal(catalog.byId('clublog').endpoint, 'https://clublog.org/realtime.php');
 });
@@ -65,13 +69,21 @@ test('catalog: 删除的四项不再从旧配置生效，被删字段也不会�
     assert.equal(merged.values.callsign, 'BG7TVF');
 
     const lotw = catalog.mergeTarget('lotw', {
-        values: {callsign: 'BG7TVF', gridsquare: 'OK23', dxcc: '242', cqz: '24', ituz: '44'}
+        values: {callsign: 'BG7TVF', gridsquare: 'OK23', dxcc: '242', cqz: '24', ituz: '44',
+            url: 'https://example.invalid/upload'}
     }, catalog.defaultTarget('lotw'));
     assert.equal(lotw.values.callsign, undefined);
     assert.equal(lotw.values.gridsquare, undefined);
     assert.equal(lotw.values.dxcc, undefined);
+    assert.equal(lotw.values.url, undefined);
     assert.equal(lotw.values.cqz, '24');
     assert.equal(lotw.values.ituz, '44');
+
+    const eqsl = catalog.mergeTarget('eqsl', {
+        values: {url: 'https://example.invalid/eqsl', callsign: 'BG7TVF'}
+    }, catalog.defaultTarget('eqsl'));
+    assert.equal(eqsl.values.url, undefined);
+    assert.equal(eqsl.values.callsign, 'BG7TVF');
 
     const wavelog = catalog.mergeTarget('wavelog', {
         values: {header: 'X-Key', scheme: 'raw', format: 'adif'}
@@ -80,13 +92,15 @@ test('catalog: 删除的四项不再从旧配置生效，被删字段也不会�
     assert.equal(wavelog.values.scheme, undefined);
 });
 
-test('probe: 缺字段报配置不完整，不冒充认证失败', async () => {
+test('probe: 缺字段报配置不完整，只回字段 key 不裸露英文名', async () => {
     const got = await probe.run('qrz', {values: {}, secrets: {}});
     assert.equal(got.ok, false);
     assert.equal(got.code, 'config');
-    assert.match(got.detail, /API key/);
+    assert.equal(got.field, 'apikey');
+    assert.equal(got.detail, '');
     const lotw = await probe.run('lotw', {values: {}, secrets: {}});
     assert.equal(lotw.code, 'config');
+    assert.equal(lotw.field, 'cert');
 });
 
 test('probe: QRZ 用 ACTION=STATUS 只查 key，不写日志', async () => {

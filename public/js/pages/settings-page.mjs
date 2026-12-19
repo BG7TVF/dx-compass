@@ -2093,7 +2093,10 @@ export function createSettingsPage(ctx) {
                 return ['dim', ctx.t('settings.credentials.none')];
             }
             if (info && info.hamqthSession) return ['ok', ctx.t('settings.credentials.loggedIn')];
-            if (info && info.hamqthConfigured) return ['warn', ctx.t('settings.credentials.saved')];
+            if (info && info.hamqthConfigured) {
+                if (info.hamqthLoginFailed) return ['bad', ctx.t('settings.credentials.loginFail')];
+                return ['warn', ctx.t('settings.credentials.pending')];
+            }
             return ['dim', ctx.t('settings.credentials.none')];
         }
 

@@ -219,9 +219,9 @@ Models marked unverified should be bench-tested before contest use. Do not conne
 | --- | --- | --- |
 | Club Log | Callsign, uploader API key | `POST clublog.org/realtime.php` |
 | QRZ Logbook | Logbook API key only | `POST logbook.qrz.com/api` (`ACTION=STATUS` / `INSERT`) |
-| eQSL.cc | Import URL, callsign, password, QTH nickname | `GET importADIF.cfm` with `EQSL_USER`/`EQSL_PSWD` |
+| eQSL.cc | Callsign, password, QTH nickname | `GET importADIF.cfm` with `EQSL_USER`/`EQSL_PSWD` |
 | HRDLog | HRDLog account, robot code | `POST robot.hrdlog.net/newentry.aspx` |
-| ARRL LoTW | `.p12` certificate, CQ zone, ITU zone, upload endpoint | in-app signing, `POST /lotw/upload` |
+| ARRL LoTW | `.p12` certificate, CQ zone, ITU zone | in-app signing, `POST /lotw/upload` |
 | Wavelog / ADIF | Import endpoint, API key, payload format | `POST` with `Authorization: Bearer <key>` |
 
 LoTW reads the callsign and DXCC entity from the certificate and takes the station grid from **Station grid**, so those are not entered again. CQ/ITU zones are required; IOTA, state, county and other award-only fields are not part of the form. Satellite QSOs still carry `PROP_MODE`/`SAT_NAME` from the QSO record itself.
@@ -522,9 +522,9 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 | --- | --- | --- |
 | Club Log | 呼号、上传 API Key | `POST clublog.org/realtime.php` |
 | QRZ Logbook | 仅 Logbook API Key | `POST logbook.qrz.com/api`（`ACTION=STATUS` / `INSERT`） |
-| eQSL.cc | 导入地址、呼号、密码、QTH 昵称 | `GET importADIF.cfm`，凭据写在 `EQSL_USER`/`EQSL_PSWD` |
+| eQSL.cc | 呼号、密码、QTH 昵称 | `GET importADIF.cfm`，凭据写在 `EQSL_USER`/`EQSL_PSWD` |
 | HRDLog | HRDLog 账号、机器人代码 | `POST robot.hrdlog.net/newentry.aspx` |
-| ARRL LoTW | `.p12` 证书、CQ 分区、ITU 分区、上传地址 | 应用内签名后 `POST /lotw/upload` |
+| ARRL LoTW | `.p12` 证书、CQ 分区、ITU 分区 | 应用内签名后 `POST /lotw/upload` |
 | Wavelog / ADIF | 导入地址、API Key、载荷格式 | `POST`，固定 `Authorization: Bearer <key>` |
 
 LoTW 的呼号与 DXCC 从证书读取，台站网格继承「台站网格」设置，都不再手填；CQ/ITU 分区必填，IOTA、州/省、县/郡等只影响特定奖项的字段已从表单移除。卫星 QSO 的 `PROP_MODE`/`SAT_NAME` 仍按 QSO 记录本身写入。

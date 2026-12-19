@@ -16,7 +16,6 @@ const catalog = globalThis.DXSyncCatalog;
 const GLOBAL_NUMBERS = [
     {key: 'tickSec', label: 'sync.tickSec', min: 10, max: 900},
     {key: 'batchSec', label: 'sync.batchSec', min: 10, max: 7200},
-    {key: 'batchMax', label: 'sync.batchMax', min: 1, max: 5000},
     {key: 'retryMax', label: 'sync.retryMax', min: 1, max: 50},
     {key: 'backoffSec', label: 'sync.backoff', min: 5, max: 3600}
 ];
@@ -168,6 +167,21 @@ export function createSyncPanel(ctx) {
     /* ---------------- 平台卡片 ---------------- */
     const DAY_MS = 86400000;
 
+    /** 证书日期按当前界面语言显示月份，避免英文月份漏到中文界面。 */
+    function localeDate(value) {
+        const stamp = Date.parse(String(value || ''));
+        if (!Number.isFinite(stamp)) return String(value || '').slice(0, 10);
+        const lang = (ctx.settings && ctx.settings.lang)
+            || (document.documentElement && document.documentElement.lang) || 'en';
+        try {
+            return new Date(stamp).toLocaleDateString(lang, {
+                year: 'numeric', month: 'long', day: 'numeric'
+            });
+        } catch (e) {
+            return new Date(stamp).toISOString().slice(0, 10);
+        }
+    }
+
     /**
      * 证书摘要行。后端只回传「谁的证书、到什么时候」，私钥与原始 .p12 都不出服务器，
      * 所以这里能显示的全部内容也就是这些。
@@ -182,7 +196,7 @@ export function createSyncPanel(ctx) {
         box.appendChild(badge(cert.callsign || t('sync.certShort'), cert.usable ? 'ok' : 'bad'));
         if (cert.bits) box.appendChild(badge(cert.bits + ' bit', 'dim'));
         if (cert.serial) box.appendChild(badge('#' + String(cert.serial).slice(-8), 'dim'));
-        const until = String(cert.notAfter || '').slice(0, 10);
+        const until = localeDate(cert.notAfter);
         if (until) {
             const days = Math.ceil((Date.parse(cert.notAfter) - Date.now()) / DAY_MS);
             const span = Number.isFinite(days) ? ' · ' + t('sync.certDays', {n: Math.max(days, 0)}) : '';
@@ -196,6 +210,15 @@ export function createSyncPanel(ctx) {
     /** 字段标签：目录里同时带英文 label（API/测试用）和 labelKey（界面用）。 */
     function fieldLabelText(field) {
         return field.labelKey ? t(field.labelKey) : field.label;
+    }
+
+    /** 平台说明走 i18n（sync.hint.<平台>.<字段>），没有译文时才回落到目录里的英文。 */
+    function hintText(provider, key) {
+        const raw = (provider && provider.hints && provider.hints[key]) || '';
+        if (!raw) return '';
+        const dictKey = 'sync.hint.' + provider.id + '.' + key;
+        const translated = t(dictKey);
+        return translated === dictKey ? raw : translated;
     }
 
     function fieldLabel(field) {
@@ -258,7 +281,7 @@ export function createSyncPanel(ctx) {
         input.dataset.field = field.key;
         input.dataset.secret = field.secret ? '1' : '';
         input.dataset.upper = field.upper ? '1' : '';
-        const hint = (provider.hints || {})[field.key];
+        const hint = hintText(provider, field.key);
         return row(fieldLabel(field), input, hint);
     }
 
@@ -535,12 +558,24 @@ export function createSyncPanel(ctx) {
         await post('/api/sync/action', {action: 'mark', provider}, t('sync.marked'));
     }
 
+    /** 后端只回字段 key；这里用目录里的 labelKey 翻译，避免把英文字段名裸露给用户。 */
+    function testFieldLabel(card, key) {
+        const provider = ((view && view.providers) || [])
+            .find(item => item.id === card.dataset.provider);
+        const field = ((provider && provider.fields) || []).find(item => item.key === key);
+        if (field) return fieldLabelText(field);
+        /* 地址字段只有部分平台声明；缺省时统一用「上传地址/导入地址」的键。 */
+        return key === 'url' ? t('sync.fld.endpoint') : (key ? t('sync.fld.' + key) : '');
+    }
+
     function showTestResult(card, data) {
         const node = card.querySelector('.sync-test');
         if (!node) return;
         const ok = !!(data && data.ok);
         const code = (data && data.code) || (ok ? 'ok' : 'network');
-        const detail = data && data.detail ? String(data.detail) : '';
+        const detail = data && data.field
+            ? t('sync.missingField', {field: testFieldLabel(card, data.field)})
+            : (data && data.detail ? String(data.detail) : '');
         node.hidden = false;
         node.className = 'sync-test ' + (ok ? 'ok' : 'bad');
         node.textContent = t('sync.test.' + code) + (detail ? ' · ' + detail : '');
