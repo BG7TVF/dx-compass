@@ -1610,6 +1610,8 @@ export function createSettingsPage(ctx) {
         setText('#callbookHint', t('settings.credentials.hint'));
         setText('#btnQrzSave', t('settings.credentials.save'));
         setText('#btnHamqthSave', t('settings.credentials.save'));
+        setText('#btnQrzClear', t('settings.credentials.clear'));
+        setText('#btnHamqthClear', t('settings.credentials.clear'));
         renderCallbookState();
         setText('#alertsTitle', t('settings.section.alerts'));
         setText('#voiceTitle', t('settings.section.voice'));
@@ -2200,8 +2202,45 @@ export function createSettingsPage(ctx) {
             }
         }
 
+        /** 显式清除凭据：二次确认后把两项都置空，服务端按「空=清除」处理。 */
+        async function clearCallbook(provider) {
+            const name = provider === 'qrz' ? 'QRZ.com' : 'HamQTH';
+            const confirmed = await showConfirm(ctx,
+                ctx.t('settings.credentials.confirmClear', {name}));
+            if (!confirmed) return;
+            const payload = provider === 'qrz'
+                ? {username: '', password: ''}
+                : {hamqthUser: '', hamqthPass: ''};
+            try {
+                const result = await postJson('/api/qrz/config', payload);
+                if (!result || result.ok === false) {
+                    showToast(ctx.t('saveFail'));
+                    return;
+                }
+                if (provider === 'qrz') {
+                    if (qrzUser) qrzUser.value = '';
+                    if (qrzPass) qrzPass.value = '';
+                } else {
+                    if (hqUser) hqUser.value = '';
+                    if (hqPass) hqPass.value = '';
+                }
+                showToast(ctx.t('settings.credentials.cleared'));
+                fillCallbook(Object.assign({}, callbookState || {}, result));
+            } catch (e) {
+                if (e && e.status === 401) {
+                    callbookState = {loginRequired: true};
+                    paintCallbookState();
+                    showToast(ctx.t('settings.credentials.loginRequired'));
+                    return;
+                }
+                showToast(ctx.t('saveFail'));
+            }
+        }
+
         $('#btnQrzSave')?.addEventListener('click', () => saveCallbook('qrz'));
         $('#btnHamqthSave')?.addEventListener('click', () => saveCallbook('hamqth'));
+        $('#btnQrzClear')?.addEventListener('click', () => clearCallbook('qrz'));
+        $('#btnHamqthClear')?.addEventListener('click', () => clearCallbook('hamqth'));
         loadCallbookState();
         /* 登录成功后补拉一次状态：启动时未登录的话，两个状态徽章需要从「请先登录」切回来。 */
         if (ctx.auth && typeof ctx.auth.onLogin === 'function') {

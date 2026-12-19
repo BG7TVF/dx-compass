@@ -416,8 +416,7 @@ export function createSyncPanel(ctx) {
         if (!mode.value) mode.value = p.exportOnly ? 'manual' : 'batch';
         const modeRow = commonRow('mode', t('sync.mode'), mode, hintText(p, 'mode'));
         const advanced = el('div', 'sync-fields');
-        if (p.advancedMode) advanced.appendChild(modeRow);
-        else body.appendChild(modeRow);
+        body.appendChild(modeRow);
 
         /* 证书字段单独成块：标题在上传框外，上传控件在框内。 */
         const certs = (p.fields || []).filter(f => f.type === 'certificate');
@@ -429,7 +428,7 @@ export function createSyncPanel(ctx) {
             (f.advanced ? advanced : fields).appendChild(fieldRow(f, p));
         }
         if (fields.childNodes.length) body.appendChild(fields);
-        /* 高级项（Wavelog 的上传方式与载荷格式）默认收起，普通用户只看地址与 API Key。 */
+        /* 仅载荷格式等低频项默认收起；上传方式留在卡片主体。 */
         if (advanced.childNodes.length) {
             const details = el('details', 'sync-adv');
             const summary = el('summary', null, t('sync.advanced'));

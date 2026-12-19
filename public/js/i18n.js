@@ -9459,7 +9459,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Endpunkt nicht erreichbar',
         'sync.test.config': 'Konfiguration unvollständig',
         'sync.test.cert': 'Zertifikat unbrauchbar',
-        'sync.test.login': 'Bitte zuerst anmelden'
+        'sync.test.login': 'Bitte zuerst anmelden',
+        'sync.unsaved': 'Nicht gespeichert',
+        'sync.requiredMissing': 'Bitte zuerst die Pflichtfelder ausfüllen',
+        'sync.advanced': 'Erweiterte Optionen',
+        'sync.docTip': 'Öffnet die offizielle Dokumentation (Englisch)',
+        'sync.callsignPh': 'z. B. BG7TVF',
+        'sync.refreshed': 'Status aktualisiert',
+        'sync.test.denied': 'Plattform hat den Zugriff verweigert (evtl. IP- oder Regionssperre)',
+        'sync.test.server': 'Plattform störungsbedingt nicht erreichbar, später erneut versuchen',
+        'sync.hint.eqsl.mode': 'eQSL hat keinen Echtzeit-Endpunkt: zeitgesteuerter Batch oder manueller Upload.'
     },
     fr: {
         'sync.test': 'Test',
@@ -9470,7 +9479,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Point de terminaison inaccessible',
         'sync.test.config': 'Configuration incomplète',
         'sync.test.cert': 'Certificat inutilisable',
-        'sync.test.login': "Veuillez d'abord vous connecter"
+        'sync.test.login': "Veuillez d'abord vous connecter",
+        'sync.unsaved': 'Non enregistré',
+        'sync.requiredMissing': 'Renseignez d’abord les champs obligatoires',
+        'sync.advanced': 'Options avancées',
+        'sync.docTip': 'Ouvre la documentation officielle (anglais)',
+        'sync.callsignPh': 'ex. BG7TVF',
+        'sync.refreshed': 'Statut actualisé',
+        'sync.test.denied': 'La plateforme a refusé l’accès (restriction IP ou région possible)',
+        'sync.test.server': 'La plateforme rencontre un problème, réessayez plus tard',
+        'sync.hint.eqsl.mode': 'eQSL n’a pas d’endpoint temps réel : choisissez un envoi par lot ou manuel.'
     },
     es: {
         'sync.test': 'Probar',
@@ -9481,7 +9499,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Extremo inaccesible',
         'sync.test.config': 'Configuración incompleta',
         'sync.test.cert': 'Certificado no utilizable',
-        'sync.test.login': 'Inicia sesión primero'
+        'sync.test.login': 'Inicia sesión primero',
+        'sync.unsaved': 'Sin guardar',
+        'sync.requiredMissing': 'Completa primero los campos obligatorios',
+        'sync.advanced': 'Opciones avanzadas',
+        'sync.docTip': 'Abre la documentación oficial (en inglés)',
+        'sync.callsignPh': 'p. ej. BG7TVF',
+        'sync.refreshed': 'Estado actualizado',
+        'sync.test.denied': 'La plataforma rechazó el acceso (posible restricción de IP o región)',
+        'sync.test.server': 'La plataforma tiene un problema; inténtalo más tarde',
+        'sync.hint.eqsl.mode': 'eQSL no tiene endpoint en tiempo real: elige envío por lotes o manual.'
     },
     pt: {
         'sync.test': 'Testar',
@@ -9492,7 +9519,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Endpoint inacessível',
         'sync.test.config': 'Configuração incompleta',
         'sync.test.cert': 'Certificado inutilizável',
-        'sync.test.login': 'Inicie sessão primeiro'
+        'sync.test.login': 'Inicie sessão primeiro',
+        'sync.unsaved': 'Não guardado',
+        'sync.requiredMissing': 'Preencha primeiro os campos obrigatórios',
+        'sync.advanced': 'Opções avançadas',
+        'sync.docTip': 'Abre a documentação oficial (em inglês)',
+        'sync.callsignPh': 'ex. BG7TVF',
+        'sync.refreshed': 'Estado atualizado',
+        'sync.test.denied': 'A plataforma recusou o acesso (possível restrição de IP ou região)',
+        'sync.test.server': 'A plataforma está com problemas; tente mais tarde',
+        'sync.hint.eqsl.mode': 'O eQSL não tem endpoint em tempo real: escolha envio por lotes ou manual.'
     },
     ru: {
         'sync.test': 'Проверить',
@@ -9503,7 +9539,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Адрес недоступен',
         'sync.test.config': 'Конфигурация неполная',
         'sync.test.cert': 'Сертификат непригоден',
-        'sync.test.login': 'Сначала войдите в систему'
+        'sync.test.login': 'Сначала войдите в систему',
+        'sync.unsaved': 'Не сохранено',
+        'sync.requiredMissing': 'Сначала заполните обязательные поля',
+        'sync.advanced': 'Дополнительные параметры',
+        'sync.docTip': 'Откроется официальная документация (на английском)',
+        'sync.callsignPh': 'напр. BG7TVF',
+        'sync.refreshed': 'Статус обновлён',
+        'sync.test.denied': 'Платформа отказала в доступе (возможно ограничение по IP или региону)',
+        'sync.test.server': 'Платформа недоступна, повторите позже',
+        'sync.hint.eqsl.mode': 'У eQSL нет эндпоинта реального времени: выберите пакетную или ручную отправку.'
     },
     it: {
         'sync.test': 'Verifica',
@@ -9514,7 +9559,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Endpoint non raggiungibile',
         'sync.test.config': 'Configurazione incompleta',
         'sync.test.cert': 'Certificato non utilizzabile',
-        'sync.test.login': 'Accedi prima'
+        'sync.test.login': 'Accedi prima',
+        'sync.unsaved': 'Non salvato',
+        'sync.requiredMissing': 'Compila prima i campi obbligatori',
+        'sync.advanced': 'Opzioni avanzate',
+        'sync.docTip': 'Apre la documentazione ufficiale (in inglese)',
+        'sync.callsignPh': 'es. BG7TVF',
+        'sync.refreshed': 'Stato aggiornato',
+        'sync.test.denied': 'La piattaforma ha rifiutato l’accesso (possibile restrizione IP o area)',
+        'sync.test.server': 'La piattaforma ha un problema, riprova più tardi',
+        'sync.hint.eqsl.mode': 'eQSL non ha un endpoint in tempo reale: scegli invio a lotti o manuale.'
     },
     ar: {
         'sync.test': 'اختبار',
@@ -9525,7 +9579,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'العنوان غير متاح',
         'sync.test.config': 'الإعدادات غير مكتملة',
         'sync.test.cert': 'الشهادة غير صالحة',
-        'sync.test.login': 'يرجى تسجيل الدخول أولاً'
+        'sync.test.login': 'يرجى تسجيل الدخول أولاً',
+        'sync.unsaved': 'غير محفوظ',
+        'sync.requiredMissing': 'أكمل الحقول الإلزامية أولاً',
+        'sync.advanced': 'خيارات متقدمة',
+        'sync.docTip': 'سيفتح الوثائق الرسمية (بالإنجليزية)',
+        'sync.callsignPh': 'مثال BG7TVF',
+        'sync.refreshed': 'تم تحديث الحالة',
+        'sync.test.denied': 'رفضت المنصة الوصول (قد يكون تقييد IP أو المنطقة)',
+        'sync.test.server': 'المنصة تواجه مشكلة، حاول لاحقاً',
+        'sync.hint.eqsl.mode': 'لا يوفر eQSL نقطة وصول فورية: اختر إرسالاً مجدولاً أو يدوياً.'
     },
     ko: {
         'sync.test': '테스트',
@@ -9536,7 +9599,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': '주소 연결 불가',
         'sync.test.config': '설정 미완료',
         'sync.test.cert': '인증서 사용 불가',
-        'sync.test.login': '먼저 로그인하세요'
+        'sync.test.login': '먼저 로그인하세요',
+        'sync.unsaved': '저장 안 됨',
+        'sync.requiredMissing': '필수 항목을 먼저 입력하세요',
+        'sync.advanced': '고급 옵션',
+        'sync.docTip': '공식 문서(영어)가 열립니다',
+        'sync.callsignPh': '예: BG7TVF',
+        'sync.refreshed': '상태를 새로 고쳤습니다',
+        'sync.test.denied': '플랫폼이 접근을 거부했습니다(IP 또는 지역 제한 가능)',
+        'sync.test.server': '플랫폼에 문제가 있습니다. 나중에 다시 시도하세요',
+        'sync.hint.eqsl.mode': 'eQSL은 실시간 엔드포인트가 없습니다. 예약 일괄 또는 수동 업로드를 선택하세요.'
     },
     ja: {
         'sync.test': 'テスト',
@@ -9547,7 +9619,16 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'アドレスに接続できません',
         'sync.test.config': '設定が不完全です',
         'sync.test.cert': '証明書を使用できません',
-        'sync.test.login': '先にログインしてください'
+        'sync.test.login': '先にログインしてください',
+        'sync.unsaved': '未保存',
+        'sync.requiredMissing': '必須項目を入力してください',
+        'sync.advanced': '詳細オプション',
+        'sync.docTip': '公式ドキュメント（英語）を開きます',
+        'sync.callsignPh': '例：BG7TVF',
+        'sync.refreshed': '状態を更新しました',
+        'sync.test.denied': 'プラットフォームがアクセスを拒否しました（IP または地域制限の可能性）',
+        'sync.test.server': 'プラットフォームで問題が発生しています。後でもう一度お試しください',
+        'sync.hint.eqsl.mode': 'eQSL にはリアルタイム送信先がありません。定期バッチか手動アップロードを選んでください。'
     }
 };
 for (const l of LANGS) Object.assign(I18N[l], SYNC_I18N.en, SYNC_I18N[l] || {});
@@ -9715,6 +9796,8 @@ const CALLBOOK_I18N = {
     zh: {
         'settings.credentials.hint': '这里的账号只用于查询呼号资料与 QSO 位置（QRZ 和免费 Callbook，以及 OP 视图复核）；在线日志上传使用各平台自己的 API Key，不会用到这里的账号。',
         'settings.credentials.save': '保存账号',
+        'settings.credentials.clear': '清除凭据',
+        'settings.credentials.confirmClear': '确定清除 {name} 的凭据？这不会删除任何 QSO。',
         'settings.credentials.cleared': '凭据已清除',
         'settings.credentials.loggedIn': '已登录',
         'settings.credentials.pending': '等待登录',
@@ -9728,6 +9811,8 @@ const CALLBOOK_I18N = {
     en: {
         'settings.credentials.hint': 'These accounts are only used for callsign data and QSO positions (QRZ and free callbooks, plus OP view review). Online log uploads use each platform\'s own API key and never reuse these accounts.',
         'settings.credentials.save': 'Save account',
+        'settings.credentials.clear': 'Clear credentials',
+        'settings.credentials.confirmClear': 'Clear the credentials for {name}? No QSO will be deleted.',
         'settings.credentials.cleared': 'Credentials cleared',
         'settings.credentials.loggedIn': 'Signed in',
         'settings.credentials.pending': 'Waiting for sign-in',
@@ -9748,7 +9833,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Nicht konfiguriert',
         'settings.credentials.keep': 'Gespeichert (leer lassen zum Behalten)',
         'settings.credentials.empty': 'Konto und Passwort eingeben',
-        'settings.credentials.loginRequired': 'Bitte zuerst anmelden'
+        'settings.credentials.loginRequired': 'Bitte zuerst anmelden',
+        'settings.credentials.clear': 'Zugangsdaten löschen',
+        'settings.credentials.confirmClear': '{name}-Zugangsdaten löschen? Es werden keine QSO gelöscht.',
+        'settings.credentials.cleared': 'Zugangsdaten gelöscht'
     },
     fr: {
         'settings.credentials.hint': "Ces comptes servent uniquement aux données d'indicatif et aux positions QSO (QRZ, callbooks gratuits, vérification dans la vue OP). Les téléversements vers les journaux en ligne utilisent la clé API propre à chaque plateforme et ne réutilisent jamais ces comptes.",
@@ -9760,7 +9848,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Non configuré',
         'settings.credentials.keep': 'Enregistré (laisser vide pour conserver)',
         'settings.credentials.empty': 'Saisissez le compte et le mot de passe',
-        'settings.credentials.loginRequired': "Veuillez d'abord vous connecter"
+        'settings.credentials.loginRequired': "Veuillez d'abord vous connecter",
+        'settings.credentials.clear': 'Effacer les identifiants',
+        'settings.credentials.confirmClear': 'Effacer les identifiants de {name} ? Aucun QSO ne sera supprimé.',
+        'settings.credentials.cleared': 'Identifiants effacés'
     },
     es: {
         'settings.credentials.hint': 'Estas cuentas solo se usan para datos de indicativo y posiciones de QSO (QRZ, callbooks gratuitos, revisión en la vista OP). Las subidas a libros en línea usan la clave API propia de cada plataforma y nunca reutilizan estas cuentas.',
@@ -9772,7 +9863,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Sin configurar',
         'settings.credentials.keep': 'Guardado (dejar vacío para conservar)',
         'settings.credentials.empty': 'Introduce la cuenta y la contraseña',
-        'settings.credentials.loginRequired': 'Inicia sesión primero'
+        'settings.credentials.loginRequired': 'Inicia sesión primero',
+        'settings.credentials.clear': 'Borrar credenciales',
+        'settings.credentials.confirmClear': '¿Borrar las credenciales de {name}? No se eliminará ningún QSO.',
+        'settings.credentials.cleared': 'Credenciales borradas'
     },
     pt: {
         'settings.credentials.hint': 'Estas contas servem apenas para dados de indicativo e posições de QSO (QRZ, callbooks gratuitos, revisão na vista OP). Os envios para logs online usam a chave API própria de cada plataforma e nunca reutilizam estas contas.',
@@ -9784,7 +9878,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Não configurado',
         'settings.credentials.keep': 'Guardado (deixar vazio para manter)',
         'settings.credentials.empty': 'Introduza a conta e a palavra-passe',
-        'settings.credentials.loginRequired': 'Inicie sessão primeiro'
+        'settings.credentials.loginRequired': 'Inicie sessão primeiro',
+        'settings.credentials.clear': 'Limpar credenciais',
+        'settings.credentials.confirmClear': 'Limpar as credenciais de {name}? Nenhum QSO será eliminado.',
+        'settings.credentials.cleared': 'Credenciais limpas'
     },
     ru: {
         'settings.credentials.hint': 'Эти учётные записи используются только для данных о позывных и позиций QSO (QRZ, бесплатные callbook, проверка в OP). Загрузка в онлайн-журналы использует собственный API-ключ платформы и никогда не применяет эти учётные записи.',
@@ -9796,7 +9893,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Не настроено',
         'settings.credentials.keep': 'Сохранено (оставьте пустым, чтобы сохранить)',
         'settings.credentials.empty': 'Введите учётную запись и пароль',
-        'settings.credentials.loginRequired': 'Сначала войдите в систему'
+        'settings.credentials.loginRequired': 'Сначала войдите в систему',
+        'settings.credentials.clear': 'Удалить учётные данные',
+        'settings.credentials.confirmClear': 'Удалить учётные данные {name}? QSO не будут удалены.',
+        'settings.credentials.cleared': 'Учётные данные удалены'
     },
     it: {
         'settings.credentials.hint': 'Questi account servono solo per i dati dei nominativi e le posizioni QSO (QRZ, callbook gratuiti, revisione nella vista OP). I caricamenti sui log online usano la chiave API della singola piattaforma e non riutilizzano mai questi account.',
@@ -9808,7 +9908,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'Non configurato',
         'settings.credentials.keep': 'Salvato (lasciare vuoto per mantenere)',
         'settings.credentials.empty': 'Inserisci account e password',
-        'settings.credentials.loginRequired': 'Accedi prima'
+        'settings.credentials.loginRequired': 'Accedi prima',
+        'settings.credentials.clear': 'Elimina credenziali',
+        'settings.credentials.confirmClear': 'Eliminare le credenziali di {name}? Nessun QSO verrà cancellato.',
+        'settings.credentials.cleared': 'Credenziali eliminate'
     },
     ar: {
         'settings.credentials.hint': 'تُستخدم هذه الحسابات فقط لبيانات إشارات النداء ومواقع QSO (QRZ، وللـ Callbook المجاني، ومراجعة عرض OP). تستخدم عمليات الرفع إلى السجلات عبر الإنترنت مفتاح API الخاص بكل منصة ولا تعيد استخدام هذه الحسابات.',
@@ -9820,7 +9923,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': 'غير مُعد',
         'settings.credentials.keep': 'محفوظ (اتركه فارغًا للاحتفاظ)',
         'settings.credentials.empty': 'أدخل الحساب وكلمة المرور',
-        'settings.credentials.loginRequired': 'يرجى تسجيل الدخول أولاً'
+        'settings.credentials.loginRequired': 'يرجى تسجيل الدخول أولاً',
+        'settings.credentials.clear': 'مسح بيانات الاعتماد',
+        'settings.credentials.confirmClear': 'مسح بيانات اعتماد {name}؟ لن تُحذف أي QSO.',
+        'settings.credentials.cleared': 'تم مسح بيانات الاعتماد'
     },
     ko: {
         'settings.credentials.hint': '이 계정은 호출부호 정보와 QSO 위치 조회에만 사용됩니다(QRZ, 무료 Callbook, OP 화면 호출부호 검토). 온라인 로그 업로드는 각 플랫폼의 API 키를 사용하며 이 계정을 재사용하지 않습니다.',
@@ -9832,7 +9938,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': '구성되지 않음',
         'settings.credentials.keep': '저장됨(비워 두면 유지)',
         'settings.credentials.empty': '계정과 비밀번호를 입력하세요',
-        'settings.credentials.loginRequired': '먼저 로그인하세요'
+        'settings.credentials.loginRequired': '먼저 로그인하세요',
+        'settings.credentials.clear': '자격 증명 지우기',
+        'settings.credentials.confirmClear': '{name}의 자격 증명을 지울까요? QSO는 삭제되지 않습니다.',
+        'settings.credentials.cleared': '자격 증명을 지웠습니다'
     },
     ja: {
         'settings.credentials.hint': 'このアカウントはコールサイン情報と QSO 位置の照会にのみ使用します（QRZ、無料 Callbook、OP 画面の照合）。オンラインログへのアップロードは各プラットフォームの API キーを使い、このアカウントは再利用しません。',
@@ -9844,7 +9953,10 @@ const CALLBOOK_I18N = {
         'settings.credentials.none': '未設定',
         'settings.credentials.keep': '保存済み（空欄なら維持）',
         'settings.credentials.empty': 'アカウントとパスワードを入力してください',
-        'settings.credentials.loginRequired': '先にログインしてください'
+        'settings.credentials.loginRequired': '先にログインしてください',
+        'settings.credentials.clear': '認証情報を削除',
+        'settings.credentials.confirmClear': '{name} の認証情報を削除しますか？QSO は削除されません。',
+        'settings.credentials.cleared': '認証情報を削除しました'
     }
 };
 for (const l of LANGS) Object.assign(I18N[l], CALLBOOK_I18N.en, CALLBOOK_I18N[l] || {});

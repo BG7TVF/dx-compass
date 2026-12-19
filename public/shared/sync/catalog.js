@@ -129,7 +129,7 @@
             ]
         },
         {
-            id: 'wavelog', name: 'Wavelog / ADIF', realtime: true, adif: true, advancedMode: true,
+            id: 'wavelog', name: 'Wavelog / ADIF', realtime: true, adif: true,
             doc: 'https://docs.wavelog.org/developer/api/',
             fields: [
                 {key: 'url', label: 'Import endpoint (https)', labelKey: 'sync.fld.importEndpoint',
@@ -319,7 +319,6 @@
                 adif: !!p.adif,
                 exportOnly: !!p.exportOnly,
                 experimental: !!p.experimental,
-                advancedMode: !!p.advancedMode,
                 /* signed = 上传前要先用本地证书签名（LoTW），前端据此显示证书状态徽章。 */
                 signed: !!p.signed,
                 caps: {
