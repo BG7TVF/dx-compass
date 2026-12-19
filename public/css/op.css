@@ -70,12 +70,37 @@ body[data-theme="light"] {
 /* 视频监控占据中间第二轨的第二行：左邻地图、右邻设备控制、下面就是电台卡片，
  * 行高与地图容器完全一致（同一行轨道），不需要任何高度算术。 */
 .op-view > .op-camera-card { grid-column: 3; grid-row: 2; min-width: 0; min-height: 0; }
-.op-view > .op-device-card { grid-column: 4; grid-row: 2; }
+/* 设备列：旋转器 / 塔与切换 / 天线切换三张卡纵向排列。
+ * 之前三块塞在同一张 155px 高的卡里，内容 300px 直接把旋转器压成 6px。 */
+.op-view > .op-device-stack {
+    grid-column: 4;
+    grid-row: 2 / 4;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+.op-device-stack > .op-card { flex: 0 0 auto; min-height: 0; }
+.op-device-stack > .op-device-card .op-bottom-body { overflow: visible; }
+.op-device-stack > .op-device-card .op-antenna { flex: 0 0 auto; }
+.op-device-stack > .op-device-card .op-compass {
+    flex: 0 0 auto;
+    height: 80px;
+    max-width: 140px;
+}
+.op-device-stack .op-antenna { gap: 4px; }
+.op-device-stack .op-ant-quick { gap: 4px; }
+.op-device-stack .op-ant-preset { min-height: 26px; }
+.op-device-stack .op-ant-preset-edit { height: 18px; }
+.op-device-stack .op-ant-input input,
+.op-device-stack .op-ant-input button { height: 24px; }
 .op-view > .op-right { grid-column: 5; grid-row: 2 / 4; }
-/* 第 3 行分三块：功放（再缩短到前两列）| 电台卡片 | 天线切换。 */
+/* 第 3 行：功放（前两列）| 电台卡片。天线切换已并入右侧设备列。 */
 .op-view > .op-amp-bay { grid-column: 1 / 3; grid-row: 3; }
 .op-view > .op-station-card { grid-column: 3; grid-row: 3; }
-.op-view > .op-antswitch-card { grid-column: 4; grid-row: 3; }
 .op-view > .op-rate-card { grid-column: 1; grid-row: 4; }
 .op-view > .op-total-card { grid-column: 2; grid-row: 4; }
 .op-view > .op-bandqso-card { grid-column: 3; grid-row: 4; }
@@ -1020,8 +1045,8 @@ body[data-theme="light"] {
     background: var(--panel);
 }
 .op-bottom-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-bottom: 1px solid var(--border); }
-.op-bottom-head h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
-.op-bottom-note { margin-left: auto; text-align: right; font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-bottom-head h3 { flex: 0 0 auto; white-space: nowrap; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
+.op-bottom-note { margin-left: auto; min-width: 0; text-align: right; font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .op-add-wrap { position: relative; margin-left: auto; }
 .op-add-menu {
     position: absolute;
@@ -1293,6 +1318,11 @@ body[data-theme="light"] {
     box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
 }
 .op-toast.hidden { display: none; }
+@keyframes op-toast-in {
+    from { opacity: 0; transform: translate(-50%, -6px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+.op-toast.op-toast-show { animation: op-toast-in .16s ease-out; }
 .op-preset-backdrop {
     position: absolute;
     inset: 0;
@@ -1427,25 +1457,59 @@ body[data-theme="light"] {
 .op-device-card { min-height: 0; overflow: visible; }
 .op-device-card .op-bottom-body {
     flex-direction: column;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: visible;
     gap: 6px;
 }
 .op-device-card .op-device { flex: 0 0 auto; }
-/* 塔 / 切换器 / 矩阵的控制行：横向排在旋转器下方，窄卡里自动折行。 */
-.op-device-card .op-device-rows {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    flex: 0 0 auto;
-}
-.op-device-card .op-device-rows .op-device { flex: 1 1 190px; }
-/* The antenna is also an .op-device, but unlike the other device rows it must
- * grow to fill the card body so the dial has vertical room (and no scrollbar). */
-.op-device-card .op-device.op-antenna { flex: 1 1 auto; min-height: 0; }
 .op-device-card .op-filler { flex-direction: column; }
 .op-device-card .op-radio-card { flex: 0 0 auto; }
 .op-device-card .op-recent { flex: 0 0 auto; }
+
+/* 塔 / 切换器 / 矩阵：每台设备一行（名称 + 控件），失败信息另起一行。
+ * 卡片自身可滚动，行高保持 27px 左右，常见 kiosk 分辨率下四台设备一屏可见。 */
+.op-controls-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 6px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+.op-controls-body .op-device {
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 5px;
+}
+.op-controls-body .op-device-head { flex: 0 0 auto; }
+.op-controls-body .op-device-head b {
+    font-size: 10px;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.op-controls-body .op-device-head span { display: none; }
+.op-controls-body .op-device-controls {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 3px;
+}
+.op-controls-body .op-device-controls button { padding: 0 5px; flex: 0 0 auto; }
+.op-controls-body .op-device select {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 0 2px;
+    max-width: 76px;
+}
+.op-controls-body .op-device-result { flex: 1 0 100%; font-size: 9px; line-height: 1.3; }
+/* 空反馈行不占位：天线切换的卡片是 grid，空 span 会白占一行 36px。 */
+.op-device-result:empty { display: none; }
 
 /* Bottom data cells: chart, totals, per-band bars, suspects, multipliers. */
 .op-rate-card,

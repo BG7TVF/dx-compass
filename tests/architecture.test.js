@@ -414,8 +414,10 @@ test('OP 天线切换容器：按钮来自拓扑投影，配色沿用波段占�
     assert.match(html, /<div id="opAntSwitch" class="op-antswitch"><\/div>/);
 
     const css = read('public', 'css', 'op.css');
-    // 第 3 行第 4 列：天线控制下方、疑似错误呼号上方
-    assert.match(css, /\.op-view > \.op-antswitch-card \{ grid-column: 4; grid-row: 3; \}/);
+    // 设备列第 4 列、跨第 2–3 行；天线切换是列内最后一块独立卡片，
+    // 与旋转器、塔/切换卡片纵向排列，不再单独占第 3 行第 4 列。
+    assert.match(css, /\.op-view > \.op-device-stack \{[\s\S]*?grid-column: 4;[\s\S]*?grid-row: 2 \/ 4;/);
+    assert.match(html, /<div class="op-device-stack">[\s\S]*op-antswitch-card/);
     // 三态配色复用波段占用的绿/红/黄，不另发明一套颜色；墨色同样走 --op-on-*
     assert.match(css, /\.op-antswitch-btn\.free \{ background: var\(--green\); color: var\(--op-on-green\); \}/);
     assert.match(css, /\.op-antswitch-btn\.occupied \{ background: var\(--red\); color: var\(--op-on-red\); \}/);
