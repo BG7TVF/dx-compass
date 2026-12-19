@@ -1397,11 +1397,41 @@ export function createOpPage(ctx) {
             .join('');
     }
 
+    /* 切换器/矩阵的下拉选择要跨快照刷新保留：命令失败后不能被默认端口顶回去，
+     * 只有换席位或设备清单变化（明确的刷新）才丢弃。 */
+    let controlsSelectionKey = '';
+    const controlsSelection = new Map();
+
     /* 塔 / 切换器 / 矩阵有独立卡片：内容超高时只滚这一张，不挤压旋转器。 */
     function renderControls() {
         const host = $('#opControls');
         if (!host) return;
+        const devices = controlDevices().filter(device =>
+            device.type === 'tower' || device.type === 'switch' || device.type === 'matrix');
+        const key = String(currentSeat()) + '|' + devices.map(device => device.id).join(',');
+        if (key !== controlsSelectionKey) {
+            controlsSelectionKey = key;
+            controlsSelection.clear();
+        }
+        host.querySelectorAll('.op-device[data-op-device]').forEach(row => {
+            const saved = {};
+            const port = row.querySelector('[data-op-port]');
+            const outlet = row.querySelector('[data-op-outlet]');
+            if (port) saved.port = port.value;
+            if (outlet) saved.outlet = outlet.value;
+            if (Object.keys(saved).length) controlsSelection.set(row.dataset.opDevice, saved);
+        });
         host.innerHTML = controlRowsMarkup();
+        host.querySelectorAll('.op-device[data-op-device]').forEach(row => {
+            const saved = controlsSelection.get(row.dataset.opDevice);
+            if (!saved) return;
+            for (const role of Object.keys(saved)) {
+                const select = row.querySelector(role === 'port' ? '[data-op-port]' : '[data-op-outlet]');
+                if (select && Array.from(select.options).some(option => option.value === saved[role])) {
+                    select.value = saved[role];
+                }
+            }
+        });
     }
 
     function commandSeat() {
@@ -2269,11 +2299,41 @@ export function createOpPage(ctx) {
     }
 
     function presetCells() {
-        let out = '';
+        /* 3×3 罗盘格位：西北/北/东北 · 西/·/东 · 西南/南/东南。
+         * 按方位角归格而不是按数组顺序，保存顺序怎么变摆出来都是顺时针罗盘。 */
+        const cellOfBucket = [1, 2, 5, 8, 7, 6, 3, 0]; // N,NE,E,SE,S,SW,W,NW → 格位
+        const cells = new Array(9).fill(null);
+        const overflow = [];
         for (let i = 0; i < PRESET_COUNT; i += 1) {
             const preset = presetAt(i);
+            const azimuth = preset ? preset.azimuth
+                : (PRESET_DEFAULTS[i] ? PRESET_DEFAULTS[i][1] : 0);
+            const bucket = ((Math.round(normDeg(azimuth) / 45) % 8) + 8) % 8;
+            const entry = {index: i, preset};
+            const cell = cellOfBucket[bucket];
+            if (cells[cell]) overflow.push(entry);
+            else cells[cell] = entry;
+        }
+        /* 两个槽位同方位时退到空格，别让按钮凭空消失。 */
+        for (const entry of overflow) {
+            const free = [0, 2, 6, 8, 1, 3, 5, 7].find(index => !cells[index]);
+            if (free !== undefined) cells[free] = entry;
+        }
+        let out = '';
+        for (let cell = 0; cell < 9; cell += 1) {
+            if (cell === 4) {
+                out += '<span class="op-ant-preset-hub" aria-hidden="true"></span>';
+                continue;
+            }
+            const entry = cells[cell];
+            if (!entry) {
+                out += '<span class="op-ant-preset-hub blank" aria-hidden="true"></span>';
+                continue;
+            }
+            const i = entry.index;
+            const preset = entry.preset;
             if (preset) {
-                /* 名称 + 角度两行：四列窄格里也能区分，不靠 tooltip 猜。 */
+                /* 名称 + 角度两行：窄格里也能区分，不靠 tooltip 猜。 */
                 out += '<button type="button" class="op-ant-preset" data-op-preset="' + i +
                     '" title="' + esc(t('op.device.rotator.presetGo', {deg: preset.azimuth})) + '">' +
                     '<b>' + esc(preset.label || t('op.device.rotator.preset', {n: i + 1})) + '</b>' +
@@ -2753,7 +2813,7 @@ export function createOpPage(ctx) {
         return text === key ? '' : ' · ' + text;
     }
 
-    async function runDeviceCommand(card, device, body) {
+    async function runDeviceCommand(card, device, body, {notifySuccess = false} = {}) {
         try {
             const result = await sendDeviceCommand(device.id, body, {seat: commandSeat()});
             const ok = !!result && result.ok !== false;
@@ -2765,6 +2825,9 @@ export function createOpPage(ctx) {
             if (ok) {
                 if (body.command === 'rotate') state.rotorTarget = body.azimuth;
                 await loadDevices();
+                /* 成功回执写在卡片里会被随后的快照重绘冲掉，停止这类一次性
+                 * 动作必须额外给顶部 toast，保证成功/失败都看得见。 */
+                if (notifySuccess) opToast(done);
             }
             return ok;
         } catch (error) {
@@ -3489,7 +3552,7 @@ export function createOpPage(ctx) {
             if (!device) return;
             const towerStop = event.target.closest('[data-op-tower="stop"]');
             if (towerStop) {
-                void runDeviceCommand(card, device, {command: 'tower_stop'});
+                void runDeviceCommand(card, device, {command: 'tower_stop'}, {notifySuccess: true});
                 return;
             }
             const command = event.target.closest('[data-op-cmd]');

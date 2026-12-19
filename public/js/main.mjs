@@ -11,7 +11,7 @@ import {createQsoPage} from './pages/qso-page.mjs';
 import {createRecordsPage} from './pages/records-page.mjs';
 import {createSettingsPage} from './pages/settings-page.mjs';
 import {createPropagationPage} from './pages/propagation-page.mjs';
-import {createOpPage} from './pages/op-page.mjs?v=2.4.18';
+import {createOpPage} from './pages/op-page.mjs?v=2.4.19';
 import {createDevicesPage} from './pages/devices-page.mjs?v=2.4.13';
 import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
 import {createBandStatsPage} from './pages/band-stats-page.mjs';
