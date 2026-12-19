@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const {Readable} = require('node:stream');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxcompass-auth-'));
 process.env.DX_AUTH_FILE = path.join(dir, 'auth.json');
@@ -27,6 +28,32 @@ function run(method, pathname, cookie) {
     auth.httpMiddleware({method, path: pathname, url: pathname, headers, cookies: cookie ? {dx_sid: cookie} : {}},
         res, () => { nexted = true; });
     return {res, nexted};
+}
+
+/** 带 JSON body 的请求：httpMiddleware 会先收完 body 再判动作。 */
+function runWithBody(method, pathname, payload, cookie) {
+    return new Promise(resolve => {
+        const req = new Readable({read() {}});
+        req.method = method;
+        req.path = pathname;
+        req.url = pathname;
+        req.headers = {cookie: cookie ? `dx_sid=${cookie}` : ''};
+        req.cookies = cookie ? {dx_sid: cookie} : {};
+        const res = fakeRes();
+        let nexted = false;
+        const finish = () => resolve({res, nexted, req});
+        const end = res.end.bind(res);
+        res.end = chunk => {
+            end(chunk);
+            finish();
+        };
+        auth.httpMiddleware(req, res, () => {
+            nexted = true;
+            finish();
+        });
+        req.push(JSON.stringify(payload));
+        req.push(null);
+    });
 }
 
 test('scrypt credentials are salted, hashed and never stored in clear', async () => {
@@ -102,6 +129,51 @@ test('write policy protects only settings/devices config endpoints', () => {
         const {res, nexted} = run(method, pathname);
         assert.equal(nexted, false, `${method} ${pathname} must require sign-in`);
         assert.equal(res.statusCode, 401, `${method} ${pathname} should answer 401`);
+    }
+});
+
+test('device configuration writes stay behind sign-in even with a body', async () => {
+    const writes = [
+        {action: 'save', device: {id: 'ant-9'}},
+        {action: 'delete', id: 'ant-9'},
+        {action: 'layout', layouts: []},
+        {action: 'save-batch', devices: []},
+        {action: 'rf-link', link: {}},
+        {action: 'ctl-link', link: {}},
+        {action: 'tx-source', source: {}},
+        {action: 'preview'}
+    ];
+    for (const payload of writes) {
+        const {res, nexted} = await runWithBody('POST', '/api/devices', payload);
+        assert.equal(nexted, false, `action ${payload.action} must require sign-in`);
+        assert.equal(res.statusCode, 401, `action ${payload.action} should answer 401`);
+    }
+    const probe = await runWithBody('POST', '/api/devices/ser-1/command', {
+        command: 'probe-access',
+        connection: {host: '10.0.0.1', port: 4001}
+    });
+    assert.equal(probe.nexted, false, 'probe-access must require sign-in');
+    assert.equal(probe.res.statusCode, 401);
+});
+
+test('OP device control works without sign-in but only for control actions', async () => {
+    const controls = [
+        ['/api/devices/rot-1/command', {command: 'rotate', azimuth: 120}],
+        ['/api/devices/rot-1/command', {command: 'stop'}],
+        ['/api/devices/sw-1/command', {command: 'select', port: 'ant1'}],
+        ['/api/devices/an-1/command', {command: 'route', device_id: 'an-1'}],
+        ['/api/devices/tw-1/command', {command: 'tower_hold', direction: 'up'}],
+        ['/api/devices/tw-1/command', {command: 'tower_release'}],
+        ['/api/devices/tw-1/command', {command: 'tower_stop'}],
+        ['/api/devices/pa-1/command', {command: 'amp_set', action: 'operate'}],
+        ['/api/devices', {action: 'band-link', seat: 'OP1', enabled: true}]
+    ];
+    for (const [pathname, payload] of controls) {
+        const {nexted, req} = await runWithBody('POST', pathname, payload);
+        assert.equal(nexted, true, `${pathname} ${payload.command || payload.action} must stay open`);
+        // body-parser 在下游会跳过，function 节点直接拿我们解析好的对象。
+        assert.equal(req._body, true);
+        assert.deepEqual(req.body, payload);
     }
 });
 

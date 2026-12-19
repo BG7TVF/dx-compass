@@ -261,7 +261,7 @@ For a non-systemd or source checkout, rerun the bootstrap/install script or upda
 - Runtime data is stored in `dxcompass.db`, `var/` and the Node-RED context directory. These are excluded from Git.
 - **Settings → System & backup** exports/imports shared settings JSON and manages browser-local profiles. It does not create a full database backup. For disaster recovery, export settings and separately back up the SQLite database, `var/`, and the Node-RED context directory.
 - Spot and QSO retention can be adjusted according to disk capacity. Raw payload and black-box history can grow quickly on busy stations.
-- Monitoring, QSO, propagation, records and wall read endpoints remain available without login. Settings/device writes, ADIF import, credential changes, update/rollback and alert-rule administration require the administrator session.
+- Monitoring, QSO, propagation, records and wall read endpoints remain available without login. The same applies to the OP view's device control channel (`POST /api/devices/:id/command` for rotate/stop/select/route/tower/amp) and the per-seat `band-link` toggle. Settings/device configuration writes, ADIF import, credential changes, update/rollback and alert-rule administration require the administrator session.
 - Sessions use an HttpOnly, SameSite=Strict cookie and expire after inactivity. Plain HTTP on a LAN cannot protect the session from network sniffing; use a VPN or SSH tunnel for remote administration.
 - The wall accepts only GET/HEAD and a small read-only API/static whitelist. It cannot send device commands or modify settings.
 
@@ -566,7 +566,7 @@ Node-RED 编辑器默认关闭（`httpAdminRoot: false`）。本项目不会修�
 - 运行数据保存在 `dxcompass.db`、`var/` 和 Node-RED 上下文目录中，均已被 Git 忽略。
 - **Settings → System & backup** 可导出/导入共享设置 JSON，并管理仅保存在当前浏览器的配置档；它不是完整数据库备份。容灾时请导出设置，并单独备份 SQLite 数据库、`var/` 与 Node-RED 上下文目录。
 - 可按磁盘容量调整 Spot、QSO 与历史保留期；繁忙台站的原始报文和黑匣子数据增长较快。
-- 监测、QSO、传播、Records 与大屏的读接口无需登录；设置/设备写入、ADIF 导入、凭据修改、更新/回滚和告警规则管理需要管理员会话。
+- 监测、QSO、传播、Records 与大屏的读接口无需登录；OP 视图的设备控制通道（`POST /api/devices/:id/command` 的 rotate/stop/select/route/tower/amp）与按席位的 `band-link` 开关同样无需登录。设置/设备配置写入、ADIF 导入、凭据修改、更新/回滚和告警规则管理需要管理员会话。
 - 登录使用 HttpOnly、SameSite=Strict 的会话 Cookie，空闲超时后失效。普通局域网 HTTP 无法防止同网段嗅探，远程维护建议使用 VPN 或 SSH 隧道。
 - 大屏只接受 GET/HEAD 以及少量只读 API/静态文件，不能发送设备指令或修改设置。
 
