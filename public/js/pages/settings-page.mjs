@@ -25,6 +25,7 @@ const SCHEMA_GROUPS = {
     appearance: '#fnAppearance',
     map: '#fnMap',
     source: '#fnSource',
+    callbook: '#callbookFields',
     alerts: '#fnAlerts', voice: '#fnVoice', notify: '#fnNotify',
     contest: '#contestFields',
     wall: '#fnWall',
@@ -46,7 +47,9 @@ const FIELD_FUNC = {
     // 告警判定
     alertPopupMs: 'alerts', alertSnrMin: 'alerts', alertDistanceKmMin: 'alerts', freqDeltaKhz: 'alerts',
     alertSound: 'alerts', alertSoundVolume: 'alerts',
-    opSuspiciousCheck: 'alerts', opScpCheck: 'alerts', opSuspiciousQrz: 'alerts', opRunIdleMin: 'alerts',
+    opSuspiciousCheck: 'alerts', opScpCheck: 'alerts', opRunIdleMin: 'alerts',
+    // 呼号查询：QRZ 复核与免费 Callbook 都只吃这一区的账号 / 开关
+    opSuspiciousQrz: 'callbook', callbookS4Enabled: 'callbook',
     voiceRate: 'voice', voiceVolume: 'voice', quietFrom: 'voice', quietTo: 'voice',
     alertsEnabled: 'notify', alertMinIntervalSec: 'notify', alertDedupeMin: 'notify',
     alertPopup: 'notify', diskAlert: 'notify',
@@ -138,6 +141,8 @@ export function createSettingsPage(ctx) {
     /* 日志平台同步面板：不进 uiSettings（11 语 schema 铁律），自己的
      * /api/sync/* + var/sync.json，卡片由 catalog 驱动。 */
     const sync = createSyncPanel(ctx);
+    /* 呼号查询区的登录状态渲染挂在 applyLang 上：语言切换后状态文字要跟着换。 */
+    let renderCallbookState = () => {};
 
     function applyTheme(name) {
         ctx.settings.theme = THEMES.includes(name) ? name : 'dark';
@@ -1602,6 +1607,10 @@ export function createSettingsPage(ctx) {
         setText('#clockTitle', t('settings.section.clock'));
         setText('#sourcesTitle', t('settings.section.sources'));
         setText('#qrzSectionTitle', t('settings.section.credentials'));
+        setText('#callbookHint', t('settings.credentials.hint'));
+        setText('#btnQrzSave', t('settings.credentials.save'));
+        setText('#btnHamqthSave', t('settings.credentials.save'));
+        renderCallbookState();
         setText('#alertsTitle', t('settings.section.alerts'));
         setText('#voiceTitle', t('settings.section.voice'));
         setText('#notifyTitle', t('settings.section.notify'));
@@ -2064,50 +2073,99 @@ export function createSettingsPage(ctx) {
             }
         });
 
-        /* QRZ.com 与 HamQTH 共用 /api/qrz/config：GET 只回「是否已配置」与 QRZ 用户名，
-         * 口令永不回传，所以 HamQTH 已配置时只在输入框里留一句占位提示。保存沿用
-         * 既有触发方式（口令框 change），把页面上所有非空字段一次提交。 */
-        const username = $('#setQrzUser'), password = $('#setQrzPass');
-        const hamqthUser = $('#setHamqthUser'), hamqthPass = $('#setHamqthPass');
-        const hamqthStoredHint = () => ctx.t('settings.hamqth.configured');
-        function showHamqthStored() {
-            if (!hamqthUser || !hamqthPass) return;
-            hamqthUser.placeholder = hamqthStoredHint();
-            hamqthPass.placeholder = hamqthStoredHint();
+        /* 「呼号查询」：QRZ.com 与 HamQTH 各一张卡，账号与口令同卡保存。
+         * 保存后输入框保留原值；卡片头按 GET /api/qrz/config 的会话状态显示是否已登录。
+         * 这两组凭据只服务 QSO 位置链（S1 QRZ / S4 HamQTH）与 OP 视图呼号复核，
+         * 在线日志上传用的是各平台自己的 API key，不复用这里的账号。 */
+        const qrzUser = $('#setQrzUser'), qrzPass = $('#setQrzPass');
+        const hqUser = $('#setHamqthUser'), hqPass = $('#setHamqthPass');
+        let callbookState = null;
+
+        function stateLabel(info, provider) {
+            if (provider === 'qrz') {
+                if (info && info.session) return ['ok', ctx.t('settings.credentials.loggedIn')];
+                if (info && info.configured) {
+                    if (info.loginBlocked) return ['bad', ctx.t('settings.credentials.loginFail')];
+                    return ['warn', ctx.t('settings.credentials.pending')];
+                }
+                return ['dim', ctx.t('settings.credentials.none')];
+            }
+            if (info && info.hamqthSession) return ['ok', ctx.t('settings.credentials.loggedIn')];
+            if (info && info.hamqthConfigured) return ['warn', ctx.t('settings.credentials.saved')];
+            return ['dim', ctx.t('settings.credentials.none')];
         }
-        getJson('/api/qrz/config').then(config => {
-            if (!config) return;
-            if (config.configured) username.value = config.username || '';
-            if (config.hamqthConfigured) showHamqthStored();
-        }).catch(() => {});
-        async function saveCredentials() {
-            /* 后端已放宽：QRZ 与 HamQTH 两组凭据互相独立，只要求填了的那一组成对提交。
-             * 所以这里只带页面上非空的字段，四个框全空才跳过（没有 QRZ 订阅的用户
-             * 也能单存 HamQTH 账号）。 */
-            const qrzName = username.value.trim(), qrzPass = password.value.trim();
-            const hName = hamqthUser ? hamqthUser.value.trim() : '';
-            const hPass = hamqthPass ? hamqthPass.value.trim() : '';
-            if (!qrzName && !qrzPass && !hName && !hPass) return;
-            const payload = {};
-            if (qrzName) payload.username = qrzName;
-            if (qrzPass) payload.password = qrzPass;
-            if (hName) payload.hamqthUser = hName;
-            if (hPass) payload.hamqthPass = hPass;
+
+        function paintCallbookState() {
+            for (const [selector, provider] of [
+                ['#qrzLoginState', 'qrz'], ['#hamqthLoginState', 'hamqth']
+            ]) {
+                const node = $(selector);
+                if (!node) continue;
+                const [tone, text] = stateLabel(callbookState, provider);
+                node.className = 'callbook-state ' + tone;
+                node.textContent = text;
+            }
+            /* 口令不回传：已保存时用占位提示「留空保持不变」，输入框本身不清空。 */
+            if (qrzPass) qrzPass.placeholder = callbookState && callbookState.configured
+                ? ctx.t('settings.credentials.keep') : '';
+            if (hqPass) hqPass.placeholder = callbookState && callbookState.hamqthConfigured
+                ? ctx.t('settings.credentials.keep') : '';
+        }
+        renderCallbookState = paintCallbookState;
+
+        function fillCallbook(info) {
+            if (!info) return;
+            callbookState = info;
+            if (info.configured && qrzUser && !qrzUser.value) qrzUser.value = info.username || '';
+            if (info.hamqthConfigured && hqUser && !hqUser.value) hqUser.value = info.hamqthUsername || '';
+            paintCallbookState();
+        }
+
+        async function loadCallbookState() {
+            try { fillCallbook(await getJson('/api/qrz/config')); } catch { /* 离线时保持原样 */ }
+        }
+
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        /* 保存后 QRZ 登录是异步的（flow 里另起一个 HTTP 节点），这里短轮询几次，
+         * 把「登录中」尽快换成「已登录 / 登录失败」，而不是永远显示待登录。 */
+        async function waitForQrzSession(attempts) {
+            for (let i = 0; i < (attempts || 8); i += 1) {
+                await sleep(1200);
+                try {
+                    const info = await getJson('/api/qrz/config');
+                    fillCallbook(info);
+                    if (info && info.session) return info;
+                } catch { /* 继续等下一轮 */ }
+            }
+            return callbookState;
+        }
+
+        async function saveCallbook(provider) {
+            const payload = provider === 'qrz'
+                ? {username: qrzUser ? qrzUser.value.trim() : '', password: qrzPass ? qrzPass.value.trim() : ''}
+                : {hamqthUser: hqUser ? hqUser.value.trim() : '', hamqthPass: hqPass ? hqPass.value.trim() : ''};
+            if (!Object.values(payload).some(Boolean)) {
+                showToast(ctx.t('settings.credentials.empty'));
+                return;
+            }
             try {
                 const result = await postJson('/api/qrz/config', payload);
-                if (result && result.ok) {
-                    password.value = '';
-                    if (hamqthPass) hamqthPass.value = '';
-                    showHamqthStored();
-                    showToast(ctx.t('saved'));
-                } else showToast(ctx.t('saveFail'));
+                if (!result || result.ok === false) {
+                    showToast(ctx.t('saveFail'));
+                    return;
+                }
+                showToast(ctx.t('saved'));
+                fillCallbook(Object.assign({}, callbookState || {}, result));
+                if (provider === 'qrz') await waitForQrzSession(8);
             } catch {
                 showToast(ctx.t('saveFail'));
             }
         }
-        password.addEventListener('change', saveCredentials);
-        if (hamqthUser) hamqthUser.addEventListener('change', saveCredentials);
-        if (hamqthPass) hamqthPass.addEventListener('change', saveCredentials);
+
+        $('#btnQrzSave')?.addEventListener('click', () => saveCallbook('qrz'));
+        $('#btnHamqthSave')?.addEventListener('click', () => saveCallbook('hamqth'));
+        loadCallbookState();
         for (const [id, mode] of [['ttlCw', 'CW'], ['ttlSsb', 'SSB'], ['ttlDigi', 'DIGI']]) {
             const input = $(`#${id}`);
             input.value = ctx.settings.ttl[mode];

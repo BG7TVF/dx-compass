@@ -94,9 +94,6 @@ export function createSyncPanel(ctx) {
 
     /* #syncHint 两种用途：平时是 sync.hint 的说明文字，操作反馈时临时换成状态消息。
        statusNote 记住当前显示的是不是反馈，语言切换与刷新据此决定要不要写回说明文字。 */
-    /* 记住用户手动展开过哪些平台卡片：刷新/切语言重渲染后不要把它们收回去。 */
-    const openCards = new Set();
-
     let statusNote = false;
 
     function note(text, tone) {
@@ -113,7 +110,8 @@ export function createSyncPanel(ctx) {
         statusNote = false;
         let text = t('sync.hint');
         /* 需要证书的平台要单独说一句：没有 .p12 就永远传不上去。 */
-        const signed = (catalog && catalog.list ? catalog.list : []).filter(p => p.signed).map(p => p.name);
+        const providers = catalog && Array.isArray(catalog.PROVIDERS) ? catalog.PROVIDERS : [];
+        const signed = providers.filter(p => p.signed).map(p => p.name);
         if (signed.length) text += ' ' + t('sync.hintCert', {name: signed.join(' / ')});
         hint.textContent = text;
         hint.classList.remove('sync-bad');
@@ -286,35 +284,7 @@ export function createSyncPanel(ctx) {
         }
         card.appendChild(head);
 
-        /* 卡片默认收起：六个平台一屏可见，点开才展开该平台的开关与凭据。
-           已启用或被熔断的平台保持展开，免得问题被藏起来。 */
-        const openInit = openCards.size ? openCards.has(p.id) : (!!p.settings.enabled || blocked);
-        if (openInit) openCards.add(p.id);
-        else openCards.delete(p.id);
-        card.classList.toggle('folded', !openInit);
-        head.setAttribute('role', 'button');
-        head.tabIndex = 0;
-        head.setAttribute('aria-expanded', openInit ? 'true' : 'false');
-        const caret = el('span', 'sync-caret', openInit ? '\u25be' : '\u25b8');
-        head.insertBefore(caret, head.firstChild);
-        const toggleCard = () => {
-            const folded = card.classList.toggle('folded');
-            head.setAttribute('aria-expanded', folded ? 'false' : 'true');
-            caret.textContent = folded ? '\u25b8' : '\u25be';
-            if (folded) openCards.delete(p.id);
-            else openCards.add(p.id);
-        };
-        head.addEventListener('click', (ev) => {
-            if (ev.target.closest('a, button, input, label')) return;
-            toggleCard();
-        });
-        head.addEventListener('keydown', (ev) => {
-            if (ev.target !== head) return;
-            if (ev.key !== 'Enter' && ev.key !== ' ') return;
-            ev.preventDefault();
-            toggleCard();
-        });
-
+        /* 设置项始终展开：开关只决定「传不传」，不再决定「看不看得见」。 */
         const body = el('div', 'sync-card-body');
         const modeValues = MODES
             .filter(m => (m.value === 'realtime' ? p.caps.realtime : true))
@@ -359,6 +329,11 @@ export function createSyncPanel(ctx) {
         if (s.blockedReason) card.appendChild(el('p', 'sync-error', s.blockedReason));
         else if (s.lastError) card.appendChild(el('p', 'sync-error', t('sync.lastError') + ': ' + s.lastError));
 
+        /* 测试结果就地显示在这张卡片上：不刷新、不重渲染，免得把还没保存的输入冲掉。 */
+        const testResult = el('p', 'sync-test');
+        testResult.hidden = true;
+        card.appendChild(testResult);
+
         const actions = el('div', 'btn-row sync-actions');
         const button = (action, label) => {
             const b = el('button', 'mini-btn');
@@ -368,6 +343,7 @@ export function createSyncPanel(ctx) {
             actions.appendChild(b);
         };
         button('save', t('sync.save'));
+        button('test', t('sync.test'));
         if (!p.exportOnly) button('run', t('sync.run'));
         if (!p.exportOnly) button('retry', t('sync.retry'));
         button('export', t('sync.export'));
@@ -396,12 +372,9 @@ export function createSyncPanel(ctx) {
             const data = await getJson('/api/sync/status');
             if (!data || !data.providers) throw new Error('sync-status-failed');
             view = data;
-            const box = $('#setSyncEnabled');
-            if (box) box.checked = !!view.enabled;
             renderGlobal();
             renderProviders();
-            if (!view.enabled) note(t('sync.offNote'), null);
-            else if (!statusNote) showHint();
+            if (!statusNote) showHint();
         } catch (e) {
             note(t('sync.loadFail'), 'bad');
         } finally {
@@ -548,20 +521,45 @@ export function createSyncPanel(ctx) {
         await post('/api/sync/action', {action: 'mark', provider}, t('sync.marked'));
     }
 
-    function bindEvents() {
-        const enable = $('#setSyncEnabled');
-        if (enable) {
-            enable.addEventListener('change', () => {
-                post('/api/sync/config', {global: Object.assign({}, collectGlobal(), {enabled: enable.checked})},
-                    t('sync.saved'));
-            });
+    function showTestResult(card, data) {
+        const node = card.querySelector('.sync-test');
+        if (!node) return;
+        const ok = !!(data && data.ok);
+        const code = (data && data.code) || (ok ? 'ok' : 'network');
+        const detail = data && data.detail ? String(data.detail) : '';
+        node.hidden = false;
+        node.className = 'sync-test ' + (ok ? 'ok' : 'bad');
+        node.textContent = t('sync.test.' + code) + (detail ? ' · ' + detail : '');
+    }
+
+    /**
+     * 测试按钮：把这张卡片当前的输入（含还没保存的地址与口令）交给后端，
+     * 由后端按该平台真实上传方式探测。结果就地显示，不刷新页面。
+     */
+    async function testCard(card, btn) {
+        const id = card.dataset.provider;
+        const {target, secrets} = readCard(card);
+        const node = card.querySelector('.sync-test');
+        if (node) {
+            node.hidden = false;
+            node.className = 'sync-test';
+            node.textContent = t('sync.testing');
         }
+        let data = null;
+        try {
+            data = await postJson('/api/sync/test',
+                {provider: id, values: target.values, secrets}, {timeoutMs: 60000});
+        } catch (e) {
+            data = {ok: false, code: 'network', detail: failText(e, '')};
+        }
+        showTestResult(card, data);
+    }
+
+    function bindEvents() {
         const saveGlobal = $('#btnSyncSaveGlobal');
         if (saveGlobal) {
             saveGlobal.addEventListener('click', () => {
-                const box = $('#setSyncEnabled');
-                post('/api/sync/config', {global: Object.assign({}, collectGlobal(),
-                    {enabled: !!(box && box.checked)})}, t('sync.saved'));
+                post('/api/sync/config', {global: collectGlobal()}, t('sync.saved'));
             });
         }
         const refreshBtn = $('#btnSyncRefresh');
@@ -592,6 +590,7 @@ export function createSyncPanel(ctx) {
             btn.disabled = true;
             try {
                 if (action === 'save') await saveCard(card);
+                else if (action === 'test') await testCard(card, btn);
                 else if (action === 'export') await exportAdif(id);
                 else if (action === 'tq8') await exportAdif(id, 'tq8');
                 else if (action === 'cert') await importCert(card, btn);
@@ -607,7 +606,6 @@ export function createSyncPanel(ctx) {
     function applyLang() {
         setText('#syncTitle', 'sync.title');
         setText('#syncAdvancedTitle', 'sync.advancedTitle');
-        setText('#syncEnableLabel', 'sync.enable');
         setText('#btnSyncSaveGlobal', 'sync.saveGlobal');
         setText('#btnSyncRunAll', 'sync.runAll');
         setText('#btnSyncRefresh', 'sync.refresh');

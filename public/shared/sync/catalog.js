@@ -60,7 +60,7 @@
         {
             id: 'clublog', name: 'Club Log', realtime: true, adif: false,
             doc: 'https://clublog.org/realtime.html',
-            endpoint: 'https://realtime.clublog.org/realtime.php',
+            endpoint: 'https://clublog.org/realtime.php',
             fields: [
                 {key: 'callsign', label: 'Callsign', type: 'text', required: true, upper: true},
                 {key: 'apikey', label: 'Uploader API key', type: 'password', secret: true, required: true}
@@ -74,15 +74,15 @@
             id: 'qrz', name: 'QRZ Logbook', realtime: true, adif: false,
             doc: 'https://logbook.qrz.com/logbook',
             endpoint: 'https://logbook.qrz.com/api',
+            /* 上传只需要 Logbook API Key（ACTION=INSERT + KEY）；本台呼号走
+             * ADIF 的 STATION_CALLSIGN，取「同步节拍与台站参数」里的全局值。 */
             fields: [
-                {key: 'callsign', label: 'Station callsign', type: 'text', required: true, upper: true},
                 {key: 'apikey', label: 'Logbook API key', type: 'password', secret: true, required: true}
             ],
             hints: {
                 apikey: 'logbook.qrz.com → Account → “Logbook API Key” (looks like XXXX-XXXX-XXXX-XXXX). '
-                    + 'The key is valid for years, so no re-login is needed.',
-                callsign: 'Used as MY_CALL / STATION_CALLSIGN; QRZ rejects QSOs whose station call is not on '
-                    + 'this account.'
+                    + 'The key is valid for years, so no re-login is needed. 本台呼号取自上方全局 '
+                    + 'station callsign。'
             }
         },
         {
@@ -154,22 +154,26 @@
             doc: 'https://docs.wavelog.org/developer/api/',
             fields: [
                 {key: 'url', label: 'Import endpoint (https)', type: 'url', required: true},
+                {key: 'token', label: 'API key', type: 'password', secret: true, required: true},
                 {key: 'format', label: 'Payload', type: 'enum',
-                    values: ['dxcompass', 'adif', 'form'], default: 'dxcompass'},
-                {key: 'token', label: 'API token', type: 'password', secret: true},
+                    values: ['adif', 'dxcompass', 'form'], default: 'adif'},
                 {key: 'header', label: 'Auth header', type: 'text', allowEmpty: true, default: 'Authorization'},
                 {key: 'scheme', label: 'Auth scheme', type: 'enum', values: ['bearer', 'raw', 'none'],
                     default: 'bearer'}
             ],
             hints: {
-                url: 'Any endpoint that accepts an ADIF batch: another DX-Compass (/dx/api/adif/import, '
-                    + 'payload “DX-Compass”), a Wavelog v2 ADIF import, or your own collector.'
+                url: 'Wavelog 的 ADIF 导入地址，或另一台 DX-Compass 的 /dx/api/adif/import。',
+                token: 'Wavelog → 账号设置里的 API key。默认以 Authorization: Bearer <key> 发送。',
+                format: 'adif = 原始 ADIF 体（Wavelog）；dxcompass = JSON {filename,text}（另一台 DX-Compass）；'
+                    + 'form = multipart 文件上传。'
             }
         }
     ];
 
     const GLOBAL_DEFAULTS = {
-        enabled: false,
+        /* 总开关已取消：是否上传只看每个平台自己的开关。保留该字段是为了让
+         * 旧 sync.json 与调度代码继续按同一形状读取，mergeGlobal 永远写成 true。 */
+        enabled: true,
         tickSec: 20,
         batchSec: 300,
         batchMax: 200,
@@ -288,7 +292,9 @@
     function mergeGlobal(input) {
         const out = Object.assign({}, GLOBAL_DEFAULTS);
         const src = input && typeof input === 'object' ? input : {};
-        if (src.enabled !== undefined) out.enabled = src.enabled === true || src.enabled === 'true';
+        /* 同步总开关已取消：无论旧配置写的是什么，一律按开启处理，
+         * 单个平台是否上传由 target.enabled 决定。 */
+        out.enabled = true;
         for (const key of Object.keys(GLOBAL_RANGES)) {
             const [min, max] = GLOBAL_RANGES[key];
             out[key] = src[key] === undefined ? out[key] : clampInt(src[key], min, max, out[key]);

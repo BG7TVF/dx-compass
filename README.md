@@ -477,14 +477,15 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 
 塔升降、电源和功放控制设备在正式接入前，请先在现场验证限位、急停/停止和断线释放行为；无人看管时不要进行危险动作测试。
 
-### 日志平台同步
+### 在线日志
 
-在 **Settings → Data sources → Log platform sync** 展开平台卡片，填写凭据并启用；按平台能力选择实时、批量或手动模式。**Upload now** 会立即处理待传 QSO，并显示成功、重复、失败和熔断状态。
+在 **Settings → Data sources → Online logs** 里，每个平台的设置与「测试」按钮始终可见，卡片头的开关只决定该平台是否上传；按平台能力选择实时、批量或手动模式。**Upload now** 会立即处理待传 QSO，并显示成功、重复、失败和熔断状态。填好地址与 API key 后点「测试」，后端会按该平台真实上传方式探测（QRZ 用 `ACTION=STATUS`、Club Log/HRDLog/eQSL 用不会入库的空批次或只读收件箱、LoTW 校验本地证书）。
 
 - Club Log、QRZ Logbook、HRDLog 与 Wavelog/ADIF 端点按各自接口支持逐条或近实时上传。
 - eQSL.cc 使用非官方导入方式，界面标记为实验性。
 - LoTW 需要你自己的 PKCS#12 呼号证书和口令；导入后不会保留原始 `.p12` 与口令。
 - 可用起始时间、RUN/MULT 阶段和跳过坏 QSO 等选项避免上传不需要的记录。凭据与普通设置分开，保存在 `var/` 下的本地文件中，并在系统支持时设置为仅所有者可读写。
+- 「呼号查询」里的 QRZ.com / HamQTH 账号只用于补全 QSO 位置与 OP 视图呼号复核，不会用于上传日志；保存后会显示当前登录状态。
 
 迁移机器时如需保留凭据，请安全备份 `var/sync.json` 与 `var/auth.json`，不要把这些文件提交到公开仓库。
 
