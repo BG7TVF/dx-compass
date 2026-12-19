@@ -1,0 +1,361 @@
+[
+  {
+    "label": "item3-seat",
+    "seatName": "席位 1",
+    "ampSum": "席位 1·2 台",
+    "hasUnbound": false,
+    "auth": "modal-overlay hidden"
+  },
+  {
+    "0": "北0°",
+    "1": "东北45°",
+    "2": "东90°",
+    "3": "东南135°",
+    "4": "南180°",
+    "5": "西南225°",
+    "6": "西270°",
+    "7": "西北315°",
+    "label": "item1-labels"
+  },
+  {
+    "label": "item1-NE",
+    "cmd": {
+      "body": "{\"command\":\"rotate\",\"azimuth\":45}",
+      "status": 400
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 该设备尚未配置接入通道，无法下发命令",
+      "disp": "block",
+      "rect": {
+        "x": 810,
+        "y": 54,
+        "w": 300,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "label": "item1-E",
+    "cmd": {
+      "body": "{\"command\":\"rotate\",\"azimuth\":90}",
+      "status": 400
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 该设备尚未配置接入通道，无法下发命令",
+      "disp": "block",
+      "rect": {
+        "x": 810,
+        "y": 54,
+        "w": 300,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "label": "完成编辑",
+    "cls": "op-ant-quick editing"
+  },
+  {
+    "label": "item1-editor-open",
+    "cls": "op-preset-overlay",
+    "title": "快捷转向 4",
+    "name": "东南",
+    "angle": "135",
+    "focus": true
+  },
+  {
+    "label": "item1-editor-after-esc",
+    "cls": "op-preset-overlay hidden",
+    "editing": "op-ant-quick editing"
+  },
+  {
+    "label": "item1-editor-reopen",
+    "cls": "op-preset-overlay"
+  },
+  {
+    "label": "item1-editor-after-cancel",
+    "cls": "op-preset-overlay hidden"
+  },
+  {
+    "label": "编辑快捷转向",
+    "cls": "op-ant-quick"
+  },
+  {
+    "label": "item1-direct-after-exit",
+    "cmd": {
+      "body": "{\"command\":\"rotate\",\"azimuth\":45}",
+      "status": 400
+    }
+  },
+  {
+    "label": "item2-tower-hold",
+    "count": 4,
+    "first": {
+      "body": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "status": 400
+    },
+    "last": {
+      "body": "{\"command\":\"tower_release\"}",
+      "status": 202
+    },
+    "allBodies": [
+      "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "{\"command\":\"tower_release\"}"
+    ]
+  },
+  {
+    "label": "item2-tower-toast",
+    "cls": "op-toast",
+    "text": "指令发送失败 · 未配置对应通道",
+    "disp": "block",
+    "rect": {
+      "x": 871,
+      "y": 54,
+      "w": 179,
+      "h": 31
+    },
+    "inView": true,
+    "auth": "modal-overlay hidden",
+    "overlay": "op-preset-overlay hidden"
+  },
+  {
+    "label": "item2-tower-stop",
+    "body": "{\"command\":\"tower_stop\"}",
+    "status": 202
+  },
+  {
+    "label": "item2-sw1-select",
+    "cmd": {
+      "body": "{\"command\":\"select\",\"port\":\"in\",\"outlet\":\"ant2\"}",
+      "status": 502
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 连接设备失败",
+      "disp": "block",
+      "rect": {
+        "x": 876,
+        "y": 54,
+        "w": 168,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "label": "item2-sw2-select",
+    "cmd": {
+      "body": "{\"command\":\"select\",\"port\":\"in\",\"outlet\":\"ant1\"}",
+      "status": 400
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 未配置对应通道",
+      "disp": "block",
+      "rect": {
+        "x": 871,
+        "y": 54,
+        "w": 179,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "label": "item2-mx1-select",
+    "cmd": {
+      "body": "{\"command\":\"select\",\"port\":\"in1\",\"outlet\":\"out1\"}",
+      "status": 400
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 未配置对应通道",
+      "disp": "block",
+      "rect": {
+        "x": 871,
+        "y": 54,
+        "w": 179,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "label": "item2-sw1-options",
+    "ports": [
+      "in"
+    ],
+    "outlets": [
+      "ant1",
+      "ant2",
+      "ant3",
+      "ant4"
+    ]
+  },
+  {
+    "label": "item2-mx1-options",
+    "ports": [
+      "in1",
+      "in2"
+    ],
+    "outlets": [
+      "out1",
+      "out2",
+      "out3",
+      "out4"
+    ]
+  },
+  {
+    "0": {
+      "action": "power_on",
+      "label": "开机"
+    },
+    "1": {
+      "action": "power_off",
+      "label": "关机"
+    },
+    "2": {
+      "action": "operate",
+      "label": "Operate"
+    },
+    "3": {
+      "action": "standby",
+      "label": "Standby"
+    },
+    "4": {
+      "action": "clear_fault",
+      "label": "清除故障"
+    },
+    "label": "item2-amp-buttons"
+  },
+  {
+    "0": {
+      "action": "power_on",
+      "cmd": {
+        "body": "{\"command\":\"amp_set\",\"args\":{\"action\":\"power_on\"}}",
+        "status": 502
+      },
+      "toast": {
+        "text": "指令发送失败 · 连接设备失败",
+        "inView": true,
+        "y": 54
+      }
+    },
+    "1": {
+      "action": "power_off",
+      "cmd": {
+        "body": "{\"command\":\"amp_set\",\"args\":{\"action\":\"power_off\"}}",
+        "status": 502
+      },
+      "toast": {
+        "text": "指令发送失败 · 连接设备失败",
+        "inView": true,
+        "y": 54
+      }
+    },
+    "2": {
+      "action": "operate",
+      "cmd": {
+        "body": "{\"command\":\"amp_set\",\"args\":{\"action\":\"operate\"}}",
+        "status": 502
+      },
+      "toast": {
+        "text": "指令发送失败 · 连接设备失败",
+        "inView": true,
+        "y": 54
+      }
+    },
+    "3": {
+      "action": "standby",
+      "cmd": {
+        "body": "{\"command\":\"amp_set\",\"args\":{\"action\":\"standby\"}}",
+        "status": 502
+      },
+      "toast": {
+        "text": "指令发送失败 · 连接设备失败",
+        "inView": true,
+        "y": 54
+      }
+    },
+    "4": {
+      "action": "clear_fault",
+      "cmd": {
+        "body": "{\"command\":\"amp_set\",\"args\":{\"action\":\"clear_fault\"}}",
+        "status": 502
+      },
+      "toast": {
+        "text": "指令发送失败 · 连接设备失败",
+        "inView": true,
+        "y": 54
+      }
+    },
+    "label": "item2-amp-results"
+  },
+  {
+    "0": {
+      "id": "an-1",
+      "label": "Beam 20"
+    },
+    "label": "item2-antennas"
+  },
+  {
+    "label": "item2-antenna-route",
+    "target": {
+      "id": "an-1",
+      "label": "Beam 20"
+    },
+    "cmd": {
+      "body": "{\"command\":\"route\",\"device_id\":\"an-1\"}",
+      "status": 409
+    },
+    "toast": {
+      "cls": "op-toast",
+      "text": "指令发送失败 · 该席位未绑定电台设备",
+      "disp": "block",
+      "rect": {
+        "x": 854,
+        "y": 54,
+        "w": 212,
+        "h": 31
+      },
+      "inView": true,
+      "auth": "modal-overlay hidden",
+      "overlay": "op-preset-overlay hidden"
+    }
+  },
+  {
+    "0": "HttpError: HTTP 400 Bad Request: /api/devices/tw-1/command\n    at requestJson (http://127.0.0.1:15758/shared/core/transport.mjs:68:19)",
+    "1": "HttpError: HTTP 400 Bad Request: /api/devices/tw-1/command\n    at requestJson (http://127.0.0.1:15758/shared/core/transport.mjs:68:19)",
+    "label": "item5-errors"
+  },
+  {
+    "label": "item5-auth-state",
+    "auth": "modal-overlay hidden",
+    "loginModalVisible": false
+  },
+  {
+    "label": "item5-reload",
+    "auth": "modal-overlay hidden",
+    "presets": 8,
+    "seat": "席位 1"
+  },
+  {
+    "0": "HttpError: HTTP 400 Bad Request: /api/devices/tw-1/command\n    at requestJson (http://127.0.0.1:15758/shared/core/transport.mjs:68:19)",
+    "1": "HttpError: HTTP 400 Bad Request: /api/devices/tw-1/command\n    at requestJson (http://127.0.0.1:15758/shared/core/transport.mjs:68:19)",
+    "label": "item5-reload-errors"
+  }
+]
