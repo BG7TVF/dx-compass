@@ -119,18 +119,14 @@
             doc: 'https://lotw.arrl.org/',
             endpoint: 'https://lotw.arrl.org/lotw/upload',
             /* 呼号与 DXCC 从 .p12 证书里读，台站网格继承「台站网格」设置，都不再手填。
-             * CQ/ITU 分区在 LoTW 的 tSTATION 里是必有项，系统里没有可继承的数据，保留必填；
-             * IOTA、州/省、县/郡、PROP_MODE、SAT_NAME 只影响对应奖项，选填。 */
+             * CQ/ITU 分区在 LoTW 的 tSTATION 里是必有项，系统里没有可继承的数据，保留必填。
+             * IOTA、州/省、县/郡、PROP_MODE、SAT_NAME 等只影响特定奖项的选填项已移除；
+             * 卫星 QSO 的 PROP_MODE/SAT_NAME 仍按 QSO 自身字段写入。 */
             fields: [
                 {key: 'cert', label: 'Callsign certificate (.p12)', labelKey: 'sync.fld.cert',
                     type: 'certificate', secret: true, required: true},
                 {key: 'cqz', label: 'CQ zone', labelKey: 'sync.fld.cqz', type: 'text', required: true},
                 {key: 'ituz', label: 'ITU zone', labelKey: 'sync.fld.ituz', type: 'text', required: true},
-                {key: 'iota', label: 'IOTA reference', labelKey: 'sync.fld.iota', type: 'text', upper: true},
-                {key: 'state', label: 'State / province', labelKey: 'sync.fld.state', type: 'text', upper: true},
-                {key: 'county', label: 'US county / JA gun', labelKey: 'sync.fld.county', type: 'text', upper: true},
-                {key: 'prop_mode', label: 'PROP_MODE (blank = none)', labelKey: 'sync.fld.propMode', type: 'text', upper: true},
-                {key: 'sat_name', label: 'SAT_NAME (blank = none)', labelKey: 'sync.fld.satName', type: 'text', upper: true},
                 {key: 'url', label: 'Upload endpoint', labelKey: 'sync.fld.endpoint', type: 'url',
                     default: 'https://lotw.arrl.org/lotw/upload'}
             ]

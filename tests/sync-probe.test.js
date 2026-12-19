@@ -43,10 +43,9 @@ test('catalog: 总开关取消，平台字段按真实上传方式声明', () =>
     assert.deepEqual(wavelog.map(f => f.key), ['url', 'token', 'format']);
     assert.equal(wavelog.find(f => f.key === 'token').required, true);
     assert.equal(wavelog.find(f => f.key === 'format').default, 'adif');
-    // LoTW：呼号/DXCC 来自证书、网格继承台站设置，不再手填；CQ/ITU 分区必填。
+    // LoTW：呼号/DXCC 来自证书、网格继承台站设置，不再手填；只保留证书、CQ/ITU 分区与端点。
     const lotw = catalog.byId('lotw').fields;
-    assert.deepEqual(lotw.map(f => f.key),
-        ['cert', 'cqz', 'ituz', 'iota', 'state', 'county', 'prop_mode', 'sat_name', 'url']);
+    assert.deepEqual(lotw.map(f => f.key), ['cert', 'cqz', 'ituz', 'url']);
     assert.equal(lotw.find(f => f.key === 'cqz').required, true);
     assert.equal(lotw.find(f => f.key === 'ituz').required, true);
     assert.equal(lotw.find(f => f.key === 'cert').required, true);
