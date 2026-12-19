@@ -1215,6 +1215,20 @@ body[data-theme="light"] {
 .op-ant-preset.empty { color: var(--text-dim); background: var(--well); }
 .op-ant-preset.empty b { font-weight: 400; }
 .op-ant-preset:active { border-color: var(--accent); }
+.op-ant-quick.editing .op-ant-preset { border-style: dashed; border-color: var(--accent); }
+/* 「编辑快捷转向」独立入口：不开编辑时点快捷格就是转向，开了才是改配置。 */
+.op-ant-preset-edit {
+    align-self: flex-start;
+    height: 20px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--well);
+    color: var(--text-dim);
+    font-size: 9px;
+    cursor: pointer;
+}
+.op-ant-preset-edit.active { color: var(--text-strong); border-color: var(--accent); }
 
 .op-ant-editor {
     display: flex;
@@ -1261,6 +1275,24 @@ body[data-theme="light"] {
     align-items: center;
     justify-content: center;
 }
+/* 设备指令失败的顶部提示：卡片底部的内联红字容易被裁在可视区外。 */
+.op-toast {
+    position: fixed;
+    top: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3200;
+    max-width: min(90vw, 560px);
+    padding: 7px 12px;
+    border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border));
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--red) 16%, var(--panel-2));
+    color: var(--text-strong);
+    font-size: 11px;
+    line-height: 1.4;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+}
+.op-toast.hidden { display: none; }
 .op-preset-backdrop {
     position: absolute;
     inset: 0;
@@ -1400,6 +1432,14 @@ body[data-theme="light"] {
     gap: 6px;
 }
 .op-device-card .op-device { flex: 0 0 auto; }
+/* 塔 / 切换器 / 矩阵的控制行：横向排在旋转器下方，窄卡里自动折行。 */
+.op-device-card .op-device-rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+.op-device-card .op-device-rows .op-device { flex: 1 1 190px; }
 /* The antenna is also an .op-device, but unlike the other device rows it must
  * grow to fill the card body so the dial has vertical room (and no scrollbar). */
 .op-device-card .op-device.op-antenna { flex: 1 1 auto; min-height: 0; }
@@ -1548,11 +1588,12 @@ body[data-theme="light"] {
     grid-template-areas:
         "id id"
         "gauges reads"
-        "metrics metrics";
+        "metrics metrics"
+        "actions actions";
     /* 卡片被网格拉长时，富余全部给中间那一行仪表，标识条与底部指标带保持
      * 原生高度贴在上下两端；minmax 的 auto 下限保证多台功放挤成两行时也不会
      * 把内容压扁。 */
-    grid-template-rows: auto minmax(auto, 1fr) auto;
+    grid-template-rows: auto minmax(auto, 1fr) auto auto;
     gap: 3px 9px;
     padding: 4px 8px 5px;
     border: 1px solid var(--op-rule);
@@ -1821,6 +1862,29 @@ body[data-theme="light"] {
         transparent 0 7px,
         color-mix(in srgb, var(--yellow) 6%, transparent) 7px 9px);
 }
+/* 功放设置入口（standby/operate 等 amp_set 动作），只做控制不做配置。 */
+.op-amp-actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding-top: 2px;
+}
+.op-amp-actions button {
+    height: 20px;
+    padding: 0 7px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--well);
+    color: var(--text);
+    font-size: 9px;
+    cursor: pointer;
+}
+.op-amp-actions button:hover { border-color: var(--accent); }
+.op-amp-actions .op-device-result { margin-left: auto; }
+.op-amp-actions .op-device-result.bad { color: var(--red); }
+
 /* Keep every reading above the hatch so the held values stay legible. */
 .op-amp > *:not(.op-amp-hatch) { position: relative; z-index: 1; }
 
