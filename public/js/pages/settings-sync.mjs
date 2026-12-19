@@ -376,7 +376,7 @@ export function createSyncPanel(ctx) {
             renderProviders();
             if (!statusNote) showHint();
         } catch (e) {
-            note(t('sync.loadFail'), 'bad');
+            note(e && e.status === 401 ? t('sync.test.login') : t('sync.loadFail'), 'bad');
         } finally {
             busy = false;
         }
@@ -397,7 +397,9 @@ export function createSyncPanel(ctx) {
             error = e;
         }
         if (error || !data || data.ok === false) {
-            const message = failText(error, (data && data.error) || t('sync.saveFail'));
+            const message = error && error.status === 401
+                ? t('sync.test.login')
+                : failText(error, (data && data.error) || t('sync.saveFail'));
             note(message, 'bad');
             showToast(message);
             return null;
@@ -550,7 +552,10 @@ export function createSyncPanel(ctx) {
             data = await postJson('/api/sync/test',
                 {provider: id, values: target.values, secrets}, {timeoutMs: 60000});
         } catch (e) {
-            data = {ok: false, code: 'network', detail: failText(e, '')};
+            /* 401 是登录态问题，不是平台连通性；不能显示成「网络不可达」。 */
+            data = e && e.status === 401
+                ? {ok: false, code: 'login', detail: ''}
+                : {ok: false, code: 'network', detail: failText(e, '')};
         }
         showTestResult(card, data);
     }

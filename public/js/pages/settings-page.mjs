@@ -2082,6 +2082,8 @@ export function createSettingsPage(ctx) {
         let callbookState = null;
 
         function stateLabel(info, provider) {
+            /* 未登录时后端不返回状态；直接说清楚，不要伪装成「未配置」。 */
+            if (info && info.loginRequired) return ['warn', ctx.t('settings.credentials.loginRequired')];
             if (provider === 'qrz') {
                 if (info && info.session) return ['ok', ctx.t('settings.credentials.loggedIn')];
                 if (info && info.configured) {
@@ -2122,7 +2124,21 @@ export function createSettingsPage(ctx) {
         }
 
         async function loadCallbookState() {
-            try { fillCallbook(await getJson('/api/qrz/config')); } catch { /* 离线时保持原样 */ }
+            /* 未登录时不发这个请求：既避免启动时被 401 弹登录框，也直接给出「请先登录」。 */
+            if (ctx.auth && typeof ctx.auth.isAuthenticated === 'function' && !ctx.auth.isAuthenticated()) {
+                callbookState = {loginRequired: true};
+                paintCallbookState();
+                return;
+            }
+            try {
+                fillCallbook(await getJson('/api/qrz/config'));
+            } catch (e) {
+                /* 401 说明还没登录（或会话过期），状态位显示「请先登录」。 */
+                if (e && e.status === 401) {
+                    callbookState = {loginRequired: true};
+                    paintCallbookState();
+                }
+            }
         }
 
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -2158,7 +2174,13 @@ export function createSettingsPage(ctx) {
                 showToast(ctx.t('saved'));
                 fillCallbook(Object.assign({}, callbookState || {}, result));
                 if (provider === 'qrz') await waitForQrzSession(8);
-            } catch {
+            } catch (e) {
+                if (e && e.status === 401) {
+                    callbookState = {loginRequired: true};
+                    paintCallbookState();
+                    showToast(ctx.t('settings.credentials.loginRequired'));
+                    return;
+                }
                 showToast(ctx.t('saveFail'));
             }
         }
@@ -2166,6 +2188,10 @@ export function createSettingsPage(ctx) {
         $('#btnQrzSave')?.addEventListener('click', () => saveCallbook('qrz'));
         $('#btnHamqthSave')?.addEventListener('click', () => saveCallbook('hamqth'));
         loadCallbookState();
+        /* 登录成功后补拉一次状态：启动时未登录的话，两个状态徽章需要从「请先登录」切回来。 */
+        if (ctx.auth && typeof ctx.auth.onLogin === 'function') {
+            ctx.auth.onLogin(() => { void loadCallbookState(); });
+        }
         for (const [id, mode] of [['ttlCw', 'CW'], ['ttlSsb', 'SSB'], ['ttlDigi', 'DIGI']]) {
             const input = $(`#${id}`);
             input.value = ctx.settings.ttl[mode];

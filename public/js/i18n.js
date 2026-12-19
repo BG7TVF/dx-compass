@@ -9242,7 +9242,7 @@ const UPDATE_I18N = {
 for (const l of LANGS) Object.assign(I18N[l], UPDATE_I18N[l] || UPDATE_I18N.en);
 
 /* --- 1c2. 日志平台同步（设置页「数据源」页签内）：sync.* 命名空间 --- */
-/* Only zh/en are authored; the other nine locales inherit the English text. */
+/* zh/en 为完整块；其余语言可以只写新增键，缺失的旧键在下方合并时从英文补齐。 */
 const SYNC_I18N = {
     zh: {
         'sync.title': '在线日志',
@@ -9297,6 +9297,7 @@ const SYNC_I18N = {
         'sync.test.endpoint': '地址不可用',
         'sync.test.config': '配置不完整',
         'sync.test.cert': '证书不可用',
+        'sync.test.login': '请先登录',
         'sync.run': '立即上传',
         'sync.retry': '重推失败',
         'sync.export': '导出未上传 ADIF',
@@ -9383,6 +9384,7 @@ const SYNC_I18N = {
         'sync.test.endpoint': 'Endpoint unreachable',
         'sync.test.config': 'Configuration incomplete',
         'sync.test.cert': 'Certificate unusable',
+        'sync.test.login': 'Sign in first',
         'sync.run': 'Upload now',
         'sync.retry': 'Retry failures',
         'sync.export': 'Export pending ADIF',
@@ -9415,9 +9417,110 @@ const SYNC_I18N = {
         'sync.certReadFail': 'Could not read the certificate file',
         'sync.certDone': 'Certificate imported — the private key stays on the server',
         'sync.exportTq8': 'Export signed .tq8'
+    },
+    /* 其余 9 种语言只维护与本次「测试」相关的新键，缺失的旧键由下方
+     * Object.assign 从英文块补齐，保证 11 语键集合仍然完整。 */
+    de: {
+        'sync.test': 'Test',
+        'sync.testing': 'Wird getestet…',
+        'sync.test.ok': 'Konfiguration funktioniert',
+        'sync.test.auth': 'Konto oder API-Schlüssel abgelehnt',
+        'sync.test.network': 'Netzwerk nicht erreichbar',
+        'sync.test.endpoint': 'Endpunkt nicht erreichbar',
+        'sync.test.config': 'Konfiguration unvollständig',
+        'sync.test.cert': 'Zertifikat unbrauchbar',
+        'sync.test.login': 'Bitte zuerst anmelden'
+    },
+    fr: {
+        'sync.test': 'Test',
+        'sync.testing': 'Test en cours…',
+        'sync.test.ok': 'Configuration valide',
+        'sync.test.auth': 'Compte ou clé API refusé',
+        'sync.test.network': 'Réseau inaccessible',
+        'sync.test.endpoint': 'Point de terminaison inaccessible',
+        'sync.test.config': 'Configuration incomplète',
+        'sync.test.cert': 'Certificat inutilisable',
+        'sync.test.login': "Veuillez d'abord vous connecter"
+    },
+    es: {
+        'sync.test': 'Probar',
+        'sync.testing': 'Probando…',
+        'sync.test.ok': 'Configuración válida',
+        'sync.test.auth': 'Cuenta o clave API rechazada',
+        'sync.test.network': 'Red inaccesible',
+        'sync.test.endpoint': 'Extremo inaccesible',
+        'sync.test.config': 'Configuración incompleta',
+        'sync.test.cert': 'Certificado no utilizable',
+        'sync.test.login': 'Inicia sesión primero'
+    },
+    pt: {
+        'sync.test': 'Testar',
+        'sync.testing': 'A testar…',
+        'sync.test.ok': 'Configuração válida',
+        'sync.test.auth': 'Conta ou chave API rejeitada',
+        'sync.test.network': 'Rede inacessível',
+        'sync.test.endpoint': 'Endpoint inacessível',
+        'sync.test.config': 'Configuração incompleta',
+        'sync.test.cert': 'Certificado inutilizável',
+        'sync.test.login': 'Inicie sessão primeiro'
+    },
+    ru: {
+        'sync.test': 'Проверить',
+        'sync.testing': 'Проверка…',
+        'sync.test.ok': 'Конфигурация работает',
+        'sync.test.auth': 'Учётная запись или API-ключ отклонены',
+        'sync.test.network': 'Сеть недоступна',
+        'sync.test.endpoint': 'Адрес недоступен',
+        'sync.test.config': 'Конфигурация неполная',
+        'sync.test.cert': 'Сертификат непригоден',
+        'sync.test.login': 'Сначала войдите в систему'
+    },
+    it: {
+        'sync.test': 'Verifica',
+        'sync.testing': 'Verifica in corso…',
+        'sync.test.ok': 'Configurazione valida',
+        'sync.test.auth': 'Account o chiave API rifiutati',
+        'sync.test.network': 'Rete non raggiungibile',
+        'sync.test.endpoint': 'Endpoint non raggiungibile',
+        'sync.test.config': 'Configurazione incompleta',
+        'sync.test.cert': 'Certificato non utilizzabile',
+        'sync.test.login': 'Accedi prima'
+    },
+    ar: {
+        'sync.test': 'اختبار',
+        'sync.testing': 'جارٍ الاختبار…',
+        'sync.test.ok': 'الإعدادات صالحة',
+        'sync.test.auth': 'تم رفض الحساب أو مفتاح API',
+        'sync.test.network': 'الشبكة غير متاحة',
+        'sync.test.endpoint': 'العنوان غير متاح',
+        'sync.test.config': 'الإعدادات غير مكتملة',
+        'sync.test.cert': 'الشهادة غير صالحة',
+        'sync.test.login': 'يرجى تسجيل الدخول أولاً'
+    },
+    ko: {
+        'sync.test': '테스트',
+        'sync.testing': '테스트 중…',
+        'sync.test.ok': '설정 정상',
+        'sync.test.auth': '계정 또는 API 키 거부됨',
+        'sync.test.network': '네트워크 연결 불가',
+        'sync.test.endpoint': '주소 연결 불가',
+        'sync.test.config': '설정 미완료',
+        'sync.test.cert': '인증서 사용 불가',
+        'sync.test.login': '먼저 로그인하세요'
+    },
+    ja: {
+        'sync.test': 'テスト',
+        'sync.testing': 'テスト中…',
+        'sync.test.ok': '設定は有効です',
+        'sync.test.auth': 'アカウントまたは API キーが拒否されました',
+        'sync.test.network': 'ネットワークに接続できません',
+        'sync.test.endpoint': 'アドレスに接続できません',
+        'sync.test.config': '設定が不完全です',
+        'sync.test.cert': '証明書を使用できません',
+        'sync.test.login': '先にログインしてください'
     }
 };
-for (const l of LANGS) Object.assign(I18N[l], SYNC_I18N[l] || SYNC_I18N.en);
+for (const l of LANGS) Object.assign(I18N[l], SYNC_I18N.en, SYNC_I18N[l] || {});
 
 /* --- 1c3. 呼号查询（设置页「数据源」页签内）：账号只服务位置与呼号复核 --- */
 const CALLBOOK_I18N = {
@@ -9430,7 +9533,8 @@ const CALLBOOK_I18N = {
         'settings.credentials.saved': '凭据已保存',
         'settings.credentials.none': '未配置',
         'settings.credentials.keep': '已保存（留空保持不变）',
-        'settings.credentials.empty': '请填写账号和口令'
+        'settings.credentials.empty': '请填写账号和口令',
+        'settings.credentials.loginRequired': '请先登录'
     },
     en: {
         'settings.credentials.hint': 'These accounts are only used for callsign data and QSO positions (S1 QRZ, S4 free callbooks, OP view review). Online log uploads use each platform\'s own API key and never reuse these accounts.',
@@ -9441,10 +9545,119 @@ const CALLBOOK_I18N = {
         'settings.credentials.saved': 'Credentials saved',
         'settings.credentials.none': 'Not configured',
         'settings.credentials.keep': 'Saved (leave blank to keep)',
-        'settings.credentials.empty': 'Enter the account and password'
+        'settings.credentials.empty': 'Enter the account and password',
+        'settings.credentials.loginRequired': 'Sign in first'
+    },
+    de: {
+        'settings.credentials.hint': 'Diese Konten werden nur für Rufzeichen-Daten und QSO-Positionen verwendet (S1 QRZ, S4 freie Callbooks, Prüfung in der OP-Ansicht). Online-Log-Uploads nutzen den eigenen API-Schlüssel der Plattform und verwenden diese Konten nie.',
+        'settings.credentials.save': 'Speichern',
+        'settings.credentials.loggedIn': 'Angemeldet',
+        'settings.credentials.pending': 'Warten auf Anmeldung',
+        'settings.credentials.loginFail': 'Anmeldung fehlgeschlagen',
+        'settings.credentials.saved': 'Zugangsdaten gespeichert',
+        'settings.credentials.none': 'Nicht konfiguriert',
+        'settings.credentials.keep': 'Gespeichert (leer lassen zum Behalten)',
+        'settings.credentials.empty': 'Konto und Passwort eingeben',
+        'settings.credentials.loginRequired': 'Bitte zuerst anmelden'
+    },
+    fr: {
+        'settings.credentials.hint': "Ces comptes servent uniquement aux données d'indicatif et aux positions QSO (S1 QRZ, S4 callbooks gratuits, vérification dans la vue OP). Les téléversements vers les journaux en ligne utilisent la clé API propre à chaque plateforme et ne réutilisent jamais ces comptes.",
+        'settings.credentials.save': 'Enregistrer',
+        'settings.credentials.loggedIn': 'Connecté',
+        'settings.credentials.pending': 'En attente de connexion',
+        'settings.credentials.loginFail': 'Échec de la connexion',
+        'settings.credentials.saved': 'Identifiants enregistrés',
+        'settings.credentials.none': 'Non configuré',
+        'settings.credentials.keep': 'Enregistré (laisser vide pour conserver)',
+        'settings.credentials.empty': 'Saisissez le compte et le mot de passe',
+        'settings.credentials.loginRequired': "Veuillez d'abord vous connecter"
+    },
+    es: {
+        'settings.credentials.hint': 'Estas cuentas solo se usan para datos de indicativo y posiciones de QSO (S1 QRZ, S4 callbooks gratuitos, revisión en la vista OP). Las subidas a libros en línea usan la clave API propia de cada plataforma y nunca reutilizan estas cuentas.',
+        'settings.credentials.save': 'Guardar',
+        'settings.credentials.loggedIn': 'Sesión iniciada',
+        'settings.credentials.pending': 'Esperando inicio de sesión',
+        'settings.credentials.loginFail': 'Error de inicio de sesión',
+        'settings.credentials.saved': 'Credenciales guardadas',
+        'settings.credentials.none': 'Sin configurar',
+        'settings.credentials.keep': 'Guardado (dejar vacío para conservar)',
+        'settings.credentials.empty': 'Introduce la cuenta y la contraseña',
+        'settings.credentials.loginRequired': 'Inicia sesión primero'
+    },
+    pt: {
+        'settings.credentials.hint': 'Estas contas servem apenas para dados de indicativo e posições de QSO (S1 QRZ, S4 callbooks gratuitos, revisão na vista OP). Os envios para logs online usam a chave API própria de cada plataforma e nunca reutilizam estas contas.',
+        'settings.credentials.save': 'Guardar',
+        'settings.credentials.loggedIn': 'Sessão iniciada',
+        'settings.credentials.pending': 'A aguardar início de sessão',
+        'settings.credentials.loginFail': 'Falha no início de sessão',
+        'settings.credentials.saved': 'Credenciais guardadas',
+        'settings.credentials.none': 'Não configurado',
+        'settings.credentials.keep': 'Guardado (deixar vazio para manter)',
+        'settings.credentials.empty': 'Introduza a conta e a palavra-passe',
+        'settings.credentials.loginRequired': 'Inicie sessão primeiro'
+    },
+    ru: {
+        'settings.credentials.hint': 'Эти учётные записи используются только для данных о позывных и позиций QSO (S1 QRZ, бесплатные S4 callbook, проверка в OP). Загрузка в онлайн-журналы использует собственный API-ключ платформы и никогда не применяет эти учётные записи.',
+        'settings.credentials.save': 'Сохранить',
+        'settings.credentials.loggedIn': 'Вход выполнен',
+        'settings.credentials.pending': 'Ожидание входа',
+        'settings.credentials.loginFail': 'Ошибка входа',
+        'settings.credentials.saved': 'Учётные данные сохранены',
+        'settings.credentials.none': 'Не настроено',
+        'settings.credentials.keep': 'Сохранено (оставьте пустым, чтобы сохранить)',
+        'settings.credentials.empty': 'Введите учётную запись и пароль',
+        'settings.credentials.loginRequired': 'Сначала войдите в систему'
+    },
+    it: {
+        'settings.credentials.hint': 'Questi account servono solo per i dati dei nominativi e le posizioni QSO (S1 QRZ, S4 callbook gratuiti, revisione nella vista OP). I caricamenti sui log online usano la chiave API della singola piattaforma e non riutilizzano mai questi account.',
+        'settings.credentials.save': 'Salva',
+        'settings.credentials.loggedIn': 'Accesso effettuato',
+        'settings.credentials.pending': 'In attesa di accesso',
+        'settings.credentials.loginFail': 'Accesso non riuscito',
+        'settings.credentials.saved': 'Credenziali salvate',
+        'settings.credentials.none': 'Non configurato',
+        'settings.credentials.keep': 'Salvato (lasciare vuoto per mantenere)',
+        'settings.credentials.empty': 'Inserisci account e password',
+        'settings.credentials.loginRequired': 'Accedi prima'
+    },
+    ar: {
+        'settings.credentials.hint': 'تُستخدم هذه الحسابات فقط لبيانات إشارات النداء ومواقع QSO (S1 QRZ، وS4 للـ Callbook المجاني، ومراجعة عرض OP). تستخدم عمليات الرفع إلى السجلات عبر الإنترنت مفتاح API الخاص بكل منصة ولا تعيد استخدام هذه الحسابات.',
+        'settings.credentials.save': 'حفظ',
+        'settings.credentials.loggedIn': 'تم تسجيل الدخول',
+        'settings.credentials.pending': 'بانتظار تسجيل الدخول',
+        'settings.credentials.loginFail': 'فشل تسجيل الدخول',
+        'settings.credentials.saved': 'تم حفظ بيانات الاعتماد',
+        'settings.credentials.none': 'غير مُعد',
+        'settings.credentials.keep': 'محفوظ (اتركه فارغًا للاحتفاظ)',
+        'settings.credentials.empty': 'أدخل الحساب وكلمة المرور',
+        'settings.credentials.loginRequired': 'يرجى تسجيل الدخول أولاً'
+    },
+    ko: {
+        'settings.credentials.hint': '이 계정은 호출부호 정보와 QSO 위치 조회에만 사용됩니다(S1 QRZ, S4 무료 Callbook, OP 화면 호출부호 검토). 온라인 로그 업로드는 각 플랫폼의 API 키를 사용하며 이 계정을 재사용하지 않습니다.',
+        'settings.credentials.save': '저장',
+        'settings.credentials.loggedIn': '로그인됨',
+        'settings.credentials.pending': '로그인 대기 중',
+        'settings.credentials.loginFail': '로그인 실패',
+        'settings.credentials.saved': '자격 증명 저장됨',
+        'settings.credentials.none': '구성되지 않음',
+        'settings.credentials.keep': '저장됨(비워 두면 유지)',
+        'settings.credentials.empty': '계정과 비밀번호를 입력하세요',
+        'settings.credentials.loginRequired': '먼저 로그인하세요'
+    },
+    ja: {
+        'settings.credentials.hint': 'このアカウントはコールサイン情報と QSO 位置の照会にのみ使用します（S1 QRZ、S4 無料 Callbook、OP 画面の照合）。オンラインログへのアップロードは各プラットフォームの API キーを使い、このアカウントは再利用しません。',
+        'settings.credentials.save': '保存',
+        'settings.credentials.loggedIn': 'ログイン済み',
+        'settings.credentials.pending': 'ログイン待ち',
+        'settings.credentials.loginFail': 'ログイン失敗',
+        'settings.credentials.saved': '認証情報を保存しました',
+        'settings.credentials.none': '未設定',
+        'settings.credentials.keep': '保存済み（空欄なら維持）',
+        'settings.credentials.empty': 'アカウントとパスワードを入力してください',
+        'settings.credentials.loginRequired': '先にログインしてください'
     }
 };
-for (const l of LANGS) Object.assign(I18N[l], CALLBOOK_I18N[l] || CALLBOOK_I18N.en);
+for (const l of LANGS) Object.assign(I18N[l], CALLBOOK_I18N.en, CALLBOOK_I18N[l] || {});
 
 /* --- 多日志软件共存横幅（coexist.mjs）：coexist.* 命名空间，11 语全量 --- */
 const COEXIST_I18N = {
