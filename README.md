@@ -19,7 +19,7 @@
   &nbsp;·&nbsp;
   <a href="#first-setup">First setup</a>
   &nbsp;·&nbsp;
-  <a href="#n1mm-and-contest-qsos">N1MM+</a>
+  <a href="#logging-software-and-contest-qsos">Loggers</a>
   &nbsp;·&nbsp;
   <a href="#devices-and-cameras">Devices</a>
   &nbsp;·&nbsp;
@@ -55,7 +55,7 @@ Three public feeds are polled in parallel — dxwatch.com for FT8/SSB/DIGI and m
 
 **Contest console: QSOs, score, rate, and multipliers**
 
-Connect N1MM+ over UDP 12060–12062, or an HTTP relay across networks; after connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
+Connect your logger — N1MM+, Ham Radio Deluxe, DXLog.net or TR4W — over UDP broadcast (N1MM+ defaults to 12060–12062) or an HTTP relay across networks; after connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
 
 **OP View: the operator's seat**
 
@@ -85,7 +85,7 @@ The wall server serves the ~1.1 MB `globe.gl.min.js` and the ~288 KB NASA Blue M
 
 **Historical record for post-contest review**
 
-N1MM raw packets, radio state, operator login/logout, scores, space weather, raw source payloads, SCP, device telemetry, alert hits, advice events, and system events are recorded at change granularity, retained by default for 14 days. The Records panel filters spots/recorded data by callsign and exports those views to CSV; black-box tables are queried in place. The 14-day rolling cleanup applies to the black-box history tables; logged QSOs are stored separately.
+Raw logger packets, radio state, operator login/logout, scores, space weather, raw source payloads, SCP, device telemetry, alert hits, advice events, and system events are recorded at change granularity, retained by default for 14 days. The Records panel filters spots/recorded data by callsign and exports those views to CSV; black-box tables are queried in place. The 14-day rolling cleanup applies to the black-box history tables; logged QSOs are stored separately.
 
 **Log import and multi-platform sync**
 
@@ -143,13 +143,13 @@ After installation:
 - **Monitoring console main service**: `http://<server-IP>:5758/`
 - **Read-only contest wall**: `http://<server-IP>:5859/`
 
-Open **5758 TCP** and **5859 TCP** on the host firewall or cloud security group only as needed. Open **12060–12062 UDP** for LAN N1MM+ broadcasts.
+Open **5758 TCP** and **5859 TCP** on the host firewall or cloud security group only as needed. Open the logger UDP ports (N1MM+ defaults: **12060–12062 UDP**) for LAN broadcasts.
 
 Requirements:
 
 - Ubuntu 22.04 / 24.04; Node.js ≥ 18. The installer can set up Node.js 20 LTS for a root install; per-user installs need Node.js and Git beforehand.
 - 2GB RAM and a 32GB SSD for 1–2 seats plus one wall; 4GB RAM for 3–6 seats or a 2×2 map; 8–16GB for larger multi-seat installations or persistent 3×3 maps. Actual usage depends on spot volume, history and browser maps.
-- SSD storage, NTP time synchronization and a wired connection for the wall and N1MM+ are recommended. RTSP cameras require `ffmpeg`.
+- SSD storage, NTP time synchronization and a wired connection for the wall and logging PC are recommended. RTSP cameras require `ffmpeg`.
 - The server normally needs outbound HTTPS/MQTT access to the public spot and propagation services. QRZ/HamQTH lookups and online basemaps are optional depending on your configuration. No telnet or cluster account is needed.
 
 The UI ships with 11 languages — zh, en, de, fr, es, pt, ru, it, ar, ko, ja — and 4 themes.
@@ -172,7 +172,9 @@ The UI ships with 11 languages — zh, en, de, fr, es, pt, ru, it, ar, ko, ja �
 4. Open **Spot**, **QSO**, **Propagation** or **OP View** from the menu. Use the Records panel to inspect or export what the server has stored.
 5. Optional: configure QRZ/HamQTH credentials, alert rules, contest window, wall layers and log sync under **Settings**.
 
-### N1MM+ and contest QSOs
+### Logging software and contest QSOs
+
+Supported loggers are N1MM+, Ham Radio Deluxe, DXLog.net and TR4W. Point the logger's UDP broadcast at the ports below (the N1MM+ defaults are shown) or use the HTTP relay.
 
 In N1MM+, enable UDP broadcasting and direct the three packet types to the DX-Compass server:
 
@@ -207,7 +209,7 @@ How each type is integrated:
 - **Rotators:** `rotctld`/Hamlib or Yaesu GS-232, plus supported vendor models. Click the OP map or use the presets/jog controls to aim.
 - **Cameras:** ONVIF, HTTP JPEG snapshot or RTSP. ONVIF discovery fills the host/credentials; RTSP is converted to MJPEG with `ffmpeg` (two concurrent streams max) and falls back to snapshots. A camera token can be set with `DX_CAMERA_TOKEN`.
 - **Antenna band following:** enable frequency linking in OP View; DX-Compass selects a suitable antenna from the RF topology without stealing an antenna claimed by another seat.
-- **Transmit interlock:** antenna selection is rejected while any known TX source is active. TX state can come from amplifiers, SWR devices, N1MM+ or an external `/api/devices/tx` report. This is a software safeguard, not a replacement for hardware RF interlocks.
+- **Transmit interlock:** antenna selection is rejected while any known TX source is active. TX state can come from loggers (N1MM+/HRD/DXLog.net/TR4W), amplifiers, SWR devices or an external `/api/devices/tx` report. This is a software safeguard, not a replacement for hardware RF interlocks.
 
 Models marked unverified should be bench-tested before contest use. Do not connect power-control or tower equipment unattended until its wiring, limit switches and manual stop behavior have been tested locally.
 
@@ -293,9 +295,9 @@ Make sure the main service is healthy on 5758, then restart `dx-compass-wall` af
 
 Switch between Amap and OpenStreetMap in **Settings → Appearance**. Markers, records and positioning do not depend on the tiles loading. Leaflet itself is served locally, so a completely blank map with no zoom controls usually indicates stale static files or an incomplete update; restart the main service and refresh the browser.
 
-**N1MM+ radio data arrives but contacts or scores do not**
+**Logger radio data arrives but contacts or scores do not**
 
-N1MM+ sends RadioInfo, Contacts and Score to different default ports. Forward all three ports, or point all broadcast types at the same relay listener. Check Windows firewall rules for Node.js/UDP and the shared relay token.
+For N1MM+, RadioInfo, Contacts and Score go to different default ports. Forward all three ports, or point all broadcast types at the same relay listener. Check Windows firewall rules for Node.js/UDP and the shared relay token. For HRD/DXLog.net/TR4W, confirm their broadcast destination matches the configured ports.
 
 **RTSP camera has no picture**
 
@@ -362,7 +364,7 @@ node scripts/n1mm-relay.mjs --help
 
 **竞赛操作台：QSO、分数、速率与乘数一目了然**
 
-接入 N1MM+ 的 UDP 12060–12062，跨网段时走 HTTP relay；接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
+接入日志软件（N1MM+ / HRD / DXLog.net / TR4W）：N1MM+ 默认走 UDP 12060–12062，跨网段时走 HTTP relay；接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
 
 **OP View 席位工作台**
 
@@ -392,7 +394,7 @@ node scripts/n1mm-relay.mjs --help
 
 **历史留痕，赛后可复盘**
 
-N1MM 原始报文、电台状态、操作员上下线、分数、空间天气、原始数据源载荷、SCP、设备遥测、告警命中、建议事件和系统事件按变化粒度留痕，默认滚动保留 14 天。Records 面板可按呼号筛选 Spot/录制数据并导出 CSV，黑匣子表用于直接查询。14 天清理针对黑匣子历史表，已入库的 QSO 单独保存。
+日志软件原始报文、电台状态、操作员上下线、分数、空间天气、原始数据源载荷、SCP、设备遥测、告警命中、建议事件和系统事件按变化粒度留痕，默认滚动保留 14 天。Records 面板可按呼号筛选 Spot/录制数据并导出 CSV，黑匣子表用于直接查询。14 天清理针对黑匣子历史表，已入库的 QSO 单独保存。
 
 **日志导入与多平台同步**
 
@@ -450,13 +452,13 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 - **监测界面 主服务**：`http://<服务器IP>:5758/`
 - **只读竞赛大屏**：`http://<服务器IP>:5859/`
 
-按实际访问范围在系统防火墙或云安全组放行 **5758/TCP**、**5859/TCP**；接收局域网 N1MM+ 广播时放行 **12060–12062/UDP**。
+按实际访问范围在系统防火墙或云安全组放行 **5758/TCP**、**5859/TCP**；接收局域网日志软件广播时放行对应 UDP 端口（N1MM+ 默认 **12060–12062/UDP**）。
 
 系统与资源要求：
 
 - Ubuntu 22.04 / 24.04、Node.js ≥ 18。root 安装可由脚本准备 Node.js 20 LTS；免 root 安装需提前自备 Node.js 与 Git。
 - 1–2 席位加一块大屏建议 2GB 内存、32GB SSD；3–6 席位或 2×2 地图建议 4GB；更多席位或长期 3×3 建议 8–16GB。实际占用取决于 Spot 量、历史数据和浏览器地图数量。
-- 建议使用 SSD、保持 NTP 同步，大屏与 N1MM+ 尽量走有线网络；RTSP 摄像头需要 `ffmpeg`。
+- 建议使用 SSD、保持 NTP 同步，大屏与日志软件所在电脑尽量走有线网络；RTSP 摄像头需要 `ffmpeg`。
 - 服务器通常需要访问公开 Spot 与传播服务的出站 HTTPS/MQTT；QRZ/HamQTH 查询和在线底图可按需要配置，并非必需。无需 telnet，也无需集群账号。
 
 界面提供中文、英文、德文、法文、西班牙文、葡萄牙文、俄文、意大利文、阿拉伯文、韩文、日文共 11 种语言，4 套主题。
@@ -479,7 +481,9 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 4. 从菜单进入 **Spot / QSO / Propagation / OP View**，在 Records 面板查询或导出记录。
 5. 按需在 Settings 中配置 QRZ/HamQTH、告警规则、比赛窗口、大屏图层和日志同步。
 
-### 接入 N1MM+
+### 接入日志软件
+
+支持 N1MM+、Ham Radio Deluxe、DXLog.net、TR4W。把日志软件的 UDP 广播指向下面的端口（表中是 N1MM+ 的默认值），跨网段时使用 HTTP relay。
 
 在 N1MM+ 中启用 UDP 广播，并把三类报文发到 DX-Compass 服务器：
 
@@ -514,7 +518,7 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 - **旋转器**：支持 `rotctld`/Hamlib、Yaesu GS-232 及多种品牌型号，可在 OP 视图点地图、使用预设或点动操作。
 - **摄像头**：支持 ONVIF、HTTP JPEG 快照和 RTSP。ONVIF 可发现并回填主机与凭据；RTSP 通过 `ffmpeg` 转 MJPEG，最多同时 2 路，不可用时降级为快照。可用 `DX_CAMERA_TOKEN` 保护视频端点。
 - **天线频段联动**：在 OP 视图开启“频率联动”后，系统会根据 RF 拓扑选择合适天线，不会抢占其他席位已占用的天线。
-- **发射互锁**：任一已知 TX 源报告发射中时，天线切换会被拒绝。TX 状态可来自功放、驻波表、N1MM+ 或外部 `/api/devices/tx` 上报。软件互锁不能替代硬件 RF 互锁。
+- **发射互锁**：任一已知 TX 源报告发射中时，天线切换会被拒绝。TX 状态可来自日志软件（N1MM+/HRD/DXLog.net/TR4W）、功放、驻波表或外部 `/api/devices/tx` 上报。软件互锁不能替代硬件 RF 互锁。
 
 标记为未验证的型号请先在工作台实测，再用于正式比赛。塔升降、电源和功放控制设备在正式接入前，请先在现场验证限位、急停/停止和断线释放行为；无人看管时不要进行危险动作测试。
 
@@ -602,9 +606,9 @@ Node-RED 编辑器默认关闭（`httpAdminRoot: false`）。本项目不会修�
 
 在 **Settings → Appearance** 切换高德与 OpenStreetMap。打点和记录不依赖底图加载。Leaflet 已在本地内置；如果连缩放按钮都没有，通常是静态文件未更新或更新不完整，重启主服务并强制刷新浏览器。
 
-**N1MM+ 只有电台状态，没有 Contacts / Score**
+**日志软件只有电台状态，没有 Contacts / Score**
 
-三类报文默认使用不同端口。请分别转发 12060、12061、12062，或在 N1MM+ 中把三类广播统一指向 relay 的同一个监听端口；同时检查 Windows 防火墙的 Node.js/UDP 规则和 relay 令牌。
+以 N1MM+ 为例，三类报文默认使用不同端口。请分别转发 12060、12061、12062，或在 N1MM+ 中把三类广播统一指向 relay 的同一个监听端口；同时检查 Windows 防火墙的 Node.js/UDP 规则和 relay 令牌。HRD/DXLog.net/TR4W 请确认它们广播的目标端口与配置一致。
 
 **RTSP 摄像头没有画面**
 
