@@ -1563,7 +1563,7 @@ export function createSettingsPage(ctx) {
             '#propLayerLabel': 'propLayer', '#qsoPanelTitle': 'stPanel', '#qLastTitle': 'stLastQso',
             '#qRateTitle': 'qsoRate', '#qMinTitle': 'qsoPerMin',
             '#qBandTitle': 'qsoByBand', '#qLQsos': 'stQsos', '#qLMults': 'stMults',
-            '#qLPoints': 'stPoints', '#qLScore': 'stScore', '#btnSaveCfg': 'save'
+            '#qLPoints': 'stPoints', '#qLScore': 'stScore', '#btnSaveCfg': 'saveSettings'
         };
         Object.entries(texts).forEach(([selector, key]) => {
             const element = $(selector);

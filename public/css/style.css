@@ -2815,6 +2815,12 @@ body.prop-mode .status-group .sep { display: none; }
     transition: opacity .15s;
 }
 .sync-card.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 42%, var(--st-hair)); }
+/* 必填缺项：标签旁已有「必填」，这里只用红框标出控件，不重复文字。 */
+.sync-card .set-input.sync-invalid,
+.sync-card .sync-cert.sync-invalid {
+    border-color: rgba(255, 107, 107, .85);
+    box-shadow: 0 0 0 1px rgba(255, 107, 107, .45);
+}
 .sync-card-head {
     display: flex;
     flex-wrap: wrap;

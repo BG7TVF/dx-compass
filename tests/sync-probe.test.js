@@ -126,7 +126,30 @@ test('probe: QRZ 的 API key 被拒识别为 auth，而不是网络错误', asyn
     }), () => probe.run('qrz', {values: {}, secrets: {apikey: 'bad'}}));
     assert.equal(got.ok, false);
     assert.equal(got.code, 'auth');
-    assert.match(got.detail, /API key not found/);
+    /* 原始 KEY=VALUE 串不展示，只让前端按 code 翻译。 */
+    assert.equal(got.detail, '');
+});
+
+test('probe: QRZ 的 STATUS=AUTH 变体也归为凭据错误且不回传原始串', async () => {
+    const got = await withHttp(async () => ({
+        status: 200,
+        text: 'STATUS=AUTH&RESULT=AUTH&REASON=API USER: BOOK: STATUS: AUTH REASON: invalid api key EXTENDED:&EXTENDED=',
+        json: null, error: ''
+    }), () => probe.run('qrz', {values: {}, secrets: {apikey: 'bad'}}));
+    assert.equal(got.ok, false);
+    assert.equal(got.code, 'auth');
+    assert.equal(got.detail, '');
+});
+
+test('probe: QRZ 真实 401 参数串不进入 detail', async () => {
+    const got = await withHttp(async () => ({
+        status: 401,
+        text: 'STATUS=AUTH&RESULT=AUTH&REASON=API USER:  BOOK:  STATUS: AUTH REASON: invalid api key EXTENDED: &EXTENDED=',
+        json: null, error: ''
+    }), () => probe.run('qrz', {values: {}, secrets: {apikey: 'bad'}}));
+    assert.equal(got.ok, false);
+    assert.equal(got.code, 'auth');
+    assert.equal(got.detail, '');
 });
 
 test('probe: eQSL 用只读收件箱接口验证账号，错误口令识别为 auth', async () => {

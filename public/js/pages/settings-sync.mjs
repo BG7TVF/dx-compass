@@ -231,9 +231,11 @@ export function createSyncPanel(ctx) {
         return card.querySelector('[data-field="' + key + '"]');
     }
 
-    /** 本地必填校验：保存/测试前先拦住，不等平台返回。证书看服务端状态。 */
+    /** 本地必填校验：只在平台启用时拦住保存/测试；关闭状态下允许空凭据。 */
     function localMissing(provider, card) {
         const out = [];
+        const toggle = card.querySelector('.sync-enabled');
+        if (toggle && !toggle.checked) return out;
         for (const field of provider.fields || []) {
             if (!field.required) continue;
             if (field.type === 'certificate') {
@@ -265,22 +267,41 @@ export function createSyncPanel(ctx) {
         node.className = 'sync-badge sync-status ok';
     }
 
-    function markDirty(card) {
-        card.dataset.dirty = '1';
-        const node = card.querySelector('.sync-unsaved');
-        if (node) node.hidden = false;
+    /** 「未保存」只在当前值与已保存值不同时出现；改回原值即消失。 */
+    function cardDirty(card) {
+        const provider = ((view && view.providers) || [])
+            .find(item => item.id === card.dataset.provider) || null;
+        if (!provider) return false;
+        const {target, secrets} = readCard(card);
+        if (Object.keys(secrets).length) return true;
+        if (!!target.enabled !== !!provider.settings.enabled) return true;
+        if (provider.realtime && String(target.mode || '') !== String(provider.settings.mode || '')) return true;
+        for (const field of provider.fields || []) {
+            if (field.secret) continue;
+            const saved = String(field.value == null ? '' : field.value).trim();
+            const now = String((target.values || {})[field.key] || '').trim();
+            if (saved !== now) return true;
+        }
+        return false;
     }
 
+    function markDirty(card) {
+        const dirty = cardDirty(card);
+        card.dataset.dirty = dirty ? '1' : '';
+        const node = card.querySelector('.sync-unsaved');
+        if (node) node.hidden = !dirty;
+    }
+
+    /** 缺项只做一处提示：标签旁已有「必填」，这里只给控件加红框，不重复写文字。 */
     function showFieldErrors(card, missing) {
-        for (const node of all('.sync-field-err', card)) {
-            node.hidden = true;
-            node.textContent = '';
-        }
+        for (const node of all('.sync-invalid', card)) node.classList.remove('sync-invalid');
         for (const field of missing) {
-            const node = card.querySelector('[data-field-err="' + field.key + '"]');
-            if (!node) continue;
-            node.textContent = t('sync.required');
-            node.hidden = false;
+            const input = inputOf(card, field.key);
+            if (input) input.classList.add('sync-invalid');
+            else {
+                const cert = card.querySelector('.sync-cert');
+                if (cert) cert.classList.add('sync-invalid');
+            }
         }
     }
 
@@ -306,10 +327,6 @@ export function createSyncPanel(ctx) {
         title.appendChild(fieldLabel(field));
         wrap.appendChild(title);
         const box = el('div', 'sync-cert');
-        const err = el('p', 'sync-field-err', '');
-        err.hidden = true;
-        err.dataset.fieldErr = field.key;
-        box.appendChild(err);
         const line = el('div', 'sync-cert-ctl');
         const file = el('input', 'set-input sync-cert-file');
         file.type = 'file';
@@ -350,12 +367,7 @@ export function createSyncPanel(ctx) {
         input.dataset.upper = field.upper ? '1' : '';
         if (!field.secret && field.key === 'callsign') input.placeholder = t('sync.callsignPh');
         const hint = hintText(provider, field.key);
-        const line = row(fieldLabel(field), input, hint);
-        const err = el('p', 'sync-field-err', '');
-        err.hidden = true;
-        err.dataset.fieldErr = field.key;
-        line.querySelector('.set-text').appendChild(err);
-        return line;
+        return row(fieldLabel(field), input, hint);
     }
 
     function commonRow(key, label, control, hint) {
@@ -754,16 +766,16 @@ export function createSyncPanel(ctx) {
             markDirty(card);
             if (provider) updateCardStatus(card, provider);
         });
-        /* 输入时同步徽标并清掉该字段的必填提示，不必等点保存/测试。 */
+        /* 输入时同步徽标、清掉该字段红框与上一次测试结果，不必等点保存/测试。 */
         host.addEventListener('input', event => {
             const card = event.target.closest('.sync-card');
             if (!card) return;
-            const key = event.target.dataset ? event.target.dataset.field : '';
-            if (key) {
-                const err = card.querySelector('[data-field-err="' + key + '"]');
-                if (err) {
-                    err.hidden = true;
-                    err.textContent = '';
+            if (event.target.dataset && event.target.dataset.field) {
+                event.target.classList.remove('sync-invalid');
+                const test = card.querySelector('.sync-test');
+                if (test) {
+                    test.hidden = true;
+                    test.textContent = '';
                 }
             }
             const provider = ((view && view.providers) || []).find(item => item.id === card.dataset.provider);
