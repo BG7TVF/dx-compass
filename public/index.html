@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/brand/dx-compass-icon-256.png">
     <meta name="theme-color" content="#0c0d0f">
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="css/style.css?v=3.0.2">
+    <link rel="stylesheet" href="css/style.css?v=3.0.7">
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.1">
     <link rel="stylesheet" href="css/op.css?v=1.5.1">
     <link rel="stylesheet" href="css/devices.css?v=2.1.1">
@@ -658,26 +658,45 @@
                                 <div class="section-title" id="sourcesTitle">Ingest sources</div>
                                 <div class="set-grid" id="fnSource"></div>
                             </div>
-                            <div class="form-section">
-                                <div class="section-title" id="qrzSectionTitle">QRZ.com</div>
-                                <div class="form-row">
-                                    <label id="qrzUserLabel" for="setQrzUser">QRZ.com username</label>
-                                    <input type="text" id="setQrzUser" class="set-input" maxlength="32" autocomplete="username">
+                            <div class="form-section" id="callbookSection">
+                                <div class="section-title" id="qrzSectionTitle">Callsign lookup</div>
+                                <p class="hint" id="callbookHint"></p>
+                                <!-- 账号与口令同卡：保存后输入框保留原值，卡片头直接显示当前登录状态。 -->
+                                <div class="callbook-card" data-callbook="qrz">
+                                    <div class="callbook-head">
+                                        <strong class="callbook-name">QRZ.com</strong>
+                                        <span class="callbook-state" id="qrzLoginState"></span>
+                                    </div>
+                                    <div class="callbook-fields">
+                                        <label id="qrzUserLabel" for="setQrzUser">QRZ.com username</label>
+                                        <input type="text" id="setQrzUser" class="set-input" maxlength="32" autocomplete="username">
+                                        <label id="qrzPassLabel" for="setQrzPass">QRZ.com password</label>
+                                        <input type="password" id="setQrzPass" class="set-input" maxlength="64" autocomplete="new-password">
+                                    </div>
+                                    <div class="btn-row">
+                                        <button type="button" class="mini-btn" id="btnQrzSave">Save</button>
+                                        <button type="button" class="mini-btn danger-btn" id="btnQrzClear">Clear credentials</button>
+                                    </div>
                                 </div>
-                                <div class="form-row">
-                                    <label id="qrzPassLabel" for="setQrzPass">QRZ.com password</label>
-                                    <input type="password" id="setQrzPass" class="set-input" maxlength="64" autocomplete="new-password">
+                                <!-- HamQTH 是免费 Callbook，凭据与 QRZ 完全独立；同卡内保存账号与口令。 -->
+                                <div class="callbook-card" data-callbook="hamqth">
+                                    <div class="callbook-head">
+                                        <strong class="callbook-name">HamQTH</strong>
+                                        <span class="callbook-state" id="hamqthLoginState"></span>
+                                    </div>
+                                    <div class="callbook-fields">
+                                        <label id="hamqthUserLabel" for="setHamqthUser">HamQTH username</label>
+                                        <input type="text" id="setHamqthUser" class="set-input" maxlength="32" autocomplete="username">
+                                        <label id="hamqthPassLabel" for="setHamqthPass">HamQTH password</label>
+                                        <input type="password" id="setHamqthPass" class="set-input" maxlength="64" autocomplete="new-password">
+                                    </div>
+                                    <div class="btn-row">
+                                        <button type="button" class="mini-btn" id="btnHamqthSave">Save</button>
+                                        <button type="button" class="mini-btn danger-btn" id="btnHamqthClear">Clear credentials</button>
+                                    </div>
                                 </div>
-                                <!-- HamQTH 凭据：S4 免费 Callbook 里 HamQTH 需要账号，Callook 不用填；
-                                     与 QRZ.com 共用 /api/qrz/config 接口，口令只在保存时提交。 -->
-                                <div class="form-row">
-                                    <label id="hamqthUserLabel" for="setHamqthUser">HamQTH username</label>
-                                    <input type="text" id="setHamqthUser" class="set-input" maxlength="32" autocomplete="username">
-                                </div>
-                                <div class="form-row">
-                                    <label id="hamqthPassLabel" for="setHamqthPass">HamQTH password</label>
-                                    <input type="password" id="setHamqthPass" class="set-input" maxlength="64" autocomplete="new-password">
-                                </div>
+                                <!-- 这两项同样只影响呼号/位置查询：S4 免费 Callbook 与 OP 视图 QRZ 复核。 -->
+                                <div class="set-grid" id="callbookFields"></div>
                             </div>
                             <div class="form-section">
                                 <div class="section-title" id="adifSectionTitle">ADIF import</div>
@@ -689,13 +708,9 @@
                                 <p class="hint" id="adifResult"></p>
                             </div>
                             <div class="form-section" id="syncSection">
-                                <div class="section-title" id="syncTitle">Log platform sync</div>
+                                <div class="section-title" id="syncTitle">Online logs</div>
                                 <p class="hint" id="syncHint"></p>
-                                <div class="form-row">
-                                    <label id="syncEnableLabel" for="setSyncEnabled">Enable sync</label>
-                                    <input type="checkbox" id="setSyncEnabled" class="set-check">
-                                </div>
-                                <!-- 平台卡片排在最前：用户进来第一眼要看到六个平台各自的开关与凭据。 -->
+                                <!-- 平台卡片排在最先：每个平台的设置与「测试」按钮始终可见，开关只决定是否上传。 -->
                                 <div id="syncProviders"></div>
                                 <div class="btn-row">
                                     <button type="button" class="mini-btn" id="btnSyncRunAll">Upload now</button>
@@ -747,7 +762,7 @@
                         <div class="form-section">
                             <div class="section-title" id="contestWindowTitle">Contest window</div>
                             <!-- 组别/功率组别/允许模式/允许波段/多人台角色由报文自动判定 -->
-                            <p class="hint" id="derivedContestHint">Category, power class, allowed modes/bands and multi-op role are derived from N1MM packets.</p>
+                            <p class="hint" id="derivedContestHint">Category, power class, allowed modes/bands and multi-op role are derived from logger packets.</p>
                             <div class="set-grid" id="contestFields"></div>
                         </div>
                         </div>
@@ -991,7 +1006,7 @@
     <script src="vendor/leaflet/leaflet.js"></script>
     <script src="vendor/leaflet-heat.js"></script>
     <script src="js/i18n-gap.js?v=2.4.4"></script>
-    <script src="js/i18n.js?v=2.4.10"></script>
+    <script src="js/i18n.js?v=2.4.20"></script>
     <script>
         /* Classic top-level const declarations are not window properties. */
         window.I18N = I18N;

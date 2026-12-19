@@ -8047,6 +8047,43 @@
         ]
     },
     {
+        "id": "dxsy0000000026",
+        "type": "http in",
+        "z": "dxsy0000000000",
+        "name": "POST /api/sync/test",
+        "url": "/api/sync/test",
+        "method": "post",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 700,
+        "wires": [
+            [
+                "dxsy0000000027"
+            ]
+        ]
+    },
+    {
+        "id": "dxsy0000000027",
+        "type": "function",
+        "z": "dxsy0000000000",
+        "name": "Sync test provider",
+        "func": "const dx = global.get('dx');\nconst r = await dx.sync.api.testProvider(global, msg.payload);\nmsg.statusCode = r.statusCode || 200;\nmsg.payload = r.payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 700,
+        "wires": [
+            [
+                "dxsy0000000005"
+            ]
+        ]
+    },
+    {
         "id": "dxsy0000000012",
         "type": "inject",
         "z": "dxsy0000000000",

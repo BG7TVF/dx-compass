@@ -114,7 +114,7 @@ journalctl -u dx-compass.service --since "-1 min" --no-pager
 
 **部署后漂移（发版前用 `md5sum -c` 实测）**：本地又叠加了另一条**未部署**的改动流
 （自托管 IBM Plex 字体、霓虹配色降为低饱和、emoji/内联样式改 CSS 类、`…` 省略号统一、CSS `?v=` 升版，
-见根目录 `去AI味对比报告.md`，改动时间 21:29–22:22）。
+改动时间 21:29–22:22）。
 方法：本地对发版工作树逐文件算 md5 生成清单 → `scp` 到 `/tmp/release-check.md5` →
 `cd /opt/dx-compass && md5sum -c /tmp/release-check.md5`。结果：
 发版 **43 个文件 = 11 与测试服一致 / 26 内容不同 / 6 服务器无**（6 个即 `public/fonts/`）。

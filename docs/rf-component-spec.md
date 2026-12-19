@@ -111,7 +111,7 @@
   `GET /api/seats` 的 `candidates` 返回 `computers` / `radios` / `pairs`（均带 `lastSeen`）。
   `computers` 同时收录 `ComputerName` 与 `StationName`（去重、大小写不敏感），
   因为多数单机 N1MM 部署只发 `StationName`。
-  取数同时覆盖 HTTP relay（`resolveSeat`）与直收 UDP（`saveRadio` / `parseContact` 补记）。
+  取数同时覆盖 HTTP 接入（`resolveSeat`）与直收 UDP（`saveRadio` / `parseContact` 补记）。
 - 型号下拉按所选计算机标识过滤；不存在的组合只提示、不阻止保存。
 - 已有配置即使暂不在候选集里也保留在下拉首项（标“当前配置”）；候选为空时下拉与说明
   都给出「尚未收到 N1MM UDP 报文」，并提供「重新获取」。

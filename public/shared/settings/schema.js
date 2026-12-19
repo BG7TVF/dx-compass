@@ -222,7 +222,7 @@
         }),
         field('n1mmToken', 'qso', 'string', '', {
             allowEmpty: true, maxLen: 200,
-            label: 'N1MM HTTP ingest token', zh: 'N1MM HTTP 接入令牌',
+            label: 'Logger HTTP ingest token', zh: '日志软件 HTTP 接入令牌',
             desc: 'Required by POST /api/n1mm/ingest (X-DX-Token header). Empty disables HTTP ingest; UDP is unaffected.'
         }),
         field('loggerCoexistMode', 'qso', 'enum', 'exclusive', {
@@ -483,7 +483,7 @@
         field('n1mmPorts', 'data', 'string', '12060,12061,12062', {
             pattern: /^\d{2,5}(,\d{2,5}){0,5}$/, maxLen: 40, scope: 'server', restart: true,
             wired: false, readonly: true,
-            label: 'N1MM UDP ports', zh: 'N1MM UDP 端口',
+            label: 'Logger UDP ports', zh: '日志软件 UDP 端口',
             desc: 'Read-only: the UDP listen ports are node properties in flow.json, so changing them needs a flow edit and redeploy.'
         }),
         field('recordingRepeat', 'data', 'enum', 'once', {

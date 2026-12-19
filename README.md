@@ -19,7 +19,7 @@
   &nbsp;·&nbsp;
   <a href="#first-setup">First setup</a>
   &nbsp;·&nbsp;
-  <a href="#n1mm-and-contest-qsos">N1MM+</a>
+  <a href="#logging-software-and-contest-qsos">Loggers</a>
   &nbsp;·&nbsp;
   <a href="#devices-and-cameras">Devices</a>
   &nbsp;·&nbsp;
@@ -55,7 +55,7 @@ Three public feeds are polled in parallel — dxwatch.com for FT8/SSB/DIGI and m
 
 **Contest console: QSOs, score, rate, and multipliers**
 
-Connect N1MM+ over UDP 12060–12062, or an HTTP relay across networks; after connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
+Connect your logger — N1MM+, Ham Radio Deluxe, DXLog.net or TR4W — over UDP broadcast (N1MM+ defaults to 12060–12062); a logger that cannot reach the server by broadcast can POST the same XML to the HTTP ingest endpoint. After connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
 
 **OP View: the operator's seat**
 
@@ -77,9 +77,15 @@ Get popup, voice, or tone alerts when your call is spotted or when opponents/sel
 
 A separate process exposing only read-only endpoints, with no write operations accepted. Built for people off the operating seat — helpers, volunteers, visitors — to read at a glance: who is on mic, how the equipment is wired, propagation conditions, where the score is heading, who was just worked, and what opponents are up to. KPI bar, seat colors, large opponent cards, rotating space weather, QSO log, and trend charts, laid out adaptively for 1080p walls.
 
+**3D globe and resource loading**
+
+The wall can show the 2D Leaflet map or the 3D globe (globe.gl + three.js, local vendor copy). The globe has three explicit states: **loading** (spinner plus status text), **no WebGL** (hardware acceleration off or an unsupported browser), and **failed** (runtime/texture load failure). Both failure states show a reason and a retry button instead of a blank canvas.
+
+The wall server serves the ~1.1 MB `globe.gl.min.js` and the ~288 KB NASA Blue Marble texture from local `public/vendor/globe/`, negotiates Brotli (quality 5) or gzip with the browser, and caches compressed responses. `/vendor/globe/*` is immutable for seven days; other modules revalidate with ETag. The texture is preloaded before the globe is built so a slow or missing texture fails fast rather than leaving a blank globe.
+
 **Historical record for post-contest review**
 
-N1MM raw packets, radio state, operator login/logout, scores, space weather, raw source payloads, SCP, device telemetry, alert hits, advice events, and system events are recorded at change granularity, retained by default for 14 days. The Records panel filters spots/recorded data by callsign and exports those views to CSV; black-box tables are queried in place. The 14-day rolling cleanup applies to the black-box history tables; logged QSOs are stored separately.
+Raw logger packets, radio state, operator login/logout, scores, space weather, raw source payloads, SCP, device telemetry, alert hits, advice events, and system events are recorded at change granularity, retained by default for 14 days. The Records panel filters spots/recorded data by callsign and exports those views to CSV; black-box tables are queried in place. The 14-day rolling cleanup applies to the black-box history tables; logged QSOs are stored separately.
 
 **Log import and multi-platform sync**
 
@@ -87,7 +93,7 @@ Import ADIF records to backfill the map, and push QSOs to logbook platforms incl
 
 **Updates and rollback**
 
-Check for a new release from the settings screen. Supported systemd/Git installations can install the update in place and roll back to the previous recorded version. Before updating, DX-Compass records the current commit and saves copies of modified tracked files; untracked runtime data such as the database and `var/` is left untouched.
+The settings screen compares the installed `package.json` version with Gitee `main`, GitHub `main` and the npm dist-tag (first successful channel wins; the panel shows which ones failed). On a supported systemd/Git install, **Install update** runs `scripts/apply-update.sh` in a transient unit outside the service, so progress survives the restart. Phases are `prepare → backup → fetch → reset → install → verify`; modified tracked files are copied under `var/update/`, the previous commit is recorded, then `install.sh` installs dependencies and restarts the service. **Roll back** returns to that recorded commit. Untracked runtime data such as the database and `var/` is left untouched. A source checkout without systemd must be updated with Git/bootstrap and restarted manually.
 
 ### Explore the console
 
@@ -137,13 +143,13 @@ After installation:
 - **Monitoring console main service**: `http://<server-IP>:5758/`
 - **Read-only contest wall**: `http://<server-IP>:5859/`
 
-Open **5758 TCP** and **5859 TCP** on the host firewall or cloud security group only as needed. Open **12060–12062 UDP** for LAN N1MM+ broadcasts.
+Open **5758 TCP** and **5859 TCP** on the host firewall or cloud security group only as needed. Open the logger UDP ports (N1MM+ defaults: **12060–12062 UDP**) for LAN broadcasts.
 
 Requirements:
 
 - Ubuntu 22.04 / 24.04; Node.js ≥ 18. The installer can set up Node.js 20 LTS for a root install; per-user installs need Node.js and Git beforehand.
 - 2GB RAM and a 32GB SSD for 1–2 seats plus one wall; 4GB RAM for 3–6 seats or a 2×2 map; 8–16GB for larger multi-seat installations or persistent 3×3 maps. Actual usage depends on spot volume, history and browser maps.
-- SSD storage, NTP time synchronization and a wired connection for the wall and N1MM+ are recommended. RTSP cameras require `ffmpeg`.
+- SSD storage, NTP time synchronization and a wired connection for the wall and logging PC are recommended. RTSP cameras require `ffmpeg`.
 - The server normally needs outbound HTTPS/MQTT access to the public spot and propagation services. QRZ/HamQTH lookups and online basemaps are optional depending on your configuration. No telnet or cluster account is needed.
 
 The UI ships with 11 languages — zh, en, de, fr, es, pt, ru, it, ar, ko, ja — and 4 themes.
@@ -166,7 +172,9 @@ The UI ships with 11 languages — zh, en, de, fr, es, pt, ru, it, ar, ko, ja �
 4. Open **Spot**, **QSO**, **Propagation** or **OP View** from the menu. Use the Records panel to inspect or export what the server has stored.
 5. Optional: configure QRZ/HamQTH credentials, alert rules, contest window, wall layers and log sync under **Settings**.
 
-### N1MM+ and contest QSOs
+### Logging software and contest QSOs
+
+Supported loggers are N1MM+, Ham Radio Deluxe, DXLog.net and TR4W. Point the logger's UDP broadcast at the ports below (the N1MM+ defaults are shown).
 
 In N1MM+, enable UDP broadcasting and direct the three packet types to the DX-Compass server:
 
@@ -176,13 +184,7 @@ In N1MM+, enable UDP broadcasting and direct the three packet types to the DX-Co
 | **12061** | Contacts / QSOs |
 | **12062** | Score |
 
-For the same LAN, no relay is normally needed. For different networks, run `scripts/n1mm-relay.mjs` on the N1MM+ machine and forward packets to the HTTP ingest endpoint with a shared token:
-
-```bash
-node scripts/n1mm-relay.mjs --host <server-IP> --token <same-token>
-```
-
-Set `DX_N1MM_TOKEN` on the DX-Compass service first. The relay listens on UDP 12060 by default; start one instance with `--udp-port 12060`, `12061` and `12062`, or point all N1MM+ broadcast types at one relay port. Run `node scripts/n1mm-relay.mjs --help` for all options.
+When the logger and the server are on different networks and broadcast cannot reach the server, POST the same XML to `/api/n1mm/ingest` with the `X-DX-Token` header. Set the token in the logger settings (`DX_N1MM_TOKEN`); an empty token disables HTTP ingest, while UDP keeps working.
 
 If a live connection is unavailable, export an ADIF file from the logger and import it under **Settings → Data sources → ADIF import**. Duplicate QSOs are skipped and imported records use the same QSO views, multipliers and wall as live traffic.
 
@@ -190,26 +192,43 @@ Seats are associated from the UDP source, computer/radio names and radio number.
 
 ### Devices and cameras
 
-Open **Devices**, drag equipment onto the canvas, and connect it with RF and control links. Select a device to edit its address, band mapping, seat, antenna relationship and other properties.
+Open **Devices**. Dragging from the left palette creates a draft on the canvas; several drafts may coexist, and you connect them with RF/control lines before saving them together. The form is driven by the server-side field matrix (`/api/devices`), so the visible inputs change with the selected access method.
 
+How each type is integrated:
+
+- **Radios:** report-only sources — N1MM+, Ham Radio Deluxe, DXLog.net or TR4W. DX-Compass does not poll CAT; it consumes the state those programs expose.
+- **Amplifiers, rotators, switches and matrices:** `none` (not integrated), a native vendor driver, or `custom`. SWR meters and towers only offer `none`/`custom`.
+- **Antennas, BPF, cameras, serial adapters and combiners** have no access-method selector; they are configured through their own physical/connection fields.
+- **Custom devices:** Modbus TCP/RTU, serial server, MQTT, HTTP, TCP or UDP. Modbus RTU, serial server, TCP and UDP can use a local COM port or a serial-server endpoint.
 - **Rotators:** `rotctld`/Hamlib or Yaesu GS-232, plus supported vendor models. Click the OP map or use the presets/jog controls to aim.
-- **Amplifiers, switches, matrices and towers:** supported models have native drivers; other equipment can be integrated through the custom device transport options. Models marked unverified should be bench-tested before contest use.
+- **Cameras:** ONVIF, HTTP JPEG snapshot or RTSP. ONVIF discovery fills the host/credentials; RTSP is converted to MJPEG with `ffmpeg` (two concurrent streams max) and falls back to snapshots. A camera token can be set with `DX_CAMERA_TOKEN`.
 - **Antenna band following:** enable frequency linking in OP View; DX-Compass selects a suitable antenna from the RF topology without stealing an antenna claimed by another seat.
-- **Transmit interlock:** antenna selection is rejected while any known TX source is active. TX state can come from amplifiers, SWR devices, N1MM+ or an external `/api/devices/tx` report. This is a software safeguard, not a replacement for hardware RF interlocks.
-- **Cameras:** ONVIF discovery, HTTP JPEG snapshots and RTSP converted to MJPEG with `ffmpeg`. Bind a camera to an antenna to switch automatically in OP View. RTSP is limited to two concurrent streams and falls back to snapshots when unavailable. A camera token can be configured with `DX_CAMERA_TOKEN`.
+- **Transmit interlock:** antenna selection is rejected while any known TX source is active. TX state can come from loggers (N1MM+/HRD/DXLog.net/TR4W), amplifiers, SWR devices or an external `/api/devices/tx` report. This is a software safeguard, not a replacement for hardware RF interlocks.
 
-Do not connect power-control or tower equipment unattended until its wiring, limit switches and manual stop behavior have been tested locally.
+Models marked unverified should be bench-tested before contest use. Do not connect power-control or tower equipment unattended until its wiring, limit switches and manual stop behavior have been tested locally.
 
-### Logbook synchronization
+### Data sources: callsign lookup and online logs
 
-Under **Settings → Data sources → Log platform sync**, expand a provider, enter its credentials, enable it, and choose realtime, batch or manual mode where supported. **Upload now** sends pending QSOs immediately and shows success, duplicate, failure and blocked states.
+**Settings → Data sources** contains two blocks.
 
-- Club Log, QRZ Logbook, HRDLog and Wavelog/ADIF endpoints support per-QSO or near-real-time upload according to the provider.
-- eQSL.cc uses an unofficial import flow and is marked experimental.
-- LoTW requires your own PKCS#12 callsign certificate and passphrase. The original `.p12` and passphrase are not retained after import.
-- Use the “from” time, phase and skip-busted options to avoid uploading old or invalid contest QSOs. Credentials are stored separately from ordinary settings in `var/` with owner-only permissions where the platform supports them.
+**Callsign lookup** holds the QRZ.com and HamQTH accounts. Each provider is one card with the username and password in the same container; after saving, the inputs are kept and the card header shows the current login state. These accounts are used only for the position chain (S1 QRZ XML, S4 free callbooks) and the OP-view QRZ review. Log uploads never reuse them. The S4 free-callbook and OP QRZ review switches live in this block as well.
 
-Back up `var/sync.json` and `var/auth.json` if you want to preserve credentials during a machine migration; copy them securely, not through a public repository.
+**Online logs** has no global switch: each platform card has its own on/off switch, and its settings and **Test** button stay visible regardless of that switch. Choose realtime, batch or manual mode where the platform supports it.
+
+| Platform | Fields | Real upload path |
+| --- | --- | --- |
+| Club Log | Callsign, uploader API key | `POST clublog.org/realtime.php` |
+| QRZ Logbook | Logbook API key only | `POST logbook.qrz.com/api` (`ACTION=STATUS` / `INSERT`) |
+| eQSL.cc | Callsign, password, QTH nickname | `GET importADIF.cfm` with `EQSL_USER`/`EQSL_PSWD` |
+| HRDLog | HRDLog account, robot code | `POST robot.hrdlog.net/newentry.aspx` |
+| ARRL LoTW | `.p12` certificate, CQ zone, ITU zone | in-app signing, `POST /lotw/upload` |
+| Wavelog / ADIF | Import endpoint, API key, payload format | `POST` with `Authorization: Bearer <key>` |
+
+LoTW reads the callsign and DXCC entity from the certificate and takes the station grid from **Station grid**, so those are not entered again. CQ/ITU zones are required; IOTA, state, county and other award-only fields are not part of the form. Satellite QSOs still carry `PROP_MODE`/`SAT_NAME` from the QSO record itself.
+
+**Test** calls the platform for real without writing a QSO: QRZ uses `ACTION=STATUS`, eQSL uses the read-only inbox download, Club Log/HRDLog send an empty batch, Wavelog sends a header-only ADIF, and LoTW validates the local certificate. A 401 is reported as “sign in first”, not as a network error.
+
+Credentials are stored separately from ordinary settings in `var/sync.json` with owner-only permissions and are never returned to the browser. Back up `var/sync.json` and `var/auth.json` securely when migrating; never commit them.
 
 ### Service management and updates
 
@@ -270,9 +289,9 @@ Make sure the main service is healthy on 5758, then restart `dx-compass-wall` af
 
 Switch between Amap and OpenStreetMap in **Settings → Appearance**. Markers, records and positioning do not depend on the tiles loading. Leaflet itself is served locally, so a completely blank map with no zoom controls usually indicates stale static files or an incomplete update; restart the main service and refresh the browser.
 
-**N1MM+ radio data arrives but contacts or scores do not**
+**Logger radio data arrives but contacts or scores do not**
 
-N1MM+ sends RadioInfo, Contacts and Score to different default ports. Forward all three ports, or point all broadcast types at the same relay listener. Check Windows firewall rules for Node.js/UDP and the shared relay token.
+For N1MM+, RadioInfo, Contacts and Score go to different default ports. Forward all three ports and check Windows firewall rules for Node.js/UDP. For HRD/DXLog.net/TR4W, confirm their broadcast destination matches the configured ports.
 
 **RTSP camera has no picture**
 
@@ -300,8 +319,15 @@ npm run build:map-data
 npm run build:dxcc-centers
 npm run rules:fetch
 node scripts/fetch-wpx-prefixes.mjs
-node scripts/n1mm-relay.mjs --help
+node scripts/set-auth.mjs --help
 ```
+
+### Versioning and releases
+
+- Follow SemVer: patch for fixes, minor for features, major for breaking changes.
+- Before releasing, bump `package.json`, bump the `?v=` suffix of changed CSS/i18n assets, run `node --test`, and make sure the tree is clean.
+- Commit to `main`, create tag `vX.Y.Z` matching `package.json`, and publish release notes with the change scope, verification result and known limitations.
+- The in-page updater compares the `package.json` version on `main`; it does not use release tags. Do not move `main` to a new version without bumping `package.json`.
 
 ### License
 
@@ -332,7 +358,7 @@ node scripts/n1mm-relay.mjs --help
 
 **竞赛操作台：QSO、分数、速率与乘数一目了然**
 
-接入 N1MM+ 的 UDP 12060–12062，跨网段时走 HTTP relay；接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
+接入日志软件（N1MM+ / HRD / DXLog.net / TR4W）：N1MM+ 默认走 UDP 12060–12062；日志软件若无法直接广播到服务器，可把同样的 XML POST 到 HTTP 接入端点。接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
 
 **OP View 席位工作台**
 
@@ -354,9 +380,15 @@ node scripts/n1mm-relay.mjs --help
 
 独立进程、只提供只读接口，不接受任何写操作。面向操作席位之外的人——辅助人员、志愿者、参观者——一眼读懂：谁在话筒前、设备怎么接的、传播怎么样、分数怎么走、刚刚通了谁、对手在忙什么。支持 KPI 条、席位配色、对手大卡、空间天气轮播、QSO 流水和趋势曲线，按 1080p 墙面自适应排版。
 
+**3D 地球与资源加载**
+
+大屏可在 2D Leaflet 地图和 3D 地球（globe.gl + three.js，本地 vendor）之间展示。3D 地球有明确的三态：**加载中**（转圈与状态文字）、**不可用**（浏览器未开 WebGL 或硬件加速）和**加载失败**（运行库/贴图未载入）；后两者都会给出原因和「重试」按钮，不会只留一块空白画布。
+
+大屏服务从本地 `public/vendor/globe/` 提供约 1.1 MB 的 `globe.gl.min.js` 与约 288 KB 的 NASA Blue Marble 贴图，按浏览器协商 Brotli（质量 5）或 gzip 并缓存压缩结果；`/vendor/globe/*` 七天强缓存，其余模块用 ETag 重新验证。贴图在建模前先预加载，慢链路或缺图会快速落到失败态，而不是长时间空白。
+
 **历史留痕，赛后可复盘**
 
-N1MM 原始报文、电台状态、操作员上下线、分数、空间天气、原始数据源载荷、SCP、设备遥测、告警命中、建议事件和系统事件按变化粒度留痕，默认滚动保留 14 天。Records 面板可按呼号筛选 Spot/录制数据并导出 CSV，黑匣子表用于直接查询。14 天清理针对黑匣子历史表，已入库的 QSO 单独保存。
+日志软件原始报文、电台状态、操作员上下线、分数、空间天气、原始数据源载荷、SCP、设备遥测、告警命中、建议事件和系统事件按变化粒度留痕，默认滚动保留 14 天。Records 面板可按呼号筛选 Spot/录制数据并导出 CSV，黑匣子表用于直接查询。14 天清理针对黑匣子历史表，已入库的 QSO 单独保存。
 
 **日志导入与多平台同步**
 
@@ -364,7 +396,7 @@ N1MM 原始报文、电台状态、操作员上下线、分数、空间天气、
 
 **版本更新与回滚**
 
-可在设置页检查新版本。受支持的 systemd/Git 安装可直接在页面内更新，并回退到上一个记录的版本。更新前会记录当前提交并备份被修改的受控文件；数据库、`var/` 等未纳入 Git 的运行数据不受影响。
+设置页会把本地 `package.json` 版本与 Gitee `main`、GitHub `main`、npm dist-tag 依次比对（任一通道成功即出结果，失败通道会在面板标出）。受支持的 systemd/Git 安装可直接点「Install update」：`scripts/apply-update.sh` 在服务之外的 transient unit 里执行，重启主服务后仍能查看进度。阶段为 `prepare → backup → fetch → reset → install → verify`，被修改的受控文件备份到 `var/update/`，记录上一个提交，再由 `install.sh` 安装依赖并重启服务；「Roll back」可以回到该提交。数据库、`var/` 等未纳入 Git 的运行数据不受影响。没有 systemd 的源码部署请用 Git/bootstrap 更新后手动重启。
 
 ### 页面导览
 
@@ -414,13 +446,13 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 - **监测界面 主服务**：`http://<服务器IP>:5758/`
 - **只读竞赛大屏**：`http://<服务器IP>:5859/`
 
-按实际访问范围在系统防火墙或云安全组放行 **5758/TCP**、**5859/TCP**；接收局域网 N1MM+ 广播时放行 **12060–12062/UDP**。
+按实际访问范围在系统防火墙或云安全组放行 **5758/TCP**、**5859/TCP**；接收局域网日志软件广播时放行对应 UDP 端口（N1MM+ 默认 **12060–12062/UDP**）。
 
 系统与资源要求：
 
 - Ubuntu 22.04 / 24.04、Node.js ≥ 18。root 安装可由脚本准备 Node.js 20 LTS；免 root 安装需提前自备 Node.js 与 Git。
 - 1–2 席位加一块大屏建议 2GB 内存、32GB SSD；3–6 席位或 2×2 地图建议 4GB；更多席位或长期 3×3 建议 8–16GB。实际占用取决于 Spot 量、历史数据和浏览器地图数量。
-- 建议使用 SSD、保持 NTP 同步，大屏与 N1MM+ 尽量走有线网络；RTSP 摄像头需要 `ffmpeg`。
+- 建议使用 SSD、保持 NTP 同步，大屏与日志软件所在电脑尽量走有线网络；RTSP 摄像头需要 `ffmpeg`。
 - 服务器通常需要访问公开 Spot 与传播服务的出站 HTTPS/MQTT；QRZ/HamQTH 查询和在线底图可按需要配置，并非必需。无需 telnet，也无需集群账号。
 
 界面提供中文、英文、德文、法文、西班牙文、葡萄牙文、俄文、意大利文、阿拉伯文、韩文、日文共 11 种语言，4 套主题。
@@ -443,7 +475,9 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 4. 从菜单进入 **Spot / QSO / Propagation / OP View**，在 Records 面板查询或导出记录。
 5. 按需在 Settings 中配置 QRZ/HamQTH、告警规则、比赛窗口、大屏图层和日志同步。
 
-### 接入 N1MM+
+### 接入日志软件
+
+支持 N1MM+、Ham Radio Deluxe、DXLog.net、TR4W。把日志软件的 UDP 广播指向下面的端口（表中是 N1MM+ 的默认值）。
 
 在 N1MM+ 中启用 UDP 广播，并把三类报文发到 DX-Compass 服务器：
 
@@ -453,13 +487,7 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 | **12061** | Contacts / QSO |
 | **12062** | Score / 分数 |
 
-同一局域网通常不需要 relay。跨网段时，在 N1MM+ 所在机器运行 relay，并使用与服务端相同的令牌：
-
-```bash
-node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
-```
-
-需先在 DX-Compass 服务上设置 `DX_N1MM_TOKEN`。relay 默认监听 UDP 12060；可分别用 `--udp-port 12060`、`12061`、`12062` 启动三个实例，或把 N1MM+ 的三类广播都指向同一个 relay 端口。完整参数见 `node scripts/n1mm-relay.mjs --help`。
+当日志软件与服务器不在同一网段、广播无法直达服务器时，可把同样的 XML POST 到 `/api/n1mm/ingest`，并带上 `X-DX-Token` 头。令牌在日志软件设置里填写（`DX_N1MM_TOKEN`）；留空会关闭 HTTP 接入，UDP 不受影响。
 
 无法实时连接时，可在 **Settings → Data sources → ADIF import** 导入日志软件导出的 ADIF。重复 QSO 会跳过，导入记录与实时 QSO 使用同样的地图、乘数和大屏数据。
 
@@ -467,24 +495,43 @@ node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
 
 ### 设备与摄像头
 
-打开 **Devices**，从左侧拖出设备并在画布上连接 RF 线和控制线；选中设备后填写地址、频段映射、席位、天线归属等属性。
+打开 **Devices**，从左侧拖出设备会在画布上生成草稿；可以同时保留多个草稿，连好 RF 线/控制线后一起保存。表单来自服务端字段矩阵（`/api/devices`），会随所选接入方式增减控件。
 
+各类型的接入方式：
+
+- **电台**：只做上报源，可选 N1MM+、Ham Radio Deluxe、DXLog.net、TR4W；DX-Compass 不轮询 CAT，直接消费这些程序给出的状态。
+- **功放、旋转器、切换器、矩阵**：可选「不接入」、原厂驱动或自定义。驻波表和塔只提供「不接入/自定义」。
+- **天线、BPF、摄像头、串口设备和合路器**没有接入方式下拉，按各自的物理/连接字段配置。
+- **自定义设备**：Modbus TCP/RTU、串口服务器、MQTT、HTTP、TCP 或 UDP；Modbus RTU、串口服务器、TCP、UDP 可走本机 COM 或串口服务器。
 - **旋转器**：支持 `rotctld`/Hamlib、Yaesu GS-232 及多种品牌型号，可在 OP 视图点地图、使用预设或点动操作。
-- **功放、切换器、矩阵和塔**：已适配型号可直接接入，其他设备可通过自定义设备通道集成。标记为未验证的型号请先在工作台实测，再用于正式比赛。
+- **摄像头**：支持 ONVIF、HTTP JPEG 快照和 RTSP。ONVIF 可发现并回填主机与凭据；RTSP 通过 `ffmpeg` 转 MJPEG，最多同时 2 路，不可用时降级为快照。可用 `DX_CAMERA_TOKEN` 保护视频端点。
 - **天线频段联动**：在 OP 视图开启“频率联动”后，系统会根据 RF 拓扑选择合适天线，不会抢占其他席位已占用的天线。
-- **发射互锁**：任一已知 TX 源报告发射中时，天线切换会被拒绝。TX 状态可来自功放、驻波表、N1MM+ 或外部 `/api/devices/tx` 上报。软件互锁不能替代硬件 RF 互锁。
-- **摄像头**：支持 ONVIF 发现、HTTP JPEG 快照，以及通过 `ffmpeg` 把 RTSP 转为 MJPEG。将摄像头绑定到天线后，OP 视图会随天线自动换源。RTSP 最多同时 2 路，超出或不可用时降级为快照；可用 `DX_CAMERA_TOKEN` 保护视频端点。
+- **发射互锁**：任一已知 TX 源报告发射中时，天线切换会被拒绝。TX 状态可来自日志软件（N1MM+/HRD/DXLog.net/TR4W）、功放、驻波表或外部 `/api/devices/tx` 上报。软件互锁不能替代硬件 RF 互锁。
 
-塔升降、电源和功放控制设备在正式接入前，请先在现场验证限位、急停/停止和断线释放行为；无人看管时不要进行危险动作测试。
+标记为未验证的型号请先在工作台实测，再用于正式比赛。塔升降、电源和功放控制设备在正式接入前，请先在现场验证限位、急停/停止和断线释放行为；无人看管时不要进行危险动作测试。
 
-### 日志平台同步
+### 数据源：呼号查询与在线日志
 
-在 **Settings → Data sources → Log platform sync** 展开平台卡片，填写凭据并启用；按平台能力选择实时、批量或手动模式。**Upload now** 会立即处理待传 QSO，并显示成功、重复、失败和熔断状态。
+**Settings → Data sources** 分两块。
 
-- Club Log、QRZ Logbook、HRDLog 与 Wavelog/ADIF 端点按各自接口支持逐条或近实时上传。
-- eQSL.cc 使用非官方导入方式，界面标记为实验性。
-- LoTW 需要你自己的 PKCS#12 呼号证书和口令；导入后不会保留原始 `.p12` 与口令。
-- 可用起始时间、RUN/MULT 阶段和跳过坏 QSO 等选项避免上传不需要的记录。凭据与普通设置分开，保存在 `var/` 下的本地文件中，并在系统支持时设置为仅所有者可读写。
+**呼号查询**保存 QRZ.com 与 HamQTH 账号。每个平台一张卡，账号与口令在同一个容器内；保存后输入框保留原值，卡片头显示当前登录状态。这两组账号只服务位置链（S1 QRZ XML、S4 免费 Callbook）与 OP 视图的 QRZ 复核，不会用于上传日志。S4 免费 Callbook 与 OP QRZ 复核开关也在这块。
+
+**在线日志**没有同步总开关：每个平台卡片自己的开关决定是否上传，设置与「测试」按钮始终可见；按平台能力选择实时、批量或手动模式。
+
+| 平台 | 设置项 | 实际调用 |
+| --- | --- | --- |
+| Club Log | 呼号、上传 API Key | `POST clublog.org/realtime.php` |
+| QRZ Logbook | 仅 Logbook API Key | `POST logbook.qrz.com/api`（`ACTION=STATUS` / `INSERT`） |
+| eQSL.cc | 呼号、密码、QTH 昵称 | `GET importADIF.cfm`，凭据写在 `EQSL_USER`/`EQSL_PSWD` |
+| HRDLog | HRDLog 账号、机器人代码 | `POST robot.hrdlog.net/newentry.aspx` |
+| ARRL LoTW | `.p12` 证书、CQ 分区、ITU 分区 | 应用内签名后 `POST /lotw/upload` |
+| Wavelog / ADIF | 导入地址、API Key、载荷格式 | `POST`，固定 `Authorization: Bearer <key>` |
+
+LoTW 的呼号与 DXCC 从证书读取，台站网格继承「台站网格」设置，都不再手填；CQ/ITU 分区必填，IOTA、州/省、县/郡等只影响特定奖项的字段已从表单移除。卫星 QSO 的 `PROP_MODE`/`SAT_NAME` 仍按 QSO 记录本身写入。
+
+**测试**会真实访问平台但不写 QSO：QRZ 用 `ACTION=STATUS`，eQSL 用只读收件箱下载，Club Log/HRDLog 发空批次，Wavelog 发只有头的 ADIF，LoTW 在本地校验证书。未登录时接口返回 401，界面显示「请先登录」，不会误报成网络不可达。
+
+凭据与普通设置分开，保存在 `var/sync.json`（仅所有者可读写），不会回传到浏览器。迁移机器时请安全备份 `var/sync.json` 与 `var/auth.json`，不要提交到公开仓库。
 
 迁移机器时如需保留凭据，请安全备份 `var/sync.json` 与 `var/auth.json`，不要把这些文件提交到公开仓库。
 
@@ -547,9 +594,9 @@ Node-RED 编辑器默认关闭（`httpAdminRoot: false`）。本项目不会修�
 
 在 **Settings → Appearance** 切换高德与 OpenStreetMap。打点和记录不依赖底图加载。Leaflet 已在本地内置；如果连缩放按钮都没有，通常是静态文件未更新或更新不完整，重启主服务并强制刷新浏览器。
 
-**N1MM+ 只有电台状态，没有 Contacts / Score**
+**日志软件只有电台状态，没有 Contacts / Score**
 
-三类报文默认使用不同端口。请分别转发 12060、12061、12062，或在 N1MM+ 中把三类广播统一指向 relay 的同一个监听端口；同时检查 Windows 防火墙的 Node.js/UDP 规则和 relay 令牌。
+以 N1MM+ 为例，三类报文默认使用不同端口。请分别转发 12060、12061、12062，并检查 Windows 防火墙的 Node.js/UDP 规则。HRD/DXLog.net/TR4W 请确认它们广播的目标端口与配置一致。
 
 **RTSP 摄像头没有画面**
 
@@ -577,8 +624,15 @@ npm run build:map-data
 npm run build:dxcc-centers
 npm run rules:fetch
 node scripts/fetch-wpx-prefixes.mjs
-node scripts/n1mm-relay.mjs --help
+node scripts/set-auth.mjs --help
 ```
+
+### 版本与发布
+
+- 遵循语义化版本：缺陷修复用 patch，新功能用 minor，不兼容变更用 major。
+- 发布前更新 `package.json`，同步改动过的 CSS/i18n 资源 `?v=` 版本号，跑 `node --test`，并确认工作区干净。
+- 提交到 `main` 后创建与 `package.json` 一致的 `vX.Y.Z` tag，发布 Release 说明，写清改动范围、验证结论和已知限制。
+- 页面更新检查比对的是 `main` 上的 `package.json` 版本，不读 release tag；提升版本号前不要把 `main` 推到新版本。
 
 ### 许可
 

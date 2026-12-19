@@ -2815,6 +2815,12 @@ body.prop-mode .status-group .sep { display: none; }
     transition: opacity .15s;
 }
 .sync-card.on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 42%, var(--st-hair)); }
+/* 必填缺项：标签旁已有「必填」，这里只用红框标出控件，不重复文字。 */
+.sync-card .set-input.sync-invalid,
+.sync-card .sync-cert.sync-invalid {
+    border-color: rgba(255, 107, 107, .85);
+    box-shadow: 0 0 0 1px rgba(255, 107, 107, .45);
+}
 .sync-card-head {
     display: flex;
     flex-wrap: wrap;
@@ -2838,6 +2844,10 @@ body.prop-mode .status-group .sep { display: none; }
 .sync-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .sync-badge.warn { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
 .sync-badge.bad { color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); }
+/* 「实验性」用强调色，和「未启用」的灰色区分开。 */
+.sync-badge.exp { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sync-badge.dim { color: var(--text-dim); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sync-badge.sync-unsaved[hidden] { display: none !important; }
 .sync-switch {
     display: inline-flex;
     align-items: center;
@@ -2849,19 +2859,7 @@ body.prop-mode .status-group .sep { display: none; }
 }
 .sync-doc { font-size: 11.5px; color: var(--accent); text-decoration: none; }
 .sync-doc:hover { text-decoration: underline; }
-/* 平台卡片默认只露标题行（名称+状态徽章+独立开关），点开才展开该平台的设置与凭据，
-   这样六个平台在同一屏里都能看见，不必先滚过一屏全局参数。 */
-.sync-card-head { cursor: pointer; }
-.sync-card-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.sync-caret { flex: none; width: 10px; font-size: 10px; color: var(--text-dim); }
-body.lang-ar .sync-caret { transform: scaleX(-1); }
-.sync-card.folded .sync-card-body,
-.sync-card.folded .sync-fields,
-.sync-card.folded .sync-stats,
-.sync-card.folded .sync-actions,
-.sync-card.folded .sync-error { display: none; }
-.sync-card.folded .sync-card-head { border-radius: 12px; }
-
+/* 设置项与开关分离：卡片始终展开，开关只决定是否上传，不隐藏任何字段。 */
 .sync-card-body { display: flex; flex-direction: column; gap: 0; }
 .sync-fields {
     display: flex;
@@ -2871,6 +2869,32 @@ body.lang-ar .sync-caret { transform: scaleX(-1); }
     border-radius: 10px;
     background: color-mix(in srgb, var(--well) 45%, transparent);
 }
+/* 两列布局里说明文字会把输入框挤窄：平台卡片内的字段改成上下排列，
+ * 说明单独占一行，输入框吃满卡片宽度（HRDLog / LoTW 最明显）。 */
+.sync-fields .set-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 0;
+}
+.sync-fields .set-ctl { max-width: 100%; justify-content: stretch; }
+.sync-fields .set-ctl .set-input { width: 100%; }
+.sync-fields .set-row > .set-text { flex: 1 1 auto; }
+.sync-field-err {
+    margin: 2px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--red);
+}
+/* Wavelog 高级项默认收起，避免普通用户看到载荷格式。 */
+.sync-adv { margin: 2px 10px 6px; }
+.sync-adv > summary {
+    cursor: pointer;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    padding: 4px 2px;
+}
+.sync-adv .sync-fields { margin: 4px 0 0; }
 .sync-stats {
     display: flex;
     flex-wrap: wrap;
@@ -2887,13 +2911,95 @@ body.lang-ar .sync-caret { transform: scaleX(-1); }
     background: color-mix(in srgb, var(--red) 12%, transparent);
     word-break: break-word;
 }
+/* 「测试」结果就地显示在这张卡片上：绿色=可用，红色=被拒/不可达。 */
+.sync-test {
+    margin: 0 12px 8px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-dim);
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    max-height: 9em;
+    overflow: auto;
+}
+.sync-test.ok { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.sync-test.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+
+/* ---- 呼号查询（设置 → 数据源）：QRZ / HamQTH 各一张卡，账号与口令同卡 ---- */
+.callbook-card {
+    margin: 4px 10px 8px;
+    border: 1px solid var(--st-hair);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--well) 45%, transparent);
+}
+.callbook-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--st-hair);
+}
+.callbook-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+.callbook-state {
+    margin-left: auto;
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    color: var(--text-dim);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.callbook-state.ok { color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.callbook-state.warn { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
+.callbook-state.bad { color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); }
+.callbook-fields {
+    display: grid;
+    grid-template-columns: minmax(110px, 0.8fr) minmax(140px, 1.2fr);
+    gap: 6px 10px;
+    align-items: center;
+    padding: 8px 10px 4px;
+}
+.callbook-fields label { font-size: 12px; color: var(--text-dim); }
+.callbook-fields .set-input { width: 100%; }
+.callbook-card .btn-row { padding: 4px 10px 9px; border-top: 0; }
+@media (max-width: 720px) {
+    .callbook-fields { grid-template-columns: 1fr; }
+}
 
 /* LoTW 的呼号证书：选文件 + 口令 + 导入一次提交，之后只剩摘要可看。
    私钥与原始 .p12 都不出服务器，所以这里显示的全是后端回传的信息。 */
+.sync-req {
+    flex: none;
+    margin-inline-start: 6px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    line-height: 1.6;
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 13%, transparent);
+}
+.sync-cert-block { margin: 4px 10px 6px; }
+.sync-cert-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
 .sync-cert {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding: 8px;
+    border: 1px dashed var(--st-hair);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--well) 45%, transparent);
 }
 .sync-cert-ctl {
     display: flex;

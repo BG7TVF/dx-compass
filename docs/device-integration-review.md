@@ -144,11 +144,11 @@ if (devices.length) {
 ### 3.2 现有席位是怎么来的（决定归属键能不能直接用）
 
 - 席位键 `seatKeyFrom(station, radioNr)` → `STATION:NR`（[seat.js L38-L42](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/qsos/seat.js#L38-L42)）。
-- station 的取值优先级：relay `--station` → 报文 `StationName` → `RadioName` → **来源 IP** → `LOCAL`（[seat.js L28-L36](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/qsos/seat.js#L28-L36)）。
+- station 的取值优先级：报文 `station` → `StationName` → `RadioName` → **来源 IP** → `LOCAL`（[seat.js L28-L36](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/qsos/seat.js#L28-L36)）。
 - 席位是**被动发现**的：只存在于 `radioStates` 内存与 `radio_state` 表，没有 seats 注册表（[n1mm-sql.js L12-L26](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/storage/n1mm-sql.js#L12-L26)）。
 - 前端另有一套静态配置作为回退：`settings.seatCount`（席位数）与 `settings.operators`（按席位顺序的操作员名单，[schema.js L561-L570](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/shared/settings/schema.js#L561-L570)）；`seatChoices()` 先取实时席位、没有再回退静态配置（[op-page.mjs L130-L146](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/js/pages/op-page.mjs#L130-L146)）。
 
-**结论**：直接把 `seat` 当设备 owner 不可靠。IP 回退会随 DHCP/NAT 漂移；没有 N1MM 上报的席位（例如只看设备、不打比赛的工位）根本不存在。需要引入**稳定的 seatId**（建议显式配置 `RUN / MULT / ...`，并让 relay 的 `X-DX-Station` 直接写这个值——该机制已存在，见 [n1mm-relay-core.mjs L101-L114](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/scripts/n1mm-relay-core.mjs#L101-L114)）。
+**结论**：直接把 `seat` 当设备 owner 不可靠。IP 回退会随 DHCP/NAT 漂移；没有 N1MM 上报的席位（例如只看设备、不打比赛的工位）根本不存在。需要引入**稳定的 seatId**（建议显式配置 `RUN / MULT / ...`，并让 HTTP 接入的报文带上稳定的 `station` 值——`seatKeyFrom` 已优先读取该字段，见 [seat.js L28-L36](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/qsos/seat.js#L28-L36)）。
 
 ### 3.3 建议的归属模型（文档必须补写）
 
@@ -191,7 +191,7 @@ if (devices.length) {
 |---|---|---|---|
 | 冲突锁 | 未定义 | 只有频率协调的 409 软锁（[frequency-claims.js L39-L86](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/lib/qsos/frequency-claims.js#L39-L86)），设备无锁 | 两个席位同时点“上升/下降”会互相覆盖。必须有 `deviceId` 级互斥 + TTL + owner 回传 |
 | 超时 | 未定义 | 前端 `hub.command` 同步返回，无超时（[peripherals.mjs L53-L66](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/js/op/peripherals.mjs#L53-L66)） | 网络设备无响应时 UI 会一直显示“已发送”。必须定义“下发超时 / 确认超时 / 回读超时”三档 |
-| 断线重连 | 未定义 | N1MM relay 有退避与有界队列（[n1mm-relay-core.mjs L65-L99](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/scripts/n1mm-relay-core.mjs#L65-L99)），但那套是**可重放的幂等数据** | 控制指令**不能重放**：断线期间重复 `UP` 可能导致超程。必须 at-most-once + 指令序号 + 重连后“先读状态再允许写” |
+| 断线重连 | 未定义 | 无 | 控制指令**不能重放**：断线期间重复 `UP` 可能导致超程。必须 at-most-once + 指令序号 + 重连后“先读状态再允许写” |
 | 状态回读 | 未定义 | 前端契约只有 `status(): 'ready'\|'unconfigured'\|'error'`，没有数值回读 | 无法确认塔的**终端状态（展开/收回）**、旋转器的实际方位。塔不需要高度/行程百分比，只需要终端态与到位确认（§23） |
 | 失败回滚 | 未定义 | 前端点击后直接改 `state.rotorTarget`（[L936-L941](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/js/pages/op-page.mjs#L931-L942)），属乐观更新 | 指令失败时界面仍显示目标方位。服务端应持有 last-known-good，前端只显示服务端状态 |
 | 幂等 / 去重 | 未定义 | 无 | 地图连点会连发（[op-map.mjs L24-L41](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/js/op/op-map.mjs#L24-L41)）；旋转器需合并/丢弃旧目标，并设最小指令间隔 |
@@ -412,7 +412,6 @@ device_commands(id INTEGER PK AUTOINCREMENT, device_id TEXT, seat_id TEXT, opera
 | 架构约束（前端网络出口 / SQL 归属 / 薄适配 / 大屏白名单） | [architecture.test.js L32-L41](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/tests/architecture.test.js#L32-L41)、[L62-L88](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/tests/architecture.test.js#L62-L88)、[L305-L311](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/tests/architecture.test.js#L305-L311) |
 | 大屏只读白名单 | [bigscreen/server.js L33-L40](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/bigscreen/server.js#L33-L40) |
 | 依赖 / Node 版本 | [package.json L5-L8](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/package.json#L5-L8)、[install.sh L33](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/install.sh#L33) |
-| 断线重连参考实现（非控制） | [n1mm-relay-core.mjs L65-L114](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/scripts/n1mm-relay-core.mjs#L65-L114) |
 
 ---
 
@@ -455,7 +454,7 @@ device_commands(id INTEGER PK AUTOINCREMENT, device_id TEXT, seat_id TEXT, opera
 | N2 | **D4 代码片段不可运行**：`normalize()`、`inRange()` 未定义；`PRIVATE_RANGES` 只有字符串数组，没有 IPv6 解析；没有处理 `::ffff:192.168.1.5`；不含 CGNAT `100.64.0.0/10`；在反向代理后面 `req.socket.remoteAddress` 恒为 `127.0.0.1`，校验会**无条件通过**，形成假安全感 | **P0** | 用服务端共享函数实现并单测：先 `::ffff:` 归一化、IPv4/IPv6 分别判段、只信任 socket 地址、**绝不信任 `X-Forwarded-For`**；若检测到代理头直接 403 并告警。校验范围扩到 `/api/devices/*` 全部（含只读）与 `/ws` 的 upgrade 请求 |
 | N3 | **D4 只保护设备写接口，LAN 内其余面仍然敞开**：Node-RED 编辑器 `/red` 无 `adminAuth`，`/ws` 无鉴权且会广播 `settings`（其中含 `n1mmToken`）；大屏白名单会转发 `/api/settings` 与 `/api/station/state` | **P1** | 文档必须写明“内网 ≠ 可信”：限定 `DX_LISTEN_HOST` 时同时考虑 `/red` 的 `adminAuth` 或让编辑器只走本机；`/ws` 至少校验 Origin/来源；settings 广播剔除令牌类字段 |
 | N4 | **D5 的“首次启用确认”没有定义状态归属**：存浏览器 localStorage 还是服务端？A 用户确认后是否对全站生效？重新安装是否重置？弹窗本身不是安全控制，只是告知 | **P1** | 明确“确认状态存服务端（如 `uiSettings` 的 `deviceEnabledAcknowledged` 或独立表），按部署实例生效”；并说明它只用于告知，不替代来源校验与设备口令 |
-| N5 | **D1/D2 与仓库既有文档/部署现实冲突**：README 原本指导云服务器安全组放行、`<服务器IP>:5758` 访问、N1MM relay 跨公网；生产实例也确实在公网 VPS（`103.82.52.149`）。按 D1，这个实例属于“不受支持部署” | **P1（部署动作）** | 仓库文档已按新调子改写（见 §14）；**存量实例需要迁移到本机/内网，或明确标注为不受支持并停止对外暴露**。这是运维动作，代码无法替代 |
+| N5 | **D1/D2 与仓库既有文档/部署现实冲突**：README 原本指导云服务器安全组放行、`<服务器IP>:5758` 访问、N1MM 跨公网 HTTP 上报；生产实例也确实在公网 VPS（`103.82.52.149`）。按 D1，这个实例属于“不受支持部署” | **P1（部署动作）** | 仓库文档已按新调子改写（见 §14）；**存量实例需要迁移到本机/内网，或明确标注为不受支持并停止对外暴露**。这是运维动作，代码无法替代 |
 | N6 | **D6 要求写入四处**（README、安装输出、首次弹窗、设置页），目前只能覆盖三处；设备模块尚不存在，弹窗没有挂载点 | P2 | 工作区中已改 README/安装输出/设置页（未提交、未部署、已冻结）；首次弹窗随设备模块 Phase 1 一起实现，并在验收中检查 |
 | N7 | **D4 的地址范围不完整**：缺 `100.64.0.0/10`（运营商级 NAT，常见于 4G/5G 上行）、`198.18.0.0/15`、IPv6 `fe80::/10` 的完整判段；`fc00::/7` 用字符串匹配容易漏掉 `fc::/fd::` 简写 | P2 | 用 §14 的 `lib/deployment/exposure.js` 的 `scopeOfAddress()` 作为唯一实现，避免文档与代码两套判定 |
 | N8 | **“完整替代版”不成立**，且 §0 用变更表代替正文，评审无法确认 R2/R3/R6/R7 是否真的设计过 | **P0（流程）** | 重新导出完整文档；若文件仍被截断，请提供可分片读取的版本。R2/R6/R7 必须在正文出现字段、接口、版面或数据模型，否则视为未完成 |
@@ -507,7 +506,7 @@ device_commands(id INTEGER PK AUTOINCREMENT, device_id TEXT, seat_id TEXT, opera
 | 前端取数走统一出口 | [system.mjs](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/public/shared/data/system.mjs) | 符合“页面不得直接 fetch”的架构测试 |
 | 只读大屏默认回环 | [bigscreen/server.js L26-L30](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/bigscreen/server.js#L26-L30)、[L192-L200](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/bigscreen/server.js#L192-L200) | `BIGSCREEN_HOST || 127.0.0.1`；显式放开时打印警告 |
 | 安装脚本显式化 | `install.sh` 的两个 unit 与结尾输出 | 主服务 `Environment=DX_LISTEN_HOST=127.0.0.1`；大屏 `Environment=BIGSCREEN_HOST=0.0.0.0` 并注明“只读、仅内网”；结尾打印中英文部署边界与免责声明 |
-| README | [README.md 部署边界](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/README.md#L7-L27) | 新增“部署边界（重要）”；访问地址改为 `127.0.0.1`；安全组/ufw/relay/大屏段落全部改为“自有局域网”，并明确公网/云部署不支持 |
+| README | [README.md 部署边界](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/README.md#L7-L27) | 新增“部署边界（重要）”；访问地址改为 `127.0.0.1`；安全组/ufw/N1MM 上报/大屏段落全部改为“自有局域网”，并明确公网/云部署不支持 |
 | 测试 | [deployment-exposure.test.js](file:///d:/岑溪基地/Node-Red-Contesting-Dashboard/tests/deployment-exposure.test.js) | 覆盖默认回环、地址分段、LAN/不受支持判定、API 接线与 `dx.deployment` 暴露 |
 
 **检测边界（必须诚实说明）**：进程内看不到路由器 NAT/UPnP/隧道配置，也无法确认外部是否可达。因此“端口映射”用三类可观测信号代理判断：绑定地址、网卡上是否存在公网地址、云平台/公网 URL 环境标记。若用户在回环绑定下通过路由器 DMZ 或外部隧道暴露，服务端无法感知——这种情形只能依赖文档、安装输出与设置页提示告知，不能宣称“已自动检测全部公网暴露”。
