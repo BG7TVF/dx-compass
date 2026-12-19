@@ -55,7 +55,7 @@ Three public feeds are polled in parallel — dxwatch.com for FT8/SSB/DIGI and m
 
 **Contest console: QSOs, score, rate, and multipliers**
 
-Connect your logger — N1MM+, Ham Radio Deluxe, DXLog.net or TR4W — over UDP broadcast (N1MM+ defaults to 12060–12062) or an HTTP relay across networks; after connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
+Connect your logger — N1MM+, Ham Radio Deluxe, DXLog.net or TR4W — over UDP broadcast (N1MM+ defaults to 12060–12062); a logger that cannot reach the server by broadcast can POST the same XML to the HTTP ingest endpoint. After connecting, see the latest QSO, frequency/mode/TX cards, current score meaning QSOs / multipliers / points / Score, previous QSO, the last-60-minute rate chart, and a QSO map in real time. New multipliers carry an M badge; QSOs are persisted and survive refresh or restart. Coordinates are looked up via QRZ.com first, falling back to grids and the accumulated spot database.
 
 **OP View: the operator's seat**
 
@@ -174,7 +174,7 @@ The UI ships with 11 languages — zh, en, de, fr, es, pt, ru, it, ar, ko, ja �
 
 ### Logging software and contest QSOs
 
-Supported loggers are N1MM+, Ham Radio Deluxe, DXLog.net and TR4W. Point the logger's UDP broadcast at the ports below (the N1MM+ defaults are shown) or use the HTTP relay.
+Supported loggers are N1MM+, Ham Radio Deluxe, DXLog.net and TR4W. Point the logger's UDP broadcast at the ports below (the N1MM+ defaults are shown).
 
 In N1MM+, enable UDP broadcasting and direct the three packet types to the DX-Compass server:
 
@@ -184,13 +184,7 @@ In N1MM+, enable UDP broadcasting and direct the three packet types to the DX-Co
 | **12061** | Contacts / QSOs |
 | **12062** | Score |
 
-For the same LAN, no relay is normally needed. For different networks, run `scripts/n1mm-relay.mjs` on the N1MM+ machine and forward packets to the HTTP ingest endpoint with a shared token:
-
-```bash
-node scripts/n1mm-relay.mjs --host <server-IP> --token <same-token>
-```
-
-Set `DX_N1MM_TOKEN` on the DX-Compass service first. The relay listens on UDP 12060 by default; start one instance with `--udp-port 12060`, `12061` and `12062`, or point all N1MM+ broadcast types at one relay port. Run `node scripts/n1mm-relay.mjs --help` for all options.
+When the logger and the server are on different networks and broadcast cannot reach the server, POST the same XML to `/api/n1mm/ingest` with the `X-DX-Token` header. Set the token in the logger settings (`DX_N1MM_TOKEN`); an empty token disables HTTP ingest, while UDP keeps working.
 
 If a live connection is unavailable, export an ADIF file from the logger and import it under **Settings → Data sources → ADIF import**. Duplicate QSOs are skipped and imported records use the same QSO views, multipliers and wall as live traffic.
 
@@ -297,7 +291,7 @@ Switch between Amap and OpenStreetMap in **Settings → Appearance**. Markers, r
 
 **Logger radio data arrives but contacts or scores do not**
 
-For N1MM+, RadioInfo, Contacts and Score go to different default ports. Forward all three ports, or point all broadcast types at the same relay listener. Check Windows firewall rules for Node.js/UDP and the shared relay token. For HRD/DXLog.net/TR4W, confirm their broadcast destination matches the configured ports.
+For N1MM+, RadioInfo, Contacts and Score go to different default ports. Forward all three ports and check Windows firewall rules for Node.js/UDP. For HRD/DXLog.net/TR4W, confirm their broadcast destination matches the configured ports.
 
 **RTSP camera has no picture**
 
@@ -325,7 +319,7 @@ npm run build:map-data
 npm run build:dxcc-centers
 npm run rules:fetch
 node scripts/fetch-wpx-prefixes.mjs
-node scripts/n1mm-relay.mjs --help
+node scripts/set-auth.mjs --help
 ```
 
 ### Versioning and releases
@@ -364,7 +358,7 @@ node scripts/n1mm-relay.mjs --help
 
 **竞赛操作台：QSO、分数、速率与乘数一目了然**
 
-接入日志软件（N1MM+ / HRD / DXLog.net / TR4W）：N1MM+ 默认走 UDP 12060–12062，跨网段时走 HTTP relay；接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
+接入日志软件（N1MM+ / HRD / DXLog.net / TR4W）：N1MM+ 默认走 UDP 12060–12062；日志软件若无法直接广播到服务器，可把同样的 XML POST 到 HTTP 接入端点。接入后实时显示最新 QSO、频率/模式/TX 卡片、当前总分即 QSO / 乘数 / 点数 / Score、上一个 QSO、近 60 分钟速率曲线和 QSO 地图。新乘数带 M 徽章；QSO 持久化保存，刷新或重启不丢失。坐标优先从 QRZ.com 查询，失败时回退到网格与已积累点库。
 
 **OP View 席位工作台**
 
@@ -483,7 +477,7 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 
 ### 接入日志软件
 
-支持 N1MM+、Ham Radio Deluxe、DXLog.net、TR4W。把日志软件的 UDP 广播指向下面的端口（表中是 N1MM+ 的默认值），跨网段时使用 HTTP relay。
+支持 N1MM+、Ham Radio Deluxe、DXLog.net、TR4W。把日志软件的 UDP 广播指向下面的端口（表中是 N1MM+ 的默认值）。
 
 在 N1MM+ 中启用 UDP 广播，并把三类报文发到 DX-Compass 服务器：
 
@@ -493,13 +487,7 @@ curl -fsSL https://raw.githubusercontent.com/BG7TVF/dx-compass/main/bootstrap.sh
 | **12061** | Contacts / QSO |
 | **12062** | Score / 分数 |
 
-同一局域网通常不需要 relay。跨网段时，在 N1MM+ 所在机器运行 relay，并使用与服务端相同的令牌：
-
-```bash
-node scripts/n1mm-relay.mjs --host <服务器IP> --token <同一个令牌>
-```
-
-需先在 DX-Compass 服务上设置 `DX_N1MM_TOKEN`。relay 默认监听 UDP 12060；可分别用 `--udp-port 12060`、`12061`、`12062` 启动三个实例，或把 N1MM+ 的三类广播都指向同一个 relay 端口。完整参数见 `node scripts/n1mm-relay.mjs --help`。
+当日志软件与服务器不在同一网段、广播无法直达服务器时，可把同样的 XML POST 到 `/api/n1mm/ingest`，并带上 `X-DX-Token` 头。令牌在日志软件设置里填写（`DX_N1MM_TOKEN`）；留空会关闭 HTTP 接入，UDP 不受影响。
 
 无法实时连接时，可在 **Settings → Data sources → ADIF import** 导入日志软件导出的 ADIF。重复 QSO 会跳过，导入记录与实时 QSO 使用同样的地图、乘数和大屏数据。
 
@@ -608,7 +596,7 @@ Node-RED 编辑器默认关闭（`httpAdminRoot: false`）。本项目不会修�
 
 **日志软件只有电台状态，没有 Contacts / Score**
 
-以 N1MM+ 为例，三类报文默认使用不同端口。请分别转发 12060、12061、12062，或在 N1MM+ 中把三类广播统一指向 relay 的同一个监听端口；同时检查 Windows 防火墙的 Node.js/UDP 规则和 relay 令牌。HRD/DXLog.net/TR4W 请确认它们广播的目标端口与配置一致。
+以 N1MM+ 为例，三类报文默认使用不同端口。请分别转发 12060、12061、12062，并检查 Windows 防火墙的 Node.js/UDP 规则。HRD/DXLog.net/TR4W 请确认它们广播的目标端口与配置一致。
 
 **RTSP 摄像头没有画面**
 
@@ -636,7 +624,7 @@ npm run build:map-data
 npm run build:dxcc-centers
 npm run rules:fetch
 node scripts/fetch-wpx-prefixes.mjs
-node scripts/n1mm-relay.mjs --help
+node scripts/set-auth.mjs --help
 ```
 
 ### 版本与发布
