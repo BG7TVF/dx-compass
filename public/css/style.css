@@ -2933,10 +2933,34 @@ body.prop-mode .status-group .sep { display: none; }
 
 /* LoTW 的呼号证书：选文件 + 口令 + 导入一次提交，之后只剩摘要可看。
    私钥与原始 .p12 都不出服务器，所以这里显示的全是后端回传的信息。 */
+.sync-req {
+    flex: none;
+    margin-inline-start: 6px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    line-height: 1.6;
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 13%, transparent);
+}
+.sync-cert-block { margin: 4px 10px 6px; }
+.sync-cert-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
 .sync-cert {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding: 8px;
+    border: 1px dashed var(--st-hair);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--well) 45%, transparent);
 }
 .sync-cert-ctl {
     display: flex;

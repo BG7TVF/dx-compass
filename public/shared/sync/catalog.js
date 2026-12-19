@@ -62,8 +62,8 @@
             doc: 'https://clublog.org/realtime.html',
             endpoint: 'https://clublog.org/realtime.php',
             fields: [
-                {key: 'callsign', label: 'Callsign', type: 'text', required: true, upper: true},
-                {key: 'apikey', label: 'Uploader API key', type: 'password', secret: true, required: true}
+                {key: 'callsign', label: 'Callsign', labelKey: 'sync.fld.callsign', type: 'text', required: true, upper: true},
+                {key: 'apikey', label: 'Uploader API key', labelKey: 'sync.fld.clublogKey', type: 'password', secret: true, required: true}
             ],
             hints: {
                 apikey: 'Club Log → Your page → Settings → API key. One QSO per request; the platform has no '
@@ -77,7 +77,7 @@
             /* 上传只需要 Logbook API Key（ACTION=INSERT + KEY）；本台呼号走
              * ADIF 的 STATION_CALLSIGN，取「同步节拍与台站参数」里的全局值。 */
             fields: [
-                {key: 'apikey', label: 'Logbook API key', type: 'password', secret: true, required: true}
+                {key: 'apikey', label: 'Logbook API key', labelKey: 'sync.fld.qrzKey', type: 'password', secret: true, required: true}
             ],
             hints: {
                 apikey: 'logbook.qrz.com → Account → “Logbook API Key” (looks like XXXX-XXXX-XXXX-XXXX). '
@@ -90,10 +90,10 @@
             doc: 'https://www.e-qsl.com/',
             endpoint: 'https://www.eqsl.cc/qslcard/importADIF.cfm',
             fields: [
-                {key: 'url', label: 'Import URL', type: 'url', default: 'https://www.eqsl.cc/qslcard/importADIF.cfm'},
-                {key: 'callsign', label: 'Callsign', type: 'text', required: true, upper: true},
-                {key: 'password', label: 'Password', type: 'password', secret: true, required: true},
-                {key: 'qthnick', label: 'QTH nickname', type: 'text', upper: true}
+                {key: 'url', label: 'Import URL', labelKey: 'sync.fld.importUrl', type: 'url', default: 'https://www.eqsl.cc/qslcard/importADIF.cfm'},
+                {key: 'callsign', label: 'Callsign', labelKey: 'sync.fld.callsign', type: 'text', required: true, upper: true},
+                {key: 'password', label: 'Password', labelKey: 'sync.fld.password', type: 'password', secret: true, required: true},
+                {key: 'qthnick', label: 'QTH nickname', labelKey: 'sync.fld.qthNick', type: 'text', upper: true}
             ],
             hints: {
                 password: 'eQSL has no documented API: credentials travel inside the ADIF header of a GET '
@@ -106,8 +106,8 @@
             doc: 'https://www.hrdlog.net/',
             endpoint: 'https://robot.hrdlog.net/newentry.aspx',
             fields: [
-                {key: 'callsign', label: 'HRDLog account', type: 'text', required: true, upper: true},
-                {key: 'code', label: 'Robot code', type: 'password', secret: true, required: true}
+                {key: 'callsign', label: 'HRDLog account', labelKey: 'sync.fld.hrdAccount', type: 'text', required: true, upper: true},
+                {key: 'code', label: 'Robot code', labelKey: 'sync.fld.robotCode', type: 'password', secret: true, required: true}
             ],
             hints: {
                 code: 'HRDLog → My Log → Settings → “Robot / API code” (separate from the site login).',
@@ -118,52 +118,42 @@
             id: 'lotw', name: 'ARRL LoTW', realtime: false, adif: true, signed: true,
             doc: 'https://lotw.arrl.org/',
             endpoint: 'https://lotw.arrl.org/lotw/upload',
+            /* 呼号与 DXCC 从 .p12 证书里读，台站网格继承「台站网格」设置，都不再手填。
+             * CQ/ITU 分区在 LoTW 的 tSTATION 里是必有项，系统里没有可继承的数据，保留必填；
+             * IOTA、州/省、县/郡、PROP_MODE、SAT_NAME 只影响对应奖项，选填。 */
             fields: [
-                {key: 'callsign', label: 'LoTW uploader callsign', type: 'text', required: true, upper: true},
-                /* 证书是「一次导入、长期有效」的密钥材料：前端选 .p12 + 口令，
-                 * 后端立刻转成 PEM 存进 0600 的 secrets，原始 p12 与口令都不落盘。 */
-                {key: 'cert', label: 'Callsign certificate (.p12)', type: 'certificate', secret: true, required: true},
-                {key: 'gridsquare', label: 'Station grid locator', type: 'text', upper: true},
-                {key: 'dxcc', label: 'DXCC entity code', type: 'text'},
-                {key: 'cqz', label: 'CQ zone', type: 'text'},
-                {key: 'ituz', label: 'ITU zone', type: 'text'},
-                {key: 'iota', label: 'IOTA reference', type: 'text', upper: true},
-                {key: 'state', label: 'State / province', type: 'text', upper: true},
-                {key: 'county', label: 'US county / JA gun', type: 'text', upper: true},
-                {key: 'prop_mode', label: 'PROP_MODE (blank = none)', type: 'text', upper: true},
-                {key: 'sat_name', label: 'SAT_NAME (blank = none)', type: 'text', upper: true},
-                {key: 'url', label: 'Upload endpoint', type: 'url',
+                {key: 'cert', label: 'Callsign certificate (.p12)', labelKey: 'sync.fld.cert',
+                    type: 'certificate', secret: true, required: true},
+                {key: 'cqz', label: 'CQ zone', labelKey: 'sync.fld.cqz', type: 'text', required: true},
+                {key: 'ituz', label: 'ITU zone', labelKey: 'sync.fld.ituz', type: 'text', required: true},
+                {key: 'iota', label: 'IOTA reference', labelKey: 'sync.fld.iota', type: 'text', upper: true},
+                {key: 'state', label: 'State / province', labelKey: 'sync.fld.state', type: 'text', upper: true},
+                {key: 'county', label: 'US county / JA gun', labelKey: 'sync.fld.county', type: 'text', upper: true},
+                {key: 'prop_mode', label: 'PROP_MODE (blank = none)', labelKey: 'sync.fld.propMode', type: 'text', upper: true},
+                {key: 'sat_name', label: 'SAT_NAME (blank = none)', labelKey: 'sync.fld.satName', type: 'text', upper: true},
+                {key: 'url', label: 'Upload endpoint', labelKey: 'sync.fld.endpoint', type: 'url',
                     default: 'https://lotw.arrl.org/lotw/upload'}
-            ],
-            hints: {
-                cert: 'Export the callsign certificate from lotw.arrl.org as a PKCS#12 (.p12) file. DX-Compass '
-                    + 'signs each QSO itself (RSA-SHA1, the same scheme TQSL uses) and posts the .tq8 straight '
-                    + 'to LoTW — no TQSL needed. Only the decrypted key pair is kept, in the 0600 secrets file; '
-                    + 'the .p12 and its passphrase are never stored.',
-                callsign: 'Taken from the certificate when it is imported. LoTW rejects a batch whose station '
-                    + 'call does not match the certificate, so this field is display/validation only.',
-                state: 'LoTW wants its own names, not ADIF codes: “California”, not “CA”. The DXCC code decides '
-                    + 'which field the value lands in (US_STATE / CA_PROVINCE / CN_PROVINCE / …).',
-                county: 'US counties (needed for some LoTW credit types) or the Japanese gun/city.',
-                url: 'Set to “-” to keep the queue for manual upload; you can still export a signed .tq8 file '
-                    + 'and drop it on the LoTW site yourself.'
-            }
+            ]
         },
         {
-            id: 'wavelog', name: 'Wavelog / ADIF endpoint', realtime: true, adif: true,
+            id: 'wavelog', name: 'Wavelog / ADIF', realtime: true, adif: true,
             doc: 'https://docs.wavelog.org/developer/api/',
             fields: [
-                {key: 'url', label: 'Import endpoint (https)', type: 'url', required: true},
-                {key: 'token', label: 'API key', type: 'password', secret: true, required: true},
-                {key: 'format', label: 'Payload', type: 'enum',
-                    values: ['adif', 'dxcompass', 'form'], default: 'adif'},
-                {key: 'header', label: 'Auth header', type: 'text', allowEmpty: true, default: 'Authorization'},
-                {key: 'scheme', label: 'Auth scheme', type: 'enum', values: ['bearer', 'raw', 'none'],
-                    default: 'bearer'}
+                {key: 'url', label: 'Import endpoint (https)', labelKey: 'sync.fld.importEndpoint',
+                    type: 'url', required: true},
+                {key: 'token', label: 'API key', labelKey: 'sync.fld.apiKey',
+                    type: 'password', secret: true, required: true},
+                {key: 'format', label: 'Payload', labelKey: 'sync.fld.payload', type: 'enum',
+                    values: ['adif', 'dxcompass', 'form'], default: 'adif',
+                    valueKeys: {
+                        adif: 'sync.enum.adif',
+                        dxcompass: 'sync.enum.dxcompass',
+                        form: 'sync.enum.form'
+                    }}
             ],
             hints: {
                 url: 'Wavelog 的 ADIF 导入地址，或另一台 DX-Compass 的 /dx/api/adif/import。',
-                token: 'Wavelog → 账号设置里的 API key。默认以 Authorization: Bearer <key> 发送。',
+                token: 'Wavelog → 账号设置里的 API key，按 Authorization: Bearer <key> 发送。',
                 format: 'adif = 原始 ADIF 体（Wavelog）；dxcompass = JSON {filename,text}（另一台 DX-Compass）；'
                     + 'form = multipart 文件上传。'
             }
@@ -264,15 +254,16 @@
         };
         out.enabled = bool('enabled', out.enabled);
         out.mode = COMMON.mode.values.includes(src.mode) ? src.mode : out.mode;
-        out.batchMax = src.batchMax === undefined ? out.batchMax
-            : clampInt(src.batchMax, COMMON.batchMax.min, COMMON.batchMax.max, out.batchMax);
-        out.from = src.from === undefined ? out.from : cleanInstant(src.from);
-        out.skipBusted = bool('skipBusted', out.skipBusted);
-        out.phase = COMMON.phase.values.includes(src.phase) ? src.phase : out.phase;
+        /* 单次上限 / 起始时间 / 阶段过滤 / 跳过重复已从设置页移除：
+         * 不再从旧配置读取，固定按 defaultTarget 的默认值运行（沿用全局批量上限、
+         * 不过滤起始时间与阶段、跳过重复保持默认），避免留下看不见的隐藏过滤。 */
         const p = byId(id);
         if (p && p.exportOnly) out.mode = 'manual';
         if (p && p.endpoint) out.endpoint = cleanText(p.endpoint, 300);
-        const values = Object.assign({}, out.values || {});
+        /* 只保留目录里仍声明的字段：删掉的旧字段（如 LoTW 的 callsign/dxcc/gridsquare、
+         * Wavelog 的 header/scheme）不再从历史配置里悄悄生效。 */
+        const prev = out.values || {};
+        const values = {};
         for (const f of (p ? p.fields : [])) {
             if (f.secret) continue;
             if (src.values && src.values[f.key] !== undefined) {
@@ -281,7 +272,9 @@
                 if (f.upper) v = v.toUpperCase();
                 if (f.type === 'enum') v = (f.values || []).includes(v.toLowerCase()) ? v.toLowerCase() : '';
                 values[f.key] = v;
-            } else if (values[f.key] === undefined) {
+            } else if (prev[f.key] !== undefined) {
+                values[f.key] = prev[f.key];
+            } else {
                 values[f.key] = f.default != null ? f.default : '';
             }
         }

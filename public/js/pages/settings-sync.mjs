@@ -51,7 +51,8 @@ function row(label, control, hint) {
     const wrap = el('div', 'set-row');
     const text = el('div', 'set-text');
     const lab = el('label', 'set-label');
-    lab.appendChild(el('span', 'set-label-text', label));
+    if (label && typeof label === 'object') lab.appendChild(label);
+    else lab.appendChild(el('span', 'set-label-text', label));
     text.appendChild(lab);
     if (hint) text.appendChild(el('p', 'set-desc', hint));
     wrap.appendChild(text);
@@ -192,12 +193,33 @@ export function createSyncPanel(ctx) {
         return box;
     }
 
+    /** 字段标签：目录里同时带英文 label（API/测试用）和 labelKey（界面用）。 */
+    function fieldLabelText(field) {
+        return field.labelKey ? t(field.labelKey) : field.label;
+    }
+
+    function fieldLabel(field) {
+        const frag = document.createDocumentFragment();
+        frag.appendChild(el('span', 'set-label-text', fieldLabelText(field)));
+        if (field.required) frag.appendChild(el('span', 'sync-req', t('sync.required')));
+        return frag;
+    }
+
+    function enumLabel(field, value) {
+        const key = field.valueKeys && field.valueKeys[value];
+        return key ? t(key) : (value || '—');
+    }
+
     /**
-     * 证书字段：不是文本框，而是「选文件 + 口令 + 导入」三个控件一次提交。
-     * 口令只在这一次请求里出现，服务端解出 PEM 束后就丢，不回显也不常驻。
+     * 证书不是文本框，而是「选文件 + 口令 + 上传证书」一次提交。
+     * 标题放在上传框外；口令只在这一次请求里出现，服务端解出 PEM 束后就丢。
      */
-    function certRow(field, provider) {
-        const ctl = el('div', 'sync-cert');
+    function certBlock(field, provider) {
+        const wrap = el('div', 'sync-cert-block');
+        const title = el('div', 'sync-cert-title');
+        title.appendChild(fieldLabel(field));
+        wrap.appendChild(title);
+        const box = el('div', 'sync-cert');
         const line = el('div', 'sync-cert-ctl');
         const file = el('input', 'set-input sync-cert-file');
         file.type = 'file';
@@ -215,16 +237,16 @@ export function createSyncPanel(ctx) {
         line.appendChild(file);
         line.appendChild(pass);
         line.appendChild(btn);
-        ctl.appendChild(line);
-        ctl.appendChild(certInfo(provider));
-        return row(field.label, ctl, (provider.hints || {})[field.key]);
+        box.appendChild(line);
+        box.appendChild(certInfo(provider));
+        wrap.appendChild(box);
+        return wrap;
     }
 
     function fieldRow(field, provider) {
-        if (field.type === 'certificate') return certRow(field, provider);
         let input;
         if (field.type === 'enum') {
-            input = selectControl((field.values || []).map(value => [value, value || '—']));
+            input = selectControl((field.values || []).map(value => [value, enumLabel(field, value)]));
             input.value = String(field.value || '');
         } else {
             input = el('input', 'set-input');
@@ -237,7 +259,7 @@ export function createSyncPanel(ctx) {
         input.dataset.secret = field.secret ? '1' : '';
         input.dataset.upper = field.upper ? '1' : '';
         const hint = (provider.hints || {})[field.key];
-        return row(field.label, input, hint);
+        return row(fieldLabel(field), input, hint);
     }
 
     function commonRow(key, label, control, hint) {
@@ -295,26 +317,16 @@ export function createSyncPanel(ctx) {
         if (!mode.value) mode.value = p.exportOnly ? 'manual' : 'batch';
         body.appendChild(commonRow('mode', t('sync.mode'), mode));
 
-        const batchMax = numberInput({min: 0, max: 5000});
-        batchMax.value = String(p.settings.batchMax || 0);
-        body.appendChild(commonRow('batchMax', t('sync.batchMaxPer'), batchMax));
-
-        const from = el('input', 'set-input');
-        from.type = 'datetime-local';
-        from.value = String(p.settings.from || '').slice(0, 16);
-        body.appendChild(commonRow('from', t('sync.from'), from));
-
-        const phase = selectControl([['', '—'], ['run', 'run'], ['mult', 'mult']]);
-        phase.value = String(p.settings.phase || '');
-        body.appendChild(commonRow('phase', t('sync.phase'), phase));
-
-        const bustedRow = commonRow('skipBusted', t('sync.skipBusted'),
-            checkControl(p.settings.skipBusted !== false));
-        body.appendChild(bustedRow);
+        /* 证书字段单独成块：标题在上传框外，上传控件在框内。 */
+        const certs = (p.fields || []).filter(f => f.type === 'certificate');
+        for (const f of certs) body.appendChild(certBlock(f, p));
 
         const fields = el('div', 'sync-fields');
-        for (const f of p.fields || []) fields.appendChild(fieldRow(f, p));
-        if (p.fields && p.fields.length) body.appendChild(fields);
+        for (const f of p.fields || []) {
+            if (f.type === 'certificate') continue;
+            fields.appendChild(fieldRow(f, p));
+        }
+        if (fields.childNodes.length) body.appendChild(fields);
         card.appendChild(body);
 
         const s = p.stats || {};

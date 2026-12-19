@@ -9,6 +9,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+/* 不让测试读到部署机真实的 var/sync.json（上面可能有 LoTW 证书或平台 key）。 */
+const SYNC_FILE = path.join(os.tmpdir(), `dxc-sync-probe-${process.pid}.json`);
+try { fs.unlinkSync(SYNC_FILE); } catch (error) { /* 本来就不存在 */ }
+process.env.DXC_SYNC_FILE = SYNC_FILE;
 
 const http = require('../lib/sync/http.js');
 const probe = require('../lib/sync/probe.js');
@@ -30,14 +38,47 @@ test('catalog: 总开关取消，平台字段按真实上传方式声明', () =>
     // QRZ Logbook 只用 Logbook API key 上传，本台呼号走全局 STATION_CALLSIGN。
     assert.deepEqual(catalog.byId('qrz').fields.map(f => f.key), ['apikey']);
     assert.equal(catalog.byId('qrz').fields[0].required, true);
-    // Wavelog/ADIF 接收端要有地址与 API key，默认发原始 ADIF。
+    // Wavelog/ADIF 接收端要有地址与 API key，默认发原始 ADIF；鉴权头固定 Authorization: Bearer。
     const wavelog = catalog.byId('wavelog').fields;
-    assert.equal(wavelog.find(f => f.key === 'url').required, true);
+    assert.deepEqual(wavelog.map(f => f.key), ['url', 'token', 'format']);
     assert.equal(wavelog.find(f => f.key === 'token').required, true);
-    assert.equal(wavelog.find(f => f.key === 'token').label, 'API key');
     assert.equal(wavelog.find(f => f.key === 'format').default, 'adif');
+    // LoTW：呼号/DXCC 来自证书、网格继承台站设置，不再手填；CQ/ITU 分区必填。
+    const lotw = catalog.byId('lotw').fields;
+    assert.deepEqual(lotw.map(f => f.key),
+        ['cert', 'cqz', 'ituz', 'iota', 'state', 'county', 'prop_mode', 'sat_name', 'url']);
+    assert.equal(lotw.find(f => f.key === 'cqz').required, true);
+    assert.equal(lotw.find(f => f.key === 'ituz').required, true);
+    assert.equal(lotw.find(f => f.key === 'cert').required, true);
     // Club Log 的实时上传端点是 clublog.org/realtime.php。
     assert.equal(catalog.byId('clublog').endpoint, 'https://clublog.org/realtime.php');
+});
+
+test('catalog: 删除的四项不再从旧配置生效，被删字段也不会残留到 values', () => {
+    const merged = catalog.mergeTarget('clublog', {
+        batchMax: 7, from: '2026-01-01T00:00:00Z', phase: 'run', skipBusted: false,
+        values: {callsign: 'bg7tvf', apikey: 'secret'}
+    }, catalog.defaultTarget('clublog'));
+    assert.equal(merged.batchMax, 0);
+    assert.equal(merged.from, '');
+    assert.equal(merged.phase, '');
+    assert.equal(merged.skipBusted, true);
+    assert.equal(merged.values.callsign, 'BG7TVF');
+
+    const lotw = catalog.mergeTarget('lotw', {
+        values: {callsign: 'BG7TVF', gridsquare: 'OK23', dxcc: '242', cqz: '24', ituz: '44'}
+    }, catalog.defaultTarget('lotw'));
+    assert.equal(lotw.values.callsign, undefined);
+    assert.equal(lotw.values.gridsquare, undefined);
+    assert.equal(lotw.values.dxcc, undefined);
+    assert.equal(lotw.values.cqz, '24');
+    assert.equal(lotw.values.ituz, '44');
+
+    const wavelog = catalog.mergeTarget('wavelog', {
+        values: {header: 'X-Key', scheme: 'raw', format: 'adif'}
+    }, catalog.defaultTarget('wavelog'));
+    assert.equal(wavelog.values.header, undefined);
+    assert.equal(wavelog.values.scheme, undefined);
 });
 
 test('probe: 缺字段报配置不完整，不冒充认证失败', async () => {

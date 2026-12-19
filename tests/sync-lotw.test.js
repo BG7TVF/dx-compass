@@ -402,7 +402,7 @@ test('pushLotw: rejected 整批 failed（不学 Wavelog 假装成功），证书
 
 /* ---------------------------------------------------------------- 目录与门面 */
 
-test('catalog: LoTW 不再是 exportOnly，证书是必填 secret 字段', () => {
+test('catalog: LoTW 不再是 exportOnly，证书 + CQ/ITU 分区是必填', () => {
     const p = catalog.byId('lotw');
     assert.equal(p.exportOnly, undefined);
     assert.equal(p.signed, true);
@@ -411,10 +411,22 @@ test('catalog: LoTW 不再是 exportOnly，证书是必填 secret 字段', () =>
     const target = catalog.defaultTarget('lotw');
     assert.equal(target.values.url, 'https://lotw.arrl.org/lotw/upload');
     target.enabled = true;
-    target.values.callsign = 'BG7TVF';
+    /* 呼号与 DXCC 从证书读、网格继承台站设置，不再有这三个手填字段。 */
+    assert.equal(target.values.callsign, undefined);
+    assert.equal(target.values.dxcc, undefined);
+    assert.equal(target.values.gridsquare, undefined);
+    target.values.cqz = '24';
+    target.values.ituz = '44';
     const doc = {global: {enabled: true}, targets: {lotw: target}};
     assert.equal(catalog.readiness(doc, {}, 'lotw').reason, 'credentials');
     assert.equal(catalog.readiness(doc, {lotw: {cert: 'PEM'}}, 'lotw').ready, true);
+    const noZones = catalog.mergeTarget('lotw', {values: {cqz: '', ituz: ''}}, catalog.defaultTarget('lotw'));
+    noZones.enabled = true;
+    const noZonesDoc = {global: {enabled: true}, targets: {lotw: noZones}};
+    const missing = catalog.readiness(noZonesDoc, {lotw: {cert: 'PEM'}}, 'lotw');
+    assert.equal(missing.ready, false);
+    assert.equal(missing.reason, 'credentials');
+    assert.equal(missing.detail, 'CQ zone');
     const described = catalog.describe(doc, {lotw: {cert: 'x'}}, {});
     const view = described.find(x => x.id === 'lotw');
     assert.equal(view.signed, true);
