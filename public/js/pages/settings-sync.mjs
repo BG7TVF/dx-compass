@@ -182,6 +182,12 @@ export function createSyncPanel(ctx) {
         }
     }
 
+    /** 测试详情里的 ISO 日期按界面语言显示，避免 2027-01-04 这类格式漏出。 */
+    function localizeIsoDates(text) {
+        return String(text || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,
+            (match, year, month, day) => localeDate(`${year}-${month}-${day}`));
+    }
+
     /**
      * 证书摘要行。后端只回传「谁的证书、到什么时候」，私钥与原始 .p12 都不出服务器，
      * 所以这里能显示的全部内容也就是这些。
@@ -687,7 +693,7 @@ export function createSyncPanel(ctx) {
         const code = (data && data.code) || (ok ? 'ok' : 'network');
         const detail = data && data.field
             ? t('sync.missingField', {field: testFieldLabel(card, data.field)})
-            : safeDetail(data && data.detail);
+            : localizeIsoDates(safeDetail(data && data.detail));
         node.hidden = false;
         node.className = 'sync-test ' + (ok ? 'ok' : 'bad');
         node.textContent = t('sync.test.' + code) + (detail ? ' · ' + detail : '');
