@@ -100,7 +100,10 @@ test('probe: 缺字段报配置不完整，只回字段 key 不裸露英文名',
     assert.equal(got.detail, '');
     const lotw = await probe.run('lotw', {values: {}, secrets: {}});
     assert.equal(lotw.code, 'config');
-    assert.equal(lotw.field, 'cert');
+    assert.equal(lotw.field, 'cqz');
+    const noCert = await probe.run('lotw', {values: {cqz: '24', ituz: '44'}, secrets: {}});
+    assert.equal(noCert.code, 'config');
+    assert.equal(noCert.field, 'cert');
 });
 
 test('probe: QRZ 用 ACTION=STATUS 只查 key，不写日志', async () => {
@@ -143,13 +146,35 @@ test('probe: eQSL 用只读收件箱接口验证账号，错误口令识别为 a
     assert.equal(ok.code, 'ok');
 });
 
-test('probe: HTTP 401/403 与连接失败分别归到 auth / network', async () => {
+test('probe: 401=凭据被拒、403=平台拒绝访问、连接失败=network', async () => {
     const denied = await withHttp(async () => ({status: 403, text: 'Forbidden', json: null, error: ''}),
         () => probe.run('clublog', {values: {callsign: 'BG7TVF'}, secrets: {apikey: 'k'}}));
-    assert.equal(denied.code, 'auth');
+    assert.equal(denied.code, 'denied');
+    const rejected = await withHttp(async () => ({status: 401, text: 'Unauthorized', json: null, error: ''}),
+        () => probe.run('clublog', {values: {callsign: 'BG7TVF'}, secrets: {apikey: 'k'}}));
+    assert.equal(rejected.code, 'auth');
     const down = await withHttp(async () => ({status: 0, text: '', json: null, error: 'timeout'}),
         () => probe.run('clublog', {values: {callsign: 'BG7TVF'}, secrets: {apikey: 'k'}}));
     assert.equal(down.code, 'network');
+});
+
+test('probe: 平台返回整页 HTML 时不把标签原样塞进 detail', async () => {
+    const got = await withHttp(async () => ({
+        status: 500,
+        text: '<!DOCTYPE html><html><head><title>Maintenance</title></head><body><h1>Down</h1></body></html>',
+        json: null, error: ''
+    }), () => probe.run('clublog', {values: {callsign: 'BG7TVF'}, secrets: {apikey: 'k'}}));
+    assert.equal(got.ok, false);
+    assert.ok(!/[<>]/.test(got.detail), 'detail still carries HTML tags');
+    assert.ok(got.detail.length <= 300);
+});
+
+test('probe: LoTW 缺 CQ/ITU 分区时按字段报配置不完整', async () => {
+    const cqz = await probe.run('lotw', {values: {cqz: '', ituz: '44'}, secrets: {cert: 'PEM'}});
+    assert.equal(cqz.code, 'config');
+    assert.equal(cqz.field, 'cqz');
+    const ituz = await probe.run('lotw', {values: {cqz: '24', ituz: ''}, secrets: {cert: 'PEM'}});
+    assert.equal(ituz.field, 'ituz');
 });
 
 test('probe: 未保存的测试值只用于本次探测，不写回配置缓存', () => {

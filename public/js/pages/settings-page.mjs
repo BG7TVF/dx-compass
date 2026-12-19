@@ -2164,9 +2164,15 @@ export function createSettingsPage(ctx) {
             const payload = provider === 'qrz'
                 ? {username: qrzUser ? qrzUser.value.trim() : '', password: qrzPass ? qrzPass.value.trim() : ''}
                 : {hamqthUser: hqUser ? hqUser.value.trim() : '', hamqthPass: hqPass ? hqPass.value.trim() : ''};
-            if (!Object.values(payload).some(Boolean)) {
-                showToast(ctx.t('settings.credentials.empty'));
-                return;
+            const blank = !Object.values(payload).some(Boolean);
+            if (blank) {
+                /* HamQTH 允许「账号+口令都清空后保存」= 清除凭据；QRZ 仍要求至少一项。 */
+                const configured = callbookState
+                    && (provider === 'qrz' ? callbookState.configured : callbookState.hamqthConfigured);
+                if (provider !== 'hamqth' || !configured) {
+                    showToast(ctx.t('settings.credentials.empty'));
+                    return;
+                }
             }
             try {
                 const result = await postJson('/api/qrz/config', payload);
@@ -2174,7 +2180,13 @@ export function createSettingsPage(ctx) {
                     showToast(ctx.t('saveFail'));
                     return;
                 }
-                showToast(ctx.t('saved'));
+                if (provider === 'hamqth' && blank) {
+                    if (hqUser) hqUser.value = '';
+                    if (hqPass) hqPass.value = '';
+                    showToast(ctx.t('settings.credentials.cleared'));
+                } else {
+                    showToast(ctx.t('saved'));
+                }
                 fillCallbook(Object.assign({}, callbookState || {}, result));
                 if (provider === 'qrz') await waitForQrzSession(8);
             } catch (e) {

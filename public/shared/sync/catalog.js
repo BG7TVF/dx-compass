@@ -96,7 +96,8 @@
             hints: {
                 password: 'eQSL has no documented API: credentials travel inside the ADIF header of a GET '
                     + 'request to the import queue, one QSO per request, so it can stop working without notice. '
-                    + 'The import address is fixed to the platform default.'
+                    + 'The import address is fixed to the platform default.',
+                mode: 'eQSL has no realtime endpoint: choose a timed batch or manual upload.'
             }
         },
         {
@@ -128,7 +129,7 @@
             ]
         },
         {
-            id: 'wavelog', name: 'Wavelog / ADIF', realtime: true, adif: true,
+            id: 'wavelog', name: 'Wavelog / ADIF', realtime: true, adif: true, advancedMode: true,
             doc: 'https://docs.wavelog.org/developer/api/',
             fields: [
                 {key: 'url', label: 'Import endpoint (https)', labelKey: 'sync.fld.importEndpoint',
@@ -136,7 +137,7 @@
                 {key: 'token', label: 'API key', labelKey: 'sync.fld.apiKey',
                     type: 'password', secret: true, required: true},
                 {key: 'format', label: 'Payload', labelKey: 'sync.fld.payload', type: 'enum',
-                    values: ['adif', 'dxcompass', 'form'], default: 'adif',
+                    values: ['adif', 'dxcompass', 'form'], default: 'adif', advanced: true,
                     valueKeys: {
                         adif: 'sync.enum.adif',
                         dxcompass: 'sync.enum.dxcompass',
@@ -318,6 +319,7 @@
                 adif: !!p.adif,
                 exportOnly: !!p.exportOnly,
                 experimental: !!p.experimental,
+                advancedMode: !!p.advancedMode,
                 /* signed = 上传前要先用本地证书签名（LoTW），前端据此显示证书状态徽章。 */
                 signed: !!p.signed,
                 caps: {
