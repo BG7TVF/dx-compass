@@ -177,6 +177,45 @@ test('OP device control works without sign-in but only for control actions', asy
     }
 });
 
+test('path matching follows the router: case-insensitive and trailing slash optional', async () => {
+    /* 管理端点：任意大小写/尾斜杠变体都必须 401。 */
+    const denied = [
+        ['/API/settings', undefined],
+        ['/Api/Update/Check', undefined],
+        ['/API/SYNC/CONFIG', {targets: {}}],
+        ['/API/devices', {action: 'preview'}],
+        ['/API/devices', {action: 'layout', layouts: []}],
+        ['/API/devices', {action: 'save', device: {id: 'x'}}],
+        ['/Api/Devices/', {action: 'delete', id: 'an-1'}],
+        ['/API/devices/rot-1/command', {command: 'probe-access'}],
+        ['/Api/Devices/Rot-1/Command', {command: 'probe-access'}],
+        ['/API/devices/sw-2/command', {command: 'custom', action: 'set'}],
+        ['/API/devices/rot-1/command/', {command: 'probe-access'}]
+    ];
+    for (const [pathname, payload] of denied) {
+        const result = payload === undefined
+            ? run('POST', pathname)
+            : await runWithBody('POST', pathname, payload);
+        assert.equal(result.nexted, false, `POST ${pathname} must require sign-in`);
+        assert.equal(result.res.statusCode, 401, `POST ${pathname} should answer 401`);
+    }
+
+    /* 白名单动作：大小写变体与尾斜杠依旧放行，body 原样交给下游。 */
+    const allowed = [
+        ['/API/devices/rot-1/command', {command: 'ROTATE', azimuth: 90}],
+        ['/Api/Devices/Rot-1/Command', {command: 'stop'}],
+        ['/API/devices/rot-1/command/', {command: 'rotate', azimuth: 10}],
+        ['/API/Devices', {action: 'BAND-LINK', seat: 'OP1', enabled: true}],
+        ['/api/devices/', {action: 'band-link', seat: 'OP1', enabled: false}]
+    ];
+    for (const [pathname, payload] of allowed) {
+        const {nexted, req} = await runWithBody('POST', pathname, payload);
+        assert.equal(nexted, true, `POST ${pathname} must stay open`);
+        assert.equal(req._body, true);
+        assert.deepEqual(req.body, payload);
+    }
+});
+
 test('reads, machine ingress and other pages keep working without sign-in', () => {
     const shouldPass = [
         ['GET', '/api/settings'],
