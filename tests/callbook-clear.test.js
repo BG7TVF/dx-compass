@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const {saveQrz, qrzState} = require('../lib/settings/service.js');
+const qrz = require('../lib/qsos/qrz.js');
 
 function fakeFlow(initial) {
     const store = Object.assign({}, initial);
@@ -40,6 +41,19 @@ test('清除 QRZ 同时作废会话与过期时间', () => {
     assert.equal(flow.get('qrzuser'), undefined);
     assert.equal(flow.get('qrzkey'), undefined);
     assert.equal(flow.get('qrzkeyexpire'), undefined);
+});
+
+test('清除 QRZ 同时重置登录失败元数据', () => {
+    const flow = fakeFlow({qrzuser: 'bg7tvf', qrzpass: 'secret'});
+    qrz.noteLoginFail('invalid api key');
+    assert.equal(qrz.loginStatus().error, 'invalid api key');
+    saveQrz(flow, {username: '', password: ''});
+    const state = qrzState(flow);
+    assert.equal(state.loginBlocked, false);
+    assert.equal(state.loginError, '');
+    assert.equal(state.loginRetryAt, null);
+    assert.equal(qrz.loginStatus().error, '');
+    assert.equal(qrz.loginStatus().fails, 0);
 });
 
 test('只剩 qrzkey 但账号缺失时不显示已登录', () => {
