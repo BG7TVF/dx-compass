@@ -239,7 +239,11 @@
     /* Merge an unknown object onto one target definition. Secrets are handled by
      * mergeSecrets() because they never appear in the settings payload. */
     function mergeTarget(id, input, base) {
-        const out = base || defaultTarget(id);
+        /* 返回新对象，绝不改写 base：调用方（保存校验、状态快照）会复用
+         * config.read() 的缓存对象，原地修改会造成「400 校验失败但配置已变」。 */
+        const out = base
+            ? Object.assign({}, base, {values: Object.assign({}, base.values || {})})
+            : defaultTarget(id);
         const src = input && typeof input === 'object' ? input : {};
         const bool = (key, dflt) => {
             if (src[key] === undefined) return dflt;
