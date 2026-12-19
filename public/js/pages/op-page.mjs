@@ -218,6 +218,17 @@ export function createOpPage(ctx) {
         return choice ? seatLabel(choice) : t('op.seat.n', {n: seatNumber(key)});
     }
 
+    /* 席位是否绑定，以席位选择列表（在线实例 ∪ 席位计划）为唯一口径：
+     * 席位铭牌、功放卡标题、电台格都从这里取名，避免一处显示「尚未绑定席位」、
+     * 另一处却凭空出现「席位 1」。 */
+    function seatBound() {
+        return orderedSeatChoices().length > 0;
+    }
+
+    function seatDisplayName(key) {
+        return seatBound() ? seatNameOf(key) : t('op.seat.unbound');
+    }
+
     function currentSeat() {
         const choices = orderedSeatChoices();
         /* No seat yet: keep the legacy radio-1 read key so history still has a
@@ -258,7 +269,7 @@ export function createOpPage(ctx) {
     function radioName(key) {
         const radio = radioOf(key);
         if (radio && (radio.radioName || radio.name)) return radio.radioName || radio.name;
-        return seatNameOf(key);
+        return seatDisplayName(key);
     }
 
     /* 与服务端 seatOfRow 同口径：优先 n1mm_id 命名空间，回退 stationname。 */
@@ -425,7 +436,8 @@ export function createOpPage(ctx) {
         }
         if (name) {
             name.classList.toggle('empty', empty);
-            name.textContent = empty ? t('op.seat.empty') : seatRigLine(active, radio);
+            name.textContent = empty ? t('op.seat.unbound') : seatRigLine(active, radio);
+            name.title = empty ? t('op.seat.empty') : '';
         }
     }
 
@@ -1265,6 +1277,7 @@ export function createOpPage(ctx) {
                     /* 命令没被接受：撤回乐观目标，光束与扇区都回到实时状态。 */
                     clearRotorTarget();
                     showMapFlag(t('op.device.commandFailed') + errorNote(result));
+                    opToast(t('op.device.commandFailed') + errorNote(result));
                     renderBottom();
                     return;
                 }
@@ -1276,6 +1289,7 @@ export function createOpPage(ctx) {
             .catch(error => {
                 clearRotorTarget();
                 showMapFlag(t('op.device.commandFailed') + errorNote(null, error));
+                opToast(t('op.device.commandFailed') + errorNote(null, error));
                 renderBottom();
             });
     }
@@ -1317,6 +1331,109 @@ export function createOpPage(ctx) {
         return snapshot.devices.filter(device => ['rotator', 'switch', 'matrix', 'tower'].includes(device.type));
     }
 
+    /* 端口名与 lib/devices/rf.js 的 portsFor 同口径：切换器 in→antN，
+     * 矩阵 inN→outN。数量取设备快照里的 port_plan，型号定了就有正确的路数。 */
+    function portNames(device) {
+        const plan = (device && device.port_plan) || {};
+        const count = (value, fallback) => {
+            const number = Number(value);
+            return Number.isFinite(number) && number > 0 ? Math.floor(number) : fallback;
+        };
+        if (device.type === 'matrix') {
+            const ins = count(plan.in, 2);
+            const outs = count(plan.out, 4);
+            return {
+                port: Array.from({length: ins}, (_, i) => 'in' + (i + 1)),
+                outlet: Array.from({length: outs}, (_, i) => 'out' + (i + 1))
+            };
+        }
+        const outs = count(plan.out, 2);
+        return {
+            port: ['in'],
+            outlet: Array.from({length: outs}, (_, i) => 'ant' + (i + 1))
+        };
+    }
+
+    /* OP 页的控制行：只下发 tower_* / select，不碰设备配置。
+     * 没配控制地址时服务端会回业务错误，信息进 .op-device-result 和顶部 toast。 */
+    function controlRowMarkup(device) {
+        const name = esc(device.name || device.id);
+        const typeLabel = t('dev.type.' + device.type);
+        if (device.type === 'tower') {
+            return '<div class="op-device" data-op-device="' + esc(device.id) + '">' +
+                '<div class="op-device-head"><b>' + name + '</b>' +
+                    '<span>' + esc(typeLabel) + '</span></div>' +
+                '<div class="op-device-controls">' +
+                    '<button type="button" data-op-tower="up">' + esc(t('op.device.tower.up')) + '</button>' +
+                    '<button type="button" data-op-tower="down">' + esc(t('op.device.tower.down')) + '</button>' +
+                    '<button type="button" data-op-tower="stop">' + esc(t('op.device.tower.stop')) + '</button>' +
+                '</div>' +
+                '<span class="op-device-result"></span></div>';
+        }
+        if (device.type === 'switch' || device.type === 'matrix') {
+            const names = portNames(device);
+            const options = list => list.map(value =>
+                '<option value="' + esc(value) + '">' + esc(value) + '</option>').join('');
+            return '<div class="op-device" data-op-device="' + esc(device.id) + '">' +
+                '<div class="op-device-head"><b>' + name + '</b>' +
+                    '<span>' + esc(typeLabel) + '</span></div>' +
+                '<div class="op-device-controls">' +
+                    '<select data-op-port title="' + esc(t('op.device.port')) + '">' +
+                        options(names.port) + '</select>' +
+                    '<select data-op-outlet title="' + esc(t('op.device.outlet')) + '">' +
+                        options(names.outlet) + '</select>' +
+                    '<button type="button" data-op-cmd="select">' +
+                        esc(t('op.device.select')) + '</button>' +
+                '</div>' +
+                '<span class="op-device-result"></span></div>';
+        }
+        return '';
+    }
+
+    function controlRowsMarkup() {
+        return controlDevices()
+            .filter(device => device.type === 'tower' || device.type === 'switch' || device.type === 'matrix')
+            .map(controlRowMarkup)
+            .join('');
+    }
+
+    /* 切换器/矩阵的下拉选择要跨快照刷新保留：命令失败后不能被默认端口顶回去，
+     * 只有换席位或设备清单变化（明确的刷新）才丢弃。 */
+    let controlsSelectionKey = '';
+    const controlsSelection = new Map();
+
+    /* 塔 / 切换器 / 矩阵有独立卡片：内容超高时只滚这一张，不挤压旋转器。 */
+    function renderControls() {
+        const host = $('#opControls');
+        if (!host) return;
+        const devices = controlDevices().filter(device =>
+            device.type === 'tower' || device.type === 'switch' || device.type === 'matrix');
+        const key = String(currentSeat()) + '|' + devices.map(device => device.id).join(',');
+        if (key !== controlsSelectionKey) {
+            controlsSelectionKey = key;
+            controlsSelection.clear();
+        }
+        host.querySelectorAll('.op-device[data-op-device]').forEach(row => {
+            const saved = {};
+            const port = row.querySelector('[data-op-port]');
+            const outlet = row.querySelector('[data-op-outlet]');
+            if (port) saved.port = port.value;
+            if (outlet) saved.outlet = outlet.value;
+            if (Object.keys(saved).length) controlsSelection.set(row.dataset.opDevice, saved);
+        });
+        host.innerHTML = controlRowsMarkup();
+        host.querySelectorAll('.op-device[data-op-device]').forEach(row => {
+            const saved = controlsSelection.get(row.dataset.opDevice);
+            if (!saved) return;
+            for (const role of Object.keys(saved)) {
+                const select = row.querySelector(role === 'port' ? '[data-op-port]' : '[data-op-outlet]');
+                if (select && Array.from(select.options).some(option => option.value === saved[role])) {
+                    select.value = saved[role];
+                }
+            }
+        });
+    }
+
     function commandSeat() {
         return currentSeat() || 'OP';
     }
@@ -1340,13 +1457,24 @@ export function createOpPage(ctx) {
      * browser — the rotator itself has no preset memory. */
     const PRESET_KEY = 'dxcompass-op-rotor-presets';
     const PRESET_COUNT = 8;
+    /* 空槽回落的默认方位：八个方向各占一格，名称与角度都可区分，首次进
+     * OP 页也能一键转向，不会出现八格全截断成「快捷转…」的情况。 */
+    const PRESET_DEFAULTS = [
+        ['n', 0], ['ne', 45], ['e', 90], ['se', 135],
+        ['s', 180], ['sw', 225], ['w', 270], ['nw', 315]
+    ];
     let antennaDirty = false;
+    /* 「编辑快捷转向」开关：打开后点快捷格改配置，关闭时点格直接转向。 */
+    let presetEditMode = false;
     // 当前天线控制面板所聚焦的旋转器 id，用于识别「换了一台旋转器」。
     let rotorFocusId = '';
     let presetEditing = null;
     let pressTimer = null;
     let pressLongFired = false;
     let pressIndex = null;
+    /* 指针序列已经处理过快捷格时置位，避免随后的 click 再触发一次；
+     * 键盘/脚本直接 click（没有 pointerdown）时用它走同一条 activatePreset。 */
+    let presetPointerHandled = false;
     let jogTimer = null;
     let jogRepeat = null;
     let jogLongFired = false;
@@ -1375,16 +1503,21 @@ export function createOpPage(ctx) {
 
     function presetAt(index) {
         const item = loadPresets()[index];
-        if (!item) return null;
-        const azimuth = Number(item.azimuth);
-        if (!Number.isFinite(azimuth)) return null;
-        return {label: String(item.label || '').slice(0, 24), azimuth: normDeg(azimuth)};
+        // 显式清除过的槽位保持为空，不再回落到默认方位。
+        if (item && item.cleared) return null;
+        const azimuth = Number(item && item.azimuth);
+        if (item && Number.isFinite(azimuth)) {
+            return {label: String(item.label || '').slice(0, 24), azimuth: normDeg(azimuth)};
+        }
+        const fallback = PRESET_DEFAULTS[index];
+        if (!fallback) return null;
+        return {label: t('op.device.rotator.dir.' + fallback[0]), azimuth: fallback[1]};
     }
 
     function writePreset(index, value) {
         const list = loadPresets();
         while (list.length < PRESET_COUNT) list.push(null);
-        list[index] = value;
+        list[index] = value || {cleared: true};
         savePresets(list);
         antennaDirty = true;
         renderBottom();
@@ -1466,9 +1599,14 @@ export function createOpPage(ctx) {
         writePreset(index, null);
     }
 
-    /* Fire a preset. An empty slot long-presses into the editor; a short tap on
-     * an empty slot also opens the editor so the first setup needs no hunting. */
+    /* Fire a preset. Short click steers straight to its bearing; the separate
+     * 「编辑快捷转向」toggle (or a long press) opens the editor instead, so the
+     * primary click never turns into a configuration dialog. */
     function activatePreset(index) {
+        if (presetEditMode) {
+            openPresetEditor(index);
+            return;
+        }
         const rotator = rotatorDevice();
         const preset = presetAt(index);
         if (!preset) {
@@ -1477,16 +1615,16 @@ export function createOpPage(ctx) {
         }
         if (!rotator) return;
         state.rotorTarget = preset.azimuth;
-        void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: preset.azimuth},
-            {seat: commandSeat()})
-            .then(() => loadDevices())
-            .catch(() => null);
-        renderBottom();
+        /* 走统一的下发通道：失败时卡片内联文字和顶部 toast 都会出现。
+         * 此前这里用 .catch 把错误吞掉，快捷转向失败在首屏完全看不到。 */
+        const target = document.querySelector('[data-op-preset="' + index + '"]') || $('#opBottom');
+        void runDeviceCommand(target, rotator, {command: 'rotate', azimuth: preset.azimuth});
     }
 
     function presetDown(index) {
         pressIndex = index;
         pressLongFired = false;
+        presetPointerHandled = true;
         clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
             pressLongFired = true;
@@ -1517,7 +1655,11 @@ export function createOpPage(ctx) {
     function jogSend(rotator, target) {
         state.rotorTarget = target;
         return sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: target},
-            {seat: commandSeat()}).catch(() => null);
+            {seat: commandSeat()}).catch(error => {
+                /* 微调也可能被设备拒绝（未配置通道、互锁），同样要能看见。 */
+                opToast(t('op.device.commandFailed') + errorNote(null, error));
+                return null;
+            });
     }
 
     function jogClearTimers() {
@@ -1652,6 +1794,9 @@ export function createOpPage(ctx) {
         } catch (error) {
             state.devices = null;
         }
+        /* 席位来自 seat_plan，快照到达后必须重画铭牌：否则铭牌停在初始化时的
+         * 「尚未绑定席位」，而功放/电台卡已经按快照显示「席位 1」。 */
+        renderSeatOptions();
         /* 先把「已到位」的目标清掉，再按实时方位重画扇区。 */
         checkRotorArrival();
         renderBottom();
@@ -1668,6 +1813,8 @@ export function createOpPage(ctx) {
      * antenna this seat is using drives a live bearing compass; the map wedge
      * (op-map.setCoverage) shares the same heading. */
     function renderBottom() {
+        /* 塔 / 切换器 / 矩阵在独立卡片里，跟随同一份快照刷新。 */
+        renderControls();
         const host = $('#opBottom');
         if (!host) return;
         const note = $('#opBottomNote');
@@ -1754,9 +1901,24 @@ export function createOpPage(ctx) {
         const hit = antSwitchSeatHit();
         const info = hit ? hit.view.ant_switch : null;
         // 投影给不出结论（本席位没绑到电台节点，或整张图没有 RF 连线）时
-        // 提示"未知"，不能显示成"一副天线都接不到"。
+        // 不能只写"未知"：至少按设备清单列出天线，让 OP 仍有路由入口。
         if (!info || !Array.isArray(info.reachable)) {
-            antEmpty('op.antswitch.unknown');
+            const antennas = (Array.isArray(snapshot.devices) ? snapshot.devices : [])
+                .filter(device => device.type === 'antenna');
+            if (!antennas.length) {
+                antEmpty('op.antswitch.unknown');
+                return;
+            }
+            if (note) {
+                note.textContent = t('op.antswitch.fallback');
+                note.classList.remove('op-antswitch-pending');
+            }
+            host.innerHTML = '<div class="op-antswitch-track op-device">' +
+                antennas.map(device => '<button type="button" class="op-antswitch-btn free" ' +
+                    'data-op-ant-route="' + esc(device.id) + '" title="' +
+                    esc(device.name || device.id) + '">' +
+                    esc(device.name || device.id) + '</button>').join('') +
+                '<span class="op-device-result"></span></div>';
             return;
         }
         if (!info.reachable.length) {
@@ -2137,17 +2299,49 @@ export function createOpPage(ctx) {
     }
 
     function presetCells() {
-        let out = '';
+        /* 3×3 罗盘格位：西北/北/东北 · 西/·/东 · 西南/南/东南。
+         * 按方位角归格而不是按数组顺序，保存顺序怎么变摆出来都是顺时针罗盘。 */
+        const cellOfBucket = [1, 2, 5, 8, 7, 6, 3, 0]; // N,NE,E,SE,S,SW,W,NW → 格位
+        const cells = new Array(9).fill(null);
+        const overflow = [];
         for (let i = 0; i < PRESET_COUNT; i += 1) {
             const preset = presetAt(i);
+            const azimuth = preset ? preset.azimuth
+                : (PRESET_DEFAULTS[i] ? PRESET_DEFAULTS[i][1] : 0);
+            const bucket = ((Math.round(normDeg(azimuth) / 45) % 8) + 8) % 8;
+            const entry = {index: i, preset};
+            const cell = cellOfBucket[bucket];
+            if (cells[cell]) overflow.push(entry);
+            else cells[cell] = entry;
+        }
+        /* 两个槽位同方位时退到空格，别让按钮凭空消失。 */
+        for (const entry of overflow) {
+            const free = [0, 2, 6, 8, 1, 3, 5, 7].find(index => !cells[index]);
+            if (free !== undefined) cells[free] = entry;
+        }
+        let out = '';
+        for (let cell = 0; cell < 9; cell += 1) {
+            if (cell === 4) {
+                out += '<span class="op-ant-preset-hub" aria-hidden="true"></span>';
+                continue;
+            }
+            const entry = cells[cell];
+            if (!entry) {
+                out += '<span class="op-ant-preset-hub blank" aria-hidden="true"></span>';
+                continue;
+            }
+            const i = entry.index;
+            const preset = entry.preset;
             if (preset) {
+                /* 名称 + 角度两行：窄格里也能区分，不靠 tooltip 猜。 */
                 out += '<button type="button" class="op-ant-preset" data-op-preset="' + i +
                     '" title="' + esc(t('op.device.rotator.presetGo', {deg: preset.azimuth})) + '">' +
-                    '<b>' + esc(preset.label || t('op.device.rotator.preset', {n: i + 1})) + '</b></button>';
+                    '<b>' + esc(preset.label || t('op.device.rotator.preset', {n: i + 1})) + '</b>' +
+                    '<i>' + esc(preset.azimuth + '°') + '</i></button>';
             } else {
                 out += '<button type="button" class="op-ant-preset empty" data-op-preset="' + i +
                     '" title="' + esc(t('op.device.rotator.presetHint')) + '">' +
-                    '<b>' + esc(t('op.device.rotator.preset', {n: i + 1})) + '</b></button>';
+                    '<b>+</b><i>' + esc(String(i + 1)) + '</i></button>';
             }
         }
         return out;
@@ -2178,7 +2372,11 @@ export function createOpPage(ctx) {
             '<button type="button" data-op-cmd="rotate">' + esc(t('op.device.rotator.rotate')) + '</button>' +
             '<button type="button" data-op-cmd="stop">' + esc(t('op.device.rotator.stop')) + '</button>' +
             '</div>' +
-            '<div class="op-ant-quick">' + presetCells() + '</div>' +
+            '<div class="op-ant-quick' + (presetEditMode ? ' editing' : '') + '">' + presetCells() + '</div>' +
+            '<button type="button" class="op-ant-preset-edit' + (presetEditMode ? ' active' : '') +
+            '" data-op-preset-edit="1" title="' + esc(t('op.device.rotator.presetHint')) + '">' +
+            esc(t(presetEditMode ? 'op.device.rotator.presetEditDone' : 'op.device.rotator.presetEdit')) +
+            '</button>' +
             '<span class="op-device-result"></span></div>';
     }
 
@@ -2246,6 +2444,18 @@ export function createOpPage(ctx) {
             .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)));
     }
 
+    /* 功放可控动作来自型号描述表（设备快照里的 amp_models 已带 controls），
+     * OP 只渲染按钮并发 amp_set，不提供任何配置项。 */
+    function ampControls(device) {
+        const snapshot = deviceSnapshot() || {};
+        const catalog = snapshot.amp_models || {};
+        const config = (device && device.config) || {};
+        const brand = (catalog.brands || []).find(item => item.id === config.brand) || null;
+        const model = brand ? (brand.models || []).find(item => item.id === config.model) : null;
+        return model && Array.isArray(model.controls)
+            ? model.controls.filter(item => item && item.action) : [];
+    }
+
     /* ---- device-driven layout ------------------------------------------- */
 
     /* 哪些设备卡片该出现，只看 ownership 投影里「属于本席位」的部分：
@@ -2265,6 +2475,9 @@ export function createOpPage(ctx) {
         const camera = seatCameras(snapshot, view).length > 0;
         return {
             rotator: controlDevices().some(device => device.type === 'rotator'),
+            /* 塔 / 切换器 / 矩阵各有自己的卡片，不再塞进旋转器卡里。 */
+            controls: controlDevices().some(device =>
+                device.type === 'tower' || device.type === 'switch' || device.type === 'matrix'),
             amp: ampDevices().length > 0,
             camera,
             antswitch: reachable ? reachable.length > 0 : anyType('antenna'),
@@ -2295,29 +2508,30 @@ export function createOpPage(ctx) {
         };
         const map = show('.op-center', true);
         const camera = show('.op-camera-card', flags.camera);
-        const antenna = show('.op-device-card', flags.rotator);
+        /* 设备列是独立的一列（rows 2-3）：旋转器、塔/切换、天线切换三张卡
+         * 各自显隐，列本身按「是否有任一张卡」显隐，不再参与第 2 行的跨度重排。 */
+        const stack = show('.op-device-stack', flags.rotator || flags.controls || flags.antswitch);
+        show('.op-device-card', flags.rotator);
+        show('.op-controls-card', flags.controls);
+        show('.op-antswitch-card', flags.antswitch);
         const amp = show('.op-amp-bay', flags.amp);
         const station = show('.op-station-card', flags.station);
-        const antswitch = show('.op-antswitch-card', flags.antswitch);
-        const mid = [map, camera, antenna].filter(Boolean);
+        /* 第 2 行现在只剩地图和视频两格：分别占 2-3、3-4 列。 */
+        const mid = [map, camera].filter(Boolean);
         mid.forEach((node, index) => {
-            span(node, 2 + Math.round(index * 3 / mid.length),
-                2 + Math.round((index + 1) * 3 / mid.length));
+            span(node, 2 + Math.round(index * 2 / mid.length),
+                2 + Math.round((index + 1) * 2 / mid.length));
         });
-        const rest = [station, antswitch].filter(Boolean);
+        span(stack, 4, 5);
+        const rest = [station].filter(Boolean);
+        const end = stack ? 4 : 5;
         if (!amp) {
-            rest.forEach((node, index) => {
-                span(node, 1 + Math.round(index * 4 / rest.length),
-                    1 + Math.round((index + 1) * 4 / rest.length));
-            });
+            rest.forEach(node => span(node, 1, end));
         } else if (!rest.length) {
-            span(amp, 1, 5);
+            span(amp, 1, end);
         } else {
             span(amp, 1, 3);
-            rest.forEach((node, index) => {
-                span(node, 3 + Math.round(index * 2 / rest.length),
-                    3 + Math.round((index + 1) * 2 / rest.length));
-            });
+            span(rest[0], 3, end);
         }
         if (state.map) state.map.resize();
     }
@@ -2485,6 +2699,14 @@ export function createOpPage(ctx) {
             flags.push('<span class="op-amp-chip">' + esc(reason) + '</span>');
         }
         const face = ampReadings(amp, stale);
+        /* 功放设置入口：按钮只来自型号 controls，点一下发 amp_set。
+         * 手动设备没有可控动作，不渲染这一行。 */
+        const controls = manual ? [] : ampControls(device);
+        const actions = controls.length ? '<div class="op-amp-actions">' + controls.map(item => {
+            const label = t(item.label);
+            return '<button type="button" data-op-amp="' + esc(item.action) + '">' +
+                esc(label === item.label ? item.action : label) + '</button>';
+        }).join('') + '<span class="op-device-result"></span></div>' : '';
         return '<article class="op-amp" data-state="' +
                 (hasReading ? (stale ? 'stale' : 'live') : 'empty') +
                 '" data-tx="' + (transmitting ? '1' : '0') + '" data-alarm="' + (alarm ? '1' : '0') +
@@ -2499,7 +2721,7 @@ export function createOpPage(ctx) {
                     esc((frequency / 1e6).toFixed(3)) + ' <i>MHz</i></span>') +
                 (band ? '<span class="op-amp-band">' + esc(band) + '</span>' : '') +
                 (flags.length ? '<span class="op-amp-flags">' + flags.join('') + '</span>' : '') +
-            '</div>' + face + '</article>';
+            '</div>' + face + actions + '</article>';
     }
 
     function renderAmps() {
@@ -2527,7 +2749,7 @@ export function createOpPage(ctx) {
             if (status.state !== 'offline' && ampTransmitting(status.amp)) txCount += 1;
         }
         /* 功放只列本席位链路上的那几台，标题里必须说清是谁的链路。 */
-        summary.push('<span>' + esc(seatNameOf(currentSeat())) + '</span>');
+        summary.push('<span>' + esc(seatDisplayName(currentSeat())) + '</span>');
         summary.push('<span>' + esc(t('op.amp.count', {n: devices.length})) + '</span>');
         if (txCount) summary.push('<span class="live">TX ' + txCount + '</span>');
         if (alarmCount) summary.push('<span class="bad">' + esc(t('op.amp.alarm')) + ' ' + alarmCount + '</span>');
@@ -2539,13 +2761,46 @@ export function createOpPage(ctx) {
             : ampSkeleton(t('op.amp.none'), t('op.amp.noneHint'));
     }
 
+    /* 失败信息同时弹到页面顶部：卡片底部那一行经常被裁在可视区外，
+     * 操作员首屏什么也看不到。成功仍只写卡片内联提示，避免刷屏。 */
+    let toastTimer = null;
+    function opToast(text) {
+        if (!text) return;
+        let el = document.getElementById('opToast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'opToast';
+            el.className = 'op-toast hidden';
+            el.setAttribute('role', 'status');
+            el.setAttribute('aria-live', 'assertive');
+            document.body.appendChild(el);
+        }
+        el.textContent = text;
+        el.classList.remove('hidden');
+        /* 连续失败时重新播放出现动画：只改文字再重置计时器，视觉上像是
+         * 第二次提示没出现，这里先摘掉动画类再强制回流。 */
+        el.classList.remove('op-toast-show');
+        void el.offsetWidth;
+        el.classList.add('op-toast-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            el.classList.remove('op-toast-show');
+            el.classList.add('hidden');
+        }, 6000);
+    }
+
     function deviceFeedback(target, ok, text) {
+        const message = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
+        /* target 可能是按钮、chip，也可能就是卡片本身（功放面板没有
+         * .op-device 外壳），两种都要找得到反馈行。 */
         const card = target && target.closest ? target.closest('.op-device') : null;
-        if (!card) return;
-        const note = card.querySelector('.op-device-result');
-        if (!note) return;
-        note.textContent = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
-        note.classList.toggle('bad', !ok);
+        const note = (card || target) && (card || target).querySelector
+            ? (card || target).querySelector('.op-device-result') : null;
+        if (note) {
+            note.textContent = message;
+            note.classList.toggle('bad', !ok);
+        }
+        if (!ok) opToast(message);
     }
 
     function errorNote(result, error) {
@@ -2558,7 +2813,7 @@ export function createOpPage(ctx) {
         return text === key ? '' : ' · ' + text;
     }
 
-    async function runDeviceCommand(card, device, body) {
+    async function runDeviceCommand(card, device, body, {notifySuccess = false} = {}) {
         try {
             const result = await sendDeviceCommand(device.id, body, {seat: commandSeat()});
             const ok = !!result && result.ok !== false;
@@ -2570,6 +2825,9 @@ export function createOpPage(ctx) {
             if (ok) {
                 if (body.command === 'rotate') state.rotorTarget = body.azimuth;
                 await loadDevices();
+                /* 成功回执写在卡片里会被随后的快照重绘冲掉，停止这类一次性
+                 * 动作必须额外给顶部 toast，保证成功/失败都看得见。 */
+                if (notifySuccess) opToast(done);
             }
             return ok;
         } catch (error) {
@@ -2585,7 +2843,12 @@ export function createOpPage(ctx) {
         }
         const id = state.towerHold;
         state.towerHold = null;
-        if (id) void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()});
+        if (id) {
+            /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
+             * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。 */
+            void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()})
+                .catch(() => null);
+        }
     }
 
     function startTowerHold(card, device, direction) {
@@ -2596,7 +2859,10 @@ export function createOpPage(ctx) {
                 stopTowerHold();
                 return;
             }
-            void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()});
+            /* 重复帧只维持"按住"，失败必须静默：否则设备未配置时每 500ms
+             * 抛一次未捕获 Promise 拒绝，把控制台刷满。 */
+            void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()})
+                .catch(() => null);
         }, 500);
         void runDeviceCommand(card, device, {command: 'tower_hold', direction});
     }
@@ -3234,7 +3500,8 @@ export function createOpPage(ctx) {
             saveMapSource(state.map.provider);
             renderMapLegend();
         });
-        $('#opBottom')?.addEventListener('click', async event => {
+        /* 设备控制点击：旋转器卡和塔/切换卡共用同一套委托逻辑。 */
+        const deviceClick = async event => {
             const claimButton = event.target.closest('[data-op-claim]');
             if (claimButton) {
                 const action = claimButton.dataset.opClaim;
@@ -3261,13 +3528,31 @@ export function createOpPage(ctx) {
                 renderBottom();
                 return;
             }
+            const presetTap = event.target.closest('[data-op-preset]');
+            if (presetTap) {
+                /* 指针事件已经处理过（presetUp 里已下发/已开编辑器），这次
+                 * click 只是浏览器补发的事件，不能再触发一次。 */
+                if (presetPointerHandled) {
+                    presetPointerHandled = false;
+                    return;
+                }
+                activatePreset(Number(presetTap.dataset.opPreset));
+                return;
+            }
+            const presetEdit = event.target.closest('[data-op-preset-edit]');
+            if (presetEdit) {
+                presetEditMode = !presetEditMode;
+                antennaDirty = true;
+                renderBottom();
+                return;
+            }
             const card = event.target.closest('.op-device');
             if (!card) return;
             const device = controlDevices().find(item => item.id === card.dataset.opDevice);
             if (!device) return;
             const towerStop = event.target.closest('[data-op-tower="stop"]');
             if (towerStop) {
-                void runDeviceCommand(card, device, {command: 'tower_stop'});
+                void runDeviceCommand(card, device, {command: 'tower_stop'}, {notifySuccess: true});
                 return;
             }
             const command = event.target.closest('[data-op-cmd]');
@@ -3288,6 +3573,20 @@ export function createOpPage(ctx) {
                     outlet: outlet ? outlet.value : ''
                 });
             }
+        };
+        [$('#opBottom'), $('#opControls')].forEach(host => host?.addEventListener('click', deviceClick));
+        /* 功放设置入口：按钮来自型号 controls，只发 amp_set（standby/operate 等），
+         * 不提供任何设备配置项；失败同时写卡片与顶部 toast。 */
+        $('#opAmpGrid')?.addEventListener('click', event => {
+            const button = event.target.closest('[data-op-amp]');
+            if (!button) return;
+            const card = button.closest('[data-amp]');
+            if (!card) return;
+            const device = ampDevices().find(item => String(item.id) === card.dataset.amp);
+            if (!device) return;
+            const control = ampControls(device).find(item => item.action === button.dataset.opAmp);
+            if (!control) return;
+            void runDeviceCommand(card, device, {command: 'amp_set', args: control.delta});
         });
         // 天线切换按钮：委托绑定，一副天线一个 chip。
         $('#opAntSwitch')?.addEventListener('click', event => {
@@ -3304,7 +3603,7 @@ export function createOpPage(ctx) {
         $('#opBandLink')?.addEventListener('change', event => {
             void applyBandLink(event.target.checked);
         });
-        $('#opBottom')?.addEventListener('pointerdown', event => {
+        const towerPointerDown = event => {
             const button = event.target.closest('[data-op-tower]');
             if (!button || button.dataset.opTower === 'stop') return;
             const card = event.target.closest('.op-device');
@@ -3313,7 +3612,8 @@ export function createOpPage(ctx) {
             if (!device) return;
             event.preventDefault();
             startTowerHold(card, device, button.dataset.opTower);
-        });
+        };
+        [$('#opBottom'), $('#opControls')].forEach(host => host?.addEventListener('pointerdown', towerPointerDown));
         document.addEventListener('pointerup', stopTowerHold);
         window.addEventListener('blur', stopTowerHold);
         $('#opBottom')?.addEventListener('pointerdown', event => {
@@ -3342,6 +3642,7 @@ export function createOpPage(ctx) {
             pressTimer = null;
             pressIndex = null;
             pressLongFired = false;
+            presetPointerHandled = false;
         });
         /* The preset dialog lives on <body>, so its handlers bind there, not on
          * #opBottom. Clicking the backdrop is a cancel; Esc closes; Enter in a
@@ -3354,7 +3655,14 @@ export function createOpPage(ctx) {
             if (event.target.closest('[data-op-preset-cancel]')) { closePresetEditor(); return; }
         });
         presetDialogHost.addEventListener('keydown', event => {
-            if (event.key === 'Escape') { closePresetEditor(); return; }
+            /* Esc 关掉编辑器的同时退出编辑模式，按钮不能停在「完成编辑」。 */
+            if (event.key === 'Escape') {
+                presetEditMode = false;
+                antennaDirty = true;
+                closePresetEditor();
+                renderBottom();
+                return;
+            }
             if (event.key !== 'Enter') return;
             const el = event.target;
             if (el && el.matches && el.matches('[data-op-preset-name],[data-op-preset-angle]')) {

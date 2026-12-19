@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="css/style.css?v=3.0.7">
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.1">
-    <link rel="stylesheet" href="css/op.css?v=1.5.1">
+    <link rel="stylesheet" href="css/op.css?v=1.5.7">
     <link rel="stylesheet" href="css/devices.css?v=2.1.1">
     <link rel="stylesheet" href="css/stats.css?v=1.1.1">
     <link rel="stylesheet" href="shared/opponents/opponents.css?v=2.5.1">
@@ -176,22 +176,35 @@
                 <div class="op-camera-body" id="opCameraBody"></div>
             </section>
 
-            <section class="op-card op-device-card">
-                <div class="op-bottom-head">
-                    <h3 id="opBottomTitle" data-i18n="op.bottom.devices">Device control</h3>
-                    <span id="opBottomNote" class="op-bottom-note"></span>
-                </div>
-                <div class="op-bottom-body" id="opBottom"></div>
-            </section>
+            <!-- 设备列：旋转器、塔/切换器/矩阵、天线切换各自独立卡片，纵向排列。
+                 每个区块按设备是否存在显隐，互不覆盖；内容超高时整列滚动。 -->
+            <div class="op-device-stack">
+                <section class="op-card op-device-card">
+                    <div class="op-bottom-head">
+                        <h3 id="opBottomTitle" data-i18n="op.bottom.devices">Rotator</h3>
+                        <span id="opBottomNote" class="op-bottom-note"></span>
+                    </div>
+                    <div class="op-bottom-body" id="opBottom"></div>
+                </section>
 
-            <!-- 天线切换：列出本席位电台同轴拓扑可达的天线，点一下即接通链路。 -->
-            <section class="op-card op-antswitch-card">
-                <div class="op-bottom-head">
-                    <h3 id="opAntSwitchTitle" data-i18n="op.antswitch.title">Antenna switching</h3>
-                    <span id="opAntSwitchNote" class="op-bottom-note"></span>
-                </div>
-                <div id="opAntSwitch" class="op-antswitch"></div>
-            </section>
+                <!-- 塔 / 切换器 / 矩阵：只下发控制指令，配置仍在设备页。 -->
+                <section class="op-card op-controls-card">
+                    <div class="op-bottom-head">
+                        <h3 id="opControlsTitle" data-i18n="op.controls.title">Tower / switch</h3>
+                        <span id="opControlsNote" class="op-bottom-note"></span>
+                    </div>
+                    <div class="op-controls-body" id="opControls"></div>
+                </section>
+
+                <!-- 天线切换：列出本席位电台同轴拓扑可达的天线，点一下即接通链路。 -->
+                <section class="op-card op-antswitch-card">
+                    <div class="op-bottom-head">
+                        <h3 id="opAntSwitchTitle" data-i18n="op.antswitch.title">Antenna switching</h3>
+                        <span id="opAntSwitchNote" class="op-bottom-note"></span>
+                    </div>
+                    <div id="opAntSwitch" class="op-antswitch"></div>
+                </section>
+            </div>
 
             <aside class="op-rail op-right">
                 <section class="op-card op-space-card">
@@ -1006,7 +1019,7 @@
     <script src="vendor/leaflet/leaflet.js"></script>
     <script src="vendor/leaflet-heat.js"></script>
     <script src="js/i18n-gap.js?v=2.4.4"></script>
-    <script src="js/i18n.js?v=2.4.20"></script>
+    <script src="js/i18n.js?v=2.4.22"></script>
     <script>
         /* Classic top-level const declarations are not window properties. */
         window.I18N = I18N;
@@ -1015,7 +1028,7 @@
     </script>
     <script src="shared/map/data/land.js?v=2.4.1"></script>
     <script src="shared/map/data/borders-50m.js?v=2.4.1"></script>
-    <script type="module" src="js/main.mjs?v=2.4.13"></script>
+    <script type="module" src="js/main.mjs?v=2.4.19"></script>
 </body>
 </html>
 
