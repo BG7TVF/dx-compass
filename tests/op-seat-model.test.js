@@ -432,6 +432,84 @@ test('塔由天线父链自动推导：一塔多天线只出一张，链路外�
     assert.ok(!seat.chain.some(item => item.device_id === 'ant-x' || item.device_id === 'tw-2'));
 });
 
+test('SO2R 两路不同天线：两副天线的旋转器都显示，共用塔只出一张', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const devices = [
+        device({id: 'radio-1', type: 'radio', bands: '', config_json: JSON.stringify({seat: 1, computer: 'PC-A', model: 'IC-7610'})}),
+        device({id: 'radio-2', type: 'radio', bands: '', config_json: JSON.stringify({seat: 1, computer: 'PC-B', model: 'FT-817'})}),
+        device({id: 'amp-1', type: 'amp', bands: ''}),
+        device({id: 'amp-2', type: 'amp', bands: ''}),
+        device({id: 'mx-1', type: 'matrix', bands: '', config_json: JSON.stringify({in_count: 2, out_count: 2})}),
+        device({id: 'ant-a', type: 'antenna', bands: '20m', parent_id: 'rot-1'}),
+        device({id: 'ant-b', type: 'antenna', bands: '20m', parent_id: 'rot-2'}),
+        device({id: 'rot-1', type: 'rotator', bands: '', parent_id: 'tw-1'}),
+        device({id: 'rot-2', type: 'rotator', bands: '', parent_id: 'tw-1'}),
+        device({id: 'tw-1', type: 'tower', bands: ''})
+    ];
+    const links = [
+        rfRow('radio-1', 'out', 'amp-1', 'in'),
+        rfRow('amp-1', 'out', 'mx-1', 'in1'),
+        rfRow('radio-2', 'out', 'amp-2', 'in'),
+        rfRow('amp-2', 'out', 'mx-1', 'in2'),
+        rfRow('mx-1', 'out1', 'ant-a', 'in'),
+        rfRow('mx-1', 'out2', 'ant-b', 'in')
+    ];
+    const seat = ownership.project({
+        devices, links,
+        radioStates: {
+            'PC-A:1': radioState(now),
+            'PC-B:1': radioState(now, {computerName: 'pc-b', radioName: 'FT-817'})
+        },
+        selections: {'mx-1': {in1: 'out1', in2: 'out2'}},
+        now
+    }).by_seat.S1;
+    assert.equal(seat.primary_antenna_id, 'ant-a');
+    assert.deepEqual(seat.rotator_ids, ['rot-1', 'rot-2']);
+    assert.deepEqual(seat.tower_ids, ['tw-1']);
+    const ids = seat.chain.map(item => item.device_id);
+    assert.equal(new Set(ids).size, ids.length, '链路设备必须按 device id 去重');
+    for (const id of ['radio-1', 'radio-2', 'amp-1', 'amp-2', 'mx-1', 'ant-a', 'ant-b', 'rot-1', 'rot-2', 'tw-1']) {
+        assert.equal(ids.filter(item => item === id).length, 1, id + ' 只能出现一次');
+    }
+});
+
+test('SO2R 两路接同一天线：链路与旋转器/塔全部去重', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const devices = [
+        device({id: 'radio-1', type: 'radio', bands: '', config_json: JSON.stringify({seat: 1, computer: 'PC-A', model: 'IC-7610'})}),
+        device({id: 'radio-2', type: 'radio', bands: '', config_json: JSON.stringify({seat: 1, computer: 'PC-B', model: 'FT-817'})}),
+        device({id: 'amp-1', type: 'amp', bands: ''}),
+        device({id: 'amp-2', type: 'amp', bands: ''}),
+        device({id: 'mx-1', type: 'matrix', bands: '', config_json: JSON.stringify({in_count: 2, out_count: 1})}),
+        device({id: 'ant-a', type: 'antenna', bands: '20m', parent_id: 'rot-1'}),
+        device({id: 'rot-1', type: 'rotator', bands: '', parent_id: 'tw-1'}),
+        device({id: 'tw-1', type: 'tower', bands: ''})
+    ];
+    const links = [
+        rfRow('radio-1', 'out', 'amp-1', 'in'),
+        rfRow('amp-1', 'out', 'mx-1', 'in1'),
+        rfRow('radio-2', 'out', 'amp-2', 'in'),
+        rfRow('amp-2', 'out', 'mx-1', 'in2'),
+        rfRow('mx-1', 'out1', 'ant-a', 'in')
+    ];
+    const seat = ownership.project({
+        devices, links,
+        radioStates: {
+            'PC-A:1': radioState(now),
+            'PC-B:1': radioState(now, {computerName: 'pc-b', radioName: 'FT-817'})
+        },
+        selections: {'mx-1': {in1: 'out1', in2: 'out1'}},
+        now
+    }).by_seat.S1;
+    assert.deepEqual(seat.rotator_ids, ['rot-1']);
+    assert.deepEqual(seat.tower_ids, ['tw-1']);
+    const ids = seat.chain.map(item => item.device_id);
+    assert.equal(new Set(ids).size, ids.length, '共用天线时不能重复出链路节点');
+    for (const id of ['mx-1', 'ant-a', 'rot-1', 'tw-1']) {
+        assert.equal(ids.filter(item => item === id).length, 1, id + ' 只能出现一次');
+    }
+});
+
 test('链路 DTO：切换器只作路由节点；功放只算切换器之前的', () => {
     const now = new Date('2026-03-01T12:00:00.000Z');
     const devices = [

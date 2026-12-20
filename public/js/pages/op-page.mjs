@@ -1269,6 +1269,7 @@ export function createOpPage(ctx) {
      * 下一次轮询扇区就会回到旋转器实时方位。 */
     function clearRotorTarget() {
         state.rotorTarget = null;
+        rotorTargets.clear();
         if (state.rotorTimer) {
             clearTimeout(state.rotorTimer);
             state.rotorTimer = null;
@@ -1308,6 +1309,7 @@ export function createOpPage(ctx) {
             return;
         }
         state.rotorTarget = Math.round(deg);
+        rotorTargets.set(rotator.id, state.rotorTarget);
         /* 点击只叠加目标光束；±30° 扇区继续由 activeAzimuth() 的实时方位驱动，
          * 绝不因为点击而转向目标。 */
         void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: state.rotorTarget}, {seat: commandSeat()})
@@ -1387,6 +1389,25 @@ export function createOpPage(ctx) {
         return item ? deviceById(item.device_id) : null;
     }
 
+    /* 双链路：服务端把两副天线的旋转器/塔按 device id 去重后放在
+     * rotator_ids / tower_ids；旧快照没有数组时退回 chain 里的第一台。 */
+    function chainDevices(field, type) {
+        const hit = seatOwnership();
+        const view = hit ? hit.view : null;
+        const ids = view && Array.isArray(view[field]) ? view[field] : [];
+        if (ids.length) return ids.map(deviceById).filter(Boolean);
+        const one = chainDevice(type);
+        return one ? [one] : [];
+    }
+
+    function rotatorDevices() {
+        return chainDevices('rotator_ids', 'rotator');
+    }
+
+    function towerDevices() {
+        return chainDevices('tower_ids', 'tower');
+    }
+
     /* 塔卡片：只显示当前接通天线的最近 tower 祖先（父链由服务端 resolveTower 推导）。
      * 切换器/矩阵不出卡片——它们只是链路里的路由节点，天线选择就是链路入口。
      * 超过 1 小时没有 UDP 与 TX 源上报的席位，按钮直接禁用（服务端也会拒绝）。 */
@@ -1399,15 +1420,18 @@ export function createOpPage(ctx) {
         const host = $('#opTower');
         if (!host) return;
         const note = $('#opTowerNote');
-        const tower = chainDevice('tower');
-        if (!tower) {
+        const towers = towerDevices();
+        if (!towers.length) {
             if (note) note.textContent = '';
             host.innerHTML = '<div class="op-empty">' + esc(t('op.tower.none')) + '</div>';
             return;
         }
         const locked = seatLocked();
-        if (note) note.textContent = locked ? t('op.seat.locked') : (tower.name || '');
-        host.innerHTML = '<div class="op-device" data-op-device="' + esc(tower.id) + '">' +
+        if (note) note.textContent = locked
+            ? t('op.seat.locked')
+            : towers.map(tower => tower.name || tower.id).join(' / ');
+        host.innerHTML = towers.map(tower =>
+            '<div class="op-device" data-op-device="' + esc(tower.id) + '">' +
             '<div class="op-device-head"><b>' + esc(tower.name || tower.id) + '</b>' +
                 '<span>' + esc(t('dev.type.tower')) + '</span></div>' +
             '<div class="op-device-controls">' +
@@ -1418,7 +1442,7 @@ export function createOpPage(ctx) {
                 '<button type="button" data-op-tower="stop"' + (locked ? ' disabled' : '') + '>' +
                     esc(t('op.device.tower.stop')) + '</button>' +
             '</div>' +
-            '<span class="op-device-result"></span></div>';
+            '<span class="op-device-result"></span></div>').join('');
     }
 
     function commandSeat() {
@@ -1430,8 +1454,11 @@ export function createOpPage(ctx) {
     /* Accumulated (un-wrapped) needle angles so the compass always turns the
      * short way across the 0/360 seam instead of spinning a full circle. Reset
      * whenever the panel is rebuilt for a different rotator or seat. */
-    let needleAngle = null;
-    let targetAngle = null;
+    /* SO2R 双链路会有多张罗盘：角度按旋转器 id 各记一份，避免互相带动。 */
+    const needleAngles = new Map();
+    const targetAngles = new Map();
+    /* 双链路时每台旋转器各记自己的指令目标，微调不会从邻座角度起算。 */
+    const rotorTargets = new Map();
 
     function shortestDelta(from, to) {
         let d = (to - from) % 360;
@@ -1450,9 +1477,11 @@ export function createOpPage(ctx) {
     // 当前天线控制面板所聚焦的旋转器 id，用于识别「换了一台旋转器」。
     let rotorFocusId = '';
     let presetEditing = null;
+    let presetRotatorId = '';
     let pressTimer = null;
     let pressLongFired = false;
     let pressIndex = null;
+    let pressRotatorId = '';
     /* 指针序列已经处理过快捷格时置位，避免随后的 click 再触发一次；
      * 键盘/脚本直接 click（没有 pointerdown）时用它走同一条 activatePreset。 */
     let presetPointerHandled = false;
@@ -1530,7 +1559,7 @@ export function createOpPage(ctx) {
             el.innerHTML = '';
             return;
         }
-        const preset = presetAt(presetEditing, rotatorDevice());
+        const preset = presetAt(presetEditing, deviceById(presetRotatorId) || rotatorDevice());
         el.innerHTML =
             '<div class="op-preset-backdrop" data-op-preset-cancel></div>' +
             '<div class="op-ant-editor op-preset-dialog" role="dialog" aria-modal="true">' +
@@ -1552,14 +1581,21 @@ export function createOpPage(ctx) {
         if (nameEl) nameEl.focus();
     }
 
-    function openPresetEditor(index) {
+    function openPresetEditor(index, rotatorId) {
         presetEditing = index;
+        presetRotatorId = String(rotatorId || (rotatorDevice() ? rotatorDevice().id : ''));
         renderPresetEditor();
     }
 
     function closePresetEditor() {
         presetEditing = null;
+        presetRotatorId = '';
         renderPresetEditor();
+    }
+
+    /* 编辑器/保存/清除都对准打开它的那台旋转器，不能回落到主旋转器。 */
+    function presetEditorRotator() {
+        return deviceById(presetRotatorId) || rotatorDevice();
     }
 
     function savePresetFromForm(index) {
@@ -1574,54 +1610,64 @@ export function createOpPage(ctx) {
         }
         const name = String(nameEl.value).trim().slice(0, 24) ||
             t('op.device.rotator.preset', {n: index + 1});
+        const rotator = presetEditorRotator();
         closePresetEditor();
-        writePreset(index, {label: name, azimuth: normDeg(azimuth)}, rotatorDevice());
+        writePreset(index, {label: name, azimuth: normDeg(azimuth)}, rotator);
     }
 
     function clearPreset(index) {
+        const rotator = presetEditorRotator();
         closePresetEditor();
-        writePreset(index, null, rotatorDevice());
+        writePreset(index, null, rotator);
     }
 
     /* Fire a preset. Short click steers straight to its bearing; the separate
      * 「编辑快捷转向」toggle (or a long press) opens the editor instead, so the
      * primary click never turns into a configuration dialog. */
-    function activatePreset(index) {
+    function activatePreset(index, rotatorId) {
+        const rotator = deviceById(rotatorId) || rotatorDevice();
         if (presetEditMode) {
-            openPresetEditor(index);
+            openPresetEditor(index, rotator ? rotator.id : '');
             return;
         }
-        const rotator = rotatorDevice();
         const preset = presetAt(index, rotator);
         if (!preset) {
-            openPresetEditor(index);
+            openPresetEditor(index, rotator ? rotator.id : '');
             return;
         }
         if (!rotator) return;
-        state.rotorTarget = preset.azimuth;
+        rotorTargets.set(rotator.id, preset.azimuth);
+        const primary = rotatorDevice();
+        if (!primary || String(primary.id) === String(rotator.id)) {
+            state.rotorTarget = preset.azimuth;
+        }
         /* 走统一的下发通道：失败时卡片内联文字和顶部 toast 都会出现。
          * 此前这里用 .catch 把错误吞掉，快捷转向失败在首屏完全看不到。 */
-        const target = document.querySelector('[data-op-preset="' + index + '"]') || $('#opBottom');
+        const card = document.querySelector(
+            '.op-antenna[data-op-device="' + String(rotator.id) + '"]');
+        const target = (card && card.querySelector('[data-op-preset="' + index + '"]')) || $('#opBottom');
         void runDeviceCommand(target, rotator, {command: 'rotate', azimuth: preset.azimuth});
     }
 
-    function presetDown(index) {
+    function presetDown(index, rotatorId) {
         pressIndex = index;
+        pressRotatorId = String(rotatorId || '');
         pressLongFired = false;
         presetPointerHandled = true;
         clearTimeout(pressTimer);
         pressTimer = setTimeout(() => {
             pressLongFired = true;
-            openPresetEditor(index);
+            openPresetEditor(index, pressRotatorId);
         }, 500);
     }
 
     function presetUp() {
         clearTimeout(pressTimer);
         pressTimer = null;
-        if (!pressLongFired && pressIndex !== null) activatePreset(pressIndex);
+        if (!pressLongFired && pressIndex !== null) activatePreset(pressIndex, pressRotatorId);
         pressLongFired = false;
         pressIndex = null;
+        pressRotatorId = '';
     }
 
     /* Left / right trim: a tap nudges ±1°, holding repeats ±10° and accumulates
@@ -1631,13 +1677,17 @@ export function createOpPage(ctx) {
     function jogBaseValue(rotator) {
         const snap = deviceSnapshot();
         const view = (snap && (snap.rotators || {})[rotator.id]) || {};
-        if (Number.isFinite(state.rotorTarget)) return normDeg(state.rotorTarget);
+        const commanded = rotorTargets.get(rotator.id);
+        if (Number.isFinite(commanded)) return normDeg(commanded);
         const physical = Number(view.physical_azimuth);
         return Number.isFinite(physical) ? normDeg(physical) : null;
     }
 
     function jogSend(rotator, target) {
-        state.rotorTarget = target;
+        rotorTargets.set(rotator.id, target);
+        const primary = rotatorDevice();
+        // 地图目标光束只跟随主旋转器；第二台的目标只留在本地，避免画错方位。
+        if (!primary || String(primary.id) === String(rotator.id)) state.rotorTarget = target;
         return sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: target},
             {seat: commandSeat()}).catch(error => {
                 /* 微调也可能被设备拒绝（未配置通道、互锁），同样要能看见。 */
@@ -1694,22 +1744,26 @@ export function createOpPage(ctx) {
      * `assigned` / `candidates` guess. Shared by rotatorDevice() (needs the
      * rotator) and the coverage heading (needs the antenna + its install offset). */
     function pickAntenna() {
-        /* 只认服务端链路里的天线：没有接通天线就没有旋转器卡片，
-         * 不再按“任意一台旋转器”兜底，链路外的设备一律不显示。 */
+        /* 只认服务端链路里的主天线：双链路时地图与摄像头跟随第一条链路，
+         * 每台旋转器卡片仍各自读自己的设备状态。 */
+        const hit = seatOwnership();
+        const view = hit ? hit.view : null;
+        const primaryId = view && view.primary_antenna_id
+            ? String(view.primary_antenna_id) : '';
         const chain = seatChain();
-        const item = chain.find(entry => entry.type === 'antenna');
+        const item = primaryId
+            ? chain.find(entry => String(entry.device_id) === primaryId)
+            : chain.find(entry => entry.type === 'antenna');
         if (!item) return null;
         const own = (deviceSnapshot() && deviceSnapshot().ownership) || {};
         const antenna = (Array.isArray(own.antennas) ? own.antennas : [])
             .find(entry => String(entry.id) === String(item.device_id));
         if (!antenna) return null;
-        const rotatorItem = chain.find(entry => entry.type === 'rotator');
-        return {antenna, rotator: rotatorItem ? deviceById(rotatorItem.device_id) : null};
+        return {antenna, rotator: rotatorDevices()[0] || null};
     }
 
     function rotatorDevice() {
-        const picked = pickAntenna();
-        return picked && picked.rotator ? picked.rotator : null;
+        return rotatorDevices()[0] || null;
     }
 
     /* Map coverage heading = the ANTENNA's LIVE pointing (rotator physical + the
@@ -1755,36 +1809,37 @@ export function createOpPage(ctx) {
         if (state.map) state.map.setCoverage(activeAzimuth());
     }
 
-    /* Antenna control: no device cards. The one rotator that steers the
-     * antenna this seat is using drives a live bearing compass; the map wedge
-     * (op-map.setCoverage) shares the same heading. */
+    /* Antenna control: no device cards. SO2R 两条链路各自有一台旋转器，
+     * 每台一张罗盘卡；地图扇区仍跟随主天线。 */
     function renderBottom() {
         /* 塔在独立卡片里，只显示当前接通天线的最近塔祖先。 */
         renderTower();
         const host = $('#opBottom');
         if (!host) return;
         const note = $('#opBottomNote');
-        const rotator = rotatorDevice();
-        const focusId = rotator ? String(rotator.id) : '';
+        const rotators = rotatorDevices();
+        const focusId = rotators.map(item => String(item.id)).join('|');
         if (focusId !== rotorFocusId) {
             rotorFocusId = focusId;
             /* 焦点换到另一台旋转器：上一台的目标方位、目标光束和超时计时器
              * 都要一起作废，否则旧天线的目标会带到新天线上。 */
             clearRotorTarget();
         }
-        if (rotator) {
-            if (note) note.textContent = rotator.name || '';
-            const view = ((deviceSnapshot() || {}).rotators || {})[rotator.id] || {};
-            const key = String(rotator.id) + '|' + String(currentSeat());
+        if (rotators.length) {
+            if (note) note.textContent = rotators.map(item => item.name || item.id).join(' / ');
+            const key = focusId + '|' + String(currentSeat());
             if (host.dataset.antennaKey !== key) closePresetEditor();
             if (host.dataset.antennaKey !== key || antennaDirty) {
                 host.dataset.antennaKey = key;
                 antennaDirty = false;
-                needleAngle = null;
-                targetAngle = null;
-                host.innerHTML = antennaMarkup(rotator);
+                needleAngles.clear();
+                targetAngles.clear();
+                const compact = rotators.length > 1;
+                host.innerHTML = rotators
+                    .map((item, index) => antennaMarkup(item, index, compact)).join('');
             }
-            updateAntenna(view);
+            const views = (deviceSnapshot() || {}).rotators || {};
+            rotators.forEach(item => updateAntenna(item, views[item.id] || {}));
             return;
         }
         delete host.dataset.antennaKey;
@@ -2225,10 +2280,12 @@ export function createOpPage(ctx) {
         return out;
     }
 
-    function antennaMarkup(rotator) {
+    function antennaMarkup(rotator, index, compact) {
         const locked = seatLocked();
         const off = locked ? ' disabled' : '';
-        return '<div class="op-antenna op-device" data-op-device="' + esc(rotator.id) + '">' +
+        return '<div class="op-antenna op-device' + (index ? ' op-antenna-split' : '') +
+            (compact ? ' op-antenna-compact' : '') +
+            '" data-op-device="' + esc(rotator.id) + '">' +
             '<div class="op-compass"><svg class="op-compass-svg" viewBox="0 0 120 120" aria-hidden="true">' +
             '<circle class="op-compass-face" cx="60" cy="60" r="56"/>' +
             '<circle class="op-compass-ring" cx="60" cy="60" r="57"/>' +
@@ -2263,30 +2320,38 @@ export function createOpPage(ctx) {
     /* Only the needle, numbers and state text change between polls, so the DOM
      * is built once and nudged here; that keeps the CSS transition animating
      * smoothly as the rotator actually moves. */
-    function updateAntenna(view) {
+    function updateAntenna(rotator, view) {
         const host = $('#opBottom');
-        if (!host) return;
+        if (!host || !rotator) return;
+        const card = host.querySelector('.op-antenna[data-op-device="' + String(rotator.id) + '"]');
+        if (!card) return;
         const az = Number(view.physical_azimuth);
         const finite = Number.isFinite(az);
-        const needle = host.querySelector('[data-compass-needle]');
+        const needle = card.querySelector('[data-compass-needle]');
         if (needle && finite) {
-            needleAngle = needleAngle === null ? ((az % 360) + 360) % 360 : needleAngle + shortestDelta(needleAngle, az);
-            needle.style.transform = 'rotate(' + needleAngle.toFixed(2) + 'deg)';
+            const previous = needleAngles.get(rotator.id);
+            const next = previous === undefined || previous === null
+                ? ((az % 360) + 360) % 360 : previous + shortestDelta(previous, az);
+            needleAngles.set(rotator.id, next);
+            needle.style.transform = 'rotate(' + next.toFixed(2) + 'deg)';
         }
-        const azText = host.querySelector('[data-compass-az]');
+        const azText = card.querySelector('[data-compass-az]');
         if (azText) azText.textContent = finite ? String(Math.round(az)) : '—';
         const tgt = Number(view.target_azimuth);
-        const targetEl = host.querySelector('[data-compass-target]');
+        const targetEl = card.querySelector('[data-compass-target]');
         if (targetEl) {
             if (Number.isFinite(tgt)) {
-                targetAngle = targetAngle === null ? ((tgt % 360) + 360) % 360 : targetAngle + shortestDelta(targetAngle, tgt);
-                targetEl.style.transform = 'rotate(' + targetAngle.toFixed(2) + 'deg)';
+                const previous = targetAngles.get(rotator.id);
+                const next = previous === undefined || previous === null
+                    ? ((tgt % 360) + 360) % 360 : previous + shortestDelta(previous, tgt);
+                targetAngles.set(rotator.id, next);
+                targetEl.style.transform = 'rotate(' + next.toFixed(2) + 'deg)';
                 targetEl.style.opacity = '1';
             } else {
                 targetEl.style.opacity = '0';
             }
         }
-        const targetLabel = host.querySelector('[data-compass-target-label]');
+        const targetLabel = card.querySelector('[data-compass-target-label]');
         if (targetLabel) {
             targetLabel.textContent = Number.isFinite(tgt)
                 ? t('op.device.rotator.target', {deg: Math.round(tgt)}) : '';
@@ -2697,7 +2762,13 @@ export function createOpPage(ctx) {
                 : t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
             deviceFeedback(card, ok, done + (ok ? '' : errorNote(result)));
             if (ok) {
-                if (body.command === 'rotate') state.rotorTarget = body.azimuth;
+                if (body.command === 'rotate') {
+                    rotorTargets.set(device.id, body.azimuth);
+                    const primary = rotatorDevice();
+                    if (!primary || String(primary.id) === String(device.id)) {
+                        state.rotorTarget = body.azimuth;
+                    }
+                }
                 await loadDevices();
                 /* 成功回执写在卡片里会被随后的快照重绘冲掉，停止这类一次性
                  * 动作必须额外给顶部 toast，保证成功/失败都看得见。 */
@@ -3410,7 +3481,9 @@ export function createOpPage(ctx) {
                     presetPointerHandled = false;
                     return;
                 }
-                activatePreset(Number(presetTap.dataset.opPreset));
+                const antennaCard = presetTap.closest('.op-antenna');
+                activatePreset(Number(presetTap.dataset.opPreset),
+                    antennaCard ? antennaCard.dataset.opDevice : '');
                 return;
             }
             const presetEdit = event.target.closest('[data-op-preset-edit]');
@@ -3489,7 +3562,9 @@ export function createOpPage(ctx) {
             const jog = event.target.closest('[data-op-jog]');
             if (jog) {
                 if (jog.disabled) return;
-                const rotator = rotatorDevice();
+                const antennaCard = jog.closest('.op-antenna');
+                const rotator = deviceById(antennaCard ? antennaCard.dataset.opDevice : '') ||
+                    rotatorDevice();
                 if (!rotator) return;
                 event.preventDefault();
                 jogStart(rotator, Number(jog.dataset.opJog) < 0 ? -1 : 1);
@@ -3498,8 +3573,10 @@ export function createOpPage(ctx) {
             const preset = event.target.closest('[data-op-preset]');
             if (preset) {
                 if (preset.disabled) return;
+                const antennaCard = preset.closest('.op-antenna');
                 event.preventDefault();
-                presetDown(Number(preset.dataset.opPreset));
+                presetDown(Number(preset.dataset.opPreset),
+                    antennaCard ? antennaCard.dataset.opDevice : '');
             }
         });
         const releaseAntennaPress = () => { jogRelease(); presetUp(); };
@@ -3512,6 +3589,7 @@ export function createOpPage(ctx) {
             clearTimeout(pressTimer);
             pressTimer = null;
             pressIndex = null;
+            pressRotatorId = '';
             pressLongFired = false;
             presetPointerHandled = false;
         });

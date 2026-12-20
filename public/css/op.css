@@ -77,15 +77,57 @@ body[data-theme="light"] {
     grid-row: 2 / 4;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
 }
 .op-device-stack > .op-card { flex: 0 0 auto; min-height: 0; }
+/* SO2R 双链路会有多张罗盘：卡片按内容长高、由设备列整体滚动，
+ * 块与块之间留分隔线，绝不互相遮挡。 */
+.op-device-stack > .op-device-card .op-bottom { max-height: none; }
 .op-device-stack > .op-device-card .op-bottom-body { overflow: visible; }
 .op-device-stack > .op-device-card .op-antenna { flex: 0 0 auto; }
+.op-device-stack > .op-device-card .op-antenna-split {
+    margin-top: 2px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+}
+/* 一席两台旋转器时改用紧凑罗盘：两台、塔卡、天线切换在 1214×772 下
+ * 仍能同屏放下，不靠裁切或滚动才能点到按钮。 */
+.op-device-stack .op-device-card .op-antenna-compact {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-areas:
+        "compass turn"
+        "input input"
+        "quick quick"
+        "edit edit";
+    gap: 3px 6px;
+    justify-content: initial;
+}
+.op-device-stack .op-device-card .op-antenna-compact .op-compass {
+    grid-area: compass;
+    width: 48px;
+    height: 48px;
+    max-width: 48px;
+    margin: 0;
+    align-self: center;
+}
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-turn { grid-area: turn; gap: 4px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-jog { height: 22px; font-size: 11px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-current b { font-size: 15px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-current small { font-size: 8px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-target { min-height: 9px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-input { grid-area: input; gap: 4px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-input input,
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-input button { height: 22px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-quick { grid-area: quick; gap: 3px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-preset { min-height: 20px; padding: 1px 2px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-preset b { font-size: 9px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-preset i { font-size: 8px; }
+.op-device-stack .op-device-card .op-antenna-compact .op-ant-preset-edit { grid-area: edit; height: 16px; }
 .op-device-stack > .op-device-card .op-compass {
     flex: 0 0 auto;
     height: 80px;
@@ -418,8 +460,8 @@ body[data-theme="light"] {
     flex: 1 1 auto;
     min-width: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
-    grid-auto-rows: minmax(36px, auto);
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    grid-auto-rows: minmax(32px, auto);
     align-content: start;
     gap: 7px;
     padding: 0;

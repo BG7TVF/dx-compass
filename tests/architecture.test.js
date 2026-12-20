@@ -446,11 +446,11 @@ test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该�
     assert.ok(route, '天线→旋转器配对必须由 OP 页自动派生，供罗盘与覆盖扇区共用');
     // 只认服务端链路里“当前接通天线 + 它的最近旋转器祖先”，链路外一律不显示。
     assert.match(route, /const chain = seatChain\(\);/);
-    assert.match(route, /const item = chain\.find\(entry => entry\.type === 'antenna'\);/);
-    assert.match(route, /const rotatorItem = chain\.find\(entry => entry\.type === 'rotator'\);/);
-    assert.match(route, /rotator: rotatorItem \? deviceById\(rotatorItem\.device_id\) : null/);
-    // 派生结果变了就要重建面板（重建键含旋转器 id），否则旧天线的罗盘一直留着。
-    assert.match(op, /String\(rotator\.id\) \+ '\|' \+ String\(currentSeat\(\)\)/);
+    assert.match(route, /const item = primaryId[\s\S]{0,160}: chain\.find\(entry => entry\.type === 'antenna'\);/);
+    assert.match(route, /rotator: rotatorDevices\(\)\[0\] \|\| null/);
+    // 派生结果变了就要重建面板（重建键含全部旋转器 id），否则旧天线的罗盘一直留着。
+    assert.match(op, /const focusId = rotators\.map\(item => String\(item\.id\)\)\.join\('\|'\)/);
+    assert.match(op, /const key = focusId \+ '\|' \+ String\(currentSeat\(\)\);/);
     // 换到另一台旋转器时旧目标角、目标光束与超时计时器一起作废。
     assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?clearRotorTarget\(\);/);
 });
@@ -539,6 +539,23 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     // 设备快照每轮轮询、席位切换都要重新套用布局，组合变化无需手动刷新。
     assert.match(op, /renderCameraCard\(\);\s*\n\s*applyOpLayout\(\);/);
     assert.match(op, /function applyOpLayout\(\)/);
+});
+
+test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const css = read('public', 'css', 'op.css');
+    // 服务端给的是去重后的 rotator_ids / tower_ids，前端逐台渲染卡片。
+    assert.match(op, /function chainDevices\(field, type\)/);
+    assert.match(op, /function rotatorDevices\(\)/);
+    assert.match(op, /function towerDevices\(\)/);
+    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index, compact\)\)\.join\(''\)/);
+    assert.match(op, /host\.innerHTML = towers\.map\(tower =>/);
+    // 每张罗盘按自己的旋转器 id 更新，不抢第一张卡的选择器。
+    assert.match(op, /'.op-antenna\[data-op-device="' \+ String\(rotator\.id\) \+ '"\]'/);
+    // 卡片长高而不是内部裁切；块间有分隔线，设备列整体滚动。
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-bottom \{ max-height: none; \}/);
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-antenna-split \{[^}]*border-top: 1px solid var\(--border\)/);
+    assert.match(css, /\.op-device-stack \{[\s\S]*?overflow-y: auto/);
 });
 
 test('QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率', () => {
