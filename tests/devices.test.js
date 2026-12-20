@@ -4400,8 +4400,34 @@ test('手动设备：操作员的指令按「人工已完成」生效，全员�
     commands.resetForTests();
 });
 
-/* 频率联动的天线形状：只用 pickAntenna 需要的字段，
- * 与 ownership.antennas 的视图口径一致（bands / preferred / routed_by）。 */
+test('手动塔方向靠按住心跳续命：1.5 秒没有 hold 就归零', async () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [
+        deviceRow({id: 'tw-h', name: 'Tower', type: 'tower', bands: '', access_mode: 'manual'})
+    ];
+    const headers = {'X-DX-Seat': 'OP-A'};
+
+    const hold = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_hold', direction: 'up'}, headers, now);
+    assert.equal(hold.status, 202);
+    // 按住期间（心跳还在）方向照常广播。
+    const fresh = service.snapshot(globalCtx, rows, new Date(now.getTime() + 800));
+    assert.equal(fresh.controls['tw-h'].tower_direction, 'up');
+    // 心跳断了：方向自动归零，刷新首屏不会看到遗留的「上升中」。
+    const stale = service.snapshot(globalCtx, rows, new Date(now.getTime() + 2000));
+    assert.equal(stale.controls['tw-h'].tower_direction, null);
+
+    // 释放命令照旧清零，并留下 last_command 供界面显示「已停止」。
+    const release = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_release'}, headers, new Date(now.getTime() + 2100));
+    assert.equal(release.status, 202);
+    const after = service.snapshot(globalCtx, rows, new Date(now.getTime() + 2150));
+    assert.equal(after.controls['tw-h'].tower_direction, null);
+    assert.equal(after.controls['tw-h'].last_command, 'tower_release');
+});
+
+/* 频率联动的天线形状：只用 pickAntenna 需要的字段， * 与 ownership.antennas 的视图口径一致（bands / preferred / routed_by）。 */
 function linkAntenna(id, bands, options) {
     const list = Array.isArray(bands) ? bands.slice() : [bands];
     return Object.assign({id, name: id, bands: list, preferred: false, routed_by: []},

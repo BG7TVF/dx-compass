@@ -74,9 +74,10 @@ test('首屏读取期间显示「正在读取席位」，不误报未绑定', ()
 });
 
 test('塔升降：成功必须 toast，回执带动作名，且状态写进塔卡', () => {
-    assert.ok(/runDeviceCommand\(card, device,\s*\{command: 'tower_hold', direction\}, \{notifySuccess: true\}\)/
+    assert.ok(/runDeviceCommand\(card, device,\s*\{command: 'tower_hold', direction\}, \{notifySuccess: true/
         .test(page), '升降要和停止一样给成功反馈');
-    const run = block(page, 'async function runDeviceCommand(card, device, body, {notifySuccess = false} = {}) {',
+    const run = block(page,
+        'async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true} = {}) {',
         '\n    function stopTowerHold()');
     const toast = run.indexOf('if (notifySuccess) opToast(done);');
     const load = run.indexOf('await loadDevices();');
@@ -159,13 +160,26 @@ test('手动塔：松开/停止立即本地回落，两席塔卡都印状态', (
     assert.ok(start.indexOf('setTowerLocal(device.id, direction);') < start.indexOf('runDeviceCommand('),
         '按下即显示方向，不等命令往返');
 
-    const click = block(page, 'const towerStop = event.target.closest', '\n            const command =');
-    assert.ok(click.includes("setTowerLocal(device.id, '');"), '停止先本地回落');
-    assert.ok(click.includes('clearInterval(state.towerTimer)'), '停止要掐掉按住循环，免得又被拉起来');
+    const stop = block(page, 'function stopTowerNow(card, device) {', '\n    function startTowerHold');
+    assert.ok(stop.includes("setTowerLocal(device.id, '');"), '停止先本地回落');
+    assert.ok(stop.includes('clearInterval(state.towerTimer)'), '停止要掐掉按住循环，免得又被拉起来');
+    assert.ok(stop.includes('queueTowerSend(() => runDeviceCommand(card, device,'),
+        '停止命令要排在按住帧之后');
+    assert.ok(page.includes("if (button.dataset.opTower === 'stop')"),
+        '真实鼠标的 pointerup 会换掉按钮，停止必须在 pointerdown 也能触发');
     /* 请求顺序：按住帧、停止、释放必须串行，否则最后落地的是旧 hold。 */
     assert.ok(page.includes('function queueTowerSend(task)'));
     assert.ok(page.includes('state.towerSend = next'));
     assert.ok(page.includes('queueTowerSend(() => sendDeviceCommand(id, {command: \'tower_release\'}'));
-    assert.ok(click.includes('queueTowerSend(() => runDeviceCommand(card, device,'),
-        '停止命令要排在按住帧之后');
+    /* 松开/取消/丢捕获/移出塔卡都要终止按住；塔命令不回读快照，免得堵住队列。 */
+    assert.ok(page.includes("document.addEventListener('pointercancel', stopTowerHold)"));
+    assert.ok(page.includes("document.addEventListener('lostpointercapture', stopTowerHold)"));
+    assert.ok(page.includes("addEventListener('pointerleave', stopTowerHold)"));
+    assert.ok(page.includes('{notifySuccess: true, refresh: false}'),
+        '塔命令不等快照，否则会堵住后面的按住帧/停止');
+    assert.ok(page.includes("local.direction === '' ? 2000 : 0"),
+        '松手后本地「已停止」要守住，防止在途 hold 让界面闪回');
+    assert.ok(page.includes('state.towerHold === key'), '按住期间只认本地方向');
+    assert.ok(page.includes('function tryTowerHold(task)'), '心跳帧要节流，不能无限排队');
+    assert.ok(page.includes('if (state.towerBusy) return Promise.resolve(null);'));
 });
