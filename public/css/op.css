@@ -1210,7 +1210,8 @@ body[data-theme="light"] {
 }
 .op-ant-input button:hover { border-color: var(--accent); }
 
-.op-ant-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+/* 快捷转向：一排用户自定义按钮（默认全空），不再摆成罗盘九宫格。 */
+.op-ant-quick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 /* 3×3 罗盘：中间格与缺省方位留空占位，保证八个快捷键落在罗盘方位上。 */
 .op-ant-preset-hub { min-height: 26px; border-radius: var(--r-sm); }
 .op-ant-preset-hub.blank { border: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); opacity: .35; }

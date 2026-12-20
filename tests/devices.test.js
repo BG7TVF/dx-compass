@@ -2269,21 +2269,28 @@ test('route 指令：下发链路通到天线，冲突按席位归属判定', as
     const headers = {'X-DX-Seat': 'OP-A'};
     const globalCtx = makeContext({radioStates: fx.radioStates});
 
-    const ok = await service.handleCommand(globalCtx, fx.rows, 'ant-80',
+    // 手动选天线要做波段校验：OP-A 在 40m，只能接 40m 的 ant-40。
+    const wrongBand = await service.handleCommand(globalCtx, fx.rows, 'ant-80',
+        {command: 'route'}, headers, fx.now);
+    assert.equal(wrongBand.status, 409);
+    assert.equal(wrongBand.payload.error, 'band-mismatch');
+
+    const ok = await service.handleCommand(globalCtx, fx.rows, 'ant-40',
         {command: 'route'}, headers, fx.now);
     assert.equal(ok.status, 202);
     assert.deepEqual(ok.payload.steps,
-        [{device_id: 'matrix-1', port: 'in1', outlet: 'out5', status: 202}]);
+        [{device_id: 'matrix-1', port: 'in1', outlet: 'out4', status: 202}]);
     const entry = runtime.stateOf(globalCtx, 'matrix-1');
-    assert.equal(entry.switch.commanded.in1, 'out5');
+    assert.equal(entry.switch.commanded.in1, 'out4');
+    assert.equal(runtime.routes(globalCtx)['ant-40'].seat, 'OP-A');
 
-    /* 邻座已经把 out5 占走（只有下发记录、没有读回）：
+    /* 邻座已经把 out4 占走（只有下发记录、没有读回）：
      * 判定必须与界面同口径，报冲突并带出占用者。 */
     const held = makeContext({radioStates: fx.radioStates});
     runtime.updateEntry(held, 'matrix-1', {
-        switch: {state: 'unverified', readback: false, online: true, commanded: {in1: 'out4', in2: 'out5'}}
+        switch: {state: 'unverified', readback: false, online: true, commanded: {in1: 'out5', in2: 'out4'}}
     }, fx.now);
-    const occupied = await service.handleCommand(held, fx.rows, 'ant-80',
+    const occupied = await service.handleCommand(held, fx.rows, 'ant-40',
         {command: 'route'}, headers, fx.now);
     assert.equal(occupied.status, 409);
     assert.equal(occupied.payload.error, 'antenna-occupied');

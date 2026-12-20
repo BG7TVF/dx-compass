@@ -187,13 +187,14 @@
                     <div class="op-bottom-body" id="opBottom"></div>
                 </section>
 
-                <!-- 塔 / 切换器 / 矩阵：只下发控制指令，配置仍在设备页。 -->
-                <section class="op-card op-controls-card">
+                <!-- 塔：只显示当前接通天线的最近塔祖先（父链自动推导，一塔多天线只出一张）。
+                     切换器/矩阵不再单独出卡：它们只是链路里的路由节点，由天线选择驱动。 -->
+                <section class="op-card op-tower-card">
                     <div class="op-bottom-head">
-                        <h3 id="opControlsTitle" data-i18n="op.controls.title">Tower / switch</h3>
-                        <span id="opControlsNote" class="op-bottom-note"></span>
+                        <h3 id="opTowerTitle" data-i18n="op.tower.title">Tower</h3>
+                        <span id="opTowerNote" class="op-bottom-note"></span>
                     </div>
-                    <div class="op-controls-body" id="opControls"></div>
+                    <div class="op-controls-body" id="opTower"></div>
                 </section>
 
                 <!-- 天线切换：列出本席位电台同轴拓扑可达的天线，点一下即接通链路。 -->

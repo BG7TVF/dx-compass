@@ -1118,7 +1118,13 @@ export function createDevicesPage(ctx) {
 
     function seatColors() {
         if (!snapshot || !commandSeat) return null;
-        return snapshot.ownership.by_seat[commandSeat] || null;
+        const bySeat = snapshot.ownership.by_seat || {};
+        /* OP 的 by_seat 按稳定席位键 S1 建；设备页选的是实时席位键，
+         * 先按 seat_plan 反查回席位号，再取同一条投影。 */
+        if (bySeat[commandSeat]) return bySeat[commandSeat];
+        const map = (snapshot.seat_plan && snapshot.seat_plan.key_to_no) || {};
+        const no = map[commandSeat];
+        return no ? bySeat['S' + no] || null : null;
     }
 
     function antennaColor(antennaId) {

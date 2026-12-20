@@ -69,6 +69,8 @@ export function buildSeats(station, devices, rows) {
     planSeats.forEach(seat => {
         const no = seatNumber(seat && seat.no);
         if (!no) return;
+        // 占位席只有号、没有电台：大屏也不给它留空位。
+        if (!Array.isArray(seat.radio_ids) || !seat.radio_ids.length) return;
         const entry = ensure(no);
         entry.online = !!seat.online;
         entry.band = normalizeBand(seat.band);
