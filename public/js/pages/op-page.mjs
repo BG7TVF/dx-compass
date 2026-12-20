@@ -88,6 +88,9 @@ export function createOpPage(ctx) {
         devices: null,
         towerHold: null,
         towerTimer: null,
+        /* 塔的指令串成一条队列：按住的重复帧、停止、释放必须按发出顺序落地，
+         * 否则最后到的可能是一条旧 hold，服务端方向会停在“上升/下降”。 */
+        towerSend: Promise.resolve(),
         timers: []
     };
     let countTimer = null;
@@ -1465,6 +1468,30 @@ export function createOpPage(ctx) {
         return !!(hit && hit.view && hit.view.locked);
     }
 
+    /* 手动塔没有真实回执：按下 / 松开先本地改状态并立刻重绘，等快照回报同值
+     * 再交还给服务端。没有这层时，松开后要等下一轮快照才知道已经停止，
+     * 慢链路上会停在「上升中」好几秒。 */
+    const towerLocal = new Map();
+
+    function setTowerLocal(id, direction) {
+        towerLocal.set(String(id), {direction: String(direction || ''), at: Date.now()});
+    }
+
+    function towerDirectionOf(tower, entry) {
+        const key = String(tower.id);
+        const remote = String((entry || {}).tower_direction || '').toLowerCase();
+        const local = towerLocal.get(key);
+        /* 快照已经证实本地值就撤掉覆盖，之后完全听服务端；超过 10 秒未证实
+         * 也撤掉，避免别的席位动塔后本地一直显示旧状态。 */
+        if (local && Date.now() - local.at <= 10000) {
+            if (remote === local.direction) towerLocal.delete(key);
+            else return local.direction;
+        } else if (local) {
+            towerLocal.delete(key);
+        }
+        return remote;
+    }
+
     function renderTower() {
         const host = $('#opTower');
         if (!host) return;
@@ -1481,16 +1508,16 @@ export function createOpPage(ctx) {
         const controls = (deviceSnapshot() || {}).controls || {};
         host.innerHTML = towers.map(tower => {
             const entry = controls[String(tower.id)] || {};
-            const direction = String(entry.tower_direction || '').toLowerCase();
-            /* 只有按过升降/停止之后才印状态，没操作过的塔不硬写「已停止」。 */
-            const touched = /^tower_(hold|stop|release)$/.test(String(entry.last_command || ''));
+            const direction = towerDirectionOf(tower, entry);
+            /* 两席同一套读法：没有方向就写「已停止」，不再按“是否操作过”
+             * 决定印不印，否则没动过的席位 2 会缺一行状态。 */
             const stateKey = direction === 'up' ? 'op.tower.state.up'
                 : direction === 'down' ? 'op.tower.state.down'
-                    : touched ? 'op.tower.state.stopped' : '';
+                    : 'op.tower.state.stopped';
             return '<div class="op-device" data-op-device="' + esc(tower.id) + '">' +
                 '<div class="op-device-head"><b>' + esc(tower.name || tower.id) + '</b>' +
-                (stateKey ? '<i class="op-tower-state' + (direction ? ' moving' : '') + '">' +
-                    esc(t(stateKey)) + '</i>' : '') +
+                '<i class="op-tower-state' + (direction ? ' moving' : '') + '">' +
+                    esc(t(stateKey)) + '</i>' +
                 '<span>' + esc(t('dev.type.tower')) + '</span></div>' +
                 '<div class="op-device-controls">' +
                     '<button type="button" data-op-tower="up"' + (locked ? ' disabled' : '') + '>' +
@@ -2859,6 +2886,13 @@ export function createOpPage(ctx) {
         }
     }
 
+    /* 塔指令排队：上一个请求落地后才发下一个，保证停止/释放一定晚于按住帧。 */
+    function queueTowerSend(task) {
+        const next = state.towerSend.then(task).catch(() => null);
+        state.towerSend = next;
+        return next;
+    }
+
     function stopTowerHold() {
         if (state.towerTimer) {
             clearInterval(state.towerTimer);
@@ -2867,19 +2901,24 @@ export function createOpPage(ctx) {
         const id = state.towerHold;
         state.towerHold = null;
         if (id) {
+            /* 松手即回落：手动塔没有真实回执，本地先写「已停止」并重绘，
+             * 不等下一轮快照；服务端清空方向后快照证实同值，覆盖自动撤掉。 */
+            setTowerLocal(id, '');
+            renderTower();
             /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
              * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。
-             * 松开后补一轮快照：手动塔的「下降中」要靠服务端清空方向才会回到
-             * 「已停止」，不刷新就会一直停在上一帧。 */
-            void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()})
-                .then(() => { if (state.active) void loadDevices(); })
-                .catch(() => null);
+             * 释放排在所有按住帧之后，服务端最终一定收到的是释放。 */
+            queueTowerSend(() => sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()}))
+                .then(() => { if (state.active) void loadDevices(); });
         }
     }
 
     function startTowerHold(card, device, direction) {
         stopTowerHold();
         state.towerHold = device.id;
+        /* 按下就显示方向：不等首个命令的往返，手动塔本来就是“界面即状态”。 */
+        setTowerLocal(device.id, direction);
+        renderTower();
         state.towerTimer = setInterval(() => {
             if (state.towerHold !== device.id) {
                 stopTowerHold();
@@ -2887,10 +2926,18 @@ export function createOpPage(ctx) {
             }
             /* 重复帧只维持"按住"，失败必须静默：否则设备未配置时每 500ms
              * 抛一次未捕获 Promise 拒绝，把控制台刷满。 */
-            void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()})
-                .catch(() => null);
+            queueTowerSend(() => sendDeviceCommand(device.id,
+                {command: 'tower_hold', direction}, {seat: commandSeat()}));
         }, 500);
-        void runDeviceCommand(card, device, {command: 'tower_hold', direction}, {notifySuccess: true});
+        void queueTowerSend(() => runDeviceCommand(card, device,
+            {command: 'tower_hold', direction}, {notifySuccess: true}))
+            .then(ok => {
+                /* 首帧都没发出去：撤掉本地方向，回到快照里的真实状态。 */
+                if (!ok) {
+                    towerLocal.delete(String(device.id));
+                    renderTower();
+                }
+            });
     }
 
     // ---- async data -------------------------------------------------------
@@ -3601,7 +3648,26 @@ export function createOpPage(ctx) {
             if (!device) return;
             const towerStop = event.target.closest('[data-op-tower="stop"]');
             if (towerStop) {
-                void runDeviceCommand(card, device, {command: 'tower_stop'}, {notifySuccess: true});
+                /* 停止优先于按住：先掐掉 500ms 的 hold 循环，否则停止后下一条
+                 * hold 又把塔拉起来，界面和服务端会互相打架。 */
+                if (state.towerHold === device.id) {
+                    if (state.towerTimer) {
+                        clearInterval(state.towerTimer);
+                        state.towerTimer = null;
+                    }
+                    state.towerHold = null;
+                }
+                /* 停止同样先本地回落，命令排在按住帧之后；失败再撤掉覆盖并把错误交给 toast。 */
+                setTowerLocal(device.id, '');
+                renderTower();
+                void queueTowerSend(() => runDeviceCommand(card, device,
+                    {command: 'tower_stop'}, {notifySuccess: true}))
+                    .then(ok => {
+                        if (!ok) {
+                            towerLocal.delete(String(device.id));
+                            renderTower();
+                        }
+                    });
                 return;
             }
             const command = event.target.closest('[data-op-cmd]');

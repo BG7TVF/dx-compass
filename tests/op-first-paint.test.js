@@ -74,9 +74,8 @@ test('首屏读取期间显示「正在读取席位」，不误报未绑定', ()
 });
 
 test('塔升降：成功必须 toast，回执带动作名，且状态写进塔卡', () => {
-    assert.ok(page.includes(
-        "runDeviceCommand(card, device, {command: 'tower_hold', direction}, {notifySuccess: true})"),
-    '升降要和停止一样给成功反馈');
+    assert.ok(/runDeviceCommand\(card, device,\s*\{command: 'tower_hold', direction\}, \{notifySuccess: true\}\)/
+        .test(page), '升降要和停止一样给成功反馈');
     const run = block(page, 'async function runDeviceCommand(card, device, body, {notifySuccess = false} = {}) {',
         '\n    function stopTowerHold()');
     const toast = run.indexOf('if (notifySuccess) opToast(done);');
@@ -86,7 +85,7 @@ test('塔升降：成功必须 toast，回执带动作名，且状态写进塔�
     assert.ok(run.includes("'op.device.tower.up'") && run.includes("'op.device.tower.down'"),
         '回执要写明是上升还是下降');
     const tower = block(page, 'function renderTower() {', '\n    function commandSeat()');
-    assert.ok(tower.includes('tower_direction'), '塔卡要显示升降状态');
+    assert.ok(tower.includes('towerDirectionOf(tower, entry)'), '塔卡要显示升降状态');
     assert.ok(tower.includes('op-tower-state'), '状态节点必须渲染出来');
     assert.ok(!/note\.textContent = locked[\s\S]{0,120}\.join\(' \/ '\)/.test(tower),
         '标题旁不能再重复一遍塔名');
@@ -106,8 +105,7 @@ test('快捷格：一排八格、40px 高、名称与角度单行', () => {
         '紧凑模式不能把快捷格再压小');
 });
 
-test('手动设备回执改成口语化，并给出塔的升降/停止状态文案', () => {
-    assert.ok(!i18n.includes("'手动设备已确认生效'"), '旧文案必须替换');
+test('手动设备回执改成口语化，并给出塔的升降/停止状态文案', () => {    assert.ok(!i18n.includes("'手动设备已确认生效'"), '旧文案必须替换');
     assert.ok(i18n.includes("'op.device.manualDone': '已记录，手动设备会照此执行'"));
     assert.ok(i18n.includes("'op.device.manualDone': 'Recorded — the manual device will follow this'"));
     assert.ok(i18n.includes("'op.tower.state.up': '上升中'"));
@@ -139,4 +137,35 @@ test('电台副读数的名称不再被省略号截断', () => {
     assert.ok(!/text-overflow: ellipsis/.test(meta));
     assert.ok(css.includes('grid-template-columns: repeat(2, minmax(0, 1fr));'),
         '副读数改成两列两行，给名字留宽度');
+});
+
+test('手动塔：松开/停止立即本地回落，两席塔卡都印状态', () => {
+    const tower = block(page, 'function renderTower() {', '\n    function commandSeat()');
+    assert.ok(tower.includes(": 'op.tower.state.stopped';"),
+        '没有方向也要印「已停止」，不能只给操作过的席位显示');
+    assert.ok(!tower.includes('touched'), '状态显示不能取决于“是否操作过”');
+    assert.ok(tower.includes('towerDirectionOf(tower, entry)'),
+        '渲染要先用本地覆盖后的方向');
+
+    const release = block(page, 'function stopTowerHold() {', '\n    function startTowerHold');
+    const local = release.indexOf("setTowerLocal(id, '');");
+    assert.ok(local > 0, '松手先写本地「已停止」');
+    assert.ok(release.indexOf('renderTower();') > local, '本地回落要立刻重绘');
+    assert.ok(release.indexOf("command: 'tower_release'") > local,
+        '先本地回落，再发释放命令，不等快照');
+
+    const start = block(page, 'function startTowerHold(card, device, direction) {', '\n    function ');
+    assert.ok(start.indexOf('setTowerLocal(device.id, direction);') > 0, '按下先写本地方向');
+    assert.ok(start.indexOf('setTowerLocal(device.id, direction);') < start.indexOf('runDeviceCommand('),
+        '按下即显示方向，不等命令往返');
+
+    const click = block(page, 'const towerStop = event.target.closest', '\n            const command =');
+    assert.ok(click.includes("setTowerLocal(device.id, '');"), '停止先本地回落');
+    assert.ok(click.includes('clearInterval(state.towerTimer)'), '停止要掐掉按住循环，免得又被拉起来');
+    /* 请求顺序：按住帧、停止、释放必须串行，否则最后落地的是旧 hold。 */
+    assert.ok(page.includes('function queueTowerSend(task)'));
+    assert.ok(page.includes('state.towerSend = next'));
+    assert.ok(page.includes('queueTowerSend(() => sendDeviceCommand(id, {command: \'tower_release\'}'));
+    assert.ok(click.includes('queueTowerSend(() => runDeviceCommand(card, device,'),
+        '停止命令要排在按住帧之后');
 });
