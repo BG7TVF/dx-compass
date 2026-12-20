@@ -301,10 +301,52 @@ export function createOpPage(ctx) {
         return RADIO_THEME[radioNrOfKey(key)] || 'r1';
     }
 
+    /* 席位绑定的电台来自席位计划（seat_plan.radio_ids），设备记录才是平台里
+     * 的正式名字（Devices 页显示的那个）。实时 RadioInfo 里的 radioName 是
+     * 日志软件自己的叫法，可能与设备名不同；OP 统一以设备名为准，实时/快照
+     * 上报名只作兜底，绝不把席位名当电台名。 */
+    function boundRadio(key) {
+        const snapshot = deviceSnapshot();
+        const plan = snapshot && snapshot.seat_plan;
+        const seats = plan && Array.isArray(plan.seats) ? plan.seats : [];
+        const stable = seatKeyForLive(String(key)) || String(key);
+        const seat = seats.find(item => String(item.key) === stable) ||
+            seats.find(item => String(item.key) === String(key)) || null;
+        const bySeat = ((snapshot || {}).ownership || {}).by_seat || {};
+        const view = bySeat[stable] || bySeat[String(key)] || null;
+        const ids = seat && Array.isArray(seat.radio_ids) && seat.radio_ids.length
+            ? seat.radio_ids
+            : (view && Array.isArray(view.radio_ids) ? view.radio_ids : []);
+        const devices = ids.map(deviceById).filter(Boolean);
+        const name = devices.length
+            ? String(devices[0].name || devices[0].id)
+            : (seat && seat.radio_name ? String(seat.radio_name)
+                : (view && view.radio_name ? String(view.radio_name) : ''));
+        return {seat, view, ids: ids.map(String), devices, name};
+    }
+
+    /** 本席位是否已经绑定电台设备（用于区分“未绑定”和“已绑定但还没上报”）。 */
+    function hasBoundRadio(key) {
+        return !!boundRadio(key).name;
+    }
+
     function radioName(key) {
+        const bound = boundRadio(key);
+        if (bound.name) return bound.name;
         const radio = radioOf(key);
         if (radio && (radio.radioName || radio.name)) return radio.radioName || radio.name;
+        /* 有电台节点却查不到这一席的绑定：宁可显示“未绑定”，也不拿席位名冒充电台。 */
+        if (hasRadioDevice()) return t('op.station.none');
         return seatDisplayName(key);
+    }
+
+    /** 设备名里手写的 (rot)/(fixed) 是现场说明，按界面语言显示，不改设备数据。 */
+    function deviceLabel(name) {
+        const text = String(name || '').trim();
+        const match = /\s*\((rot|fixed)\)\s*$/i.exec(text);
+        if (!match) return text;
+        const key = match[1].toLowerCase() === 'rot' ? 'op.antenna.turnable' : 'op.antenna.fixed';
+        return text.slice(0, match.index).trim() + ' · ' + t(key);
     }
 
     /* 与服务端 seatOfRow 同口径：优先 n1mm_id 命名空间，回退 stationname。 */
@@ -463,6 +505,9 @@ export function createOpPage(ctx) {
         const name = $('#opSeatName');
         const call = seatOperator(active);
         const radio = active ? (radioOf(active.value) || {}) : {};
+        /* 首屏还没拿到设备快照/实时席位：这是「正在读」，不是「未绑定」，
+         * 先把话说清楚，免得操作员以为席位没配。 */
+        const waiting = empty && !deviceSnapshot() && !liveSeats().length;
         if (plate) {
             plate.className = 'op-seat-plate' + (active ? ' ' + radioTheme(active.value) : '');
             /* 席位在报活：电台有频率，或至少上报了操作员。 */
@@ -470,7 +515,8 @@ export function createOpPage(ctx) {
             else delete plate.dataset.live;
         }
         if (index) {
-            index.textContent = active ? String(seatNumber(active.value)).padStart(2, '0') : '--';
+            index.textContent = waiting ? '…'
+                : active ? String(seatNumber(active.value)).padStart(2, '0') : '--';
         }
         if (op) {
             op.classList.toggle('on', !!call);
@@ -478,8 +524,9 @@ export function createOpPage(ctx) {
         }
         if (name) {
             name.classList.toggle('empty', empty);
-            name.textContent = empty ? t('op.seat.unbound') : seatRigLine(active, radio);
-            name.title = empty ? t('op.seat.empty') : '';
+            name.textContent = waiting ? t('op.seat.loading')
+                : empty ? t('op.seat.unbound') : seatRigLine(active, radio);
+            name.title = empty && !waiting ? t('op.seat.empty') : '';
         }
     }
 
@@ -488,8 +535,10 @@ export function createOpPage(ctx) {
         if (!active) return '';
         const station = String(active.stationName || '').trim();
         const bits = [station || t('op.seat.n', {n: seatNumber(active.value)})];
-        const model = String(radio.radioName || radio.name || '').trim();
-        if (model && model !== station) bits.push(model);
+        /* 电台名优先取席位计划绑定的设备名：实时 RadioInfo 还没到也要显示。 */
+        const bound = boundRadio(active.value);
+        const model = String(bound.name || (radio && (radio.radioName || radio.name)) || '').trim();
+        if (model && model !== station && model !== bits[0]) bits.push(model);
         return bits.join(' · ');
     }
 
@@ -1427,22 +1476,32 @@ export function createOpPage(ctx) {
             return;
         }
         const locked = seatLocked();
-        if (note) note.textContent = locked
-            ? t('op.seat.locked')
-            : towers.map(tower => tower.name || tower.id).join(' / ');
-        host.innerHTML = towers.map(tower =>
-            '<div class="op-device" data-op-device="' + esc(tower.id) + '">' +
-            '<div class="op-device-head"><b>' + esc(tower.name || tower.id) + '</b>' +
+        /* 塔名已经在卡片头里写了一次，标题旁的说明只留锁定提示，不再重复塔名。 */
+        if (note) note.textContent = locked ? t('op.seat.locked') : '';
+        const controls = (deviceSnapshot() || {}).controls || {};
+        host.innerHTML = towers.map(tower => {
+            const entry = controls[String(tower.id)] || {};
+            const direction = String(entry.tower_direction || '').toLowerCase();
+            /* 只有按过升降/停止之后才印状态，没操作过的塔不硬写「已停止」。 */
+            const touched = /^tower_(hold|stop|release)$/.test(String(entry.last_command || ''));
+            const stateKey = direction === 'up' ? 'op.tower.state.up'
+                : direction === 'down' ? 'op.tower.state.down'
+                    : touched ? 'op.tower.state.stopped' : '';
+            return '<div class="op-device" data-op-device="' + esc(tower.id) + '">' +
+                '<div class="op-device-head"><b>' + esc(tower.name || tower.id) + '</b>' +
+                (stateKey ? '<i class="op-tower-state' + (direction ? ' moving' : '') + '">' +
+                    esc(t(stateKey)) + '</i>' : '') +
                 '<span>' + esc(t('dev.type.tower')) + '</span></div>' +
-            '<div class="op-device-controls">' +
-                '<button type="button" data-op-tower="up"' + (locked ? ' disabled' : '') + '>' +
-                    esc(t('op.device.tower.up')) + '</button>' +
-                '<button type="button" data-op-tower="down"' + (locked ? ' disabled' : '') + '>' +
-                    esc(t('op.device.tower.down')) + '</button>' +
-                '<button type="button" data-op-tower="stop"' + (locked ? ' disabled' : '') + '>' +
-                    esc(t('op.device.tower.stop')) + '</button>' +
-            '</div>' +
-            '<span class="op-device-result"></span></div>').join('');
+                '<div class="op-device-controls">' +
+                    '<button type="button" data-op-tower="up"' + (locked ? ' disabled' : '') + '>' +
+                        esc(t('op.device.tower.up')) + '</button>' +
+                    '<button type="button" data-op-tower="down"' + (locked ? ' disabled' : '') + '>' +
+                        esc(t('op.device.tower.down')) + '</button>' +
+                    '<button type="button" data-op-tower="stop"' + (locked ? ' disabled' : '') + '>' +
+                        esc(t('op.device.tower.stop')) + '</button>' +
+                '</div>' +
+                '<span class="op-device-result"></span></div>';
+        }).join('');
     }
 
     function commandSeat() {
@@ -1528,8 +1587,11 @@ export function createOpPage(ctx) {
         }
         antennaDirty = true;
         renderBottom();
-        /* 存服务端；失败保留旧值并明确提示，不能假装已经存下。 */
+        /* 存服务端；失败保留旧值并明确提示，不能假装已经存下。成功也给一条
+         * 确认：编辑器保存后就关闭了，没有提示时操作员分不清存没存上。 */
         void saveRotatorPreset(String(currentSeat()), String(rotator.id), list)
+            .then(() => opToast(t(value
+                ? 'op.device.rotator.presetSaved' : 'op.device.rotator.presetCleared')))
             .catch(error => {
                 opToast(t('op.device.rotator.presetFailed') + errorNote(null, error));
                 void loadDevices();
@@ -1787,11 +1849,18 @@ export function createOpPage(ctx) {
         return Number.isFinite(physical) ? normDeg(physical + offset) : null;
     }
 
+    /* 设备快照按到达顺序取用：慢链路上先发的轮询可能后到，旧快照覆盖新快照会
+     * 让刚按下的塔/旋转器状态又退回上一步。只认最后一次发出的请求。 */
+    let deviceLoadSeq = 0;
+
     async function loadDevices() {
+        const seq = ++deviceLoadSeq;
         try {
             const data = await getDevicesSnapshot();
+            if (seq !== deviceLoadSeq) return;
             state.devices = data && data.ok ? data : null;
         } catch (error) {
+            if (seq !== deviceLoadSeq) return;
             state.devices = null;
         }
         /* 席位来自 seat_plan，快照到达后必须重画铭牌：否则铭牌停在初始化时的
@@ -1916,7 +1985,7 @@ export function createOpPage(ctx) {
             const color = (antenna.switch_color_by_seat || {})[hit.key] || 'green';
             const cls = color === 'red' ? 'occupied' : color === 'yellow' ? 'preempted' : 'free';
             // 标签只显示天线名称，占用者与波段都不显示。
-            const name = String(antenna.name || id);
+            const name = deviceLabel(antenna.name || id);
             return '<button type="button" class="op-antswitch-btn ' + cls +
                 '" data-op-ant-route="' + esc(id) + '" title="' + esc(name) + '">' +
                 esc(name) + '</button>';
@@ -2024,7 +2093,8 @@ export function createOpPage(ctx) {
             return;
         }
         const id = String(found.camera.id);
-        const note = [found.camera.name, found.antenna && found.antenna.name].filter(Boolean).join(' · ');
+        const note = [found.camera.name, found.antenna && deviceLabel(found.antenna.name)]
+            .filter(Boolean).join(' · ');
         /* 选中的画面变了才允许重新尝试；同一路失败过就一直显示"无信号"，
          * 否则 3 秒一轮的 loadDevices 会把 <img> 反复重建、把 /stream 当成重连循环。 */
         if (cameraFailedId && cameraFailedId !== id) cameraFailedId = '';
@@ -2086,7 +2156,7 @@ export function createOpPage(ctx) {
         const label = t(key);
         const reason = label === key ? last.reason : label;
         const band = last.band ? ' ' + String(last.band).toUpperCase() : '';
-        const antenna = last.antenna_name || last.antenna_id || '';
+        const antenna = deviceLabel(last.antenna_name || last.antenna_id || '');
         if (['single-band', 'only', 'preferred'].includes(last.reason)) {
             return reason + band + ' → ' + antenna;
         }
@@ -2134,7 +2204,7 @@ export function createOpPage(ctx) {
             .map(item => [String(item.id), item]));
         const names = (switcher.routed || []).map(id => {
             const antenna = antennas.get(String(id)) || {};
-            return String(antenna.name || id);
+            return deviceLabel(antenna.name || id);
         });
         if (!names.length) {
             return {text: '--', cls: 'none', title: t('op.station.antennaIdle'),
@@ -2183,12 +2253,13 @@ export function createOpPage(ctx) {
                     : '') +
                 '<span class="op-station-lamp ' +
                     (!radio ? 'none' : transmitting ? 'tx' : 'rx') + '">' +
-                    '<i></i>' + esc(!radio ? t('op.station.none')
+                    '<i></i>' + esc(!radio
+                        ? (hasBoundRadio(seat) ? t('op.radio.waiting') : t('op.station.none'))
                         : transmitting ? t('op.station.tx') : t('op.station.rx')) +
                 '</span>' +
             '</div>' +
             '<div class="op-station-meta">' +
-                stationMetaCell(t('op.station.radio'), radioName(seat), '', seatNameOf(seat)) +
+                stationMetaCell(t('op.station.radio'), radioName(seat), '', radioName(seat)) +
                 stationMetaCell(t('op.station.antenna'), antenna.text, antenna.cls, antenna.title) +
                 stationMetaCell(t('op.station.reachable'),
                     antenna.count === null ? '--' : String(antenna.count),
@@ -2756,10 +2827,17 @@ export function createOpPage(ctx) {
         try {
             const result = await sendDeviceCommand(device.id, body, {seat: commandSeat()});
             const ok = !!result && result.ok !== false;
-            /* 手动设备的回执里没有“已下发”，只有“人工已确认生效”。
+            /* 塔的升降/停止是三类不同动作，回执带上动作名，免得操作员只看到
+             * 一句「指令已发送」却不知道哪条指令生效了。 */
+            const action = body.command === 'tower_hold'
+                ? t(String(body.direction || '').toLowerCase() === 'down'
+                    ? 'op.device.tower.down' : 'op.device.tower.up')
+                : body.command === 'tower_stop' ? t('op.device.tower.stop') : '';
+            /* 手动设备的回执里没有“已下发”，只有“已记录，手动设备会照此执行”。
              * 文案必须分开，否则操作员会一直盯着界面等设备回报。 */
             const done = !ok ? t('op.device.commandFailed')
-                : t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
+                : (action ? action + ' · ' : '') +
+                    t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
             deviceFeedback(card, ok, done + (ok ? '' : errorNote(result)));
             if (ok) {
                 if (body.command === 'rotate') {
@@ -2769,10 +2847,10 @@ export function createOpPage(ctx) {
                         state.rotorTarget = body.azimuth;
                     }
                 }
-                await loadDevices();
-                /* 成功回执写在卡片里会被随后的快照重绘冲掉，停止这类一次性
-                 * 动作必须额外给顶部 toast，保证成功/失败都看得见。 */
+                /* 成功回执必须在 loadDevices 之前弹：快照回来会重建整张设备卡，
+                 * 内联那行随即被清掉，之前的升降/停止就只剩「什么都没发生」。 */
                 if (notifySuccess) opToast(done);
+                await loadDevices();
             }
             return ok;
         } catch (error) {
@@ -2790,8 +2868,11 @@ export function createOpPage(ctx) {
         state.towerHold = null;
         if (id) {
             /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
-             * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。 */
+             * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。
+             * 松开后补一轮快照：手动塔的「下降中」要靠服务端清空方向才会回到
+             * 「已停止」，不刷新就会一直停在上一帧。 */
             void sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()})
+                .then(() => { if (state.active) void loadDevices(); })
                 .catch(() => null);
         }
     }
@@ -2809,7 +2890,7 @@ export function createOpPage(ctx) {
             void sendDeviceCommand(device.id, {command: 'tower_hold', direction}, {seat: commandSeat()})
                 .catch(() => null);
         }, 500);
-        void runDeviceCommand(card, device, {command: 'tower_hold', direction});
+        void runDeviceCommand(card, device, {command: 'tower_hold', direction}, {notifySuccess: true});
     }
 
     // ---- async data -------------------------------------------------------
@@ -2840,6 +2921,15 @@ export function createOpPage(ctx) {
         try {
             const snapshot = await getStationState();
             state.stationScore = snapshot && snapshot.score || null;
+            /* 同一份快照里还有实时电台与席位：QSO 页首轮请求超时（页面重载时
+             * 同源连接被静态资源占满）后，这一轮把共享站态补上并重绘，OP 不必
+             * 等下一次 RadioInfo 才从「等待上报」恢复。只在“从无到有”时重绘，
+             * 平时这份轮询不打扰已经正确的界面。 */
+            const before = radioOf(currentSeat());
+            if (snapshot && snapshot.radios && ctx.qso && ctx.qso.adoptStation) {
+                ctx.qso.adoptStation(snapshot);
+                if (state.active && !before && radioOf(currentSeat())) handleStation();
+            }
         } catch (error) {
             state.stationScore = null;
         }
@@ -3241,8 +3331,15 @@ export function createOpPage(ctx) {
         syncStationScore();
         ensureMap();
         requestAnimationFrame(() => state.map && state.map.resize());
+        /* 首屏先等这一轮设备快照（席位计划、电台绑定都在里面）再画：否则铭牌和
+         * 电台卡会先按实时席位回退成「席位 1 / 未绑定」，要等下一次轮询才纠正，
+         * 操作员看到的就是一份错误的首屏。快照拿不到也要画，最多等 3 秒，
+         * 之后的 3 秒轮询照常重试并重绘。 */
+        await Promise.race([
+            loadDevices(),
+            new Promise(resolve => setTimeout(resolve, 3000))
+        ]);
         refreshAll();
-        void loadDevices();
         loadQsos();
         void loadQsoCount();
         loadScore();
@@ -3280,6 +3377,11 @@ export function createOpPage(ctx) {
             setInterval(() => { if (state.active) loadAdvice(); },
                 Math.max(15, Number(ctx.settings.adviceRefreshSec) || 60) * 1000)
         ];
+        /* 首轮站态请求赶上页面重载（同源连接被静态资源占满）时会超时，
+         * 5 秒后补一次：拿到实时电台就立即重绘，不用干等 30 秒那一轮。 */
+        state.timers.push(setTimeout(() => {
+            if (state.active && !radioOf(currentSeat())) void loadScore();
+        }, 5000));
     }
 
     function hide() {
