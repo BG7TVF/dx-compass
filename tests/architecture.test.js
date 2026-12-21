@@ -536,17 +536,21 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.match(clear, /state\.rotorTarget = null/);
     assert.match(clear, /hideMapFlag\(\)/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
-    // 每次重绘只画一份扇区：±360° 世界副本里取与视窗重叠最多的那一份，
-    // 换方向后不会再在世界接缝两侧各留一条同方向的重影。
-    assert.match(map, /function bestWorldShift\(outline, surfaceMap\)/);
-    assert.match(drawCoverage, /bestWorldShift\(outline, map\)/);
-    assert.doesNotMatch(drawCoverage, /\[-360, 0, 360\]/);
+    // 每次重绘先清空：主副本之外只有经度真的越过 ±180° 才补另一侧那一份，
+    // 换方向不会留重影，本台 130E/40° 时右缘被裁、左缘那一小片仍在。
+    assert.match(map, /function worldShifts\(outline, surfaceMap\)/);
+    assert.match(drawCoverage, /worldShifts\(outline, map\)\.forEach/);
+    assert.doesNotMatch(drawCoverage, /\[-360, 0, 360\]\.forEach/);
+    assert.match(map, /if \(hi > 180\) shifts\.push\(-360\);/);
+    assert.match(map, /else if \(lo < -180\) shifts\.push\(360\);/);
     // 转向反馈：命令发出即写「正在转向…/正在停止…」，回执到了再交回设备状态。
     assert.match(op, /function markRotorPending\(id, text\)/);
     assert.match(bearing, /markRotorPending\(rotator\.id, rotorTurningText\(state\.rotorTarget\)\)/);
     assert.match(op, /const turning = pending \|\| \(rotorMoving\(view\)/);
     assert.match(op, /'op\.device\.rotator\.turning'/);
     assert.match(op, /'op\.device\.rotator\.stopping'/);
+    // 左右微调：按下先给「正在转向…」，回执后再补一条成功 toast（长按只提示一次）。
+    assert.match(op, /if \(!jogNotified\) \{[\s\S]{0,200}?opToast\(/);
     // 快捷格校验：空名称/空角度要提示，0–360 之外直接拒绝而不是折回 40 悄悄存下。
     const savePreset = (/    function savePresetFromForm\(index\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(savePreset, '快捷格保存必须集中在一个函数里');
@@ -558,9 +562,11 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     const note = (/    function errorNote\(result, error\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.match(note, /code === 'device-locked'/);
     assert.match(note, /owner: source\.owner \? seatDisplayName\(source\.owner\)/);
-    // 1214/1280 电台卡：主读数带折成两行，频率不再压住模式、MHz 不再被裁成 MH。
+    // 1214/1280/1366 电台卡：主读数带折成两行，频率不再压住模式、MHz 不再被裁成 MH。
+    // 断点取 1400，1440 保持原来的一行版式。
     const css = read('public', 'css', 'op.css');
-    assert.match(css, /@media \(max-width: 1330px\) \{\s*\.op-station-read \{\s*flex-wrap: wrap;/);
+    assert.match(css, /@media \(max-width: 1400px\) \{\s*\.op-station-read \{\s*flex-wrap: wrap;/);
+    assert.doesNotMatch(css, /max-width: 1330px/);
     assert.match(css, /\.op-station-hz \{ flex: 0 0 auto; \}/);
 });
 

@@ -658,12 +658,13 @@ body[data-theme="light"] {
     animation: op-station-tx 1.1s ease-in-out infinite;
 }
 @keyframes op-station-tx { 50% { opacity: .4; } }
-/* 1214/1280 这类窄屏：第 3 列只有 194–227px，主读数带装不下
+/* 1214/1280/1366 这类窄屏：第 3 列只有 194–270px，主读数带装不下
  * 「波段 + 30px 频率 + MHz + 模式 + 收发灯」一整行——原来频率格被挤到 8px，
  * 大号数字直接压在 CW 上、MHz 被裁成 MH。这里折成两行：上一行波段+频率+MHz，
  * 下一行模式与收发灯靠右；字号降一档保证 160M 这种长波段名也放得下。
- * 1366 起列宽够用，保持原来的一行版式不变。 */
-@media (max-width: 1330px) {
+ * 1366 的电台卡内容宽 84px 装 117px 内容，同样要折行；1440 起列宽够用，
+ * 保持原来的一行版式不变。 */
+@media (max-width: 1400px) {
     .op-station-read {
         flex-wrap: wrap;
         align-content: center;

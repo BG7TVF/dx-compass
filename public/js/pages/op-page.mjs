@@ -24,7 +24,7 @@ import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
 import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.28';
+import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.29';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
@@ -1579,6 +1579,8 @@ export function createOpPage(ctx) {
     let jogRotator = null;
     let jogCurrent = null;
     let jogDir = 0;
+    /* 一次按住只回一条成功 toast：长按是每 350ms 一步的连发，每步都弹会刷屏。 */
+    let jogNotified = false;
 
     const normDeg = value => ((Math.round(Number(value)) % 360) + 360) % 360;
 
@@ -1788,7 +1790,9 @@ export function createOpPage(ctx) {
         const primary = rotatorDevice();
         // 地图目标光束只跟随主旋转器；第二台的目标只留在本地，避免画错方位。
         if (!primary || String(primary.id) === String(rotator.id)) state.rotorTarget = target;
-        /* 左右微调点下去也先写「正在转向…」，不等回执；回执失败才用 toast 说明。 */
+        /* 左右微调点下去也先写「正在转向…」，不等回执；回执到了和转向/停止
+         * 一样给一条成功 toast，被拒绝才改成失败说明。按住连发（每 350ms 一步）
+         * 只提示第一次，免得刷屏。 */
         markRotorPending(rotator.id, rotorTurningText(target));
         return sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: target},
             {seat: commandSeat()}).then(result => {
@@ -1796,6 +1800,11 @@ export function createOpPage(ctx) {
                 if (result && result.ok === false) {
                     opToast(t('op.device.commandFailed') + errorNote(result));
                     return null;
+                }
+                if (!jogNotified) {
+                    jogNotified = true;
+                    opToast(t('op.device.rotator.target', {deg: Math.round(target)}) + ' · ' +
+                        t('op.device.commandSent'));
                 }
                 return result;
             }).catch(error => {
@@ -1828,6 +1837,7 @@ export function createOpPage(ctx) {
         jogDir = dir;
         jogCurrent = base;
         jogLongFired = false;
+        jogNotified = false;
         jogTimer = setTimeout(() => {
             jogLongFired = true;
             jogHoldStep();
@@ -3870,6 +3880,7 @@ export function createOpPage(ctx) {
             jogClearTimers();
             jogRotator = null;
             jogLongFired = false;
+            jogNotified = false;
             clearTimeout(pressTimer);
             pressTimer = null;
             pressIndex = null;
