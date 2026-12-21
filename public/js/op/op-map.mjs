@@ -49,11 +49,18 @@ function pointOf(lat, lon) {
     return [north, east];
 }
 /* Antenna coverage wedge: the two edges are great-circle lines leaving the home
- * station at the rotator heading ± HALF_DEG. RADIUS_DEG 是固定的覆盖长度（地球弧度的四分之一），
- * 与鼠标点击远近、容器大小无关，扇区一直画满整个覆盖范围并在图边自然裁掉；
+ * station at the rotator heading ± HALF_DEG, capped at RADIUS_DEG of arc.
+ * 半径固定 55°，与鼠标点击远近、容器大小无关；靠近极点时按余量收敛，
+ * 避免扇区越过极点被投影成横贯全图的幕布。
  * 经度相对本台保持连续，按三份世界副本绘制，跨 180° 经线也不会断。 */
 const COVERAGE_HALF_DEG = 30;
-const COVERAGE_RADIUS_DEG = 90;
+const COVERAGE_RADIUS_DEG = 55;
+const COVERAGE_POLE_MARGIN = 1;
+
+/** 实际覆盖半径：60N 时应为 29°，90N 附近收敛到 0（不画）。 */
+function coverageRadius(lat) {
+    return Math.min(COVERAGE_RADIUS_DEG, 90 - Math.abs(lat) - COVERAGE_POLE_MARGIN);
+}
 /* 有点击目标时，扇区改为沿本台→目标大圆航线的渐宽光束：顶点半宽小、目标端半宽受控，
  * 经度跟随航线连续不折回，因此既能伸到目标又不会像大半径球面扇形那样自相交糊满半球。 */
 const COVERAGE_BEAM_START_DEG = 3;
@@ -89,22 +96,24 @@ function destination(lat, lon, headingDeg, arcDeg) {
 }
 
 function coverageOutline(home, heading) {
+    const radius = coverageRadius(home.lat);
+    if (!(radius > 0)) return [];
     const left = heading - COVERAGE_HALF_DEG;
     const right = heading + COVERAGE_HALF_DEG;
-    const radialSteps = 12;
-    const arcSteps = 24;
+    const radialSteps = 18;
+    const arcSteps = 36;
     const continuous = ([lat, lon]) =>
         [clampLat(lat), home.lon + relativeLongitude(lon, home.lon)];
     const outline = [[home.lat, home.lon]];
     for (let i = 1; i <= radialSteps; i += 1) {
-        outline.push(continuous(destination(home.lat, home.lon, left, COVERAGE_RADIUS_DEG * i / radialSteps)));
+        outline.push(continuous(destination(home.lat, home.lon, left, radius * i / radialSteps)));
     }
     for (let i = 1; i <= arcSteps; i += 1) {
         const headingStep = left + (right - left) * i / arcSteps;
-        outline.push(continuous(destination(home.lat, home.lon, headingStep, COVERAGE_RADIUS_DEG)));
+        outline.push(continuous(destination(home.lat, home.lon, headingStep, radius)));
     }
     for (let i = radialSteps; i >= 0; i -= 1) {
-        outline.push(continuous(destination(home.lat, home.lon, right, COVERAGE_RADIUS_DEG * i / radialSteps)));
+        outline.push(continuous(destination(home.lat, home.lon, right, radius * i / radialSteps)));
     }
     return outline;
 }
@@ -230,8 +239,8 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
-        /* 人工选过方位就画在目标上，否则跟随旋转器/天线的实时方位
-         * （setCoverage 每轮轮询喂进来）。 */
+        /* 扇区无条件绘制：人工选过方位就画在目标上，否则跟随旋转器/天线的实时方位
+         * （setCoverage 每轮轮询喂进来）。目标光束只由 rotatorLayer 叠加，不替代扇区。 */
         const heading = picked === null ? coverageHeading : picked;
         if (heading === null || !isFinite(heading)) return;
         const outline = coverageOutline(home, (heading + 360) % 360);

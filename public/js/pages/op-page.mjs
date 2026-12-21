@@ -24,7 +24,7 @@ import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
 import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs';
+import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.27';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,

@@ -513,9 +513,19 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.doesNotMatch(active, /state\.rotorTarget/);
     // 到位、超时、指令完成都不清除人工目标：相关清除路径已经移除。
     assert.doesNotMatch(op, /checkRotorArrival|armRotorTimeout|state\.rotorTimer/);
-    // 覆盖长度是固定值（90° 弧），与点击距离/视口无关。
-    assert.match(map, /const COVERAGE_RADIUS_DEG = 90;/);
-    assert.doesNotMatch(drawCoverage, /distanceKm|target\.lat/);
+    // 覆盖长度固定 55°，靠近极点按余量收敛；与点击距离、视口大小无关。
+    assert.match(map, /const COVERAGE_RADIUS_DEG = 55;/);
+    assert.match(map, /function coverageRadius\(lat\) \{\s*return Math\.min\(COVERAGE_RADIUS_DEG, 90 - Math\.abs\(lat\) - COVERAGE_POLE_MARGIN\);/);
+    const outline = (/function coverageOutline\(home, heading\) \{[\s\S]*?\n\}/.exec(map) || [''])[0];
+    assert.match(outline, /const radius = coverageRadius\(home\.lat\);/);
+    assert.match(outline, /if \(!\(radius > 0\)\) return \[\];/);
+    assert.match(outline, /radialSteps = 18/);
+    assert.match(outline, /arcSteps = 36/);
+    assert.doesNotMatch(outline, /COVERAGE_RADIUS_DEG \*/);
+    // 扇区无条件绘制，目标光束只叠加、不替代。
+    assert.doesNotMatch(drawCoverage, /distanceKm|target\.lat|beamOutline/);
+    // 引入带版本号，浏览器不会继续用缓存的旧模块。
+    assert.match(op, /from '\.\.\/op\/op-map\.mjs\?v=\d+\.\d+\.\d+'/);
     // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束。
     assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
     // 撤销时四样一起清：方位、光束、扇区、提示文字。
