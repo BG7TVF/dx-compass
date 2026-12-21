@@ -4425,6 +4425,33 @@ test('手动塔方向靠按住心跳续命：1.5 秒没有 hold 就归零', asyn
     const after = service.snapshot(globalCtx, rows, new Date(now.getTime() + 2150));
     assert.equal(after.controls['tw-h'].tower_direction, null);
     assert.equal(after.controls['tw-h'].last_command, 'tower_release');
+
+    /* 松手即交还租约：按住是短动作，不能让一台已经松开的塔再被本席位占 30 秒。
+     * 测试服上「S1 按完 0.5 秒内切 S2 再按，约 2 秒后提示被 {owner} 占用、
+     * 隔 3 秒又好了」就是这条租约没释放造成的间歇失败。 */
+    const held = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_hold', direction: 'up'}, headers, new Date(now.getTime() + 2200));
+    assert.equal(held.status, 202);
+    const taken = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_hold', direction: 'up'}, {'X-DX-Seat': 'OP-B'},
+        new Date(now.getTime() + 2300));
+    assert.equal(taken.status, 409);
+    assert.equal(taken.payload.error, 'device-locked');
+    assert.equal(taken.payload.owner, 'OP-A');
+    const handBack = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_release'}, headers, new Date(now.getTime() + 2400));
+    assert.equal(handBack.status, 202);
+    const handover = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_hold', direction: 'down'}, {'X-DX-Seat': 'OP-B'},
+        new Date(now.getTime() + 2500));
+    assert.equal(handover.status, 202, '松手后邻座必须能立刻接手');
+    // 停止同样交还，操作员按完「停止」离席也不会把塔锁在半分钟。
+    const stopped = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_stop'}, {'X-DX-Seat': 'OP-B'}, new Date(now.getTime() + 2600));
+    assert.equal(stopped.status, 202);
+    const afterStop = await service.handleCommand(globalCtx, rows, 'tw-h',
+        {command: 'tower_hold', direction: 'up'}, headers, new Date(now.getTime() + 2700));
+    assert.equal(afterStop.status, 202, '停止之后租约也要回到空闲');
 });
 
 /* 频率联动的天线形状：只用 pickAntenna 需要的字段， * 与 ownership.antennas 的视图口径一致（bands / preferred / routed_by）。 */

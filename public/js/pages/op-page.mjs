@@ -24,7 +24,7 @@ import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
 import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs';
+import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.35';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
@@ -83,10 +83,11 @@ export function createOpPage(ctx) {
         multTimer: null,
         adviceTimer: null,
         rotorTarget: null,
-        rotorTimer: null,
         claimFeedback: null,
         devices: null,
         towerHold: null,
+        /* 按下的那一刻是哪个席位：松手后切席位也不会把释放/停止记到新席位头上。 */
+        towerSeat: null,
         towerTimer: null,
         /* 同一时刻只允许一条塔命令在途：按住帧是心跳，上一帧没回来就跳过，
          * 免得慢链路上排队越积越长，松开/停止要等好几秒才发出去。 */
@@ -1331,41 +1332,13 @@ export function createOpPage(ctx) {
         flag.classList.remove('show');
     }
 
-    /* 撤掉点击目标的乐观状态：方位角、目标光束、超时计时器一起清掉，
-     * 下一次轮询扇区就会回到旋转器实时方位。 */
+    /* 只有重新取点、切席位或换旋转器才收掉人工目标：
+     * 旋转器到位、超时、指令完成都不再清除，覆盖扇区与方位文字一直保留。 */
     function clearRotorTarget() {
         state.rotorTarget = null;
         rotorTargets.clear();
-        if (state.rotorTimer) {
-            clearTimeout(state.rotorTimer);
-            state.rotorTimer = null;
-        }
         hideMapFlag();
         if (state.map) state.map.clearTarget();
-    }
-
-    /* 点击后等待旋转器到位：最多等设备配置的 travel_timeout_sec（缺省 30s，
-     * 夹在 5–180s），超时就撤掉目标光束，不留一条永远挂着的线。 */
-    function armRotorTimeout(rotator) {
-        if (state.rotorTimer) clearTimeout(state.rotorTimer);
-        const secs = Math.max(5, Math.min(180, Number(rotator && rotator.travel_timeout_sec) || 30));
-        state.rotorTimer = setTimeout(() => {
-            state.rotorTimer = null;
-            if (Number.isFinite(state.rotorTarget)) clearRotorTarget();
-        }, secs * 1000);
-    }
-
-    /* 旋转器到位判定：物理方位与目标方位差在 3° 内即视为到位，
-     * 立即撤掉目标光束；±30° 扇区始终读物理方位，不受这里影响。 */
-    function checkRotorArrival() {
-        if (!Number.isFinite(state.rotorTarget)) return;
-        const snap = deviceSnapshot();
-        const rotator = rotatorDevice();
-        if (!snap || !rotator) return;
-        const view = (snap.rotators || {})[rotator.id] || {};
-        const physical = Number(view.physical_azimuth);
-        if (!Number.isFinite(physical)) return;
-        if (Math.abs(shortestDelta(physical, state.rotorTarget)) <= 3) clearRotorTarget();
     }
 
     function handleMapBearing(deg, info) {
@@ -1377,11 +1350,13 @@ export function createOpPage(ctx) {
         }
         state.rotorTarget = Math.round(deg);
         rotorTargets.set(rotator.id, state.rotorTarget);
-        /* 点击/拖动只确定人工目标方位；覆盖扇区与目标光束都停在这个方位，
-         * 由 clearRotorTarget()（到位、换席位/旋转器）统一收尾。 */
+        /* 点击地图即进入「正在转向…」：表盘下方马上给状态，地图上的目标方位
+         * 文字也已经写好，操作员不用盯着表盘等 1–4 秒的回执。 */
+        markRotorPending(rotator.id, rotorTurningText(state.rotorTarget));
         void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: state.rotorTarget}, {seat: commandSeat()})
             .then(result => {
                 const ok = !!result && result.ok !== false;
+                markRotorPending(rotator.id, null);
                 if (!ok) {
                     /* 指令没被接受也保留这次人工选取：扇区与目标光束停在目标方位，
                      * 失败原因用 toast 说明，不能把刚点出来的覆盖区域抹掉。 */
@@ -1391,11 +1366,15 @@ export function createOpPage(ctx) {
                     return;
                 }
                 showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
-                armRotorTimeout(rotator);
+                /* 接受也回一条 toast：点完地图没有任何确认时，操作员分不清是
+                 * 没点上还是设备没动。 */
+                opToast(t('op.device.rotator.target', {deg: state.rotorTarget}) + ' · ' +
+                    t('op.device.commandSent'));
                 void loadDevices();
                 renderBottom();
             })
             .catch(error => {
+                markRotorPending(rotator.id, null);
                 showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                 opToast(t('op.device.commandFailed') + errorNote(null, error));
                 renderBottom();
@@ -1567,6 +1546,9 @@ export function createOpPage(ctx) {
     const targetAngles = new Map();
     /* 双链路时每台旋转器各记自己的指令目标，微调不会从邻座角度起算。 */
     const rotorTargets = new Map();
+    /* 转向指令在途：按下/点击的那一瞬间就写「正在转向…」，不等下一轮快照。
+     * 命令回执一到就撤掉，之后交给设备的 motion_state。 */
+    const rotorPending = new Map();
 
     function shortestDelta(from, to) {
         let d = (to - from) % 360;
@@ -1599,6 +1581,8 @@ export function createOpPage(ctx) {
     let jogRotator = null;
     let jogCurrent = null;
     let jogDir = 0;
+    /* 一次按住只回一条成功 toast：长按是每 350ms 一步的连发，每步都弹会刷屏。 */
+    let jogNotified = false;
 
     const normDeg = value => ((Math.round(Number(value)) % 360) + 360) % 360;
 
@@ -1682,6 +1666,7 @@ export function createOpPage(ctx) {
             '<label>' + esc(t('op.device.rotator.presetAngle')) +
             '<input data-op-preset-angle type="number" min="0" max="360" step="1" inputmode="numeric" value="' +
             (preset ? preset.azimuth : '') + '"></label></div>' +
+            '<div class="op-preset-error" data-op-preset-error></div>' +
             '<div class="op-ant-editor-actions">' +
             '<button type="button" data-op-preset-save>' + esc(t('op.device.rotator.presetSave')) + '</button>' +
             '<button type="button" data-op-preset-clear>' + esc(t('op.device.rotator.presetClear')) + '</button>' +
@@ -1714,13 +1699,21 @@ export function createOpPage(ctx) {
         const nameEl = el.querySelector('[data-op-preset-name]');
         const angleEl = el.querySelector('[data-op-preset-angle]');
         if (!nameEl || !angleEl) { closePresetEditor(); return; }
-        const azimuth = Number(angleEl.value);
-        if (!Number.isFinite(azimuth)) {
-            angleEl.focus();
-            return;
+        const errorEl = el.querySelector('[data-op-preset-error]');
+        const fail = (text, focusEl) => {
+            if (errorEl) errorEl.textContent = text;
+            if (focusEl) focusEl.focus();
+        };
+        /* 空名称不能悄悄回落成「快捷转向 N」：操作员以为存了自己的名字，
+         * 实际存的是默认名。角度必须显式给出且落在 0–360，400 不能被
+         * normDeg 折成 40 悄悄存下。 */
+        const name = String(nameEl.value || '').trim().slice(0, 24);
+        const raw = String(angleEl.value || '').trim();
+        const azimuth = Number(raw);
+        if (!name) return fail(t('op.device.rotator.nameRequired'), nameEl);
+        if (raw === '' || !Number.isFinite(azimuth) || azimuth < 0 || azimuth > 360) {
+            return fail(t('op.device.rotator.angleRequired'), angleEl);
         }
-        const name = String(nameEl.value).trim().slice(0, 24) ||
-            t('op.device.rotator.preset', {n: index + 1});
         const rotator = presetEditorRotator();
         closePresetEditor();
         writePreset(index, {label: name, azimuth: normDeg(azimuth)}, rotator);
@@ -1799,8 +1792,25 @@ export function createOpPage(ctx) {
         const primary = rotatorDevice();
         // 地图目标光束只跟随主旋转器；第二台的目标只留在本地，避免画错方位。
         if (!primary || String(primary.id) === String(rotator.id)) state.rotorTarget = target;
+        /* 左右微调点下去也先写「正在转向…」，不等回执；回执到了和转向/停止
+         * 一样给一条成功 toast，被拒绝才改成失败说明。按住连发（每 350ms 一步）
+         * 只提示第一次，免得刷屏。 */
+        markRotorPending(rotator.id, rotorTurningText(target));
         return sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: target},
-            {seat: commandSeat()}).catch(error => {
+            {seat: commandSeat()}).then(result => {
+                markRotorPending(rotator.id, null);
+                if (result && result.ok === false) {
+                    opToast(t('op.device.commandFailed') + errorNote(result));
+                    return null;
+                }
+                if (!jogNotified) {
+                    jogNotified = true;
+                    opToast(t('op.device.rotator.target', {deg: Math.round(target)}) + ' · ' +
+                        t('op.device.commandSent'));
+                }
+                return result;
+            }).catch(error => {
+                markRotorPending(rotator.id, null);
                 /* 微调也可能被设备拒绝（未配置通道、互锁），同样要能看见。 */
                 opToast(t('op.device.commandFailed') + errorNote(null, error));
                 return null;
@@ -1829,6 +1839,10 @@ export function createOpPage(ctx) {
         jogDir = dir;
         jogCurrent = base;
         jogLongFired = false;
+        jogNotified = false;
+        /* 按下就写「正在转向…」：轻点要等 400ms 长按定时器之后才发命令，
+         * 状态不能跟着一起等——先给这一格的方位，再把长按定时器挂上。 */
+        markRotorPending(rotator.id, rotorTurningText(normDeg(base + dir)));
         jogTimer = setTimeout(() => {
             jogLongFired = true;
             jogHoldStep();
@@ -1915,8 +1929,6 @@ export function createOpPage(ctx) {
         /* 席位来自 seat_plan，快照到达后必须重画铭牌：否则铭牌停在初始化时的
          * 「尚未绑定席位」，而功放/电台卡已经按快照显示「席位 1」。 */
         renderSeatOptions();
-        /* 先把「已到位」的目标清掉，再按实时方位重画扇区。 */
-        checkRotorArrival();
         renderBottom();
         renderAmps();
         renderBandOccupancy();
@@ -1955,11 +1967,16 @@ export function createOpPage(ctx) {
                 host.innerHTML = rotators
                     .map((item, index) => antennaMarkup(item, index)).join('');
             }
+            /* 双链路时每台旋转器各占半幅横向排布（罗盘在左、控件在右），
+             * 两张卡连同全部控件在 1214–1440 四档宽度里都能一屏看到；
+             * 单链路仍保持原来的整幅竖向版式。 */
+            host.dataset.rotors = String(rotators.length);
             const views = (deviceSnapshot() || {}).rotators || {};
             rotators.forEach(item => updateAntenna(item, views[item.id] || {}));
             return;
         }
         delete host.dataset.antennaKey;
+        delete host.dataset.rotors;
         closePresetEditor();
         if (note) note.textContent = deviceSnapshot() ? t('op.map.rotatorOff') : t('op.bottom.none');
         const keys = visibleSeats();
@@ -2435,6 +2452,49 @@ export function createOpPage(ctx) {
             '<span class="op-device-result"></span></div>';
     }
 
+    /* 表盘下方的状态行：命令在途写「正在转向… / 正在停止…」并带上目标方位，
+     * 设备回读里 motion_state 还是 moving 时也保持这句；只有真正停下/到位后
+     * 才换回「目标方位 N°」。 */
+    function rotorTurningText(deg) {
+        const head = t('op.device.rotator.turning');
+        return Number.isFinite(Number(deg)) && deg !== null
+            ? head + ' · ' + t('op.device.rotator.target', {deg: Math.round(Number(deg))})
+            : head;
+    }
+
+    function rotorMoving(view) {
+        const state = String((view || {}).motion_state || '').toLowerCase();
+        return state === 'moving' || state === 'turning' || state === 'rotating';
+    }
+
+    function markRotorPending(id, text) {
+        const key = String(id || '');
+        if (!key) return;
+        const card = document.querySelector('.op-antenna[data-op-device="' + key + '"]');
+        if (text === null || text === undefined) {
+            rotorPending.delete(key);
+            /* 回执已到：状态行交回快照（目标方位 / 设备 motion_state），
+             * 不能留一条空的——那会让「目标方位 N°」在两次轮询之间消失。 */
+            const rotator = deviceById(key);
+            const view = ((deviceSnapshot() || {}).rotators || {})[key] || {};
+            if (rotator) {
+                updateAntenna(rotator, view);
+                return;
+            }
+            const stale = card && card.querySelector('[data-compass-target-label]');
+            if (stale) {
+                stale.textContent = '';
+                stale.classList.remove('pending');
+            }
+            return;
+        }
+        rotorPending.set(key, String(text));
+        const label = card && card.querySelector('[data-compass-target-label]');
+        if (!label) return;
+        label.textContent = String(text);
+        label.classList.add('pending');
+    }
+
     /* Only the needle, numbers and state text change between polls, so the DOM
      * is built once and nudged here; that keeps the CSS transition animating
      * smoothly as the rotator actually moves. */
@@ -2443,7 +2503,15 @@ export function createOpPage(ctx) {
         if (!host || !rotator) return;
         const card = host.querySelector('.op-antenna[data-op-device="' + String(rotator.id) + '"]');
         if (!card) return;
-        const az = Number(view.physical_azimuth);
+        /* null / 空串是「没有这个读数」，不能走 Number()：Number(null) 是 0，
+         * 停止后目标角被服务端置空，界面就会印出一个假的「目标方位 0°」，
+         * 指针也会自己指到正北。 */
+        const numeric = value => {
+            if (value === null || value === undefined || value === '') return NaN;
+            const parsed = Number(value);
+            return Number.isFinite(parsed) ? parsed : NaN;
+        };
+        const az = numeric(view.physical_azimuth);
         const finite = Number.isFinite(az);
         const needle = card.querySelector('[data-compass-needle]');
         if (needle && finite) {
@@ -2455,7 +2523,7 @@ export function createOpPage(ctx) {
         }
         const azText = card.querySelector('[data-compass-az]');
         if (azText) azText.textContent = finite ? String(Math.round(az)) : '—';
-        const tgt = Number(view.target_azimuth);
+        const tgt = numeric(view.target_azimuth);
         const targetEl = card.querySelector('[data-compass-target]');
         if (targetEl) {
             if (Number.isFinite(tgt)) {
@@ -2471,8 +2539,13 @@ export function createOpPage(ctx) {
         }
         const targetLabel = card.querySelector('[data-compass-target-label]');
         if (targetLabel) {
-            targetLabel.textContent = Number.isFinite(tgt)
-                ? t('op.device.rotator.target', {deg: Math.round(tgt)}) : '';
+            /* 在途状态优先：命令还没回执、或设备仍报 moving，都写「正在转向…」，
+             * 不能让角度文字先跳到目标值，看起来像已经到位了。 */
+            const pending = rotorPending.get(String(rotator.id));
+            const turning = pending || (rotorMoving(view) ? rotorTurningText(tgt) : '');
+            targetLabel.textContent = turning ||
+                (Number.isFinite(tgt) ? t('op.device.rotator.target', {deg: Math.round(tgt)}) : '');
+            targetLabel.classList.toggle('pending', !!turning);
         }
     }
 
@@ -2859,50 +2932,117 @@ export function createOpPage(ctx) {
     }
 
     function errorNote(result, error) {
-        const code = result && result.error
-            ? result.error
-            : (error && error.body && error.body.error ? error.body.error : '');
+        /* 服务端拒绝时把结构化字段填进文案：只印「设备被 {owner} 占用」等于没说，
+         * 操作员要知道是哪一席占着；波段不匹配也要说清这副天线能打哪些波段，
+         * 否则只能自己回去翻设备配置。 */
+        const source = (result && typeof result === 'object' && result) ||
+            (error && error.body && typeof error.body === 'object' && error.body) || {};
+        const code = source.error ? String(source.error) : '';
         if (!code) return '';
         const key = 'dev.error.' + code;
-        const text = t(key);
+        /* 波段名保持配置里的写法（20m / 15m），大写反而不像频率段。 */
+        const bandText = value => (value ? String(value).trim() : '');
+        let params = {};
+        if (code === 'device-locked') {
+            params = {owner: source.owner ? seatDisplayName(source.owner) : '—'};
+        } else if (code === 'band-mismatch') {
+            const usable = Array.isArray(source.antenna_bands)
+                ? source.antenna_bands.map(bandText).filter(Boolean) : [];
+            params = {
+                band: bandText(source.band) || '—',
+                bands: usable.length ? usable.join(' / ') : '—'
+            };
+        }
+        const text = t(key, params);
         return text === key ? '' : ' · ' + text;
+    }
+
+    /* 回执要写回卡片时，节点可能已经被一次快照刷新替换掉：按设备 id 重新找，
+     * 否则失败说明只写在脱离文档的旧节点上，操作员什么也看不到。 */
+    function feedbackHost(card, device) {
+        if (card && card.isConnected) return card;
+        const id = String((device && device.id) || '');
+        if (id) {
+            for (const node of document.querySelectorAll('[data-op-device]')) {
+                if (String(node.dataset.opDevice) === id) return node;
+            }
+            for (const node of document.querySelectorAll('[data-op-ant-route]')) {
+                if (String(node.dataset.opAntRoute) === id) return node;
+            }
+        }
+        return card;
     }
 
     /* refresh=false：塔的升降/停止已经本地即时回执，不必等一轮快照，
      * 否则慢链路上这条快照会把后面的按住帧和停止命令堵在队列里。 */
-    async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true} = {}) {
+    async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true, seat} = {}) {
+        /* 旋转器命令在发出去的那一刻就写「正在转向…」：慢链路上回执要 1–4 秒，
+         * 不能等它回来才给反馈。回执一到就撤，后面交给 motion_state / 快照。 */
+        const turning = body.command === 'rotate'
+            ? rotorTurningText(body.azimuth)
+            : body.command === 'stop' ? t('op.device.rotator.stopping') : '';
+        if (turning) markRotorPending(device.id, turning);
         try {
-            const result = await sendDeviceCommand(device.id, body, {seat: commandSeat()});
+            const result = await sendDeviceCommand(device.id, body, {seat: seat || commandSeat()});
             const ok = !!result && result.ok !== false;
             /* 塔的升降/停止是三类不同动作，回执带上动作名，免得操作员只看到
              * 一句「指令已发送」却不知道哪条指令生效了。 */
             const action = body.command === 'tower_hold'
                 ? t(String(body.direction || '').toLowerCase() === 'down'
                     ? 'op.device.tower.down' : 'op.device.tower.up')
-                : body.command === 'tower_stop' ? t('op.device.tower.stop') : '';
+                : body.command === 'tower_stop' ? t('op.device.tower.stop')
+                    : body.command === 'rotate'
+                        ? t('op.device.rotator.target', {deg: Math.round(Number(body.azimuth) || 0)})
+                        : body.command === 'stop' ? t('op.device.rotator.stop') : '';
             /* 手动设备的回执里没有“已下发”，只有“已记录，手动设备会照此执行”。
              * 文案必须分开，否则操作员会一直盯着界面等设备回报。 */
             const done = !ok ? t('op.device.commandFailed')
                 : (action ? action + ' · ' : '') +
                     t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
-            deviceFeedback(card, ok, done + (ok ? '' : errorNote(result)));
-            if (ok) {
-                if (body.command === 'rotate') {
-                    rotorTargets.set(device.id, body.azimuth);
-                    const primary = rotatorDevice();
-                    if (!primary || String(primary.id) === String(device.id)) {
-                        state.rotorTarget = body.azimuth;
-                    }
-                }
-                /* 成功回执必须在 loadDevices 之前弹：快照回来会重建整张设备卡，
-                 * 内联那行随即被清掉，之前的升降/停止就只剩「什么都没发生」。 */
-                if (notifySuccess) opToast(done);
+            if (!ok) {
+                /* 失败先回滚：本地不做任何 route/chain 的乐观修改，界面完全以
+                 * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
+                 * 改掉的链路、按钮配色立刻拉回来，再把原因写回刷新后的卡片。 */
                 if (refresh) await loadDevices();
+                deviceFeedback(feedbackHost(card, device), false,
+                    t('op.device.commandFailed') + errorNote(result));
+                return false;
             }
-            return ok;
+            const target = Number(body.azimuth);
+            if (body.command === 'rotate') {
+                rotorTargets.set(device.id, body.azimuth);
+                const primary = rotatorDevice();
+                if (!primary || String(primary.id) === String(device.id)) {
+                    state.rotorTarget = body.azimuth;
+                }
+                /* 输入框/预设/左右微调与地图点击同一条口径：顶部方位提示跟着
+                 * 新目标走，不能停在上一次地图点击的角度上。 */
+                if (Number.isFinite(target)) showMapFlag(t('op.map.target', {deg: Math.round(target)}), true);
+            } else if (body.command === 'stop') {
+                /* 停止后目标作废：清掉本地目标、地图光束与顶部方位文字，
+                 * 罗盘只显示设备回报的当前方位（服务端已把 target 置空，
+                 * 这里绝不写 0°）。 */
+                rotorTargets.delete(device.id);
+                const primary = rotatorDevice();
+                if (!primary || String(primary.id) === String(device.id)) state.rotorTarget = null;
+                hideMapFlag();
+                if (state.map) state.map.clearTarget();
+            }
+            /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
+             * 内联那行随即被清掉。 */
+            deviceFeedback(feedbackHost(card, device), true, done);
+            if (notifySuccess) opToast(done);
+            if (refresh) await loadDevices();
+            return true;
         } catch (error) {
-            deviceFeedback(card, false, t('op.device.commandFailed') + errorNote(null, error));
+            const message = t('op.device.commandFailed') + errorNote(null, error);
+            if (refresh) {
+                try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
+            }
+            deviceFeedback(feedbackHost(card, device), false, message);
             return false;
+        } finally {
+            if (turning) markRotorPending(device.id, null);
         }
     }
 
@@ -2928,7 +3068,13 @@ export function createOpPage(ctx) {
             state.towerTimer = null;
         }
         const id = state.towerHold;
+        /* 席位必须在按下的那一刻记下来：松手后操作员往往立刻切到另一席，
+         * 释放请求排队执行时 commandSeat() 已经是新席位，服务端看到的是
+         * 「S2 释放 S1 的租约」，owner 判断不通过 → 塔一直被上一席占着，
+         * 邻座几秒内按下去就报「设备被 席位 1 占用」。 */
+        const heldBy = state.towerSeat || commandSeat();
         state.towerHold = null;
+        state.towerSeat = null;
         if (id) {
             /* 松手即回落：手动塔没有真实回执，本地先写「已停止」并重绘，
              * 不等下一轮快照；服务端清空方向后快照证实同值，覆盖自动撤掉。 */
@@ -2937,7 +3083,7 @@ export function createOpPage(ctx) {
             /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
              * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。
              * 释放排在所有按住帧之后，服务端最终一定收到的是释放。 */
-            queueTowerSend(() => sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()}))
+            queueTowerSend(() => sendDeviceCommand(id, {command: 'tower_release'}, {seat: heldBy}))
                 .then(() => { if (state.active) void loadDevices(); });
         }
     }
@@ -2950,17 +3096,19 @@ export function createOpPage(ctx) {
     function stopTowerNow(card, device) {
         if (Date.now() - lastTowerStopAt < 400) return;
         lastTowerStopAt = Date.now();
+        const heldBy = state.towerSeat || commandSeat();
         if (state.towerHold === device.id) {
             if (state.towerTimer) {
                 clearInterval(state.towerTimer);
                 state.towerTimer = null;
             }
             state.towerHold = null;
+            state.towerSeat = null;
         }
         setTowerLocal(device.id, '');
         renderTower();
         void queueTowerSend(() => runDeviceCommand(card, device,
-            {command: 'tower_stop'}, {notifySuccess: true, refresh: false}))
+            {command: 'tower_stop'}, {notifySuccess: true, refresh: false, seat: heldBy}))
             .then(ok => {
                 if (!ok) {
                     towerLocal.delete(String(device.id));
@@ -2972,6 +3120,8 @@ export function createOpPage(ctx) {
     function startTowerHold(card, device, direction) {
         stopTowerHold();
         state.towerHold = device.id;
+        /* 整段按住（心跳帧、停止、释放）都归属按下它的那个席位。 */
+        state.towerSeat = commandSeat();
         /* 按下就显示方向：不等首个命令的往返，手动塔本来就是“界面即状态”。 */
         setTowerLocal(device.id, direction);
         renderTower();
@@ -2983,10 +3133,11 @@ export function createOpPage(ctx) {
             /* 重复帧只维持"按住"，失败必须静默：否则设备未配置时每 500ms
              * 抛一次未捕获 Promise 拒绝，把控制台刷满。 */
             void tryTowerHold(() => sendDeviceCommand(device.id,
-                {command: 'tower_hold', direction}, {seat: commandSeat()}));
+                {command: 'tower_hold', direction}, {seat: state.towerSeat || commandSeat()}));
         }, 500);
         void tryTowerHold(() => runDeviceCommand(card, device,
-            {command: 'tower_hold', direction}, {notifySuccess: true, refresh: false}))
+            {command: 'tower_hold', direction},
+            {notifySuccess: true, refresh: false, seat: state.towerSeat || commandSeat()}))
             .then(ok => {
                 /* 首帧明确失败才撤掉本地方向；被节流跳过（null）不算失败。 */
                 if (ok === false) {
@@ -3713,11 +3864,18 @@ export function createOpPage(ctx) {
             if (!command) return;
             if (command.dataset.opCmd === 'rotate') {
                 const input = card.querySelector('[data-op-azimuth]');
-                const azimuth = input ? Number(input.value) : NaN;
-                if (!Number.isFinite(azimuth)) return;
-                void runDeviceCommand(card, device, {command: 'rotate', azimuth});
+                /* 空值/非数字/超出 0–360 一律拒绝并提示，不能静默当 0°，
+                 * 也不能把 400 折成 40 悄悄下发。 */
+                const azimuth = input ? Number(String(input.value || '').trim()) : NaN;
+                if (!input || String(input.value || '').trim() === '' ||
+                    !Number.isFinite(azimuth) || azimuth < 0 || azimuth > 360) {
+                    if (input) input.focus();
+                    opToast(t('op.device.rotator.angleRequired'));
+                    return;
+                }
+                void runDeviceCommand(card, device, {command: 'rotate', azimuth}, {notifySuccess: true});
             } else if (command.dataset.opCmd === 'stop') {
-                void runDeviceCommand(card, device, {command: 'stop'});
+                void runDeviceCommand(card, device, {command: 'stop'}, {notifySuccess: true});
             }
             // 切换器/矩阵不再有独立控制卡：它们只作为链路路由节点存在。
         };
@@ -3800,8 +3958,12 @@ export function createOpPage(ctx) {
         window.addEventListener('blur', releaseAntennaPress);
         document.addEventListener('pointercancel', () => {
             jogClearTimers();
+            /* 按下时已经写了「正在转向…」，取消（手势被系统收走）要撤掉，
+             * 否则状态行会一直挂着一条没有对应命令的提示。 */
+            if (jogRotator) markRotorPending(jogRotator.id, null);
             jogRotator = null;
             jogLongFired = false;
+            jogNotified = false;
             clearTimeout(pressTimer);
             pressTimer = null;
             pressIndex = null;

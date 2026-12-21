@@ -417,6 +417,9 @@ test('OP 天线切换容器：按钮来自拓扑投影，配色沿用波段占�
     // 设备列第 4 列、跨第 2–3 行；天线切换是列内最后一块独立卡片，
     // 与旋转器、塔/切换卡片纵向排列，不再单独占第 3 行第 4 列。
     assert.match(css, /\.op-view > \.op-device-stack \{[\s\S]*?grid-column: 4;[\s\S]*?grid-row: 2 \/ 4;/);
+    // 列本身不滚动：天线切换卡固定在列底（flex: 0 0 auto），旋转器卡吃掉剩余高度。
+    // 1214/1280 这类窄矮屏上，天线切换卡曾被第 4 行「疑似错误呼号」整张盖住。
+    assert.match(css, /\.op-device-stack > \.op-antswitch-card \{ flex: 0 0 auto; \}/);
     assert.match(html, /<div class="op-device-stack">[\s\S]*op-antswitch-card/);
     // 三态配色复用波段占用的绿/红/黄，不另发明一套颜色；墨色同样走 --op-on-*
     assert.match(css, /\.op-antswitch-btn\.free \{ background: var\(--green\); color: var\(--op-on-green\); \}/);
@@ -491,9 +494,10 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     const clear = (/    function clearRotorTarget\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const active = (/    function activeAzimuth\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(drawCoverage && bearing && clear && active);
-    // 人工选过方位就画在目标上；没选过才跟旋转器实时方位。
+    // 扇区只跟旋转器/天线的实际方位；点击目标不进扇区。
     assert.match(drawCoverage, /coverageOutline\(home/);
-    assert.match(drawCoverage, /picked === null \? coverageHeading : picked/);
+    assert.match(drawCoverage, /const heading = coverageHeading;/);
+    assert.doesNotMatch(drawCoverage, /picked/);
     // 按下/拖动实时预览，松开提交但把 picked 留在原地，覆盖扇区不消失。
     assert.match(map, /addEventListener\('pointerdown'/);
     assert.match(map, /addEventListener\('pointermove'/);
@@ -511,17 +515,64 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.doesNotMatch(bearing, /if \(!ok\) \{[\s\S]{0,240}?clearRotorTarget\(\)/);
     // 扇区朝向不读 rotorTarget：只有人工选取和 clearTarget 才改 picked。
     assert.doesNotMatch(active, /state\.rotorTarget/);
-    // 到位（3°）或超时都自动收回目标光束与扇区。
-    assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
-    assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
-    assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
-    // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束与计时器。
+    // 到位、超时、指令完成都不清除人工目标：相关清除路径已经移除。
+    assert.doesNotMatch(op, /checkRotorArrival|armRotorTimeout|state\.rotorTimer/);
+    // 覆盖长度固定 55°，靠近极点按余量收敛；与点击距离、视口大小无关。
+    assert.match(map, /const COVERAGE_RADIUS_DEG = 55;/);
+    assert.match(map, /function coverageRadius\(lat\) \{\s*return Math\.min\(COVERAGE_RADIUS_DEG, 90 - Math\.abs\(lat\) - COVERAGE_POLE_MARGIN\);/);
+    const outline = (/function coverageOutline\(home, heading\) \{[\s\S]*?\n\}/.exec(map) || [''])[0];
+    assert.match(outline, /const radius = coverageRadius\(home\.lat\);/);
+    assert.match(outline, /if \(!\(radius > 0\)\) return \[\];/);
+    assert.match(outline, /radialSteps = 18/);
+    assert.match(outline, /arcSteps = 36/);
+    assert.doesNotMatch(outline, /COVERAGE_RADIUS_DEG \*/);
+    // 扇区无条件绘制，目标光束只叠加、不替代。
+    assert.doesNotMatch(drawCoverage, /distanceKm|target\.lat|beamOutline/);
+    // 引入带版本号，浏览器不会继续用缓存的旧模块。
+    assert.match(op, /from '\.\.\/op\/op-map\.mjs\?v=\d+\.\d+\.\d+'/);
+    // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束。
     assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
-    // 撤销时四样一起清：方位、光束、扇区、提示文字、计时器。
+    // 撤销时四样一起清：方位、光束、扇区、提示文字。
     assert.match(clear, /state\.rotorTarget = null/);
     assert.match(clear, /hideMapFlag\(\)/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
-    assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
+    // 每次重绘先清空：主副本之外只有经度真的越过 ±180° 才补另一侧那一份，
+    // 换方向不会留重影，本台 130E/40° 时右缘被裁、左缘那一小片仍在。
+    // 副本不再按像素宽度预筛：容器坐标与图面平移差一点就会把整片判成
+    // 「画不出来」，跨日界线的小片随之消失。
+    assert.match(map, /function worldShifts\(outline\)/);
+    assert.match(drawCoverage, /worldShifts\(outline\)\.forEach/);
+    assert.doesNotMatch(drawCoverage, /\[-360, 0, 360\]\.forEach/);
+    assert.match(map, /if \(hi > 180\) shifts\.push\(-360\);/);
+    assert.match(map, /else if \(lo < -180\) shifts\.push\(360\);/);
+    // 转向反馈：命令发出即写「正在转向…/正在停止…」，回执到了再交回设备状态。
+    assert.match(op, /function markRotorPending\(id, text\)/);
+    assert.match(bearing, /markRotorPending\(rotator\.id, rotorTurningText\(state\.rotorTarget\)\)/);
+    assert.match(op, /const turning = pending \|\| \(rotorMoving\(view\)/);
+    assert.match(op, /'op\.device\.rotator\.turning'/);
+    assert.match(op, /'op\.device\.rotator\.stopping'/);
+    // 左右微调：按下先给「正在转向…」，回执后再补一条成功 toast（长按只提示一次）。
+    assert.match(op, /if \(!jogNotified\) \{[\s\S]{0,200}?opToast\(/);
+    // 轻点也要立刻有状态：pointerdown 里就写，不等 400ms 长按定时器。
+    assert.match(op,
+        /function jogStart\(rotator, dir\) \{[\s\S]{0,900}?markRotorPending\(rotator\.id, rotorTurningText\(normDeg\(base \+ dir\)\)\);[\s\S]{0,400}?jogTimer = setTimeout/);
+    // 快捷格校验：空名称/空角度要提示，0–360 之外直接拒绝而不是折回 40 悄悄存下。
+    const savePreset = (/    function savePresetFromForm\(index\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    assert.ok(savePreset, '快捷格保存必须集中在一个函数里');
+    assert.match(savePreset, /nameRequired/);
+    assert.match(savePreset, /angleRequired/);
+    assert.match(savePreset, /azimuth < 0 \|\| azimuth > 360/);
+    assert.doesNotMatch(savePreset, /preset', \{n: index \+ 1\}\)/);
+    // 席位占位符：device-locked 的 {owner} 必须换成实际席位名，不能原样印出去。
+    const note = (/    function errorNote\(result, error\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
+    assert.match(note, /code === 'device-locked'/);
+    assert.match(note, /owner: source\.owner \? seatDisplayName\(source\.owner\)/);
+    // 1214/1280/1366 电台卡：主读数带折成两行，频率不再压住模式、MHz 不再被裁成 MH。
+    // 断点取 1400，1440 保持原来的一行版式。
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /@media \(max-width: 1400px\) \{\s*\.op-station-read \{\s*flex-wrap: wrap;/);
+    assert.doesNotMatch(css, /max-width: 1330px/);
+    assert.match(css, /\.op-station-hz \{ flex: 0 0 auto; \}/);
 });
 
 test('OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块', () => {
@@ -579,10 +630,14 @@ test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备�
     assert.match(op, /host\.innerHTML = towers\.map\(tower =>/);
     // 每张罗盘按自己的旋转器 id 更新，不抢第一张卡的选择器。
     assert.match(op, /'.op-antenna\[data-op-device="' \+ String\(rotator\.id\) \+ '"\]'/);
-    // 卡片长高而不是内部裁切；块间有分隔线，设备列整体滚动。
-    assert.match(css, /\.op-device-stack > \.op-device-card \.op-bottom \{ max-height: none; \}/);
+    // 卡片不再整列滚动：旋转器卡吃剩余高度，内容超高只在卡内滚动；
+    // 天线切换卡固定在列底，矮屏（1280×720）也不会被挤出可视区。
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-bottom \{[\s\S]{0,120}?max-height: none;/);
     assert.match(css, /\.op-device-stack > \.op-device-card \.op-antenna-split \{[^}]*border-top: 1px solid var\(--border\)/);
-    assert.match(css, /\.op-device-stack \{[\s\S]*?overflow-y: auto/);
+    assert.match(css, /\.op-view > \.op-device-stack \{[\s\S]*?overflow: hidden;/);
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-bottom-body \{[\s\S]{0,120}?overflow-y: auto;/);
+    // 罗盘高度跟着卡片走（不再是固定 232px 方块），矮屏才放得下全部控件。
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-compass \{[\s\S]{0,200}?min-height: 118px;/);
 });
 
 test('QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率', () => {
@@ -1107,12 +1162,13 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
     assert.doesNotMatch(map, /provider: 'offline'/);
     assert.match(map, /provider: activeProvider,/);
     // 视角约束照旧：一个世界、按容器宽度锁到最大级别、不缩放不平移。
-    assert.match(map, /view: \{kind: 'world', lockZoom: true, range: OP_VIEW_RANGE\}/);
+    // widthOnly：任何宽高比都让 -180…180 铺满宽度，日界线小片不会被裁掉。
+    assert.match(map, /view: \{kind: 'world', lockZoom: true, range: OP_VIEW_RANGE, widthOnly: true\}/);
     assert.match(map, /interaction: \{zoom: false, pan: false, click: true\}/);
     assert.match(map, /resize: \{observe: true, debounce: \d+\}/);
     // 容器变大后级别必须还能抬上去：Leaflet 的 getBoundsZoom 会把结果夹在当前
     // maxZoom 里，而 lockZoom 上一轮就把旧级别写进了 maxZoom，不先解开就永远铺不满宽度。
-    assert.match(surface, /TILE_PROVIDERS,[\s\S]*?\} from '\.\/base-map\.mjs'/);
+    assert.match(surface, /TILE_PROVIDERS,[\s\S]*?\} from '\.\/base-map\.mjs(\?v=[\d.]+)?'/);
     assert.match(surface, /const TILE_NATIVE_MAX_ZOOM = Math\.max\(0, \.\.\.Object\.values\(TILE_PROVIDERS\)/);
     const fit = (/^function fitTo\(map, view\) \{[\s\S]*?\n\}/m.exec(surface) || [''])[0];
     assert.ok(fit, 'fitTo 必须存在');

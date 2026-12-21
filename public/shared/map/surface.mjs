@@ -14,10 +14,11 @@ import {
     fitPoints,
     fitWorld,
     fitWorldRange,
+    fitWorldWidth,
     LAND_BOUNDS,
     TILE_PROVIDERS,
     WORLD_BOUNDS
-} from './base-map.mjs';
+} from './base-map.mjs?v=2.4.2';
 import {addOfflineBorders, BORDER_STYLE, clearOfflineBorders} from './borders.mjs';
 import {createLayerGroup, createRasterPane, setLayerVisible} from './layers.mjs';
 
@@ -146,9 +147,11 @@ function fitTo(map, view) {
      * 也铺不满宽度。测量前先把上限抬到图源原生级别，末尾再按 lockZoom 锁回去。 */
     if (view.lockZoom) map.setMaxZoom(TILE_NATIVE_MAX_ZOOM);
     if (Array.isArray(view.range) && view.range.length === 2) {
-        zoom = fitWorldRange(map, view.range[0], view.range[1]);
+        zoom = view.widthOnly
+            ? fitWorldWidth(map, view.range[0], view.range[1])
+            : fitWorldRange(map, view.range[0], view.range[1]);
     } else {
-        zoom = fitWorld(map);
+        zoom = view.widthOnly ? fitWorldWidth(map) : fitWorld(map);
     }
     if (view.lockZoom) map.setMaxZoom(zoom);
     return zoom;
@@ -373,14 +376,19 @@ export function createMapSurface(target, config = {}) {
     }
 
     let observer = null;
-    let lastSize = null;
+    /* 记容器自身的像素尺寸，而不是 map.getSize()：invalidateSize 之后 map 里
+     * 的尺寸会晚一拍才更新，用它比较会让同一尺寸反复触发拟合，而拟合里的
+     * minZoom / setView 又会引起下一轮观察回调，形成来回跳。 */
+    let lastWidth = null;
+    let lastHeight = null;
     if (resizeConfig.observe && typeof ResizeObserver === 'function' && element) {
         const onResize = debounce(() => {
-            map.invalidateSize();
-            const size = map.getSize();
-            if (!size.x || !size.y) return;
-            if (lastSize && size.x === lastSize.x && size.y === lastSize.y) return;
-            lastSize = size;
+            const width = element.clientWidth;
+            const height = element.clientHeight;
+            if (!width || !height) return;
+            if (width === lastWidth && height === lastHeight) return;
+            lastWidth = width;
+            lastHeight = height;
             fit();
             if (typeof resizeConfig.onResize === 'function') resizeConfig.onResize(map);
         }, resizeConfig.debounce);
