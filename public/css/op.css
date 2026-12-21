@@ -52,7 +52,7 @@ body[data-theme="light"] {
        Four rows: seat + advice / working row / amp bay / data cells. The map and
        the video card each own one of the two middle 1fr tracks, so both stop on
        the amplifier bay's right edge and share the same row height. */
-    grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr) 356px 260px;
+    grid-template-columns: 272px minmax(0, 1fr) minmax(0, 1fr) 300px 280px;
     grid-template-rows: auto minmax(0, 1fr) auto 118px;
     gap: 6px 8px;
     padding: 8px;
@@ -62,10 +62,22 @@ body[data-theme="light"] {
 /* Every child owns an explicit cell: #opAdvice is display:none most of the
  * time, and auto-placement would otherwise leave the 1fr track to whatever
  * comes last. */
-.op-view > .op-seat-card { grid-column: 1; grid-row: 1; }
+/* 左列是席位 → 塔 → 对手情报的纵向栈：塔卡缺席时整块收起，
+ * 对手情报自动上移，不留空行。 */
+.op-view > .op-left-col {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+}
+.op-left-col > .op-seat-card { flex: 0 0 auto; grid-column: auto; grid-row: auto; }
+.op-left-col > .op-tower-card { flex: 0 0 auto; }
+.op-left-col > .op-opp-card { flex: 1 1 auto; min-height: 0; grid-column: auto; grid-row: auto; }
 .op-view > .op-advice { grid-column: 2 / 4; grid-row: 1; }
 .op-view > .op-bandocc { grid-column: 4 / 6; grid-row: 1; }
-.op-view > .op-opp-card { grid-column: 1; grid-row: 2; }
 .op-view > .op-center { grid-column: 2 / 3; grid-row: 2; }
 /* 视频监控占据中间第二轨的第二行：左邻地图、右邻设备控制、下面就是电台卡片，
  * 行高与地图容器完全一致（同一行轨道），不需要任何高度算术。 */
@@ -94,49 +106,21 @@ body[data-theme="light"] {
     padding-top: 4px;
     border-top: 1px solid var(--border);
 }
-/* 一席两台旋转器时改用紧凑罗盘：两台、塔卡、天线切换在 1214×772 下
- * 仍能同屏放下，不靠裁切或滚动才能点到按钮。 */
-.op-device-stack .op-device-card .op-antenna-compact {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    grid-template-areas:
-        "compass turn"
-        "input input"
-        "quick quick"
-        "edit edit";
-    gap: 3px 6px;
-    justify-content: initial;
-}
-.op-device-stack .op-device-card .op-antenna-compact .op-compass {
-    grid-area: compass;
-    width: 48px;
-    height: 48px;
-    max-width: 48px;
-    margin: 0;
-    align-self: center;
-}
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-turn { grid-area: turn; gap: 4px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-jog { height: 22px; font-size: 11px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-current b { font-size: 15px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-current small { font-size: 8px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-target { min-height: 9px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-input { grid-area: input; gap: 4px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-input input,
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-input button { height: 22px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-quick { grid-area: quick; gap: 1px; }
-.op-device-stack .op-device-card .op-antenna-compact .op-ant-preset-edit { grid-area: edit; height: 16px; }
+/* 每台旋转器一个整幅罗盘：一席两台时两张卡都按同样大小渲染，由设备列滚动，
+ * 不再把第二台压成 48px 的小表盘。 */
 .op-device-stack > .op-device-card .op-compass {
     flex: 0 0 auto;
-    height: 80px;
-    max-width: 140px;
+    width: min(232px, 100%);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: 232px;
+    margin: 2px auto 0;
 }
-.op-device-stack .op-antenna { gap: 4px; }
-/* 快捷格向卡片内边距借 6px：八格在 340px 设备列里刚好做到 40px 宽，
- * 不用再向地图方向加宽整列。 */
-.op-device-stack .op-ant-quick { gap: 1px; margin: 0 -6px; }
+.op-device-stack .op-antenna { gap: 6px; }
+.op-device-stack .op-ant-quick { gap: 4px; }
 .op-device-stack .op-ant-preset-edit { height: 18px; }
 .op-device-stack .op-ant-input input,
-.op-device-stack .op-ant-input button { height: 24px; }
+.op-device-stack .op-ant-input button { height: 30px; }
 .op-view > .op-right { grid-column: 5; grid-row: 2 / 4; }
 /* 第 3 行：功放（前两列）| 电台卡片。天线切换已并入右侧设备列。 */
 .op-view > .op-amp-bay { grid-column: 1 / 3; grid-row: 3; }
@@ -654,12 +638,12 @@ body[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) {
     .op-station-lamp.tx i { animation: none; }
 }
-/* 副读数四格：两行两列。电台名与天线名都要能读全，四格挤成一行时
- * 「FX Ant 1 (rot)」只能截成「FX…」，操作员分不清是哪副天线。 */
+/* 副读数四格：与参考图一致排成一行四格（电台/天线/可达天线/心跳）。
+ * 电台卡在中列有 500px 以上宽度，四格各自都够放下完整设备名。 */
 .op-station-meta {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
     overflow: hidden;
     border: 1px solid var(--op-rule);
@@ -822,7 +806,7 @@ body[data-theme="light"] {
 
 .op-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .op-map-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
-.op-map-head h3 { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+.op-map-head h3 { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .op-map-wrap {
     position: relative;
     flex: 1;
@@ -872,6 +856,10 @@ body[data-theme="light"] {
  * bottom-right corner would sit on the Antarctic band and hide QSO/SPOT dots;
  * the legend keeps the bottom-left because it has to read against the map. */
 .op-map-credit { margin-left: auto; flex: 0 0 auto; font-size: 8px; color: var(--text-dim); white-space: nowrap; }
+/* 窄视口地图列只有 200 出头：署名先让位，别把标题挤成竖排。 */
+@media (max-width: 1500px) {
+    .op-map-credit { display: none; }
+}
 /* 图源切换器得让人一眼看出是「可以点的下拉」：跟设备卡上的控件同高（22px），
  * 文字用正文字色而不是次要灰，边框掺一点强调色，箭头自己画（跟着主题变量走，
  * 不用位图，浅色皮肤也不会变糊）。头部只有 26px 高，所以宽度收紧、不换行。 */
@@ -1207,8 +1195,7 @@ body[data-theme="light"] {
 .op-compass-tick.major { stroke: var(--text-dim); stroke-width: 1.5; }
 .op-compass-num { fill: var(--text-dim); font: 500 9px var(--font-num, monospace); }
 .op-compass-cardinal { fill: var(--text-strong); font: 700 11px var(--font-num, monospace); }
-.op-compass-target { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0; }
-.op-compass-target line { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; }
+.op-compass-target { fill: var(--accent); stroke: none; opacity: 0; }
 .op-compass-target path { fill: var(--accent); }
 .op-compass-pointer { fill: var(--orange); }
 .op-compass-needle, .op-compass-target {
@@ -1219,7 +1206,7 @@ body[data-theme="light"] {
 
 .op-ant-turn { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .op-ant-jog {
-    height: 30px;
+    height: 36px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
     background: var(--well);
@@ -1231,16 +1218,16 @@ body[data-theme="light"] {
 }
 .op-ant-jog:active { background: var(--accent); color: var(--on-accent); }
 .op-ant-current { text-align: center; min-width: 0; }
-.op-ant-current b { font: 700 22px var(--font-num, monospace); color: var(--text-strong); }
-.op-ant-current b i { font-style: normal; font-size: 12px; color: var(--text-dim); }
+.op-ant-current b { font: 700 26px var(--font-num, monospace); color: var(--text-strong); }
+.op-ant-current b i { font-style: normal; font-size: 13px; color: var(--text-dim); }
 .op-ant-current small { display: block; font-size: 9px; color: var(--text-dim); }
-.op-ant-target { display: block; font-size: 9px; color: var(--accent); min-height: 11px; }
+.op-ant-target { display: block; font-size: 10px; color: var(--accent); min-height: 12px; }
 
 .op-ant-input { display: flex; gap: 6px; }
 .op-ant-input input {
     flex: 1;
     min-width: 0;
-    height: 26px;
+    height: 30px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
     background: var(--well);
@@ -1249,7 +1236,7 @@ body[data-theme="light"] {
     padding: 0 6px;
 }
 .op-ant-input button {
-    height: 26px;
+    height: 30px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
     background: var(--well);
@@ -1260,19 +1247,16 @@ body[data-theme="light"] {
 }
 .op-ant-input button:hover { border-color: var(--accent); }
 
-/* 快捷转向：一排用户自定义按钮（默认全空），不再摆成罗盘九宫格。
- * 名称与角度同行显示（窄格里也绝不折行），长名称省略；格高 40px 保证可点。 */
-.op-ant-quick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; }
-/* 3×3 罗盘：中间格与缺省方位留空占位，保证八个快捷键落在罗盘方位上。 */
-.op-ant-preset-hub { min-height: 26px; border-radius: var(--r-sm); }
-.op-ant-preset-hub.blank { border: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); opacity: .35; }
+/* 快捷转向：2 行 × 4 列的横向长按钮（默认全空），不再摆成罗盘九宫格。
+ * 空槽写「快捷转向 N」，已填名称与角度同行、长名称省略；行高 34px 保证可点。 */
+.op-ant-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .op-ant-preset {
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-height: 40px;
+    gap: 4px;
+    min-height: 34px;
     border: 1px solid var(--border);
     border-radius: var(--r-sm);
     background: var(--panel-2);
@@ -1280,14 +1264,14 @@ body[data-theme="light"] {
     cursor: pointer;
     touch-action: none;
     user-select: none;
-    padding: 0 2px;
+    padding: 0 6px;
     white-space: nowrap;
     overflow: hidden;
 }
 .op-ant-preset b {
     flex: 0 1 auto;
     min-width: 0;
-    font-size: 9px;
+    font-size: 10px;
     font-weight: 600;
     max-width: 100%;
     overflow: hidden;
@@ -1297,23 +1281,22 @@ body[data-theme="light"] {
 .op-ant-preset i {
     flex: 0 0 auto;
     font-style: normal;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 .op-ant-preset.empty { color: var(--text-dim); background: var(--well); }
-.op-ant-preset.empty b { font-weight: 400; }
+.op-ant-preset.empty b { font-size: 9px; font-weight: 400; }
 .op-ant-preset:active { border-color: var(--accent); }
 .op-ant-quick.editing .op-ant-preset { border-style: dashed; border-color: var(--accent); }
 /* 「编辑快捷转向」独立入口：不开编辑时点快捷格就是转向，开了才是改配置。 */
 .op-ant-preset-edit {
-    align-self: flex-start;
-    height: 20px;
-    padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-sm);
-    background: var(--well);
+    align-self: flex-end;
+    height: 18px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
     color: var(--text-dim);
     font-size: 9px;
     cursor: pointer;
@@ -1422,6 +1405,8 @@ body[data-theme="light"] {
 @media (max-width: 1500px) {
     .op-view { grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr) 340px 236px; }
     .op-space-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* 中列收窄到 200 左右：副读数回到两行两列，四格挤一行读不全设备名。 */
+    .op-station-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1200px) {
     .op-view { grid-template-columns: 208px minmax(0, 1fr) minmax(0, 1fr) 300px 220px; }
