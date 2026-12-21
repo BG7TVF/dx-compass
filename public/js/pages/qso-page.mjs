@@ -799,19 +799,40 @@ export function createQsoPage(ctx) {
         renderQsoPanel();
     }
 
-    async function loadStation() {
-        void refreshQsoCount();
+    /* 把一份 /api/station/state 快照并进共享站态。OP 的 30 秒轮询也带同一份
+     * 数据，首轮请求超时时由它补上，两个视图读到的永远是同一份。 */
+    function adoptStation(station) {
+        if (!station || typeof station !== 'object') return false;
+        /* 电台按 key 合并：这一轮快照发出时可能还没含刚到的 WS 报文，
+         * 整表替换会把刚点亮的电台又抹掉。席位列表非空才替换，空表保留现状。 */
+        if (station.radios) state.radios = Object.assign({}, state.radios || {}, station.radios);
+        if (Array.isArray(station.seats) && station.seats.length) state.seats = station.seats;
+        if (station.radio) state.radio = station.radio;
+        if (station.score) state.score = station.score;
+        state.station = Object.assign({}, station, {radios: state.radios, seats: state.seats});
+        renderQsoPanel();
+        return true;
+    }
+
+    /* 页面重载时同源连接被静态资源占满，首个站态请求可能 15 秒超时；
+     * 单次失败不重试的话，QSO/OP 整个会话都拿不到实时电台与席位。
+     * 退避重试 3 次，成功即停。 */
+    async function fetchStation(attempt = 0) {
         try {
             const station = await getStationState();
-            if (station && station.radios) state.radios = station.radios;
-            if (station && Array.isArray(station.seats)) state.seats = station.seats;
-            if (station && station.radio) state.radio = station.radio;
-            if (station && station.score) state.score = station.score;
-            state.station = station || state.station;
-            renderQsoPanel();
+            adoptStation(station);
+            return true;
         } catch {
-            // Station state is optional while N1MM has not sent anything.
+            if (attempt < 3) {
+                setTimeout(() => { void fetchStation(attempt + 1); }, 2000 * (attempt + 1));
+            }
+            return false;
         }
+    }
+
+    async function loadStation() {
+        void refreshQsoCount();
+        await fetchStation();
         try {
             const rows = await fetchQsos({limit: historyLimit()});
             store.replay(rows);
@@ -1047,7 +1068,7 @@ export function createQsoPage(ctx) {
     }
 
     return {
-        state, store, init, loadStation, handleQso, handleQsoDelete, handleStationMessage,
+        state, store, init, loadStation, adoptStation, handleQso, handleQsoDelete, handleStationMessage,
         renderQsoPanel, renderLastQso, updateQsoAge, rebuildQsoMap, rebuildHome,
         fitQsoMap, refreshMap, setViewMode, setTileProvider: key => state.base.setTileProvider(key),
         addMySpot, clearMySpots, applyMySpotLimits, applyQsoTtl, showSpotAlert, showRuleAlert, applyDisplaySettings,

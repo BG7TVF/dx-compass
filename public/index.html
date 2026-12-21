@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="css/style.css?v=3.0.7">
     <link rel="stylesheet" href="css/brand-mark.css?v=1.0.1">
-    <link rel="stylesheet" href="css/op.css?v=1.5.7">
+    <link rel="stylesheet" href="css/op.css?v=1.5.8">
     <link rel="stylesheet" href="css/devices.css?v=2.1.1">
     <link rel="stylesheet" href="css/stats.css?v=1.1.1">
     <link rel="stylesheet" href="shared/opponents/opponents.css?v=2.5.1">
@@ -187,13 +187,14 @@
                     <div class="op-bottom-body" id="opBottom"></div>
                 </section>
 
-                <!-- 塔 / 切换器 / 矩阵：只下发控制指令，配置仍在设备页。 -->
-                <section class="op-card op-controls-card">
+                <!-- 塔：只显示当前接通天线的最近塔祖先（父链自动推导，一塔多天线只出一张）。
+                     切换器/矩阵不再单独出卡：它们只是链路里的路由节点，由天线选择驱动。 -->
+                <section class="op-card op-tower-card">
                     <div class="op-bottom-head">
-                        <h3 id="opControlsTitle" data-i18n="op.controls.title">Tower / switch</h3>
-                        <span id="opControlsNote" class="op-bottom-note"></span>
+                        <h3 id="opTowerTitle" data-i18n="op.tower.title">Tower</h3>
+                        <span id="opTowerNote" class="op-bottom-note"></span>
                     </div>
-                    <div class="op-controls-body" id="opControls"></div>
+                    <div class="op-controls-body" id="opTower"></div>
                 </section>
 
                 <!-- 天线切换：列出本席位电台同轴拓扑可达的天线，点一下即接通链路。 -->
@@ -1019,7 +1020,7 @@
     <script src="vendor/leaflet/leaflet.js"></script>
     <script src="vendor/leaflet-heat.js"></script>
     <script src="js/i18n-gap.js?v=2.4.4"></script>
-    <script src="js/i18n.js?v=2.4.22"></script>
+    <script src="js/i18n.js?v=2.4.23"></script>
     <script>
         /* Classic top-level const declarations are not window properties. */
         window.I18N = I18N;
@@ -1028,7 +1029,7 @@
     </script>
     <script src="shared/map/data/land.js?v=2.4.1"></script>
     <script src="shared/map/data/borders-50m.js?v=2.4.1"></script>
-    <script type="module" src="js/main.mjs?v=2.4.19"></script>
+    <script type="module" src="js/main.mjs?v=2.4.20"></script>
 </body>
 </html>
 

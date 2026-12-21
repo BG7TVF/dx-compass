@@ -346,8 +346,36 @@ const ERROR_KEYS = {
     'invalid-layouts': 'dev.error.invalid-layouts',
     'too-many-layouts': 'dev.error.too-many-layouts',
     'seat-required': 'dev.error.seat-required',
+    // 席位/天线约束与命令侧错误码：服务端 409 会带这些 code，缺一项就退回「操作失败」。
+    'seat-full': 'dev.error.seat-full',
+    'seat-offline': 'dev.error.seat-offline',
+    'antenna-occupied': 'dev.error.antenna-occupied',
+    'band-mismatch': 'dev.error.band-mismatch',
+    'antenna-unreachable': 'dev.error.antenna-unreachable',
+    'no-spare-antenna': 'dev.error.no-spare-antenna',
+    'radio-unbound': 'dev.error.radio-unbound',
+    'rf-graph-missing': 'dev.error.rf-graph-missing',
+    'spare-route-failed': 'dev.error.spare-route-failed',
+    'access-not-custom': 'dev.error.access-not-custom',
+    'invalid-action': 'dev.error.invalid-action',
+    'invalid-arg': 'dev.error.invalid-arg',
+    'invalid-command-param': 'dev.error.invalid-command-param',
     'mixed-ports': 'dev.error.mixed-ports'
 };
+
+/**
+ * 业务错误码：传输层把服务端返回的 {error} 放在 HttpError.body 里，
+ * error.message 只是 HTTP 状态描述。两者都认，body 优先，
+ * 这样 409 之类的失败会落到具体文案而不是通用「操作失败」。
+ */
+export function deviceErrorCode(error) {
+    const body = error && error.body;
+    const fromBody = body && typeof body.error === 'string' ? body.error : '';
+    if (fromBody) return fromBody;
+    // 兼容旧抛法：错误码直接塞在 message 里。
+    const legacy = error && error.message ? String(error.message) : '';
+    return ERROR_KEYS[legacy] ? legacy : '';
+}
 
 export function createDevicesPage(ctx) {
     let active = false;
@@ -1118,7 +1146,13 @@ export function createDevicesPage(ctx) {
 
     function seatColors() {
         if (!snapshot || !commandSeat) return null;
-        return snapshot.ownership.by_seat[commandSeat] || null;
+        const bySeat = snapshot.ownership.by_seat || {};
+        /* OP 的 by_seat 按稳定席位键 S1 建；设备页选的是实时席位键，
+         * 先按 seat_plan 反查回席位号，再取同一条投影。 */
+        if (bySeat[commandSeat]) return bySeat[commandSeat];
+        const map = (snapshot.seat_plan && snapshot.seat_plan.key_to_no) || {};
+        const no = map[commandSeat];
+        return no ? bySeat['S' + no] || null : null;
     }
 
     function antennaColor(antennaId) {
@@ -3593,8 +3627,7 @@ export function createDevicesPage(ctx) {
     }
 
     function apiError(error) {
-        const body = error && error.body;
-        return errorText(body && body.error ? body.error : 'generic');
+        return errorText(deviceErrorCode(error) || 'generic');
     }
 
     async function persistDraftLayout(id, layout) {
@@ -3687,7 +3720,7 @@ export function createDevicesPage(ctx) {
             revealNode(id);
         } catch (error) {
             if (errorBox) {
-                errorBox.textContent = error && ERROR_KEYS[error.message] ? errorText(error.message) : apiError(error);
+                errorBox.textContent = errorText(deviceErrorCode(error) || 'generic');
                 errorBox.classList.remove('hidden');
             }
         }
@@ -3707,7 +3740,7 @@ export function createDevicesPage(ctx) {
             try {
                 Object.assign(current.device, formValues(form));
             } catch (error) {
-                showToast(error && ERROR_KEYS[error.message] ? errorText(error.message) : apiError(error));
+                showToast(errorText(deviceErrorCode(error) || 'generic'));
                 return;
             }
         }
