@@ -1306,7 +1306,9 @@ export function createOpPage(ctx) {
         renderMapLegend();
     }
 
-    function showMapFlag(text) {
+    /* 地图顶部的方位提示：拖动预览与松开后的目标方位都常驻显示，
+     * 只有离开目标（到位/换席位/换旋转器/再次取点）才收起。 */
+    function showMapFlag(text, sticky) {
         let flag = document.getElementById('opMapFlag');
         if (!flag) {
             flag = document.createElement('div');
@@ -1317,7 +1319,16 @@ export function createOpPage(ctx) {
         flag.textContent = text;
         flag.classList.add('show');
         clearTimeout(flag._timer);
-        flag._timer = setTimeout(() => flag.classList.remove('show'), 2600);
+        flag._timer = null;
+        if (!sticky) flag._timer = setTimeout(() => flag.classList.remove('show'), 2600);
+    }
+
+    function hideMapFlag() {
+        const flag = document.getElementById('opMapFlag');
+        if (!flag) return;
+        clearTimeout(flag._timer);
+        flag._timer = null;
+        flag.classList.remove('show');
     }
 
     /* 撤掉点击目标的乐观状态：方位角、目标光束、超时计时器一起清掉，
@@ -1329,6 +1340,7 @@ export function createOpPage(ctx) {
             clearTimeout(state.rotorTimer);
             state.rotorTimer = null;
         }
+        hideMapFlag();
         if (state.map) state.map.clearTarget();
     }
 
@@ -1365,27 +1377,26 @@ export function createOpPage(ctx) {
         }
         state.rotorTarget = Math.round(deg);
         rotorTargets.set(rotator.id, state.rotorTarget);
-        /* 点击只叠加目标光束；±30° 扇区继续由 activeAzimuth() 的实时方位驱动，
-         * 绝不因为点击而转向目标。 */
+        /* 点击/拖动只确定人工目标方位；覆盖扇区与目标光束都停在这个方位，
+         * 由 clearRotorTarget()（到位、换席位/旋转器）统一收尾。 */
         void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: state.rotorTarget}, {seat: commandSeat()})
             .then(result => {
                 const ok = !!result && result.ok !== false;
                 if (!ok) {
-                    /* 命令没被接受：撤回乐观目标，光束与扇区都回到实时状态。 */
-                    clearRotorTarget();
-                    showMapFlag(t('op.device.commandFailed') + errorNote(result));
+                    /* 指令没被接受也保留这次人工选取：扇区与目标光束停在目标方位，
+                     * 失败原因用 toast 说明，不能把刚点出来的覆盖区域抹掉。 */
+                    showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                     opToast(t('op.device.commandFailed') + errorNote(result));
                     renderBottom();
                     return;
                 }
-                showMapFlag(t('op.device.rotator.target', {deg: state.rotorTarget}));
+                showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                 armRotorTimeout(rotator);
                 void loadDevices();
                 renderBottom();
             })
             .catch(error => {
-                clearRotorTarget();
-                showMapFlag(t('op.device.commandFailed') + errorNote(null, error));
+                showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                 opToast(t('op.device.commandFailed') + errorNote(null, error));
                 renderBottom();
             });
@@ -1504,10 +1515,13 @@ export function createOpPage(ctx) {
         const host = $('#opTower');
         if (!host) return;
         const note = $('#opTowerNote');
+        const card = $('.op-tower-card');
         const towers = towerDevices();
+        /* 没有塔就整张卡收起（不占左列的间距），下面的对手情报自然上移。 */
+        if (card) card.classList.toggle('hidden', !towers.length);
         if (!towers.length) {
             if (note) note.textContent = '';
-            host.innerHTML = '<div class="op-empty">' + esc(t('op.tower.none')) + '</div>';
+            host.innerHTML = '';
             return;
         }
         const locked = seatLocked();
@@ -1938,9 +1952,8 @@ export function createOpPage(ctx) {
                 antennaDirty = false;
                 needleAngles.clear();
                 targetAngles.clear();
-                const compact = rotators.length > 1;
                 host.innerHTML = rotators
-                    .map((item, index) => antennaMarkup(item, index, compact)).join('');
+                    .map((item, index) => antennaMarkup(item, index)).join('');
             }
             const views = (deviceSnapshot() || {}).rotators || {};
             rotators.forEach(item => updateAntenna(item, views[item.id] || {}));
@@ -2365,14 +2378,14 @@ export function createOpPage(ctx) {
         return out;
     }
 
-    /* 一排用户自定义按钮：槽位顺序固定，空槽显示 “+”，没有内置方位。 */
+    /* 两行四列的用户自定义按钮：槽位顺序固定，空槽就是空槽，没有内置方位。
+     * 名称与角度同行，空槽按截图写成「快捷转向 N」。 */
     function presetCells(rotator) {
         let out = '';
         const off = seatLocked() ? ' disabled' : '';
         for (let i = 0; i < PRESET_COUNT; i += 1) {
             const preset = presetAt(i, rotator);
             if (preset) {
-                /* 名称 + 角度两行：窄格里也能区分，不靠 tooltip 猜。 */
                 out += '<button type="button" class="op-ant-preset" data-op-preset="' + i + '"' + off +
                     ' title="' + esc(t('op.device.rotator.presetGo', {deg: preset.azimuth})) + '">' +
                     '<b>' + esc(preset.label || t('op.device.rotator.preset', {n: i + 1})) + '</b>' +
@@ -2380,17 +2393,16 @@ export function createOpPage(ctx) {
             } else {
                 out += '<button type="button" class="op-ant-preset empty" data-op-preset="' + i + '"' + off +
                     ' title="' + esc(t('op.device.rotator.presetHint')) + '">' +
-                    '<b>+</b><i>' + esc(String(i + 1)) + '</i></button>';
+                    '<b>' + esc(t('op.device.rotator.preset', {n: i + 1})) + '</b></button>';
             }
         }
         return out;
     }
 
-    function antennaMarkup(rotator, index, compact) {
+    function antennaMarkup(rotator, index) {
         const locked = seatLocked();
         const off = locked ? ' disabled' : '';
         return '<div class="op-antenna op-device' + (index ? ' op-antenna-split' : '') +
-            (compact ? ' op-antenna-compact' : '') +
             '" data-op-device="' + esc(rotator.id) + '">' +
             '<div class="op-compass"><svg class="op-compass-svg" viewBox="0 0 120 120" aria-hidden="true">' +
             '<circle class="op-compass-face" cx="60" cy="60" r="56"/>' +
@@ -2398,7 +2410,7 @@ export function createOpPage(ctx) {
             compassTicks() +
             '<text class="op-compass-cardinal" x="60" y="11" text-anchor="middle">N</text>' +
             '<g class="op-compass-target" data-compass-target opacity="0">' +
-            '<line x1="60" y1="60" x2="60" y2="10"/><path d="M60 4 l4 8 h-8 z"/></g>' +
+            '<path d="M56.4 5 h7.2 l-3.6 9 z"/></g>' +
             '<g class="op-compass-needle" data-compass-needle>' +
             '<polygon class="op-compass-pointer" points="60,18 56,60 64,60"/></g>' +
             '<circle class="op-compass-hub" cx="60" cy="60" r="3.6"/></svg></div>' +
@@ -2506,11 +2518,11 @@ export function createOpPage(ctx) {
 
     /* ---- device-driven layout ------------------------------------------- */
 
-    /* 哪些设备卡片该出现，只看 ownership 投影里「属于本席位」的部分：
-     * 旋转器看本席位天线链、功放看本席位 RF 链（ampDevices 已按投影过滤）、
-     * 摄像头看接通天线绑定的摄像头、天线切换看本席位物理可达天线、
-     * 电台看本席位绑定的电台节点。投影给不出结论（还没收到 N1MM 报文）时
-     * 退回「设备是否存在」，避免把整页卡片误藏。 */
+    /* 固定槽位：席位/地图/视频/天线控制/功放/电台这些位置按参考图常驻，
+     * 没有设备时由卡片内部显示占位（「未连接」「未配置功放」），不再整卡消失。
+     * 卡片里出现的设备仍严格按 ownership 投影过滤：旋转器看本席位天线链、
+     * 功放看本席位 RF 链、摄像头看接通天线绑定的那台、天线切换看物理可达天线。
+     * 塔/天线切换仍是设备专属区块，没有就不占位。 */
     function opDeviceFlags() {
         const snapshot = deviceSnapshot();
         if (!snapshot) return null;
@@ -2521,14 +2533,12 @@ export function createOpPage(ctx) {
         const chain = view && Array.isArray(view.chain) ? view.chain : [];
         const onChain = type => chain.some(item => item.type === type);
         return {
-            /* 卡片只按“当前接通天线这条链路”显隐：链路外的旋转器/塔/设备一律不显示。 */
-            rotator: onChain('rotator'),
+            rotator: true,
             tower: onChain('tower'),
-            amp: ampDevices().length > 0,
-            camera: seatCameras(snapshot, view).length > 0,
+            amp: true,
+            camera: true,
             antswitch: !!(reachable && reachable.length),
-            /* 席位卡只在有绑定电台的席位出现；未绑定电台与占位席不显示。 */
-            station: !!hit
+            station: true
         };
     }
 
@@ -2553,9 +2563,9 @@ export function createOpPage(ctx) {
         };
         const map = show('.op-center', true);
         const camera = show('.op-camera-card', flags.camera);
-        /* 设备列是独立的一列（rows 2-3）：旋转器、塔/切换、天线切换三张卡
-         * 各自显隐，列本身按「是否有任一张卡」显隐，不再参与第 2 行的跨度重排。 */
-        const stack = show('.op-device-stack', flags.rotator || flags.tower || flags.antswitch);
+        /* 设备列是独立的一列（rows 2-3）：旋转器与天线切换两张卡各自显隐，
+         * 列本身按「是否有任一张卡」显隐；塔卡已移到左列，不参与这里的跨度。 */
+        const stack = show('.op-device-stack', flags.rotator || flags.antswitch);
         show('.op-device-card', flags.rotator);
         show('.op-tower-card', flags.tower);
         show('.op-antswitch-card', flags.antswitch);
@@ -3373,6 +3383,8 @@ export function createOpPage(ctx) {
         }
         state.map = createOpMap($('#opMap'), {
             onBearing: handleMapBearing,
+            /* 按下/拖动时就报方位：提示文字跟着指针走，不用等松开。 */
+            onPreview: deg => showMapFlag(t('op.map.target', {deg: Math.round(deg)}), true),
             canRotate: () => Boolean(rotatorDevice()),
             provider: preferredMapSource()
         });

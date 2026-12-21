@@ -92,18 +92,25 @@ test('塔升降：成功必须 toast，回执带动作名，且状态写进塔�
         '标题旁不能再重复一遍塔名');
 });
 
-test('快捷格：一排八格、40px 高、名称与角度单行', () => {
-    assert.ok(css.includes('grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px;'),
-        '快捷格必须是一排八格');
-    assert.ok(css.includes('margin: 0 -6px'), '八格向卡片内边距借宽度，保证 40px 可点');
+test('快捷格：2 行 4 列、可读高度、名称与角度单行', () => {
+    assert.ok(css.includes('grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;'),
+        '快捷格必须是 4 列，8 个槽位自然排成 2 行');
     const preset = block(css, '.op-ant-preset {', '\n}');
     assert.ok(/flex-direction: row/.test(preset), '名称与角度必须同行');
-    assert.ok(/min-height: 40px/.test(preset), '点击区域高度不小于 40px');
+    assert.ok(/min-height: 34px/.test(preset), '行高要够点击');
     assert.ok(/white-space: nowrap/.test(preset), '格内文字不得折行');
     assert.ok(/\.op-ant-preset b \{[^}]*text-overflow: ellipsis/.test(css),
         '长名称用省略号，不换行');
-    assert.ok(!/op-antenna-compact \.op-ant-preset \{/.test(css),
-        '紧凑模式不能把快捷格再压小');
+    assert.ok(!/op-antenna-compact/.test(css),
+        '紧凑小罗盘已取消：两台旋转器都用整幅表盘');
+    assert.ok(css.includes('width: min(232px, 100%)'), '表盘按整幅尺寸渲染');
+    assert.ok(page.includes("'<b>' + esc(t('op.device.rotator.preset', {n: i + 1})) + '</b></button>'"),
+        '空槽写成「快捷转向 N」，不再用 + 和数字');
+    assert.ok(page.includes('<path d="M56.4 5 h7.2 l-3.6 9 z"/>'),
+        '目标标记是盘沿上的三角，尖端朝盘心');
+    assert.ok(!page.includes('op-compass-tail'),
+        '指针不再拖一条灰色尾针，与参考图一致');
+    assert.ok(i18n.includes("'op.bottom.devices': '天线控制'"), '卡片标题改成「天线控制」');
 });
 
 test('手动设备回执改成口语化，并给出塔的升降/停止状态文案', () => {    assert.ok(!i18n.includes("'手动设备已确认生效'"), '旧文案必须替换');

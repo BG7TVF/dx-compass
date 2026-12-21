@@ -483,52 +483,60 @@ test('未配置地址的摄像头只提示摄像头问题，不触发天线提�
         'op.camera.unconfigured must exist in all 11 locales');
 });
 
-test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标光束', () => {
+test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到位才收回', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const map = read('public', 'js', 'op', 'op-map.mjs');
     const drawCoverage = (/    function drawCoverage\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
-    const drawRotator = (/    function drawRotatorLine\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
     const bearing = (/    function handleMapBearing\(deg, info\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const clear = (/    function clearRotorTarget\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const active = (/    function activeAzimuth\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
-    assert.ok(drawCoverage && drawRotator && bearing && clear && active);
-    // 扇区只按 coverageHeading 画，不再被点击目标劫持。
+    assert.ok(drawCoverage && bearing && clear && active);
+    // 人工选过方位就画在目标上；没选过才跟旋转器实时方位。
     assert.match(drawCoverage, /coverageOutline\(home/);
-    assert.doesNotMatch(drawCoverage, /target\s*\?/);
-    // 目标光束单独画在 rotatorLayer 上，可被 clearTarget 清除。
-    assert.match(drawRotator, /beamOutline\(home, target\)/);
-    assert.match(map, /function clearTarget\(\) \{[\s\S]*?target = null;/);
-    assert.match(map, /clearTarget,/);
-    // 扇区朝向不读 rotorTarget：点击/预设之后仍跟旋转器实时方位。
+    assert.match(drawCoverage, /picked === null \? coverageHeading : picked/);
+    // 按下/拖动实时预览，松开提交但把 picked 留在原地，覆盖扇区不消失。
+    assert.match(map, /addEventListener\('pointerdown'/);
+    assert.match(map, /addEventListener\('pointermove'/);
+    assert.match(map, /addEventListener\('pointerup'/);
+    assert.match(map, /picked = deg;/);
+    assert.match(map, /function clearTarget\(\) \{[\s\S]*?picked = null;[\s\S]*?drawCoverage\(\);/);
+    // 指针提交后 Leaflet 的补发 click 不能重复下发命令。
+    assert.match(map, /suppressClickUntil/);
+    // 方位文字：预览与目标都常驻（sticky），只有 clearRotorTarget 收起。
+    assert.match(op, /function showMapFlag\(text, sticky\)/);
+    assert.match(op, /if \(!sticky\) flag\._timer = setTimeout/);
+    assert.match(op, /onPreview: deg => showMapFlag\(t\('op\.map\.target'/);
+    assert.match(bearing, /showMapFlag\(t\('op\.map\.target', \{deg: state\.rotorTarget\}\), true\)/);
+    // 命令失败也保留这次人工选取，只把原因交给 toast。
+    assert.doesNotMatch(bearing, /if \(!ok\) \{[\s\S]{0,240}?clearRotorTarget\(\)/);
+    // 扇区朝向不读 rotorTarget：只有人工选取和 clearTarget 才改 picked。
     assert.doesNotMatch(active, /state\.rotorTarget/);
-    // 命令失败要回滚乐观目标并提示。
-    assert.match(bearing, /if \(!ok\) \{[\s\S]*?clearRotorTarget\(\);[\s\S]*?showMapFlag\(t\('op\.device\.commandFailed'\)/);
-    // 到位（3°）或超时都自动收回目标光束。
+    // 到位（3°）或超时都自动收回目标光束与扇区。
     assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
     // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束与计时器。
     assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
-    // 撤销时三样一起清：方位、光束、计时器。
+    // 撤销时四样一起清：方位、光束、扇区、提示文字、计时器。
     assert.match(clear, /state\.rotorTarget = null/);
+    assert.match(clear, /hideMapFlag\(\)/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
     assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
 });
 
-test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', () => {
+test('OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const flags = (/    function opDeviceFlags\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const layout = (/    function applyOpLayout\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
-    assert.ok(flags, '设备卡片显隐必须由 ownership 投影派生');
+    assert.ok(flags, '卡片显隐必须由 ownership 投影派生');
     assert.ok(layout, '显隐之后必须重排网格');
-    // 归属口径：旋转器/塔只认当前接通天线这条链路，功放/摄像头/天线切换同理。
-    assert.match(flags, /rotator: onChain\('rotator'\)/);
+    // 参考图的整页布局：席位/地图/视频/天线控制/功放/电台常驻，缺设备时卡内显示占位。
+    assert.match(flags, /rotator: true/);
     assert.match(flags, /tower: onChain\('tower'\)/);
-    assert.match(flags, /amp: ampDevices\(\)\.length > 0/);
-    assert.match(flags, /camera: seatCameras\(snapshot, view\)\.length > 0/);
+    assert.match(flags, /amp: true/);
+    assert.match(flags, /camera: true/);
     assert.match(flags, /antswitch: !!\(reachable && reachable\.length\)/);
-    // 未绑定电台/占位席不显示席位卡。
-    assert.match(flags, /station: !!hit/);
+    assert.match(flags, /station: true/);
     // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。
     for (const selector of ['.op-device-card', '.op-tower-card', '.op-amp-bay', '.op-camera-card',
         '.op-antswitch-card', '.op-station-card']) {
@@ -539,6 +547,25 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     // 设备快照每轮轮询、席位切换都要重新套用布局，组合变化无需手动刷新。
     assert.match(op, /renderCameraCard\(\);\s*\n\s*applyOpLayout\(\);/);
     assert.match(op, /function applyOpLayout\(\)/);
+
+    const html = read('public', 'index.html');
+    const css = read('public', 'css', 'op.css');
+    const left = (/<div class="op-left-col">[\s\S]*?\n            <\/div>/.exec(html) || [''])[0];
+    assert.ok(left, '左列容器必须存在');
+    const order = ['op-seat-card', 'op-tower-card', 'op-opp-card'].map(cls => left.indexOf(cls));
+    assert.ok(order.every(index => index > 0) && order[0] < order[1] && order[1] < order[2],
+        '左列顺序必须是 席位 → 塔 → 对手情报');
+    // 塔卡不再留在设备列：设备列只剩旋转器与天线切换。
+    const stack = (/<div class="op-device-stack">[\s\S]*?\n            <\/div>/.exec(html) || [''])[0];
+    assert.ok(stack && stack.includes('op-device-card') && !stack.includes('op-tower-card'));
+    assert.match(css, /\.op-view > \.op-left-col \{[^}]*grid-column: 1;[^}]*grid-row: 1 \/ 3;[^}]*flex-direction: column/);
+    assert.match(css, /\.op-left-col > \.op-opp-card \{ flex: 1 1 auto;/);
+    // 无塔：卡片 hidden、内容清空，左列不留空位，对手情报上移。
+    assert.match(op, /const card = \$\('\.op-tower-card'\);[\s\S]{0,120}?card\.classList\.toggle\('hidden', !towers\.length\)/);
+    assert.match(op, /if \(!towers\.length\) \{[\s\S]{0,120}?host\.innerHTML = '';/);
+    assert.doesNotMatch(op, /op\.tower\.none/);
+    // 设备列不再因为「只有塔」而出现。
+    assert.match(op, /show\('\.op-device-stack', flags\.rotator \|\| flags\.antswitch\)/);
 });
 
 test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡', () => {
@@ -548,7 +575,7 @@ test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备�
     assert.match(op, /function chainDevices\(field, type\)/);
     assert.match(op, /function rotatorDevices\(\)/);
     assert.match(op, /function towerDevices\(\)/);
-    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index, compact\)\)\.join\(''\)/);
+    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index\)\)\.join\(''\)/);
     assert.match(op, /host\.innerHTML = towers\.map\(tower =>/);
     // 每张罗盘按自己的旋转器 id 更新，不抢第一张卡的选择器。
     assert.match(op, /'.op-antenna\[data-op-device="' \+ String\(rotator\.id\) \+ '"\]'/);
@@ -1076,7 +1103,7 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
 
     // OP 侧：图源来自参数而不是写死 'offline'，可选项 = 离线 + TILE_PROVIDERS。
     assert.match(map, /export const OP_MAP_SOURCES = \['offline', \.\.\.Object\.keys\(TILE_PROVIDERS\)\]/);
-    assert.match(map, /createOpMap\(container, \{onBearing, canRotate, provider\} = \{\}\)/);
+    assert.match(map, /createOpMap\(container, \{onBearing, onPreview, canRotate, provider\} = \{\}\)/);
     assert.doesNotMatch(map, /provider: 'offline'/);
     assert.match(map, /provider: activeProvider,/);
     // 视角约束照旧：一个世界、按容器宽度锁到最大级别、不缩放不平移。
