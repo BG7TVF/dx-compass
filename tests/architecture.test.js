@@ -548,7 +548,7 @@ test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备�
     assert.match(op, /function chainDevices\(field, type\)/);
     assert.match(op, /function rotatorDevices\(\)/);
     assert.match(op, /function towerDevices\(\)/);
-    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index, compact\)\)\.join\(''\)/);
+    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index\)\)\.join\(''\)/);
     assert.match(op, /host\.innerHTML = towers\.map\(tower =>/);
     // 每张罗盘按自己的旋转器 id 更新，不抢第一张卡的选择器。
     assert.match(op, /'.op-antenna\[data-op-device="' \+ String\(rotator\.id\) \+ '"\]'/);

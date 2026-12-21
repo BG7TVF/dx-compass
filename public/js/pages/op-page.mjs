@@ -1938,9 +1938,8 @@ export function createOpPage(ctx) {
                 antennaDirty = false;
                 needleAngles.clear();
                 targetAngles.clear();
-                const compact = rotators.length > 1;
                 host.innerHTML = rotators
-                    .map((item, index) => antennaMarkup(item, index, compact)).join('');
+                    .map((item, index) => antennaMarkup(item, index)).join('');
             }
             const views = (deviceSnapshot() || {}).rotators || {};
             rotators.forEach(item => updateAntenna(item, views[item.id] || {}));
@@ -2365,14 +2364,14 @@ export function createOpPage(ctx) {
         return out;
     }
 
-    /* 一排用户自定义按钮：槽位顺序固定，空槽显示 “+”，没有内置方位。 */
+    /* 两行四列的用户自定义按钮：槽位顺序固定，空槽就是空槽，没有内置方位。
+     * 名称与角度同行，空槽按截图写成「快捷转向 N」。 */
     function presetCells(rotator) {
         let out = '';
         const off = seatLocked() ? ' disabled' : '';
         for (let i = 0; i < PRESET_COUNT; i += 1) {
             const preset = presetAt(i, rotator);
             if (preset) {
-                /* 名称 + 角度两行：窄格里也能区分，不靠 tooltip 猜。 */
                 out += '<button type="button" class="op-ant-preset" data-op-preset="' + i + '"' + off +
                     ' title="' + esc(t('op.device.rotator.presetGo', {deg: preset.azimuth})) + '">' +
                     '<b>' + esc(preset.label || t('op.device.rotator.preset', {n: i + 1})) + '</b>' +
@@ -2380,17 +2379,16 @@ export function createOpPage(ctx) {
             } else {
                 out += '<button type="button" class="op-ant-preset empty" data-op-preset="' + i + '"' + off +
                     ' title="' + esc(t('op.device.rotator.presetHint')) + '">' +
-                    '<b>+</b><i>' + esc(String(i + 1)) + '</i></button>';
+                    '<b>' + esc(t('op.device.rotator.preset', {n: i + 1})) + '</b></button>';
             }
         }
         return out;
     }
 
-    function antennaMarkup(rotator, index, compact) {
+    function antennaMarkup(rotator, index) {
         const locked = seatLocked();
         const off = locked ? ' disabled' : '';
         return '<div class="op-antenna op-device' + (index ? ' op-antenna-split' : '') +
-            (compact ? ' op-antenna-compact' : '') +
             '" data-op-device="' + esc(rotator.id) + '">' +
             '<div class="op-compass"><svg class="op-compass-svg" viewBox="0 0 120 120" aria-hidden="true">' +
             '<circle class="op-compass-face" cx="60" cy="60" r="56"/>' +
@@ -2398,7 +2396,7 @@ export function createOpPage(ctx) {
             compassTicks() +
             '<text class="op-compass-cardinal" x="60" y="11" text-anchor="middle">N</text>' +
             '<g class="op-compass-target" data-compass-target opacity="0">' +
-            '<line x1="60" y1="60" x2="60" y2="10"/><path d="M60 4 l4 8 h-8 z"/></g>' +
+            '<path d="M56.4 5 h7.2 l-3.6 9 z"/></g>' +
             '<g class="op-compass-needle" data-compass-needle>' +
             '<polygon class="op-compass-pointer" points="60,18 56,60 64,60"/></g>' +
             '<circle class="op-compass-hub" cx="60" cy="60" r="3.6"/></svg></div>' +
