@@ -547,6 +547,25 @@ test('OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍�
     // 设备快照每轮轮询、席位切换都要重新套用布局，组合变化无需手动刷新。
     assert.match(op, /renderCameraCard\(\);\s*\n\s*applyOpLayout\(\);/);
     assert.match(op, /function applyOpLayout\(\)/);
+
+    const html = read('public', 'index.html');
+    const css = read('public', 'css', 'op.css');
+    const left = (/<div class="op-left-col">[\s\S]*?\n            <\/div>/.exec(html) || [''])[0];
+    assert.ok(left, '左列容器必须存在');
+    const order = ['op-seat-card', 'op-tower-card', 'op-opp-card'].map(cls => left.indexOf(cls));
+    assert.ok(order.every(index => index > 0) && order[0] < order[1] && order[1] < order[2],
+        '左列顺序必须是 席位 → 塔 → 对手情报');
+    // 塔卡不再留在设备列：设备列只剩旋转器与天线切换。
+    const stack = (/<div class="op-device-stack">[\s\S]*?\n            <\/div>/.exec(html) || [''])[0];
+    assert.ok(stack && stack.includes('op-device-card') && !stack.includes('op-tower-card'));
+    assert.match(css, /\.op-view > \.op-left-col \{[^}]*grid-column: 1;[^}]*grid-row: 1 \/ 3;[^}]*flex-direction: column/);
+    assert.match(css, /\.op-left-col > \.op-opp-card \{ flex: 1 1 auto;/);
+    // 无塔：卡片 hidden、内容清空，左列不留空位，对手情报上移。
+    assert.match(op, /const card = \$\('\.op-tower-card'\);[\s\S]{0,120}?card\.classList\.toggle\('hidden', !towers\.length\)/);
+    assert.match(op, /if \(!towers\.length\) \{[\s\S]{0,120}?host\.innerHTML = '';/);
+    assert.doesNotMatch(op, /op\.tower\.none/);
+    // 设备列不再因为「只有塔」而出现。
+    assert.match(op, /show\('\.op-device-stack', flags\.rotator \|\| flags\.antswitch\)/);
 });
 
 test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡', () => {

@@ -1515,10 +1515,13 @@ export function createOpPage(ctx) {
         const host = $('#opTower');
         if (!host) return;
         const note = $('#opTowerNote');
+        const card = $('.op-tower-card');
         const towers = towerDevices();
+        /* 没有塔就整张卡收起（不占左列的间距），下面的对手情报自然上移。 */
+        if (card) card.classList.toggle('hidden', !towers.length);
         if (!towers.length) {
             if (note) note.textContent = '';
-            host.innerHTML = '<div class="op-empty">' + esc(t('op.tower.none')) + '</div>';
+            host.innerHTML = '';
             return;
         }
         const locked = seatLocked();
@@ -2560,9 +2563,9 @@ export function createOpPage(ctx) {
         };
         const map = show('.op-center', true);
         const camera = show('.op-camera-card', flags.camera);
-        /* 设备列是独立的一列（rows 2-3）：旋转器、塔/切换、天线切换三张卡
-         * 各自显隐，列本身按「是否有任一张卡」显隐，不再参与第 2 行的跨度重排。 */
-        const stack = show('.op-device-stack', flags.rotator || flags.tower || flags.antswitch);
+        /* 设备列是独立的一列（rows 2-3）：旋转器与天线切换两张卡各自显隐，
+         * 列本身按「是否有任一张卡」显隐；塔卡已移到左列，不参与这里的跨度。 */
+        const stack = show('.op-device-stack', flags.rotator || flags.antswitch);
         show('.op-device-card', flags.rotator);
         show('.op-tower-card', flags.tower);
         show('.op-antswitch-card', flags.antswitch);
