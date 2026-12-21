@@ -6,8 +6,8 @@
  * a click is always a bearing pick, and the view is refit to the container so
  * exactly one world fills the box.
  */
-import {createMapSurface} from '../../shared/map/surface.mjs';
-import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs';
+import {createMapSurface} from '../../shared/map/surface.mjs?v=2.4.1';
+import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs?v=2.4.1';
 import {cssVar} from '../ui.mjs';
 import {
     bearing, distanceKm, toRadians, toDegrees, normalizeLongitude, relativeLongitude
@@ -123,7 +123,9 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
     let suppressClickUntil = 0;
     const surface = createMapSurface(container, {
         provider: activeProvider,
-        view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE},
+        /* widthOnly：OP 地图始终把 -180…180 铺满容器宽度（上下按需留白），
+         * 宽屏/竖窗下都不会把日界线那一小片裁到视野外。 */
+        view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE, widthOnly: true},
         land: {show: true},
         borders: {show: true},
         interaction: {zoom: false, pan: false, click: true},

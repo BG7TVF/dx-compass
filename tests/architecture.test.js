@@ -1162,12 +1162,13 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
     assert.doesNotMatch(map, /provider: 'offline'/);
     assert.match(map, /provider: activeProvider,/);
     // 视角约束照旧：一个世界、按容器宽度锁到最大级别、不缩放不平移。
-    assert.match(map, /view: \{kind: 'world', lockZoom: true, range: OP_VIEW_RANGE\}/);
+    // widthOnly：任何宽高比都让 -180…180 铺满宽度，日界线小片不会被裁掉。
+    assert.match(map, /view: \{kind: 'world', lockZoom: true, range: OP_VIEW_RANGE, widthOnly: true\}/);
     assert.match(map, /interaction: \{zoom: false, pan: false, click: true\}/);
     assert.match(map, /resize: \{observe: true, debounce: \d+\}/);
     // 容器变大后级别必须还能抬上去：Leaflet 的 getBoundsZoom 会把结果夹在当前
     // maxZoom 里，而 lockZoom 上一轮就把旧级别写进了 maxZoom，不先解开就永远铺不满宽度。
-    assert.match(surface, /TILE_PROVIDERS,[\s\S]*?\} from '\.\/base-map\.mjs'/);
+    assert.match(surface, /TILE_PROVIDERS,[\s\S]*?\} from '\.\/base-map\.mjs(\?v=[\d.]+)?'/);
     assert.match(surface, /const TILE_NATIVE_MAX_ZOOM = Math\.max\(0, \.\.\.Object\.values\(TILE_PROVIDERS\)/);
     const fit = (/^function fitTo\(map, view\) \{[\s\S]*?\n\}/m.exec(surface) || [''])[0];
     assert.ok(fit, 'fitTo 必须存在');

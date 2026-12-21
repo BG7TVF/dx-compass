@@ -14,10 +14,11 @@ import {
     fitPoints,
     fitWorld,
     fitWorldRange,
+    fitWorldWidth,
     LAND_BOUNDS,
     TILE_PROVIDERS,
     WORLD_BOUNDS
-} from './base-map.mjs';
+} from './base-map.mjs?v=2.4.1';
 import {addOfflineBorders, BORDER_STYLE, clearOfflineBorders} from './borders.mjs';
 import {createLayerGroup, createRasterPane, setLayerVisible} from './layers.mjs';
 
@@ -146,9 +147,11 @@ function fitTo(map, view) {
      * 也铺不满宽度。测量前先把上限抬到图源原生级别，末尾再按 lockZoom 锁回去。 */
     if (view.lockZoom) map.setMaxZoom(TILE_NATIVE_MAX_ZOOM);
     if (Array.isArray(view.range) && view.range.length === 2) {
-        zoom = fitWorldRange(map, view.range[0], view.range[1]);
+        zoom = view.widthOnly
+            ? fitWorldWidth(map, view.range[0], view.range[1])
+            : fitWorldRange(map, view.range[0], view.range[1]);
     } else {
-        zoom = fitWorld(map);
+        zoom = view.widthOnly ? fitWorldWidth(map) : fitWorld(map);
     }
     if (view.lockZoom) map.setMaxZoom(zoom);
     return zoom;
