@@ -188,6 +188,38 @@ export function fitWorldRange(map, topLat = 85, bottomLat = -85) {
     return zoom;
 }
 
+/** Width-only world fit: one world always fills the container width, so every
+ *  longitude from -180 to 180 is on screen whatever the aspect ratio. The wall
+ *  keeps fitWorld's "fill the wider side" framing, which crops longitudes on a
+ *  tall box; that is exactly what hid the dateline sliver in the OP view.
+ *  Vertical overflow is cropped; a tall box simply leaves blank rows above and
+ *  below the world. */
+export function fitWorldWidth(map, topLat = 85, bottomLat = -85) {
+    let north = clamp(Number(topLat), -85, 85);
+    let south = clamp(Number(bottomLat), -85, 85);
+    if (!Number.isFinite(north)) north = 85;
+    if (!Number.isFinite(south)) south = -85;
+    if (north < south) [north, south] = [south, north];
+    const size = map.getSize();
+    /* 首次布局前容器可能还没有宽度：保持现状，等 ResizeObserver 下一轮再拟合，
+     * 绝不在量不到尺寸时去动 minZoom。 */
+    if (!(size.x > 0)) return map.getZoom();
+    const worldPx = map.project([0, 180], 0).x - map.project([0, -180], 0).x;
+    const zoom = map.getScaleZoom(size.x / worldPx, 0);
+    if (!Number.isFinite(zoom) || !(worldPx > 0)) return map.getZoom();
+    const span = viewSpan(map, zoom);
+    const half = Math.min(0.5, span / 2);
+    const center = clamp((mercY(north) + mercY(south)) / 2, half, 1 - half);
+    /* 顺序很关键：先算完再一次性把 minZoom 设成目标级别。
+     * 原先在开头 setMinZoom(0) 会先把当前级别（-0.415）夹到 0，地图当场跳到
+     * 「256px 世界塞进 192px 容器」（-135…135），下一轮拟合再跳回来——就是那
+     * 个 3 秒周期的来回切。minZoom 只在「升高」时会夹取，而升到的正好是本次
+     * 目标级别，所以不会再出现中间态。 */
+    map.setMinZoom(zoom);
+    map.setView([mercLat(center), 0], zoom, {animate: false});
+    return zoom;
+}
+
 export function fitPoints(map, points, {L = globalThis.L, maxZoom = AUTO_FIT_MAX_ZOOM, pad = 0.08} = {}) {
     const valid = (points || []).filter(point => point &&
         Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1])));

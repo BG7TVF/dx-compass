@@ -6,13 +6,13 @@
  * a click is always a bearing pick, and the view is refit to the container so
  * exactly one world fills the box.
  */
-import {createMapSurface} from '../../shared/map/surface.mjs';
-import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs';
+import {createMapSurface} from '../../shared/map/surface.mjs?v=2.4.2';
+import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs?v=2.4.2';
 import {cssVar} from '../ui.mjs';
 import {
     bearing, distanceKm, toRadians, toDegrees, normalizeLongitude, relativeLongitude
 } from '../../shared/geo/coordinates.mjs';
-import {greatCirclePoints, trackPaths} from '../../shared/geo/great-circle.mjs';
+import {trackPaths} from '../../shared/geo/great-circle.mjs';
 import {addTrackPaths} from '../../shared/map/layers.mjs';
 import {createMarkerFade} from '../../shared/map/marker-fade.mjs';
 import {qsoDotIcon} from '../../shared/map/markers.mjs';
@@ -49,16 +49,20 @@ function pointOf(lat, lon) {
     return [north, east];
 }
 /* Antenna coverage wedge: the two edges are great-circle lines leaving the home
- * station at the rotator heading ± HALF_DEG, capped at RADIUS_DEG of arc so the
- * beam reads as a direction, not a full lune. Longitudes are kept continuous
- * relative to home and drawn on three world copies so the beam never splits at
- * the antimeridian. */
+ * station at the rotator heading ± HALF_DEG, capped at RADIUS_DEG of arc.
+ * 半径固定 55°，与鼠标点击远近、容器大小无关；靠近极点时按余量收敛，
+ * 避免扇区越过极点被投影成横贯全图的幕布。
+ * 经度相对本台保持连续，按三份世界副本绘制，跨 180° 经线也不会断。 */
 const COVERAGE_HALF_DEG = 30;
 const COVERAGE_RADIUS_DEG = 55;
-/* 有点击目标时，扇区改为沿本台→目标大圆航线的渐宽光束：顶点半宽小、目标端半宽受控，
- * 经度跟随航线连续不折回，因此既能伸到目标又不会像大半径球面扇形那样自相交糊满半球。 */
-const COVERAGE_BEAM_START_DEG = 3;
-const COVERAGE_BEAM_END_DEG = 11;
+const COVERAGE_POLE_MARGIN = 1;
+
+/** 实际覆盖半径：60N 时应为 29°，90N 附近收敛到 0（不画）。 */
+function coverageRadius(lat) {
+    return Math.min(COVERAGE_RADIUS_DEG, 90 - Math.abs(lat) - COVERAGE_POLE_MARGIN);
+}
+/* 点击目标只用一条细虚线 + 目标点表达，不再铺第二条填充光束：
+ * 覆盖扇区全场只有一条（±30°，跟实际方位），目标方向靠航线本身指向。 */
 const COVERAGE_COLOR = '#ffb020';
 const COVERAGE_EDGE = 84;
 const clampLat = value => Math.max(-COVERAGE_EDGE, Math.min(COVERAGE_EDGE, value));
@@ -90,45 +94,26 @@ function destination(lat, lon, headingDeg, arcDeg) {
 }
 
 function coverageOutline(home, heading) {
+    const radius = coverageRadius(home.lat);
+    if (!(radius > 0)) return [];
     const left = heading - COVERAGE_HALF_DEG;
     const right = heading + COVERAGE_HALF_DEG;
-    const radialSteps = 12;
-    const arcSteps = 24;
+    const radialSteps = 18;
+    const arcSteps = 36;
     const continuous = ([lat, lon]) =>
         [clampLat(lat), home.lon + relativeLongitude(lon, home.lon)];
     const outline = [[home.lat, home.lon]];
     for (let i = 1; i <= radialSteps; i += 1) {
-        outline.push(continuous(destination(home.lat, home.lon, left, COVERAGE_RADIUS_DEG * i / radialSteps)));
+        outline.push(continuous(destination(home.lat, home.lon, left, radius * i / radialSteps)));
     }
     for (let i = 1; i <= arcSteps; i += 1) {
         const headingStep = left + (right - left) * i / arcSteps;
-        outline.push(continuous(destination(home.lat, home.lon, headingStep, COVERAGE_RADIUS_DEG)));
+        outline.push(continuous(destination(home.lat, home.lon, headingStep, radius)));
     }
     for (let i = radialSteps; i >= 0; i -= 1) {
-        outline.push(continuous(destination(home.lat, home.lon, right, COVERAGE_RADIUS_DEG * i / radialSteps)));
+        outline.push(continuous(destination(home.lat, home.lon, right, radius * i / radialSteps)));
     }
     return outline;
-}
-
-function beamOutline(home, target) {
-    const center = greatCirclePoints(home.lat, home.lon, target.lat, target.lon, 60);
-    if (center.length < 2) return [];
-    const last = center.length - 1;
-    const left = [];
-    const right = [];
-    for (let i = 0; i <= last; i += 1) {
-        const prev = center[Math.max(0, i - 1)];
-        const next = center[Math.min(last, i + 1)];
-        const az = bearing({lat: prev[0], lon: prev[1]}, {lat: next[0], lon: next[1]});
-        const half = COVERAGE_BEAM_START_DEG
-            + (COVERAGE_BEAM_END_DEG - COVERAGE_BEAM_START_DEG) * i / last;
-        const [latL, lonLw] = destination(center[i][0], center[i][1], az - 90, half);
-        const [latR, lonRw] = destination(center[i][0], center[i][1], az + 90, half);
-        /* 保持相对中心点的连续经度，跨日期线也不折回，避免多边形跳变。 */
-        left.push([clampLat(latL), center[i][1] + relativeLongitude(lonLw, center[i][1])]);
-        right.push([clampLat(latR), center[i][1] + relativeLongitude(lonRw, center[i][1])]);
-    }
-    return left.concat(right.reverse());
 }
 
 export function createOpMap(container, {onBearing, onPreview, canRotate, provider} = {}) {
@@ -138,7 +123,9 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
     let suppressClickUntil = 0;
     const surface = createMapSurface(container, {
         provider: activeProvider,
-        view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE},
+        /* widthOnly：OP 地图始终把 -180…180 铺满容器宽度（上下按需留白），
+         * 宽屏/竖窗下都不会把日界线那一小片裁到视野外。 */
+        view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE, widthOnly: true},
         land: {show: true},
         borders: {show: true},
         interaction: {zoom: false, pan: false, click: true},
@@ -228,17 +215,36 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         pressing = false;
     });
 
+    /* 世界副本：主副本始终画在 home 的连续经度上；只有轮廓真的越过 ±180°
+     * 才补画另一侧那一份（本台 130E、方位 40° 时右缘被裁，左缘 -230…-169°
+     * 那一小片也要有）。每次重绘先 clear，补画不会留下旧方向的影子。 */
+    function worldShifts(outline) {
+        const lons = outline.map(point => point[1]);
+        const lo = Math.min.apply(null, lons);
+        const hi = Math.max.apply(null, lons);
+        /* 主副本之外，只有经度真的越过 ±180° 才补画另一侧那一份
+         * （本台 130E、方位 40° 时右缘被裁，左缘 -230…-169° 那一小片也要有）。
+         * 不按像素宽度预先筛掉副本：容器坐标与图面平移差一点就会把整片
+         * 判成「画不出来」，跨日界线的小片随之消失；越界的部分交给
+         * Leaflet 自己裁剪，画不出来的副本本来也看不见。 */
+        const shifts = [0];
+        if (hi > 180) shifts.push(-360);
+        else if (lo < -180) shifts.push(360);
+        return shifts;
+    }
+
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
-        /* 人工选过方位就画在目标上，否则跟随旋转器/天线的实时方位
-         * （setCoverage 每轮轮询喂进来）。 */
-        const heading = picked === null ? coverageHeading : picked;
+        /* 扇区只跟随旋转器/天线的实际方位（setCoverage 每轮轮询喂进来），
+         * 点击目标不改变扇区朝向：它只由 rotatorLayer 上的目标光束与方位文字表达。
+         * 旋转器真的转到目标后，实际方位自然等于目标，扇区随之对齐。 */
+        const heading = coverageHeading;
         if (heading === null || !isFinite(heading)) return;
         const outline = coverageOutline(home, (heading + 360) % 360);
         if (!outline.length) return;
         const coverage = cssVar('--op-r2', COVERAGE_COLOR);
-        [-360, 0, 360].forEach(shift => {
+        worldShifts(outline).forEach(shift => {
             L.polygon(
                 outline.map(([lat, lon]) => [lat, lon + shift]),
                 {
@@ -264,34 +270,13 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         rotatorLayer.clear();
         if (!home || !target) return;
         const heading = cssVar('--op-r2', COVERAGE_COLOR);
-        /* 点击目标只额外叠加一条指向目标方位的半透明光束；±30° 扇区在
-         * coverageLayer 上独立实时刷新，两者互不影响。 */
-        const beam = beamOutline(home, target);
-        if (beam.length) {
-            [-360, 0, 360].forEach(shift => {
-                L.polygon(
-                    beam.map(([lat, lon]) => [lat, lon + shift]),
-                    {
-                        className: 'op-coverage',
-                        color: heading,
-                        weight: 1,
-                        opacity: 0.55,
-                        fillColor: heading,
-                        fillOpacity: 0.12,
-                        interactive: false
-                    }
-                ).addTo(rotatorLayer.group);
-            });
-        }
-        /* 点击目标与本台之间画大圆线，和 QSO/SPOT 弧线同一套算法：墨卡托直线在
-         * 远方位时会明显偏离真实传播方向，跨 180° 经线还会横穿整幅图。trackPaths
-         * 负责采样并按世界副本切段，addTrackPaths 把每一段单独落到 pane 上，
-         * 于是换日线处自然打断、从另一侧续画。 */
+        /* 目标方向只用一条细虚线 + 终点圆点：填充光束会和 ±30° 覆盖扇区
+         * 叠成第二条黄带，让人分不清哪一条是天线真正在打的方向。 */
         addTrackPaths(map, trackPaths(home.lat, home.lon, target.lat, target.lon, 64), {
             L,
             group: rotatorLayer.group,
             color: heading,
-            weight: 1.6,
+            weight: 1.2,
             opacity: 0.95,
             dashArray: '5 4'
         });
@@ -419,7 +404,16 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         clearTarget,
         tick: now => fade.tick(now),
         prune: now => fade.prune(now),
+        /* 页面在切席位、展开大屏、恢复面板时都会喊 resize；容器尺寸和地图
+         * 当前尺寸一致就什么都不做。重复拟合会和 ResizeObserver 互相触发，
+         * 形成取景来回跳。 */
         resize() {
+            const host = map.getContainer();
+            const size = map.getSize();
+            if (!host.clientWidth || !host.clientHeight) return map.getZoom();
+            if (host.clientWidth === Math.round(size.x) && host.clientHeight === Math.round(size.y)) {
+                return map.getZoom();
+            }
             return surface.fit();
         },
         /**
