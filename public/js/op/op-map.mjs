@@ -131,9 +131,11 @@ function beamOutline(home, target) {
     return left.concat(right.reverse());
 }
 
-export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
+export function createOpMap(container, {onBearing, onPreview, canRotate, provider} = {}) {
     const L = globalThis.L;
     let activeProvider = OP_MAP_SOURCES.includes(provider) ? provider : OP_MAP_SOURCES[0];
+    /* pointerup 提交后，Leaflet 仍会补发一次 click：用时间戳吞掉那一次。 */
+    let suppressClickUntil = 0;
     const surface = createMapSurface(container, {
         provider: activeProvider,
         view: {kind: 'world', lockZoom: true, range: OP_VIEW_RANGE},
@@ -155,7 +157,12 @@ export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
                     onBearing(deg, {lat, lon, km, blocked: true});
                     return;
                 }
+                /* 指针拖动在 pointerup 里已经提交过一次，Leaflet 紧随其后的
+                 * click 不再重复下发命令。 */
+                if (Date.now() < suppressClickUntil) return;
+                picked = deg;
                 target = {lat, lon, deg};
+                drawCoverage();
                 drawRotatorLine();
                 onBearing(deg, {lat, lon, km});
             }
@@ -171,15 +178,64 @@ export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
     let home = null;
     let target = null;
     let coverageHeading = null;
+    /* 手工选中的目标方位：点击/拖动地图后一直保持，覆盖扇区不再回到旋转器实时方位；
+     * 只有 clearTarget()（到位、超时、换席位/旋转器）或再次选取时才会改变。 */
+    let picked = null;
+
+    /* 指针拖动：按下就实时预览，松开把最后方位提交给页面；覆盖扇区留在松开处，
+     * 不再跟着指针消失。picked 负责「松开后保持」，页面 clearTarget() 收尾。 */
+    const pointerHost = map.getContainer();
+    let pressing = false;
+    let pressId = null;
+
+    function pickAt(event) {
+        if (!home) return null;
+        const rect = pointerHost.getBoundingClientRect();
+        const latlng = map.containerPointToLatLng(
+            L.point(event.clientX - rect.left, event.clientY - rect.top)
+        );
+        if (!latlng) return null;
+        const deg = (bearing(home, {lat: latlng.lat, lon: latlng.lng}) + 360) % 360;
+        const km = distanceKm(home, {lat: latlng.lat, lon: latlng.lng});
+        picked = deg;
+        target = {lat: latlng.lat, lon: latlng.lng, deg};
+        drawCoverage();
+        drawRotatorLine();
+        if (onPreview) onPreview(deg, {lat: latlng.lat, lon: latlng.lng, km});
+        return {deg, lat: latlng.lat, lon: latlng.lng, km};
+    }
+
+    pointerHost.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !home) return;
+        if (canRotate && !canRotate()) return;
+        pressing = true;
+        pressId = event.pointerId;
+        try { pointerHost.setPointerCapture(pressId); } catch (e) { /* 老浏览器没有捕获 */ }
+        pickAt(event);
+    });
+    pointerHost.addEventListener('pointermove', event => {
+        if (!pressing || event.pointerId !== pressId) return;
+        pickAt(event);
+    });
+    pointerHost.addEventListener('pointerup', event => {
+        if (!pressing || event.pointerId !== pressId) return;
+        pressing = false;
+        suppressClickUntil = Date.now() + 500;
+        const info = pickAt(event);
+        if (info && onBearing) onBearing(info.deg, {lat: info.lat, lon: info.lon, km: info.km});
+    });
+    pointerHost.addEventListener('pointercancel', () => {
+        pressing = false;
+    });
 
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
-        /* ±30° 扇区永远跟着旋转器/天线的实时方位（setCoverage 每轮轮询喂进来），
-         * 点击目标不再改变扇区朝向：点击只在 rotatorLayer 上叠加一条光束，
-         * 由 clearTarget() 单独收尾。 */
-        if (coverageHeading === null || !isFinite(coverageHeading)) return;
-        const outline = coverageOutline(home, (coverageHeading + 360) % 360);
+        /* 人工选过方位就画在目标上，否则跟随旋转器/天线的实时方位
+         * （setCoverage 每轮轮询喂进来）。 */
+        const heading = picked === null ? coverageHeading : picked;
+        if (heading === null || !isFinite(heading)) return;
+        const outline = coverageOutline(home, (heading + 360) % 360);
         if (!outline.length) return;
         const coverage = cssVar('--op-r2', COVERAGE_COLOR);
         [-360, 0, 360].forEach(shift => {
@@ -244,10 +300,13 @@ export function createOpMap(container, {onBearing, canRotate, provider} = {}) {
         }).addTo(rotatorLayer.group);
     }
 
-    /* 撤掉点击目标的光束与目标线：旋转器到位、超时或命令失败时由页面调用。 */
+    /* 撤掉人工目标：目标光束、目标线与保持中的覆盖扇区一起收尾，
+     * 扇区回到旋转器实时方位。 */
     function clearTarget() {
         target = null;
+        picked = null;
         drawRotatorLine();
+        drawCoverage();
     }
 
     function setHome(next) {

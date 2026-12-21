@@ -483,34 +483,43 @@ test('未配置地址的摄像头只提示摄像头问题，不触发天线提�
         'op.camera.unconfigured must exist in all 11 locales');
 });
 
-test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标光束', () => {
+test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到位才收回', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const map = read('public', 'js', 'op', 'op-map.mjs');
     const drawCoverage = (/    function drawCoverage\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
-    const drawRotator = (/    function drawRotatorLine\(\) \{[\s\S]*?\n    \}/.exec(map) || [''])[0];
     const bearing = (/    function handleMapBearing\(deg, info\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const clear = (/    function clearRotorTarget\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const active = (/    function activeAzimuth\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
-    assert.ok(drawCoverage && drawRotator && bearing && clear && active);
-    // 扇区只按 coverageHeading 画，不再被点击目标劫持。
+    assert.ok(drawCoverage && bearing && clear && active);
+    // 人工选过方位就画在目标上；没选过才跟旋转器实时方位。
     assert.match(drawCoverage, /coverageOutline\(home/);
-    assert.doesNotMatch(drawCoverage, /target\s*\?/);
-    // 目标光束单独画在 rotatorLayer 上，可被 clearTarget 清除。
-    assert.match(drawRotator, /beamOutline\(home, target\)/);
-    assert.match(map, /function clearTarget\(\) \{[\s\S]*?target = null;/);
-    assert.match(map, /clearTarget,/);
-    // 扇区朝向不读 rotorTarget：点击/预设之后仍跟旋转器实时方位。
+    assert.match(drawCoverage, /picked === null \? coverageHeading : picked/);
+    // 按下/拖动实时预览，松开提交但把 picked 留在原地，覆盖扇区不消失。
+    assert.match(map, /addEventListener\('pointerdown'/);
+    assert.match(map, /addEventListener\('pointermove'/);
+    assert.match(map, /addEventListener\('pointerup'/);
+    assert.match(map, /picked = deg;/);
+    assert.match(map, /function clearTarget\(\) \{[\s\S]*?picked = null;[\s\S]*?drawCoverage\(\);/);
+    // 指针提交后 Leaflet 的补发 click 不能重复下发命令。
+    assert.match(map, /suppressClickUntil/);
+    // 方位文字：预览与目标都常驻（sticky），只有 clearRotorTarget 收起。
+    assert.match(op, /function showMapFlag\(text, sticky\)/);
+    assert.match(op, /if \(!sticky\) flag\._timer = setTimeout/);
+    assert.match(op, /onPreview: deg => showMapFlag\(t\('op\.map\.target'/);
+    assert.match(bearing, /showMapFlag\(t\('op\.map\.target', \{deg: state\.rotorTarget\}\), true\)/);
+    // 命令失败也保留这次人工选取，只把原因交给 toast。
+    assert.doesNotMatch(bearing, /if \(!ok\) \{[\s\S]{0,240}?clearRotorTarget\(\)/);
+    // 扇区朝向不读 rotorTarget：只有人工选取和 clearTarget 才改 picked。
     assert.doesNotMatch(active, /state\.rotorTarget/);
-    // 命令失败要回滚乐观目标并提示。
-    assert.match(bearing, /if \(!ok\) \{[\s\S]*?clearRotorTarget\(\);[\s\S]*?showMapFlag\(t\('op\.device\.commandFailed'\)/);
-    // 到位（3°）或超时都自动收回目标光束。
+    // 到位（3°）或超时都自动收回目标光束与扇区。
     assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
     assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
     // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束与计时器。
     assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
-    // 撤销时三样一起清：方位、光束、计时器。
+    // 撤销时四样一起清：方位、光束、扇区、提示文字、计时器。
     assert.match(clear, /state\.rotorTarget = null/);
+    assert.match(clear, /hideMapFlag\(\)/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
     assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
 });
@@ -1075,7 +1084,7 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
 
     // OP 侧：图源来自参数而不是写死 'offline'，可选项 = 离线 + TILE_PROVIDERS。
     assert.match(map, /export const OP_MAP_SOURCES = \['offline', \.\.\.Object\.keys\(TILE_PROVIDERS\)\]/);
-    assert.match(map, /createOpMap\(container, \{onBearing, canRotate, provider\} = \{\}\)/);
+    assert.match(map, /createOpMap\(container, \{onBearing, onPreview, canRotate, provider\} = \{\}\)/);
     assert.doesNotMatch(map, /provider: 'offline'/);
     assert.match(map, /provider: activeProvider,/);
     // 视角约束照旧：一个世界、按容器宽度锁到最大级别、不缩放不平移。

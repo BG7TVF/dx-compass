@@ -1306,7 +1306,9 @@ export function createOpPage(ctx) {
         renderMapLegend();
     }
 
-    function showMapFlag(text) {
+    /* 地图顶部的方位提示：拖动预览与松开后的目标方位都常驻显示，
+     * 只有离开目标（到位/换席位/换旋转器/再次取点）才收起。 */
+    function showMapFlag(text, sticky) {
         let flag = document.getElementById('opMapFlag');
         if (!flag) {
             flag = document.createElement('div');
@@ -1317,7 +1319,16 @@ export function createOpPage(ctx) {
         flag.textContent = text;
         flag.classList.add('show');
         clearTimeout(flag._timer);
-        flag._timer = setTimeout(() => flag.classList.remove('show'), 2600);
+        flag._timer = null;
+        if (!sticky) flag._timer = setTimeout(() => flag.classList.remove('show'), 2600);
+    }
+
+    function hideMapFlag() {
+        const flag = document.getElementById('opMapFlag');
+        if (!flag) return;
+        clearTimeout(flag._timer);
+        flag._timer = null;
+        flag.classList.remove('show');
     }
 
     /* 撤掉点击目标的乐观状态：方位角、目标光束、超时计时器一起清掉，
@@ -1329,6 +1340,7 @@ export function createOpPage(ctx) {
             clearTimeout(state.rotorTimer);
             state.rotorTimer = null;
         }
+        hideMapFlag();
         if (state.map) state.map.clearTarget();
     }
 
@@ -1365,27 +1377,26 @@ export function createOpPage(ctx) {
         }
         state.rotorTarget = Math.round(deg);
         rotorTargets.set(rotator.id, state.rotorTarget);
-        /* 点击只叠加目标光束；±30° 扇区继续由 activeAzimuth() 的实时方位驱动，
-         * 绝不因为点击而转向目标。 */
+        /* 点击/拖动只确定人工目标方位；覆盖扇区与目标光束都停在这个方位，
+         * 由 clearRotorTarget()（到位、换席位/旋转器）统一收尾。 */
         void sendDeviceCommand(rotator.id, {command: 'rotate', azimuth: state.rotorTarget}, {seat: commandSeat()})
             .then(result => {
                 const ok = !!result && result.ok !== false;
                 if (!ok) {
-                    /* 命令没被接受：撤回乐观目标，光束与扇区都回到实时状态。 */
-                    clearRotorTarget();
-                    showMapFlag(t('op.device.commandFailed') + errorNote(result));
+                    /* 指令没被接受也保留这次人工选取：扇区与目标光束停在目标方位，
+                     * 失败原因用 toast 说明，不能把刚点出来的覆盖区域抹掉。 */
+                    showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                     opToast(t('op.device.commandFailed') + errorNote(result));
                     renderBottom();
                     return;
                 }
-                showMapFlag(t('op.device.rotator.target', {deg: state.rotorTarget}));
+                showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                 armRotorTimeout(rotator);
                 void loadDevices();
                 renderBottom();
             })
             .catch(error => {
-                clearRotorTarget();
-                showMapFlag(t('op.device.commandFailed') + errorNote(null, error));
+                showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
                 opToast(t('op.device.commandFailed') + errorNote(null, error));
                 renderBottom();
             });
@@ -3369,6 +3380,8 @@ export function createOpPage(ctx) {
         }
         state.map = createOpMap($('#opMap'), {
             onBearing: handleMapBearing,
+            /* 按下/拖动时就报方位：提示文字跟着指针走，不用等松开。 */
+            onPreview: deg => showMapFlag(t('op.map.target', {deg: Math.round(deg)}), true),
             canRotate: () => Boolean(rotatorDevice()),
             provider: preferredMapSource()
         });
