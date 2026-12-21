@@ -49,12 +49,11 @@ function pointOf(lat, lon) {
     return [north, east];
 }
 /* Antenna coverage wedge: the two edges are great-circle lines leaving the home
- * station at the rotator heading ± HALF_DEG, capped at RADIUS_DEG of arc so the
- * beam reads as a direction, not a full lune. Longitudes are kept continuous
- * relative to home and drawn on three world copies so the beam never splits at
- * the antimeridian. */
+ * station at the rotator heading ± HALF_DEG. RADIUS_DEG 是固定的覆盖长度（地球弧度的四分之一），
+ * 与鼠标点击远近、容器大小无关，扇区一直画满整个覆盖范围并在图边自然裁掉；
+ * 经度相对本台保持连续，按三份世界副本绘制，跨 180° 经线也不会断。 */
 const COVERAGE_HALF_DEG = 30;
-const COVERAGE_RADIUS_DEG = 55;
+const COVERAGE_RADIUS_DEG = 90;
 /* 有点击目标时，扇区改为沿本台→目标大圆航线的渐宽光束：顶点半宽小、目标端半宽受控，
  * 经度跟随航线连续不折回，因此既能伸到目标又不会像大半径球面扇形那样自相交糊满半球。 */
 const COVERAGE_BEAM_START_DEG = 3;

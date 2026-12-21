@@ -83,7 +83,6 @@ export function createOpPage(ctx) {
         multTimer: null,
         adviceTimer: null,
         rotorTarget: null,
-        rotorTimer: null,
         claimFeedback: null,
         devices: null,
         towerHold: null,
@@ -1331,41 +1330,13 @@ export function createOpPage(ctx) {
         flag.classList.remove('show');
     }
 
-    /* 撤掉点击目标的乐观状态：方位角、目标光束、超时计时器一起清掉，
-     * 下一次轮询扇区就会回到旋转器实时方位。 */
+    /* 只有重新取点、切席位或换旋转器才收掉人工目标：
+     * 旋转器到位、超时、指令完成都不再清除，覆盖扇区与方位文字一直保留。 */
     function clearRotorTarget() {
         state.rotorTarget = null;
         rotorTargets.clear();
-        if (state.rotorTimer) {
-            clearTimeout(state.rotorTimer);
-            state.rotorTimer = null;
-        }
         hideMapFlag();
         if (state.map) state.map.clearTarget();
-    }
-
-    /* 点击后等待旋转器到位：最多等设备配置的 travel_timeout_sec（缺省 30s，
-     * 夹在 5–180s），超时就撤掉目标光束，不留一条永远挂着的线。 */
-    function armRotorTimeout(rotator) {
-        if (state.rotorTimer) clearTimeout(state.rotorTimer);
-        const secs = Math.max(5, Math.min(180, Number(rotator && rotator.travel_timeout_sec) || 30));
-        state.rotorTimer = setTimeout(() => {
-            state.rotorTimer = null;
-            if (Number.isFinite(state.rotorTarget)) clearRotorTarget();
-        }, secs * 1000);
-    }
-
-    /* 旋转器到位判定：物理方位与目标方位差在 3° 内即视为到位，
-     * 立即撤掉目标光束；±30° 扇区始终读物理方位，不受这里影响。 */
-    function checkRotorArrival() {
-        if (!Number.isFinite(state.rotorTarget)) return;
-        const snap = deviceSnapshot();
-        const rotator = rotatorDevice();
-        if (!snap || !rotator) return;
-        const view = (snap.rotators || {})[rotator.id] || {};
-        const physical = Number(view.physical_azimuth);
-        if (!Number.isFinite(physical)) return;
-        if (Math.abs(shortestDelta(physical, state.rotorTarget)) <= 3) clearRotorTarget();
     }
 
     function handleMapBearing(deg, info) {
@@ -1391,7 +1362,6 @@ export function createOpPage(ctx) {
                     return;
                 }
                 showMapFlag(t('op.map.target', {deg: state.rotorTarget}), true);
-                armRotorTimeout(rotator);
                 void loadDevices();
                 renderBottom();
             })
@@ -1915,8 +1885,6 @@ export function createOpPage(ctx) {
         /* 席位来自 seat_plan，快照到达后必须重画铭牌：否则铭牌停在初始化时的
          * 「尚未绑定席位」，而功放/电台卡已经按快照显示「席位 1」。 */
         renderSeatOptions();
-        /* 先把「已到位」的目标清掉，再按实时方位重画扇区。 */
-        checkRotorArrival();
         renderBottom();
         renderAmps();
         renderBandOccupancy();

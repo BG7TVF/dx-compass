@@ -511,17 +511,17 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.doesNotMatch(bearing, /if \(!ok\) \{[\s\S]{0,240}?clearRotorTarget\(\)/);
     // 扇区朝向不读 rotorTarget：只有人工选取和 clearTarget 才改 picked。
     assert.doesNotMatch(active, /state\.rotorTarget/);
-    // 到位（3°）或超时都自动收回目标光束与扇区。
-    assert.match(op, /function checkRotorArrival\(\) \{[\s\S]*?shortestDelta\(physical, state\.rotorTarget\)[\s\S]*?clearRotorTarget\(\)/);
-    assert.match(op, /function armRotorTimeout\(rotator\) \{[\s\S]*?travel_timeout_sec[\s\S]*?clearRotorTarget\(\)/);
-    assert.match(op, /checkRotorArrival\(\);\s*\n\s*renderBottom\(\);/);
-    // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束与计时器。
+    // 到位、超时、指令完成都不清除人工目标：相关清除路径已经移除。
+    assert.doesNotMatch(op, /checkRotorArrival|armRotorTimeout|state\.rotorTimer/);
+    // 覆盖长度是固定值（90° 弧），与点击距离/视口无关。
+    assert.match(map, /const COVERAGE_RADIUS_DEG = 90;/);
+    assert.doesNotMatch(drawCoverage, /distanceKm|target\.lat/);
+    // 共用同一台旋转器时 focusId 不变，换席位也必须清掉目标光束。
     assert.match(op, /\$\('#opSeat'\)\?\.addEventListener\('change'[\s\S]*?clearRotorTarget\(\);/);
-    // 撤销时四样一起清：方位、光束、扇区、提示文字、计时器。
+    // 撤销时四样一起清：方位、光束、扇区、提示文字。
     assert.match(clear, /state\.rotorTarget = null/);
     assert.match(clear, /hideMapFlag\(\)/);
     assert.match(clear, /state\.map\.clearTarget\(\)/);
-    assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
 });
 
 test('OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块', () => {
