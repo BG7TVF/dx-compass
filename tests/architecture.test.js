@@ -551,6 +551,9 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.match(op, /'op\.device\.rotator\.stopping'/);
     // 左右微调：按下先给「正在转向…」，回执后再补一条成功 toast（长按只提示一次）。
     assert.match(op, /if \(!jogNotified\) \{[\s\S]{0,200}?opToast\(/);
+    // 轻点也要立刻有状态：pointerdown 里就写，不等 400ms 长按定时器。
+    assert.match(op,
+        /function jogStart\(rotator, dir\) \{[\s\S]{0,900}?markRotorPending\(rotator\.id, rotorTurningText\(normDeg\(base \+ dir\)\)\);[\s\S]{0,400}?jogTimer = setTimeout/);
     // 快捷格校验：空名称/空角度要提示，0–360 之外直接拒绝而不是折回 40 悄悄存下。
     const savePreset = (/    function savePresetFromForm\(index\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(savePreset, '快捷格保存必须集中在一个函数里');

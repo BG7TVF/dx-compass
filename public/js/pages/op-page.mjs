@@ -1838,6 +1838,9 @@ export function createOpPage(ctx) {
         jogCurrent = base;
         jogLongFired = false;
         jogNotified = false;
+        /* 按下就写「正在转向…」：轻点要等 400ms 长按定时器之后才发命令，
+         * 状态不能跟着一起等——先给这一格的方位，再把长按定时器挂上。 */
+        markRotorPending(rotator.id, rotorTurningText(normDeg(base + dir)));
         jogTimer = setTimeout(() => {
             jogLongFired = true;
             jogHoldStep();
@@ -3878,6 +3881,9 @@ export function createOpPage(ctx) {
         window.addEventListener('blur', releaseAntennaPress);
         document.addEventListener('pointercancel', () => {
             jogClearTimers();
+            /* 按下时已经写了「正在转向…」，取消（手势被系统收走）要撤掉，
+             * 否则状态行会一直挂着一条没有对应命令的提示。 */
+            if (jogRotator) markRotorPending(jogRotator.id, null);
             jogRotator = null;
             jogLongFired = false;
             jogNotified = false;
