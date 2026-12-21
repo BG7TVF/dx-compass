@@ -2504,11 +2504,11 @@ export function createOpPage(ctx) {
 
     /* ---- device-driven layout ------------------------------------------- */
 
-    /* 哪些设备卡片该出现，只看 ownership 投影里「属于本席位」的部分：
-     * 旋转器看本席位天线链、功放看本席位 RF 链（ampDevices 已按投影过滤）、
-     * 摄像头看接通天线绑定的摄像头、天线切换看本席位物理可达天线、
-     * 电台看本席位绑定的电台节点。投影给不出结论（还没收到 N1MM 报文）时
-     * 退回「设备是否存在」，避免把整页卡片误藏。 */
+    /* 固定槽位：席位/地图/视频/天线控制/功放/电台这些位置按参考图常驻，
+     * 没有设备时由卡片内部显示占位（「未连接」「未配置功放」），不再整卡消失。
+     * 卡片里出现的设备仍严格按 ownership 投影过滤：旋转器看本席位天线链、
+     * 功放看本席位 RF 链、摄像头看接通天线绑定的那台、天线切换看物理可达天线。
+     * 塔/天线切换仍是设备专属区块，没有就不占位。 */
     function opDeviceFlags() {
         const snapshot = deviceSnapshot();
         if (!snapshot) return null;
@@ -2519,14 +2519,12 @@ export function createOpPage(ctx) {
         const chain = view && Array.isArray(view.chain) ? view.chain : [];
         const onChain = type => chain.some(item => item.type === type);
         return {
-            /* 卡片只按“当前接通天线这条链路”显隐：链路外的旋转器/塔/设备一律不显示。 */
-            rotator: onChain('rotator'),
+            rotator: true,
             tower: onChain('tower'),
-            amp: ampDevices().length > 0,
-            camera: seatCameras(snapshot, view).length > 0,
+            amp: true,
+            camera: true,
             antswitch: !!(reachable && reachable.length),
-            /* 席位卡只在有绑定电台的席位出现；未绑定电台与占位席不显示。 */
-            station: !!hit
+            station: true
         };
     }
 

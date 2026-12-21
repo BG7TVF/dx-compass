@@ -515,20 +515,19 @@ test('OP 覆盖扇区始终跟实时方位，点击只叠加可回收的目标�
     assert.match(clear, /clearTimeout\(state\.rotorTimer\)/);
 });
 
-test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', () => {
+test('OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     const flags = (/    function opDeviceFlags\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const layout = (/    function applyOpLayout\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
-    assert.ok(flags, '设备卡片显隐必须由 ownership 投影派生');
+    assert.ok(flags, '卡片显隐必须由 ownership 投影派生');
     assert.ok(layout, '显隐之后必须重排网格');
-    // 归属口径：旋转器/塔只认当前接通天线这条链路，功放/摄像头/天线切换同理。
-    assert.match(flags, /rotator: onChain\('rotator'\)/);
+    // 参考图的整页布局：席位/地图/视频/天线控制/功放/电台常驻，缺设备时卡内显示占位。
+    assert.match(flags, /rotator: true/);
     assert.match(flags, /tower: onChain\('tower'\)/);
-    assert.match(flags, /amp: ampDevices\(\)\.length > 0/);
-    assert.match(flags, /camera: seatCameras\(snapshot, view\)\.length > 0/);
+    assert.match(flags, /amp: true/);
+    assert.match(flags, /camera: true/);
     assert.match(flags, /antswitch: !!\(reachable && reachable\.length\)/);
-    // 未绑定电台/占位席不显示席位卡。
-    assert.match(flags, /station: !!hit/);
+    assert.match(flags, /station: true/);
     // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。
     for (const selector of ['.op-device-card', '.op-tower-card', '.op-amp-bay', '.op-camera-card',
         '.op-antswitch-card', '.op-station-card']) {

@@ -52,7 +52,7 @@ body[data-theme="light"] {
        Four rows: seat + advice / working row / amp bay / data cells. The map and
        the video card each own one of the two middle 1fr tracks, so both stop on
        the amplifier bay's right edge and share the same row height. */
-    grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr) 356px 260px;
+    grid-template-columns: 272px minmax(0, 1fr) minmax(0, 1fr) 300px 280px;
     grid-template-rows: auto minmax(0, 1fr) auto 118px;
     gap: 6px 8px;
     padding: 8px;
@@ -626,12 +626,12 @@ body[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) {
     .op-station-lamp.tx i { animation: none; }
 }
-/* 副读数四格：两行两列。电台名与天线名都要能读全，四格挤成一行时
- * 「FX Ant 1 (rot)」只能截成「FX…」，操作员分不清是哪副天线。 */
+/* 副读数四格：与参考图一致排成一行四格（电台/天线/可达天线/心跳）。
+ * 电台卡在中列有 500px 以上宽度，四格各自都够放下完整设备名。 */
 .op-station-meta {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
     overflow: hidden;
     border: 1px solid var(--op-rule);
@@ -794,7 +794,7 @@ body[data-theme="light"] {
 
 .op-center { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .op-map-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
-.op-map-head h3 { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; }
+.op-map-head h3 { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .op-map-wrap {
     position: relative;
     flex: 1;
@@ -844,6 +844,10 @@ body[data-theme="light"] {
  * bottom-right corner would sit on the Antarctic band and hide QSO/SPOT dots;
  * the legend keeps the bottom-left because it has to read against the map. */
 .op-map-credit { margin-left: auto; flex: 0 0 auto; font-size: 8px; color: var(--text-dim); white-space: nowrap; }
+/* 窄视口地图列只有 200 出头：署名先让位，别把标题挤成竖排。 */
+@media (max-width: 1500px) {
+    .op-map-credit { display: none; }
+}
 /* 图源切换器得让人一眼看出是「可以点的下拉」：跟设备卡上的控件同高（22px），
  * 文字用正文字色而不是次要灰，边框掺一点强调色，箭头自己画（跟着主题变量走，
  * 不用位图，浅色皮肤也不会变糊）。头部只有 26px 高，所以宽度收紧、不换行。 */
@@ -1389,6 +1393,8 @@ body[data-theme="light"] {
 @media (max-width: 1500px) {
     .op-view { grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr) 340px 236px; }
     .op-space-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* 中列收窄到 200 左右：副读数回到两行两列，四格挤一行读不全设备名。 */
+    .op-station-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1200px) {
     .op-view { grid-template-columns: 208px minmax(0, 1fr) minmax(0, 1fr) 300px 220px; }
