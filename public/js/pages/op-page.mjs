@@ -24,7 +24,7 @@ import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
 import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
-import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.29';
+import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.33';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
@@ -86,6 +86,8 @@ export function createOpPage(ctx) {
         claimFeedback: null,
         devices: null,
         towerHold: null,
+        /* 按下的那一刻是哪个席位：松手后切席位也不会把释放/停止记到新席位头上。 */
+        towerSeat: null,
         towerTimer: null,
         /* 同一时刻只允许一条塔命令在途：按住帧是心跳，上一帧没回来就跳过，
          * 免得慢链路上排队越积越长，松开/停止要等好几秒才发出去。 */
@@ -1965,11 +1967,16 @@ export function createOpPage(ctx) {
                 host.innerHTML = rotators
                     .map((item, index) => antennaMarkup(item, index)).join('');
             }
+            /* 双链路时每台旋转器各占半幅横向排布（罗盘在左、控件在右），
+             * 两张卡连同全部控件在 1214–1440 四档宽度里都能一屏看到；
+             * 单链路仍保持原来的整幅竖向版式。 */
+            host.dataset.rotors = String(rotators.length);
             const views = (deviceSnapshot() || {}).rotators || {};
             rotators.forEach(item => updateAntenna(item, views[item.id] || {}));
             return;
         }
         delete host.dataset.antennaKey;
+        delete host.dataset.rotors;
         closePresetEditor();
         if (note) note.textContent = deviceSnapshot() ? t('op.map.rotatorOff') : t('op.bottom.none');
         const keys = visibleSeats();
@@ -2496,7 +2503,15 @@ export function createOpPage(ctx) {
         if (!host || !rotator) return;
         const card = host.querySelector('.op-antenna[data-op-device="' + String(rotator.id) + '"]');
         if (!card) return;
-        const az = Number(view.physical_azimuth);
+        /* null / 空串是「没有这个读数」，不能走 Number()：Number(null) 是 0，
+         * 停止后目标角被服务端置空，界面就会印出一个假的「目标方位 0°」，
+         * 指针也会自己指到正北。 */
+        const numeric = value => {
+            if (value === null || value === undefined || value === '') return NaN;
+            const parsed = Number(value);
+            return Number.isFinite(parsed) ? parsed : NaN;
+        };
+        const az = numeric(view.physical_azimuth);
         const finite = Number.isFinite(az);
         const needle = card.querySelector('[data-compass-needle]');
         if (needle && finite) {
@@ -2508,7 +2523,7 @@ export function createOpPage(ctx) {
         }
         const azText = card.querySelector('[data-compass-az]');
         if (azText) azText.textContent = finite ? String(Math.round(az)) : '—';
-        const tgt = Number(view.target_azimuth);
+        const tgt = numeric(view.target_azimuth);
         const targetEl = card.querySelector('[data-compass-target]');
         if (targetEl) {
             if (Number.isFinite(tgt)) {
@@ -2917,23 +2932,50 @@ export function createOpPage(ctx) {
     }
 
     function errorNote(result, error) {
-        /* 服务端拒绝时把结构化字段（目前是 device-locked 的 owner）填进文案：
-         * 只印「设备被 {owner} 占用」等于没说，操作员要知道是哪一席占着。 */
+        /* 服务端拒绝时把结构化字段填进文案：只印「设备被 {owner} 占用」等于没说，
+         * 操作员要知道是哪一席占着；波段不匹配也要说清这副天线能打哪些波段，
+         * 否则只能自己回去翻设备配置。 */
         const source = (result && typeof result === 'object' && result) ||
             (error && error.body && typeof error.body === 'object' && error.body) || {};
         const code = source.error ? String(source.error) : '';
         if (!code) return '';
         const key = 'dev.error.' + code;
-        const params = code === 'device-locked'
-            ? {owner: source.owner ? seatDisplayName(source.owner) : '—'}
-            : {};
+        /* 波段名保持配置里的写法（20m / 15m），大写反而不像频率段。 */
+        const bandText = value => (value ? String(value).trim() : '');
+        let params = {};
+        if (code === 'device-locked') {
+            params = {owner: source.owner ? seatDisplayName(source.owner) : '—'};
+        } else if (code === 'band-mismatch') {
+            const usable = Array.isArray(source.antenna_bands)
+                ? source.antenna_bands.map(bandText).filter(Boolean) : [];
+            params = {
+                band: bandText(source.band) || '—',
+                bands: usable.length ? usable.join(' / ') : '—'
+            };
+        }
         const text = t(key, params);
         return text === key ? '' : ' · ' + text;
     }
 
+    /* 回执要写回卡片时，节点可能已经被一次快照刷新替换掉：按设备 id 重新找，
+     * 否则失败说明只写在脱离文档的旧节点上，操作员什么也看不到。 */
+    function feedbackHost(card, device) {
+        if (card && card.isConnected) return card;
+        const id = String((device && device.id) || '');
+        if (id) {
+            for (const node of document.querySelectorAll('[data-op-device]')) {
+                if (String(node.dataset.opDevice) === id) return node;
+            }
+            for (const node of document.querySelectorAll('[data-op-ant-route]')) {
+                if (String(node.dataset.opAntRoute) === id) return node;
+            }
+        }
+        return card;
+    }
+
     /* refresh=false：塔的升降/停止已经本地即时回执，不必等一轮快照，
      * 否则慢链路上这条快照会把后面的按住帧和停止命令堵在队列里。 */
-    async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true} = {}) {
+    async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true, seat} = {}) {
         /* 旋转器命令在发出去的那一刻就写「正在转向…」：慢链路上回执要 1–4 秒，
          * 不能等它回来才给反馈。回执一到就撤，后面交给 motion_state / 快照。 */
         const turning = body.command === 'rotate'
@@ -2941,7 +2983,7 @@ export function createOpPage(ctx) {
             : body.command === 'stop' ? t('op.device.rotator.stopping') : '';
         if (turning) markRotorPending(device.id, turning);
         try {
-            const result = await sendDeviceCommand(device.id, body, {seat: commandSeat()});
+            const result = await sendDeviceCommand(device.id, body, {seat: seat || commandSeat()});
             const ok = !!result && result.ok !== false;
             /* 塔的升降/停止是三类不同动作，回执带上动作名，免得操作员只看到
              * 一句「指令已发送」却不知道哪条指令生效了。 */
@@ -2957,23 +2999,47 @@ export function createOpPage(ctx) {
             const done = !ok ? t('op.device.commandFailed')
                 : (action ? action + ' · ' : '') +
                     t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
-            deviceFeedback(card, ok, done + (ok ? '' : errorNote(result)));
-            if (ok) {
-                if (body.command === 'rotate') {
-                    rotorTargets.set(device.id, body.azimuth);
-                    const primary = rotatorDevice();
-                    if (!primary || String(primary.id) === String(device.id)) {
-                        state.rotorTarget = body.azimuth;
-                    }
-                }
-                /* 成功回执必须在 loadDevices 之前弹：快照回来会重建整张设备卡，
-                 * 内联那行随即被清掉，之前的升降/停止就只剩「什么都没发生」。 */
-                if (notifySuccess) opToast(done);
+            if (!ok) {
+                /* 失败先回滚：本地不做任何 route/chain 的乐观修改，界面完全以
+                 * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
+                 * 改掉的链路、按钮配色立刻拉回来，再把原因写回刷新后的卡片。 */
                 if (refresh) await loadDevices();
+                deviceFeedback(feedbackHost(card, device), false,
+                    t('op.device.commandFailed') + errorNote(result));
+                return false;
             }
-            return ok;
+            const target = Number(body.azimuth);
+            if (body.command === 'rotate') {
+                rotorTargets.set(device.id, body.azimuth);
+                const primary = rotatorDevice();
+                if (!primary || String(primary.id) === String(device.id)) {
+                    state.rotorTarget = body.azimuth;
+                }
+                /* 输入框/预设/左右微调与地图点击同一条口径：顶部方位提示跟着
+                 * 新目标走，不能停在上一次地图点击的角度上。 */
+                if (Number.isFinite(target)) showMapFlag(t('op.map.target', {deg: Math.round(target)}), true);
+            } else if (body.command === 'stop') {
+                /* 停止后目标作废：清掉本地目标、地图光束与顶部方位文字，
+                 * 罗盘只显示设备回报的当前方位（服务端已把 target 置空，
+                 * 这里绝不写 0°）。 */
+                rotorTargets.delete(device.id);
+                const primary = rotatorDevice();
+                if (!primary || String(primary.id) === String(device.id)) state.rotorTarget = null;
+                hideMapFlag();
+                if (state.map) state.map.clearTarget();
+            }
+            /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
+             * 内联那行随即被清掉。 */
+            deviceFeedback(feedbackHost(card, device), true, done);
+            if (notifySuccess) opToast(done);
+            if (refresh) await loadDevices();
+            return true;
         } catch (error) {
-            deviceFeedback(card, false, t('op.device.commandFailed') + errorNote(null, error));
+            const message = t('op.device.commandFailed') + errorNote(null, error);
+            if (refresh) {
+                try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
+            }
+            deviceFeedback(feedbackHost(card, device), false, message);
             return false;
         } finally {
             if (turning) markRotorPending(device.id, null);
@@ -3002,7 +3068,13 @@ export function createOpPage(ctx) {
             state.towerTimer = null;
         }
         const id = state.towerHold;
+        /* 席位必须在按下的那一刻记下来：松手后操作员往往立刻切到另一席，
+         * 释放请求排队执行时 commandSeat() 已经是新席位，服务端看到的是
+         * 「S2 释放 S1 的租约」，owner 判断不通过 → 塔一直被上一席占着，
+         * 邻座几秒内按下去就报「设备被 席位 1 占用」。 */
+        const heldBy = state.towerSeat || commandSeat();
         state.towerHold = null;
+        state.towerSeat = null;
         if (id) {
             /* 松手即回落：手动塔没有真实回执，本地先写「已停止」并重绘，
              * 不等下一轮快照；服务端清空方向后快照证实同值，覆盖自动撤掉。 */
@@ -3011,7 +3083,7 @@ export function createOpPage(ctx) {
             /* 收尾动作，失败只吞掉：pointerup 里抛未捕获拒绝没有意义，
              * 首帧的失败提示已由 startTowerHold 的 runDeviceCommand 给出。
              * 释放排在所有按住帧之后，服务端最终一定收到的是释放。 */
-            queueTowerSend(() => sendDeviceCommand(id, {command: 'tower_release'}, {seat: commandSeat()}))
+            queueTowerSend(() => sendDeviceCommand(id, {command: 'tower_release'}, {seat: heldBy}))
                 .then(() => { if (state.active) void loadDevices(); });
         }
     }
@@ -3024,17 +3096,19 @@ export function createOpPage(ctx) {
     function stopTowerNow(card, device) {
         if (Date.now() - lastTowerStopAt < 400) return;
         lastTowerStopAt = Date.now();
+        const heldBy = state.towerSeat || commandSeat();
         if (state.towerHold === device.id) {
             if (state.towerTimer) {
                 clearInterval(state.towerTimer);
                 state.towerTimer = null;
             }
             state.towerHold = null;
+            state.towerSeat = null;
         }
         setTowerLocal(device.id, '');
         renderTower();
         void queueTowerSend(() => runDeviceCommand(card, device,
-            {command: 'tower_stop'}, {notifySuccess: true, refresh: false}))
+            {command: 'tower_stop'}, {notifySuccess: true, refresh: false, seat: heldBy}))
             .then(ok => {
                 if (!ok) {
                     towerLocal.delete(String(device.id));
@@ -3046,6 +3120,8 @@ export function createOpPage(ctx) {
     function startTowerHold(card, device, direction) {
         stopTowerHold();
         state.towerHold = device.id;
+        /* 整段按住（心跳帧、停止、释放）都归属按下它的那个席位。 */
+        state.towerSeat = commandSeat();
         /* 按下就显示方向：不等首个命令的往返，手动塔本来就是“界面即状态”。 */
         setTowerLocal(device.id, direction);
         renderTower();
@@ -3057,10 +3133,11 @@ export function createOpPage(ctx) {
             /* 重复帧只维持"按住"，失败必须静默：否则设备未配置时每 500ms
              * 抛一次未捕获 Promise 拒绝，把控制台刷满。 */
             void tryTowerHold(() => sendDeviceCommand(device.id,
-                {command: 'tower_hold', direction}, {seat: commandSeat()}));
+                {command: 'tower_hold', direction}, {seat: state.towerSeat || commandSeat()}));
         }, 500);
         void tryTowerHold(() => runDeviceCommand(card, device,
-            {command: 'tower_hold', direction}, {notifySuccess: true, refresh: false}))
+            {command: 'tower_hold', direction},
+            {notifySuccess: true, refresh: false, seat: state.towerSeat || commandSeat()}))
             .then(ok => {
                 /* 首帧明确失败才撤掉本地方向；被节流跳过（null）不算失败。 */
                 if (ok === false) {

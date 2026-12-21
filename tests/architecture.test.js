@@ -538,8 +538,10 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     assert.match(clear, /state\.map\.clearTarget\(\)/);
     // 每次重绘先清空：主副本之外只有经度真的越过 ±180° 才补另一侧那一份，
     // 换方向不会留重影，本台 130E/40° 时右缘被裁、左缘那一小片仍在。
-    assert.match(map, /function worldShifts\(outline, surfaceMap\)/);
-    assert.match(drawCoverage, /worldShifts\(outline, map\)\.forEach/);
+    // 副本不再按像素宽度预筛：容器坐标与图面平移差一点就会把整片判成
+    // 「画不出来」，跨日界线的小片随之消失。
+    assert.match(map, /function worldShifts\(outline\)/);
+    assert.match(drawCoverage, /worldShifts\(outline\)\.forEach/);
     assert.doesNotMatch(drawCoverage, /\[-360, 0, 360\]\.forEach/);
     assert.match(map, /if \(hi > 180\) shifts\.push\(-360\);/);
     assert.match(map, /else if \(lo < -180\) shifts\.push\(360\);/);

@@ -74,13 +74,16 @@ test('首屏读取期间显示「正在读取席位」，不误报未绑定', ()
 });
 
 test('塔升降：成功必须 toast，回执带动作名，且状态写进塔卡', () => {
-    assert.ok(/runDeviceCommand\(card, device,\s*\{command: 'tower_hold', direction\}, \{notifySuccess: true/
-        .test(page), '升降要和停止一样给成功反馈');
+    // 整段按住（心跳帧、停止、释放）都记在按下它的那个席位上：松手后操作员
+    // 往往立刻切席位，释放若按当前席位发出，服务端看到的是新席位在释放别人的租约。
+    assert.ok(/runDeviceCommand\(card, device,\s*\{command: 'tower_hold', direction\},\s*\{notifySuccess: true, refresh: false, seat:/.test(page),
+        '升降要和停止一样给成功反馈');
     const run = block(page,
-        'async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true} = {}) {',
+        'async function runDeviceCommand(card, device, body, {notifySuccess = false, refresh = true, seat} = {}) {',
         '\n    function stopTowerHold()');
     const toast = run.indexOf('if (notifySuccess) opToast(done);');
-    const load = run.indexOf('await loadDevices();');
+    /* 失败分支也会先拉一次快照回滚，所以只要求成功那条 toast 之后还有一次重绘。 */
+    const load = run.indexOf('await loadDevices();', toast);
     assert.ok(toast > 0, '成功 toast 不能少');
     assert.ok(load > toast, 'toast 必须早于快照重绘，否则会被清掉');
     assert.ok(run.includes("'op.device.tower.up'") && run.includes("'op.device.tower.down'"),
@@ -186,7 +189,7 @@ test('手动塔：松开/停止立即本地回落，两席塔卡都印状态', (
     assert.ok(page.includes("document.addEventListener('pointercancel', stopTowerHold)"));
     assert.ok(page.includes("document.addEventListener('lostpointercapture', stopTowerHold)"));
     assert.ok(page.includes("addEventListener('pointerleave', stopTowerHold)"));
-    assert.ok(page.includes('{notifySuccess: true, refresh: false}'),
+    assert.ok(page.includes("{notifySuccess: true, refresh: false, seat: state.towerSeat || commandSeat()}"),
         '塔命令不等快照，否则会堵住后面的按住帧/停止');
     assert.ok(page.includes("local.direction === '' ? 2000 : 0"),
         '松手后本地「已停止」要守住，防止在途 hold 让界面闪回');

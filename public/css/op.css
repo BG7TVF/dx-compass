@@ -2069,3 +2069,105 @@ body[data-theme="light"] {
     .op-amp-read b { font-size: 17px; }
     .op-amp-read.swr b { font-size: 13px; }
 }
+
+/* SO2R 双链路：两张旋转器卡仍然纵向排列，但每张卡内部改成「罗盘在左、
+ * 方位/输入/快捷格在右」，卡片高度砍到原来的一半，于是 1214×772、1280×720、
+ * 1366×768、1440×900 四档都不用滚动就能看到两台旋转器的全部控件；
+ * 真的放不下时仍由 .op-bottom-body 在自己的区域里滚动，绝不压到钉底的
+ * 天线切换卡。单链路没有 data-rotors="2"，版式保持原样。 */
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] {
+    gap: 2px;
+    padding: 4px 6px;
+    justify-content: flex-start;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] > .op-antenna {
+    flex: 0 0 auto;
+    position: relative;
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-areas:
+        'compass turn'
+        'compass input'
+        'compass quick'
+        'compass edit';
+    grid-template-rows: auto auto auto auto;
+    align-content: start;
+    align-items: stretch;
+    gap: 2px 8px;
+    padding: 0;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] > .op-antenna-split {
+    margin-top: 2px;
+    padding-top: 4px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-compass {
+    grid-area: compass;
+    align-self: start;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    aspect-ratio: 1 / 1;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-turn {
+    grid-area: turn;
+    gap: 4px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-jog { height: 30px; }
+/* 紧凑档把「当前方位」压成一行读数：大数字 + 目标提示，不再叠一行小字说明，
+ * 否则每张卡多出 16px，1280×720 的最后一排快捷格会被挤到滚动区外。 */
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-current b {
+    font-size: 18px;
+    line-height: 20px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-current small { display: none; }
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-target {
+    display: block;
+    font-size: 8px;
+    line-height: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-input {
+    grid-area: input;
+    gap: 4px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-input input,
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-input button { height: 24px; }
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-quick {
+    grid-area: quick;
+    gap: 3px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset {
+    min-height: 20px;
+    padding: 0 2px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset b,
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset i {
+    font-size: 8px;
+    letter-spacing: -.02em;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset-edit {
+    grid-area: edit;
+    align-self: center;
+    height: 14px;
+}
+.op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-device-result {
+    grid-column: 1 / -1;
+    font-size: 9px;
+}
+@media (min-height: 800px) {
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] > .op-antenna {
+        grid-template-columns: 118px minmax(0, 1fr);
+        gap: 4px 10px;
+    }
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-jog { height: 34px; }
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-current b { font-size: 22px; }
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-input input,
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-input button { height: 28px; }
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset { min-height: 28px; }
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset b,
+    .op-device-stack > .op-device-card .op-bottom-body[data-rotors="2"] .op-ant-preset i { font-size: 10px; }
+}
