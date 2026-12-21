@@ -1,29 +1,29 @@
 {
-    "name": "dx-compass",
-    "description": "DX-Compass - Multi-callsign DX Spot & Contest monitor with DVR-style map grid",
-    "version": "0.4.21",
-    "dependencies": {
-        "node-forge": "^1.4.4",
-        "node-red": "^3.1.0",
-        "node-red-node-sqlite": "^1.1.0"
-    },
-    "optionalDependencies": {
-        "serialport": "^13.0.0"
-    },
-    "node-red": {
-        "settings": {
-            "flowFile": "flow.json",
-            "credentialsFile": "flow_cred.json"
-        }
-    },
-    "scripts": {
-        "start": "node-red -s settings.js",
-        "dev": "node-red -s settings.js",
-        "wall": "node bigscreen/server.js",
-        "auth:set": "node scripts/set-auth.mjs",
-        "build:map-data": "node scripts/build-map-data.mjs",
-        "build:dxcc-centers": "node scripts/build-dxcc-centers.mjs",
-        "rules:fetch": "node scripts/fetch-contest-rules.mjs",
-        "test": "node --test"
+  "name": "dx-compass",
+  "description": "DX-Compass - Multi-callsign DX Spot & Contest monitor with DVR-style map grid",
+  "version": "0.4.22",
+  "dependencies": {
+    "node-forge": "^1.4.4",
+    "node-red": "^3.1.0",
+    "node-red-node-sqlite": "^1.1.0"
+  },
+  "optionalDependencies": {
+    "serialport": "^13.0.0"
+  },
+  "node-red": {
+    "settings": {
+      "flowFile": "flow.json",
+      "credentialsFile": "flow_cred.json"
     }
+  },
+  "scripts": {
+    "start": "node-red -s settings.js",
+    "dev": "node-red -s settings.js",
+    "wall": "node bigscreen/server.js",
+    "auth:set": "node scripts/set-auth.mjs",
+    "build:map-data": "node scripts/build-map-data.mjs",
+    "build:dxcc-centers": "node scripts/build-dxcc-centers.mjs",
+    "rules:fetch": "node scripts/fetch-contest-rules.mjs",
+    "test": "node --test"
+  }
 }

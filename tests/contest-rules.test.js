@@ -154,7 +154,10 @@ test('席位不再来自设置，而由电台属性的席位编号派生', () =>
     const plan = ownership.seatPlan({devices, radioStates: {}, now: NOW});
     assert.deepEqual(plan.seats.map(s => s.no), [1, 2]);
     assert.deepEqual(plan.seats.find(s => s.no === 2).radio_ids, ['rA', 'rB']);
-    assert.equal(plan.radio_to_no.rC, 1);
+    // 未绑定电台只留一个空席占位：有号、无 radio_ids、不写回设备。
+    assert.deepEqual(plan.seats.find(s => s.no === 1).radio_ids, []);
+    assert.equal(plan.seats.find(s => s.no === 1).placeholder, true);
+    assert.equal(plan.radio_to_no.rC, undefined);
     // 两台都绑 2、无未绑定电台 → 只保留席位 2（空席位自动删除）。
     const both = ownership.seatPlan({devices: [devices[0], devices[1]], radioStates: {}, now: NOW});
     assert.deepEqual(both.seats.map(s => s.no), [2]);

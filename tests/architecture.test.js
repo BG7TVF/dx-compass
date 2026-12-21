@@ -381,9 +381,9 @@ test('OP 功放面板：只列本席位链路上的功放，画面永远画出�
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     // 功放归属读服务端沿 RF 连线的投影（ownership.by_seat[seat].amps），
     // 前端不重算走线；只有投影没有结论时才退回全部功放。
-    assert.match(op, /const bySeat = \(\(deviceSnapshot\(\) \|\| \{\}\)\.ownership \|\| \{\}\)\.by_seat \|\| \{\}/);
-    assert.match(op, /Array\.isArray\(view\.amps\)/);
-    assert.match(op, /\.filter\(device => !allowed \|\| allowed\.has\(String\(device\.id\)\)\)/);
+    assert.match(op, /const hit = seatOwnership\(\);/);
+    assert.match(op, /Array\.isArray\(hit\.view\.amps\)/);
+    assert.match(op, /\.filter\(device => allowed\.has\(String\(device\.id\)\)\)/);
     // 没有读数也画刻度：空值安全 + 面板一律走 ampReadings，状态原因压进标签。
     assert.match(op, /function ampReadings\(amp, stale\) \{\r?\n\s*const data = amp \|\| \{\}/);
     assert.match(op, /const face = ampReadings\(amp, stale\);/);
@@ -444,13 +444,13 @@ test('OP 旋转器面板跟随已接通天线：切换天线后自动换到该�
     const route = (/    function pickAntenna\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(pick, '旋转器必须由 OP 页按投影自动派生');
     assert.ok(route, '天线→旋转器配对必须由 OP 页自动派生，供罗盘与覆盖扇区共用');
-    // 取数口径与摄像头卡片同一套：本席位「已接通」的天线优先，而不是按波段猜。
-    assert.match(route, /const routed = \(view\.ant_switch \|\| \{\}\)\.routed;/);
-    assert.match(route, /hitFor\(Array\.isArray\(routed\) \? routed : \[\]\)[\s\S]{0,240}hitFor\(view\.assigned \|\| \[\]\)[\s\S]{0,160}hitFor\(view\.candidates \|\| \[\]\)/);
-    // 天线→旋转器只查服务端父链投影，前端不重算机械关系。
-    assert.match(route, /antenna\.rotator_id/);
-    // 派生结果变了就要重建面板（重建键含旋转器 id），否则旧天线的罗盘一直留着。
-    assert.match(op, /String\(rotator\.id\) \+ '\|' \+ String\(currentSeat\(\)\)/);
+    // 只认服务端链路里“当前接通天线 + 它的最近旋转器祖先”，链路外一律不显示。
+    assert.match(route, /const chain = seatChain\(\);/);
+    assert.match(route, /const item = primaryId[\s\S]{0,160}: chain\.find\(entry => entry\.type === 'antenna'\);/);
+    assert.match(route, /rotator: rotatorDevices\(\)\[0\] \|\| null/);
+    // 派生结果变了就要重建面板（重建键含全部旋转器 id），否则旧天线的罗盘一直留着。
+    assert.match(op, /const focusId = rotators\.map\(item => String\(item\.id\)\)\.join\('\|'\)/);
+    assert.match(op, /const key = focusId \+ '\|' \+ String\(currentSeat\(\)\);/);
     // 换到另一台旋转器时旧目标角、目标光束与超时计时器一起作废。
     assert.match(op, /if \(focusId !== rotorFocusId\) \{[\s\S]*?clearRotorTarget\(\);/);
 });
@@ -463,8 +463,9 @@ test('未配置地址的摄像头只提示摄像头问题，不触发天线提�
     assert.ok(cameraCard && configured && seatCameras);
     // 取流判定必须与服务端登记口径一致：只有填了 host，/api/cameras/<id>/stream 才会受理。
     assert.match(configured, /String\(cfg\.host \|\| ''\)\.trim\(\) !== ''/);
-    // 没有绑定摄像头的席位也能看到"未配置地址"，而不是被当成无摄像头隐藏。
-    assert.match(seatCameras, /item\.type === 'camera' && !claimed\.has/);
+    // 只显示当前接通天线绑定的那一台摄像头；链路外/未绑定的不再兜底。
+    assert.match(seatCameras, /const antennaItem = chain\.find\(item => item\.type === 'antenna'\);/);
+    assert.match(seatCameras, /antenna\.config && antenna\.config\.camera/);
     // 未配置分支必须先于"天线未接通"返回，二者不能互换。
     const unconfigured = cameraCard.indexOf('op.camera.unconfigured');
     const idle = cameraCard.indexOf('op.camera.idle');
@@ -520,16 +521,16 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     const layout = (/    function applyOpLayout\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(flags, '设备卡片显隐必须由 ownership 投影派生');
     assert.ok(layout, '显隐之后必须重排网格');
-    // 归属口径：功放/旋转器/摄像头/天线切换/电台各自按本席位投影判断，前端不重算连线。
-    assert.match(flags, /rotator: controlDevices\(\)\.some/);
+    // 归属口径：旋转器/塔只认当前接通天线这条链路，功放/摄像头/天线切换同理。
+    assert.match(flags, /rotator: onChain\('rotator'\)/);
+    assert.match(flags, /tower: onChain\('tower'\)/);
     assert.match(flags, /amp: ampDevices\(\)\.length > 0/);
-    assert.match(flags, /const camera = seatCameras\(snapshot, view\)\.length > 0/);
-    assert.match(flags, /antswitch: reachable \? reachable\.length > 0/);
-    assert.match(flags, /station: view \? \(Array\.isArray\(view\.radios\)/);
-    // 只接 N1MM、没有电台设备节点时，本席位的实时电台状态仍要保留席位卡。
-    assert.match(flags, /Boolean\(radioOf\(currentSeat\(\)\)\)/);
+    assert.match(flags, /camera: seatCameras\(snapshot, view\)\.length > 0/);
+    assert.match(flags, /antswitch: !!\(reachable && reachable\.length\)/);
+    // 未绑定电台/占位席不显示席位卡。
+    assert.match(flags, /station: !!hit/);
     // 隐藏用 display:none 退出网格，可见卡片重新分配 grid-column，保持原顺序不留洞。
-    for (const selector of ['.op-device-card', '.op-amp-bay', '.op-camera-card',
+    for (const selector of ['.op-device-card', '.op-tower-card', '.op-amp-bay', '.op-camera-card',
         '.op-antswitch-card', '.op-station-card']) {
         assert.match(layout, new RegExp("show\\('" + selector.replace(/\./g, '\\.') + "'"));
     }
@@ -538,8 +539,23 @@ test('OP 设备卡片随本席位设备显隐，并重排网格不留空位', ()
     // 设备快照每轮轮询、席位切换都要重新套用布局，组合变化无需手动刷新。
     assert.match(op, /renderCameraCard\(\);\s*\n\s*applyOpLayout\(\);/);
     assert.match(op, /function applyOpLayout\(\)/);
-    // 投影给不出结论时退回“设备是否存在”，避免还没收到 N1MM 报文就整页清空。
-    assert.match(flags, /anyType\('radio'\)/);
+});
+
+test('OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const css = read('public', 'css', 'op.css');
+    // 服务端给的是去重后的 rotator_ids / tower_ids，前端逐台渲染卡片。
+    assert.match(op, /function chainDevices\(field, type\)/);
+    assert.match(op, /function rotatorDevices\(\)/);
+    assert.match(op, /function towerDevices\(\)/);
+    assert.match(op, /host\.innerHTML = rotators[\s\S]{0,80}?\.map\(\(item, index\) => antennaMarkup\(item, index, compact\)\)\.join\(''\)/);
+    assert.match(op, /host\.innerHTML = towers\.map\(tower =>/);
+    // 每张罗盘按自己的旋转器 id 更新，不抢第一张卡的选择器。
+    assert.match(op, /'.op-antenna\[data-op-device="' \+ String\(rotator\.id\) \+ '"\]'/);
+    // 卡片长高而不是内部裁切；块间有分隔线，设备列整体滚动。
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-bottom \{ max-height: none; \}/);
+    assert.match(css, /\.op-device-stack > \.op-device-card \.op-antenna-split \{[^}]*border-top: 1px solid var\(--border\)/);
+    assert.match(css, /\.op-device-stack \{[\s\S]*?overflow-y: auto/);
 });
 
 test('QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率', () => {
@@ -618,7 +634,7 @@ test('OP 地图：本台位置、本席位与其他席位 QSO、本台 SPOT 都�
     // 图上不止本席位：席位列表 ∪ QSO 里真实出现过的席位，每席位各截一段。
     assert.match(op, /function mapSeatKeys\(current\)/);
     assert.match(op, /qsos: mapQsos\(key, limit\)/);
-    assert.match(op, /seatLane: seatLane\(seat\),\s*ownSeat: seat === own/);
+    assert.match(op, /seatLane: seatLane\(seat\),\s*ownSeat: \(seatKeyForLive\(seat\) \|\| seat\) === own/);
     // 泳道号由 OP 页按席位编号定，地图只负责取色；本席位实线，他席位细虚线。
     assert.match(map, /const lane = laneIndex\(qso\.seatLane !== undefined \? qso\.seatLane : qso\.radioNr\);/);
     assert.match(map, /const own = qso\.ownSeat !== false;/);

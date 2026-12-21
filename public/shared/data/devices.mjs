@@ -85,6 +85,22 @@ export function setBandLink(seat, enabled, {transport = defaultTransport, operat
 }
 
 /**
+ * 快捷转向预设：按“席位 + 旋转器”存服务端，整排覆盖写入。
+ * 空槽是 null，没有内置默认方位；换浏览器后读 /api/devices 的快照即可恢复。
+ */
+export function saveRotatorPreset(seat, rotatorId, presets, {
+    transport = defaultTransport,
+    ...options
+} = {}) {
+    return transport.postJson('/api/devices', {
+        action: 'rotator-presets',
+        seat,
+        rotator_id: rotatorId,
+        presets: Array.isArray(presets) ? presets : []
+    }, options);
+}
+
+/**
  * Send one device command through the single write channel.
  * Every command carries the seat identity; control addressing is resolved
  * server-side from the device or its upstream serial server.
