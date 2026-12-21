@@ -239,9 +239,10 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
-        /* 扇区无条件绘制：人工选过方位就画在目标上，否则跟随旋转器/天线的实时方位
-         * （setCoverage 每轮轮询喂进来）。目标光束只由 rotatorLayer 叠加，不替代扇区。 */
-        const heading = picked === null ? coverageHeading : picked;
+        /* 扇区只跟随旋转器/天线的实际方位（setCoverage 每轮轮询喂进来），
+         * 点击目标不改变扇区朝向：它只由 rotatorLayer 上的目标光束与方位文字表达。
+         * 旋转器真的转到目标后，实际方位自然等于目标，扇区随之对齐。 */
+        const heading = coverageHeading;
         if (heading === null || !isFinite(heading)) return;
         const outline = coverageOutline(home, (heading + 360) % 360);
         if (!outline.length) return;

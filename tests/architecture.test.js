@@ -491,9 +491,10 @@ test('OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到�
     const clear = (/    function clearRotorTarget\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     const active = (/    function activeAzimuth\(\) \{[\s\S]*?\n    \}/.exec(op) || [''])[0];
     assert.ok(drawCoverage && bearing && clear && active);
-    // 人工选过方位就画在目标上；没选过才跟旋转器实时方位。
+    // 扇区只跟旋转器/天线的实际方位；点击目标不进扇区。
     assert.match(drawCoverage, /coverageOutline\(home/);
-    assert.match(drawCoverage, /picked === null \? coverageHeading : picked/);
+    assert.match(drawCoverage, /const heading = coverageHeading;/);
+    assert.doesNotMatch(drawCoverage, /picked/);
     // 按下/拖动实时预览，松开提交但把 picked 留在原地，覆盖扇区不消失。
     assert.match(map, /addEventListener\('pointerdown'/);
     assert.match(map, /addEventListener\('pointermove'/);
