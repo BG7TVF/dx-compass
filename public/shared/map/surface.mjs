@@ -18,7 +18,7 @@ import {
     LAND_BOUNDS,
     TILE_PROVIDERS,
     WORLD_BOUNDS
-} from './base-map.mjs?v=2.4.1';
+} from './base-map.mjs?v=2.4.2';
 import {addOfflineBorders, BORDER_STYLE, clearOfflineBorders} from './borders.mjs';
 import {createLayerGroup, createRasterPane, setLayerVisible} from './layers.mjs';
 
@@ -376,14 +376,19 @@ export function createMapSurface(target, config = {}) {
     }
 
     let observer = null;
-    let lastSize = null;
+    /* 记容器自身的像素尺寸，而不是 map.getSize()：invalidateSize 之后 map 里
+     * 的尺寸会晚一拍才更新，用它比较会让同一尺寸反复触发拟合，而拟合里的
+     * minZoom / setView 又会引起下一轮观察回调，形成来回跳。 */
+    let lastWidth = null;
+    let lastHeight = null;
     if (resizeConfig.observe && typeof ResizeObserver === 'function' && element) {
         const onResize = debounce(() => {
-            map.invalidateSize();
-            const size = map.getSize();
-            if (!size.x || !size.y) return;
-            if (lastSize && size.x === lastSize.x && size.y === lastSize.y) return;
-            lastSize = size;
+            const width = element.clientWidth;
+            const height = element.clientHeight;
+            if (!width || !height) return;
+            if (width === lastWidth && height === lastHeight) return;
+            lastWidth = width;
+            lastHeight = height;
             fit();
             if (typeof resizeConfig.onResize === 'function') resizeConfig.onResize(map);
         }, resizeConfig.debounce);

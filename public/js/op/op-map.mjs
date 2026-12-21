@@ -6,8 +6,8 @@
  * a click is always a bearing pick, and the view is refit to the container so
  * exactly one world fills the box.
  */
-import {createMapSurface} from '../../shared/map/surface.mjs?v=2.4.1';
-import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs?v=2.4.1';
+import {createMapSurface} from '../../shared/map/surface.mjs?v=2.4.2';
+import {TILE_PROVIDERS} from '../../shared/map/base-map.mjs?v=2.4.2';
 import {cssVar} from '../ui.mjs';
 import {
     bearing, distanceKm, toRadians, toDegrees, normalizeLongitude, relativeLongitude
@@ -404,7 +404,16 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         clearTarget,
         tick: now => fade.tick(now),
         prune: now => fade.prune(now),
+        /* 页面在切席位、展开大屏、恢复面板时都会喊 resize；容器尺寸和地图
+         * 当前尺寸一致就什么都不做。重复拟合会和 ResizeObserver 互相触发，
+         * 形成取景来回跳。 */
         resize() {
+            const host = map.getContainer();
+            const size = map.getSize();
+            if (!host.clientWidth || !host.clientHeight) return map.getZoom();
+            if (host.clientWidth === Math.round(size.x) && host.clientHeight === Math.round(size.y)) {
+                return map.getZoom();
+            }
             return surface.fit();
         },
         /**

@@ -200,16 +200,22 @@ export function fitWorldWidth(map, topLat = 85, bottomLat = -85) {
     if (!Number.isFinite(north)) north = 85;
     if (!Number.isFinite(south)) south = -85;
     if (north < south) [north, south] = [south, north];
-    map.setMinZoom(0);
     const size = map.getSize();
-    /* 首次布局前容器可能还没有宽度：退回原来的定宽逻辑，别算出 -Infinity。 */
-    if (!(size.x > 0)) return fitWorldRange(map, north, south);
+    /* 首次布局前容器可能还没有宽度：保持现状，等 ResizeObserver 下一轮再拟合，
+     * 绝不在量不到尺寸时去动 minZoom。 */
+    if (!(size.x > 0)) return map.getZoom();
     const worldPx = map.project([0, 180], 0).x - map.project([0, -180], 0).x;
     const zoom = map.getScaleZoom(size.x / worldPx, 0);
-    map.setMinZoom(zoom);
+    if (!Number.isFinite(zoom) || !(worldPx > 0)) return map.getZoom();
     const span = viewSpan(map, zoom);
     const half = Math.min(0.5, span / 2);
     const center = clamp((mercY(north) + mercY(south)) / 2, half, 1 - half);
+    /* 顺序很关键：先算完再一次性把 minZoom 设成目标级别。
+     * 原先在开头 setMinZoom(0) 会先把当前级别（-0.415）夹到 0，地图当场跳到
+     * 「256px 世界塞进 192px 容器」（-135…135），下一轮拟合再跳回来——就是那
+     * 个 3 秒周期的来回切。minZoom 只在「升高」时会夹取，而升到的正好是本次
+     * 目标级别，所以不会再出现中间态。 */
+    map.setMinZoom(zoom);
     map.setView([mercLat(center), 0], zoom, {animate: false});
     return zoom;
 }
