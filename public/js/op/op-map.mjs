@@ -236,6 +236,36 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         pressing = false;
     });
 
+    /* 三份世界副本里只取与本图视窗重叠最多的那一份。原来一次性把 ±360° 的
+     * 副本都画出来，世界接缝两侧会各留一条同方向的扇区，操作员看到的就是
+     * 「换方向后旧覆盖带不消失」的两条重影。视窗完全不相交时干脆不画。 */
+    function bestWorldShift(outline, surfaceMap) {
+        let west = -180;
+        let east = 180;
+        if (surfaceMap && typeof surfaceMap.getBounds === 'function') {
+            const bounds = surfaceMap.getBounds();
+            const left = Number(bounds.getWest());
+            const right = Number(bounds.getEast());
+            if (Number.isFinite(left) && Number.isFinite(right) && right > left) {
+                west = left;
+                east = right;
+            }
+        }
+        const lons = outline.map(point => point[1]);
+        const lo = Math.min.apply(null, lons);
+        const hi = Math.max.apply(null, lons);
+        let best = 0;
+        let bestOverlap = -Infinity;
+        for (const shift of [-360, 0, 360]) {
+            const overlap = Math.min(hi + shift, east) - Math.max(lo + shift, west);
+            if (overlap > bestOverlap) {
+                bestOverlap = overlap;
+                best = shift;
+            }
+        }
+        return bestOverlap > 0 ? best : null;
+    }
+
     function drawCoverage() {
         coverageLayer.clear();
         if (!home) return;
@@ -246,21 +276,21 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         if (heading === null || !isFinite(heading)) return;
         const outline = coverageOutline(home, (heading + 360) % 360);
         if (!outline.length) return;
+        const shift = bestWorldShift(outline, map);
+        if (shift === null) return;
         const coverage = cssVar('--op-r2', COVERAGE_COLOR);
-        [-360, 0, 360].forEach(shift => {
-            L.polygon(
-                outline.map(([lat, lon]) => [lat, lon + shift]),
-                {
-                    className: 'op-coverage',
-                    color: coverage,
-                    weight: 1,
-                    opacity: 0.55,
-                    fillColor: coverage,
-                    fillOpacity: 0.12,
-                    interactive: false
-                }
-            ).addTo(coverageLayer.group);
-        });
+        L.polygon(
+            outline.map(([lat, lon]) => [lat, lon + shift]),
+            {
+                className: 'op-coverage',
+                color: coverage,
+                weight: 1,
+                opacity: 0.55,
+                fillColor: coverage,
+                fillOpacity: 0.12,
+                interactive: false
+            }
+        ).addTo(coverageLayer.group);
     }
 
     function setCoverage(heading) {
@@ -276,21 +306,20 @@ export function createOpMap(container, {onBearing, onPreview, canRotate, provide
         /* 点击目标只额外叠加一条指向目标方位的半透明光束；±30° 扇区在
          * coverageLayer 上独立实时刷新，两者互不影响。 */
         const beam = beamOutline(home, target);
-        if (beam.length) {
-            [-360, 0, 360].forEach(shift => {
-                L.polygon(
-                    beam.map(([lat, lon]) => [lat, lon + shift]),
-                    {
-                        className: 'op-coverage',
-                        color: heading,
-                        weight: 1,
-                        opacity: 0.55,
-                        fillColor: heading,
-                        fillOpacity: 0.12,
-                        interactive: false
-                    }
-                ).addTo(rotatorLayer.group);
-            });
+        const shift = beam.length ? bestWorldShift(beam, map) : null;
+        if (beam.length && shift !== null) {
+            L.polygon(
+                beam.map(([lat, lon]) => [lat, lon + shift]),
+                {
+                    className: 'op-coverage',
+                    color: heading,
+                    weight: 1,
+                    opacity: 0.55,
+                    fillColor: heading,
+                    fillOpacity: 0.12,
+                    interactive: false
+                }
+            ).addTo(rotatorLayer.group);
         }
         /* 点击目标与本台之间画大圆线，和 QSO/SPOT 弧线同一套算法：墨卡托直线在
          * 远方位时会明显偏离真实传播方向，跨 180° 经线还会横穿整幅图。trackPaths

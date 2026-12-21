@@ -103,7 +103,11 @@ test('快捷格：2 行 4 列、可读高度、名称与角度单行', () => {
         '长名称用省略号，不换行');
     assert.ok(!/op-antenna-compact/.test(css),
         '紧凑小罗盘已取消：两台旋转器都用整幅表盘');
-    assert.ok(css.includes('width: min(232px, 100%)'), '表盘按整幅尺寸渲染');
+    /* 表盘仍按整幅尺寸渲染（上限 232、保持 1:1），只是高度改为跟着卡片走：
+     * 1280×720 这类矮屏要同时放下罗盘、转向控件和天线切换卡。 */
+    const compass = block(css, '.op-device-stack > .op-device-card .op-compass {', '\n}');
+    assert.ok(/max-height: 232px/.test(compass) && /aspect-ratio: 1 \/ 1/.test(compass),
+        '表盘按整幅尺寸渲染');
     assert.ok(page.includes("'<b>' + esc(t('op.device.rotator.preset', {n: i + 1})) + '</b></button>'"),
         '空槽写成「快捷转向 N」，不再用 + 和数字');
     assert.ok(page.includes('<path d="M56.4 5 h7.2 l-3.6 9 z"/>'),
