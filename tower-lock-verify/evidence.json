@@ -1,0 +1,147 @@
+{
+  "s1Heartbeat": [
+    {
+      "t": 1797885653246,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp4be-70\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885654415,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp57p-72\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885655372,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp5yn-74\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885656369,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp6qb-77\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885657472,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp7iu-79\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885658401,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp8ad-7b\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885659388,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp929-7e\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885660395,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqp9tw-7f\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885661375,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqpald-7i\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    },
+    {
+      "t": 1797885662403,
+      "status": 202,
+      "req": "{\"command\":\"tower_hold\",\"direction\":\"up\"}",
+      "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqpbds-7k\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+    }
+  ],
+  "s2Rounds": [
+    {
+      "round": 1,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqp4wz-71\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885655518,\"error\":\"device-locked\"}",
+      "resAt": 1797885654022,
+      "toasts": [
+        {
+          "t": 1797885654027,
+          "text": "指令发送失败 · 设备被 席位 1 占用"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqp68f-75\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885657651,\"error\":\"device-locked\"}",
+      "resAt": 1797885655733,
+      "toasts": []
+    },
+    {
+      "round": 3,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqp7ga-78\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885658647,\"error\":\"device-locked\"}",
+      "resAt": 1797885657351,
+      "toasts": []
+    },
+    {
+      "round": 4,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqp8on-7c\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885660665,\"error\":\"device-locked\"}",
+      "resAt": 1797885658913,
+      "toasts": []
+    },
+    {
+      "round": 5,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqp9wk-7g\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885662664,\"error\":\"device-locked\"}",
+      "resAt": 1797885660484,
+      "toasts": []
+    },
+    {
+      "round": 6,
+      "statuses": [
+        409
+      ],
+      "res": "{\"ok\":false,\"command_id\":\"cmd-mxxqpb4z-7j\",\"duplicate\":false,\"owner\":\"S1\",\"lease_expires_ms\":1797885663653,\"error\":\"device-locked\"}",
+      "resAt": 1797885662093,
+      "toasts": []
+    }
+  ],
+  "release": {
+    "releaseAck": true,
+    "firstHold": 202,
+    "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqpd0m-7o\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}",
+    "toasts": []
+  },
+  "stop": {
+    "stopAck": true,
+    "firstHold": 202,
+    "res": "{\"ok\":true,\"command_id\":\"cmd-mxxqpjco-7s\",\"duplicate\":false,\"manual\":true,\"dispatched\":false,\"direction\":\"up\"}"
+  },
+  "heartbeatGaps": [
+    1169,
+    957,
+    997,
+    1103,
+    929,
+    987,
+    1007,
+    980,
+    1028
+  ]
+}
