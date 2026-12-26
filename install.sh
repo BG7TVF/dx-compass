@@ -41,16 +41,7 @@ WALL_PORT="${BIGSCREEN_PORT:-5859}"
 WALL_SERVICE_NAME="${APP_NAME}-wall"
 SERVICE_NAME="dx-compass"
 REQUIRED_NODE_MAJOR=18
-# 上界同样重要：node-red 3.1 的致命错误处理器调用 util.log()，而 Node.js 23 已把
-# 该 API 移除。于是启动期只要出现未捕获异常，处理器自己就抛
-#   TypeError: util.log is not a function        (red.js:500)
-# 进程以 status=7 退出并进入 Restart=on-failure 循环——现场只能看到这一行，
-# 真正的原因被掩盖。实测 Node v24.22.0 上服务起不来，18–22 正常（util.log 仍在）。
-# 所以 >22 不再"检测到就直接用"，默认先终止并给出处置办法。
-MAX_NODE_MAJOR=22
 NPM_MIRROR="https://registry.npmmirror.com"
-
-node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SETTINGS_FILE="${APP_DIR}/settings.js"
@@ -211,36 +202,6 @@ else
     esac
 fi
 
-# --------------------------------------------------------------------------- #
-# 1b. Node.js compatibility preflight
-#     Runs before the (multi-minute) apt step so a doomed install aborts in
-#     seconds. See MAX_NODE_MAJOR for why 23+ cannot host node-red 3.1.
-# --------------------------------------------------------------------------- #
-if command -v node >/dev/null 2>&1 && [[ "$(node_major)" -gt ${MAX_NODE_MAJOR} ]]; then
-    if [[ "${DX_ALLOW_UNSUPPORTED_NODE:-0}" == "1" ]]; then
-        warn "Node.js $(node -v) is newer than the tested range 18-${MAX_NODE_MAJOR} (continuing: DX_ALLOW_UNSUPPORTED_NODE=1)."
-        warn "If the service crash-loops with 'TypeError: util.log is not a function', re-run on Node.js 20/22 LTS."
-    else
-        err "Node.js $(node -v) is too new for node-red 3.1: Node.js 23 removed util.log(), which node-red's fatal-error handler still calls."
-        echo
-        echo "    Symptom if you continue: dx-compass crash-loops with"
-        echo "      TypeError: util.log is not a function      (node_modules/node-red/red.js:500)"
-        echo "    and 'systemctl is-active dx-compass' never becomes active."
-        echo
-        echo "    Fix one of these, then re-run this installer:"
-        echo "      1) switch this machine to Node.js 20/22 LTS:"
-        echo "           curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -"
-        echo "           sudo apt-get install -y nodejs"
-        echo "      2) or install Node.js 20/22 via nvm/fnm and put it first in PATH"
-        echo "      3) or force the install anyway:"
-        echo "           sudo DX_ALLOW_UNSUPPORTED_NODE=1 bash install.sh"
-        die "Unsupported Node.js version ($(node -v))."
-    fi
-fi
-if command -v node >/dev/null 2>&1 && [[ "$(node_major)" -ge ${REQUIRED_NODE_MAJOR} && "$(node_major)" -le ${MAX_NODE_MAJOR} ]]; then
-    ok "Node.js $(node -v) is within the supported range (${REQUIRED_NODE_MAJOR}-${MAX_NODE_MAJOR})"
-fi
-
 # Port 5758 must be free (unless it is already our own service)
 if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${APP_PORT}$"; then
     # `systemctl list-units` prints indented rows (and marks failed units with
@@ -332,8 +293,9 @@ fi
 
 # --------------------------------------------------------------------------- #
 # 3. Node.js (>= 18) - use existing one if present, apt next, NodeSource last
-#    (the 23+ upper bound was already enforced by the preflight in 1b)
 # --------------------------------------------------------------------------- #
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
 if command -v node >/dev/null 2>&1 && [[ "$(node_major)" -ge ${REQUIRED_NODE_MAJOR} ]]; then
     ok "Node.js $(node -v) already installed - using it"
 elif [[ ${MODE} == "system" ]]; then
@@ -553,16 +515,6 @@ if ${SUDO} ${CTL} is-active --quiet "${SERVICE_NAME}.service"; then
     ok "DX-Compass is RUNNING"
 else
     err "DX-Compass service is not active. Show logs with:  ${LOG_CMD}"
-    # "Not active" alone sent people guessing (the real error was hidden in the
-    # journal, e.g. "TypeError: util.log is not a function" on Node.js 24).
-    # Print the last lines here so the cause is on screen immediately.
-    echo
-    echo "Last ${SERVICE_NAME} log lines:"
-    if [[ ${MODE} == "user" ]]; then
-        ${SUDO} journalctl --user -u "${SERVICE_NAME}" -n 20 --no-pager 2>/dev/null | sed 's/^/    /' || true
-    else
-        ${SUDO} journalctl -u "${SERVICE_NAME}" -n 20 --no-pager 2>/dev/null | sed 's/^/    /' || true
-    fi
     exit 1
 fi
 
