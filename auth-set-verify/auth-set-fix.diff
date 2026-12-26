@@ -1,0 +1,33 @@
+diff --git a/scripts/set-auth.mjs b/scripts/set-auth.mjs
+index 0446ac5..a575536 100644
+--- a/scripts/set-auth.mjs
++++ b/scripts/set-auth.mjs
+@@ -44,10 +44,17 @@ function createPrompter(stdin, stdout) {
+             stdin.setEncoding('utf8');
+             stdin.resume();
+         };
++        const detach = () => {
++            /* 每行结束时 detach 已把 onData 置空；退出时不能再把 null 交给
++             * removeListener，否则 Node 会抛 ERR_INVALID_ARG_TYPE 并覆盖真正的结果。 */
++            if (!onData) return;
++            stdin.removeListener('data', onData);
++            onData = null;
++        };
+         const exitRaw = () => {
+             if (!rawOn) return;
+             rawOn = false;
+-            stdin.removeListener('data', onData);
++            detach();
+             stdin.setRawMode(false);
+             stdin.pause();
+         };
+@@ -55,8 +62,7 @@ function createPrompter(stdin, stdout) {
+             stdout.write(query);
+             enterRaw();
+             const finish = cancelled => {
+-                stdin.removeListener('data', onData);
+-                onData = null;
++                detach();
+                 stdout.write('\n');
+                 const result = value;
+                 value = '';
