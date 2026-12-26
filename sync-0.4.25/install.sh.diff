@@ -1,0 +1,155 @@
+--- /tmp/install.sh.before-sync	2026-12-18 15:30:34.079118602 +0000
++++ install.sh	2026-12-26 18:31:35.996410826 +0000
+@@ -69,48 +69,87 @@
+ # --------------------------------------------------------------------------- #
+ # apt lock handling
+ #   Ubuntu runs apt-daily / unattended-upgrades in the background and they grab
+-#   the dpkg frontend lock. Installing without waiting for it aborts with
+-#   "Could not get lock /var/lib/dpkg/lock-frontend" (the exact failure seen on
+-#   Lite28320128). Before any apt-get below we stop those upgraders and wait
+-#   until the lock is actually released. The lock is an advisory fcntl lock, so
+-#   it frees itself once the holding process exits - we NEVER delete the lock
+-#   files, which would risk corrupting dpkg's state.
+-# --------------------------------------------------------------------------- #
+-apt_lock_busy() {
+-    if command -v fuser >/dev/null 2>&1 \
+-        && fuser -s /var/lib/dpkg/lock-frontend 2>/dev/null; then
+-        return 0
+-    fi
+-    local p
+-    for p in apt apt-get dpkg unattended-upgr; do
+-        pgrep -x "${p}" >/dev/null 2>&1 && return 0
++#   the dpkg locks. Installing without waiting for them aborts with
++#   "Could not get lock /var/lib/dpkg/lock-frontend". Before any apt-get below
++#   we stop those upgraders and wait until the locks are actually released.
++#
++#   dpkg/apt take POSIX (fcntl) record locks, which has three consequences:
++#     * a leftover lock *file* blocks nothing - only a live holder does, so we
++#       never delete lock files (that would risk corrupting dpkg's state);
++#     * flock(1)/flock(3) live in a different lock namespace and cannot see
++#       them at all, so probing with flock always reports "free";
++#     * `fuser` (psmisc) is NOT installed on a minimal Ubuntu server, and the
++#       previous pgrep-by-name fallback only recognised processes literally
++#       named apt/apt-get/dpkg - so it printed "lock free" while the lock was
++#       still held, and the following apt-get failed or stalled silently.
++#   /proc/locks is the kernel's authoritative list of held locks (one read, no
++#   extra package), so match the lock files' inodes against it instead.
++# --------------------------------------------------------------------------- #
++APT_LOCK_FILES=(/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock)
++# Seconds to wait for the locks before giving up (override: DX_APT_LOCK_WAIT).
++# The same value is handed to apt as DPkg::Lock::Timeout, so even a holder this
++# check cannot see can never block the installer forever.
++APT_LOCK_WAIT="${DX_APT_LOCK_WAIT:-180}"
++
++# Prints "pid(comm) ..." for every process holding an apt/dpkg lock, else "".
++apt_lock_holders() {
++    [[ -r /proc/locks ]] || return 0
++    local lock_table f ino lpid dev out=""
++    lock_table="$(cat /proc/locks 2>/dev/null)" || return 0
++    for f in "${APT_LOCK_FILES[@]}"; do
++        [[ -e "${f}" ]] || continue
++        ino="$(stat -c '%i' "${f}" 2>/dev/null)" || continue
++        while read -r _id _type _mode _access lpid dev _start _end; do
++            [[ ${dev:-} == *:* ]] || continue
++            [[ ${dev##*:} == "${ino}" ]] || continue
++            [[ ${lpid} =~ ^[0-9]+$ ]] || continue
++            out+="${lpid}($(tr -d '\n' < "/proc/${lpid}/comm" 2>/dev/null || echo '?')) "
++        done <<<"${lock_table}"
+     done
+-    return 1
++    printf '%s' "${out% }"
+ }
+ 
+ wait_for_apt_lock() {
+     [[ ${EUID} -eq 0 ]] || return 0
++    # Stop the background upgraders, but never block here: an unattended-upgrade
++    # that is mid-transaction can take minutes to stop, and systemctl would sit
++    # silently until then. The loop below waits for the lock itself instead.
+     for svc in apt-daily.timer apt-daily-upgrade.timer \
+                apt-daily.service apt-daily-upgrade.service \
+                unattended-upgrades.service; do
+-        systemctl stop "${svc}" 2>/dev/null || true
+-    done
+-    local waited=0 timeout=300
+-    while apt_lock_busy; do
+-        if [[ ${waited} -ge ${timeout} ]]; then
+-            warn "Package lock still held after ${timeout}s (another install/upgrade is running)."
+-            echo "    Wait for it to finish, or abort it, then re-run this installer:"
+-            echo "      sudo systemctl stop apt-daily apt-daily-upgrade unattended-upgrades"
+-            echo "      sudo fuser -v /var/lib/dpkg/lock-frontend   # shows the holding pid to kill"
+-            die "The package manager is busy."
+-        fi
+-        info "Waiting for the package manager to release its lock ..."
+-        sleep 5
+-        waited=$((waited + 5))
++        systemctl stop --no-block "${svc}" 2>/dev/null || true
+     done
++    local waited=0 holders
++    holders="$(apt_lock_holders)"
++    if [[ -n "${holders}" ]]; then
++        info "Package manager lock is held by ${holders}"
++        while [[ -n "${holders}" ]]; do
++            sleep 5
++            waited=$((waited + 5))
++            holders="$(apt_lock_holders)"
++            [[ -n "${holders}" ]] || break
++            if [[ ${waited} -ge ${APT_LOCK_WAIT} ]]; then
++                warn "Package lock still held after ${waited}s by ${holders} (another install/upgrade is running)."
++                echo "    Wait for it to finish, or abort it, then re-run this installer:"
++                echo "      sudo systemctl stop --no-block apt-daily apt-daily-upgrade unattended-upgrades"
++                echo "      sudo fuser -v /var/lib/dpkg/lock-frontend   # shows the holding pid (psmisc)"
++                echo "      or re-run with a longer wait: sudo DX_APT_LOCK_WAIT=600 bash install.sh"
++                die "The package manager is busy."
++            fi
++            info "Waiting for the package manager to release its lock (${waited}/${APT_LOCK_WAIT}s, held by ${holders}) ..."
++        done
++    fi
+     ok "Package manager lock free"
+ }
+ 
++# apt-get wrapper: non-interactive frontend plus a bounded lock wait, so apt
++# itself reports "Waiting for cache lock: ... held by process N" (once a second,
++# only with -q or less quiet - -qq hides it) and then fails instead of hanging.
++apt_get() {
++    ${SUDO} env DEBIAN_FRONTEND=noninteractive \
++        apt-get -o DPkg::Lock::Timeout="${APT_LOCK_WAIT}" "$@"
++}
++
+ # --------------------------------------------------------------------------- #
+ # Privilege / user handling
+ # --------------------------------------------------------------------------- #
+@@ -221,11 +260,14 @@
+ info "Installing system packages (ca-certificates, curl, build tools, ffmpeg)..."
+ if [[ ${MODE} == "system" ]]; then
+     wait_for_apt_lock
+-    ${SUDO} apt-get update -qq
++    # -q (not -qq): -qq also silences apt's own "Waiting for cache lock ..."
++    # lines, which made a busy lock look like a frozen installer.
++    apt_get update -q
++    ok "Package lists updated, installing packages (this can take a few minutes)..."
+     # ffmpeg 是 RTSP 摄像头唯一的取流手段：lib/cameras/ingest-rtsp.js 直接 spawn 它。
+-    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
++    apt_get install -y -q \
+         ca-certificates curl gnupg iproute2 ffmpeg \
+-        build-essential python3 make g++ >/dev/null
++        build-essential python3 make g++
+     ok "System packages ready"
+ else
+     # Per-user mode cannot install packages; verify what npm needs instead.
+@@ -266,13 +308,13 @@
+     info "Node.js >= ${REQUIRED_NODE_MAJOR} not found. Installing Node.js 20 LTS from NodeSource..."
+     wait_for_apt_lock
+     ${SUDO} dpkg --configure -a >/dev/null 2>&1 || true
+-    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt-get -f -y install >/dev/null 2>&1 || true
++    apt_get -f -y install >/dev/null 2>&1 || true
+     for pkg in nodejs npm libnode-dev libnode72; do
+-        ${SUDO} env DEBIAN_FRONTEND=noninteractive apt-get remove -y --purge "${pkg}" >/dev/null 2>&1 || true
++        apt_get remove -y --purge "${pkg}" >/dev/null 2>&1 || true
+     done
+     curl -fsSL "https://deb.nodesource.com/setup_20.x" \
+         | ${SUDO} env DEBIAN_FRONTEND=noninteractive bash - >/dev/null
+-    ${SUDO} env DEBIAN_FRONTEND=noninteractive apt-get install -y nodejs >/dev/null
++    apt_get install -y nodejs >/dev/null
+ else
+     warn "Node.js >= ${REQUIRED_NODE_MAJOR} not found (per-user mode cannot install it)."
+ fi
