@@ -322,6 +322,58 @@ test('the kernel turns a custom action into an MQTT publish', async () => {
         'access-not-custom');
 });
 
+test('preset relative topics expand with the connection prefix', async () => {
+    const mqtt = {
+        calls: [],
+        topics: [],
+        reads: [],
+        handler: null,
+        async subscribe(connection, topic, handler) {
+            this.topics.push(topic);
+            this.handler = handler;
+            return () => {};
+        },
+        async send(connection, request) {
+            this.calls.push({connection, request});
+            // 设备在 heartbeat 上回 ack：msg_id 从平台下发的载荷里取。
+            const parsed = JSON.parse(request.payload);
+            if (this.handler) this.handler(JSON.stringify({msg_id: parsed.msg_id, result: 'ok'}));
+            return {ok: true};
+        },
+        async read(connection, spec) {
+            this.reads.push(spec);
+            return {ok: true, raw: '{"data":{"position":3}}'};
+        },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    const device = deviceOf('sw-1', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.ack, true);
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    // 相对段 heartbeat 必须展开成 <topic_prefix>/heartbeat，否则 ack 永远等不到。
+    assert.equal(mqtt.topics[0], 'test/heartbeat');
+    const payload = JSON.parse(mqtt.calls[0].request.payload);
+    assert.deepEqual(payload.data.ports, {in: 'ant3'});
+    assert.ok(payload.msg_id);
+
+    const read = await kernel.read({device});
+    assert.equal(mqtt.reads[0].topic, 'test/heartbeat');
+    assert.equal(read.values.position, 3);
+
+    // 带斜杠的绝对主题原样使用，不被前缀改写。
+    assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'other/cmd'), 'other/cmd');
+    assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'status'), 'test/status');
+    registry.resetForTests();
+});
+
 test('the kernel writes Modbus registers with the configured byte order', async () => {
     const tcp = fakeAdapter(() => ({ok: true, bytes: modbus.mbap(Buffer.from([16, 0, 0, 0, 2]), 1, 1)}));
     registry.setAdapters({tcp});
