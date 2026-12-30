@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #11 交付验证报告 · 自定义 MQTT 切换器支持 OP 天线切换</title>
+<style>
+  :root {
+    --bg: #0f1418; --panel: #161d23; --line: #26323b; --text: #dde5ea;
+    --muted: #93a3ae; --ok: #3ecf8e; --bad: #ff6b6b; --warn: #f2b544; --accent: #57b3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 64px; background: var(--bg); color: var(--text);
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.35; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 8px; color: #cfe0ea; }
+  p, li { color: var(--text); }
+  .meta { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pass { background: rgba(62,207,142,.14); color: var(--ok); border: 1px solid rgba(62,207,142,.4); }
+  .fail { background: rgba(255,107,107,.13); color: var(--bad); border: 1px solid rgba(255,107,107,.4); }
+  .warn { background: rgba(242,181,68,.13); color: var(--warn); border: 1px solid rgba(242,181,68,.4); }
+  .verdict { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 18px 20px; margin: 22px 0 8px; }
+  .verdict strong { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,.02); }
+  tr:last-child td { border-bottom: none; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  code.inline { background: #1e272e; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  pre { background: #10161b; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow: auto; font-size: 13px; line-height: 1.55; }
+  pre code { color: #cfe0ea; }
+  .callout { border-left: 3px solid var(--accent); background: rgba(87,179,255,.06); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 12px 0; }
+  .callout.bad { border-left-color: var(--bad); background: rgba(255,107,107,.06); }
+  .callout.good { border-left-color: var(--ok); background: rgba(62,207,142,.06); }
+  ul { padding-left: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 15px; margin-top: 2px; }
+  footer { margin-top: 44px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>PR #11 交付验证报告</h1>
+<p class="meta">
+  仓库 <code>BG7TVF/dx-compass</code> · 分支 <code>trae/agent-04d41de6a6ecec88</code> · 提交 <code>a891e95</code>（基线 <code>631cc98</code> = main）<br>
+  验证时间 2026-12-31 · 验证环境 Linux / Node v22.23.4 · 执行角色：测试交付工程师
+</p>
+
+<div class="verdict">
+  <p style="margin-top:0"><strong>结论：运行期修复通过，配置路径阻塞（不建议按当前状态直接合并交付）。</strong></p>
+  <ul style="margin-bottom:0">
+    <li><span class="badge pass">通过</span> 已存好的自定义 MQTT 切换器：OP 点天线返回 <b>202</b>，向 <code>test/command</code> 发布 <b>端口号</b>，不再出现 <code>unknown-channel</code>；无 ACK 时不等待、不报 <code>ack-timeout</code>（实测 34 ms）。JSON 预设的相对主题按 <code>topic_prefix</code> 展开为 <code>test/heartbeat</code> 也通过。</li>
+    <li><span class="badge fail">阻塞</span> 但"按现场结构在界面上新建这台切换器"走不通：保存接口把两个必填项挡在 400 —— ① 主题前缀 <code>test</code> 被判"至少两段"；② 手写命令参数 <code>outlet</code> 被要求 <code>transform.clamp</code>，而界面没有这个控件。</li>
+    <li>现场设备已存在，若其 <code>access_json</code> 里该绑定自带 <code>clamp</code>、前缀写法能落到 <code>test/*</code>，本次修复即可直接消除 <code>unknown-channel</code>；建议现场先导出该设备 <code>access_json</code> 核对后再升级。</li>
+  </ul>
+</div>
+
+<h2>1. 验证对象与范围</h2>
+<table>
+  <tr><th style="width:28%">项</th><th>值</th></tr>
+  <tr><td>PR / 提交</td><td>PR #11 · <code>a891e95 fix(devices): 自定义 MQTT 切换器支持 OP 天线切换</code>，父提交 <code>631cc98</code>（main 尖端）</td></tr>
+  <tr><td>改动范围</td><td><code>lib/devices/commands.js</code> (+168/-32 区域)、<code>lib/devices/custom/index.js</code> (+28)、<code>tests/custom-kernel.test.js</code> (+52)、<code>tests/devices.test.js</code> (+136)</td></tr>
+  <tr><td>版本号</td><td><code>package.json</code> 仍为 <b>0.4.27</b>（与 main 一致，未改）</td></tr>
+  <tr><td>隔离方式</td><td>独立 git worktree：<code>/home/trae/pr11-verify</code>，本地分支 <code>verify/pr11</code>（基于上述提交，非 detached HEAD）。主工作区与线上数据未改动。</td></tr>
+  <tr><td>测试服</td><td><b>未访问 103.82.54.63</b>，未注入 fixture，真实 14 台设备数据零改动；按任务允许改用本地隔离实例。</td></tr>
+</table>
+
+<h2>2. 环境限制与验证方法</h2>
+<div class="callout">
+  <b>为什么没有启动完整 Node-RED：</b>本沙箱缺少 <code>gcc / make</code>，且 Python 3.13 已移除 <code>distutils</code>，<code>sqlite3</code> 原生模块无法编译（<code>npm install</code> 在 node-gyp 阶段失败），Node-RED 的设备 SQLite 存储起不来。
+</div>
+<p>因此验证链路取"真实代码路径 + 假物理层"：</p>
+<pre><code>OP 页点天线  →  POST /api/devices/:id/command  {command:"route", device_id:"ant-N"}
+             →  flow.json 函数节点 dxdev0000000054（未改写，原样执行）
+             →  lib/devices/service.handleCommand → commands.execute
+             →  custom 内核 → lib/devices/custom/mqtt.js（真实适配器）
+             →  本地 aedes broker（127.0.0.1:18830，无认证）
+             →  假设备（订阅 test/#，可配置是否回 ACK）</code></pre>
+<p class="meta">broker/客户端依赖装在 <code>/tmp/pr11-lab</code>（<code>mqtt@5.18.1</code> + <code>aedes@0.51.3</code>），通过 <code>NODE_PATH</code> 注入，未写进仓库。保存路径同样直接执行 <code>flow.json</code> 的 <code>dxdev0000000024</code>（POST /api/devices）函数节点，HTTP 状态码取自该节点写回的 <code>msg.statusCode</code>。</p>
+
+<h2>3. 现场配置能否在界面填写并保存</h2>
+<p>逐项对照设备页的自定义编辑器（<code>public/js/pages/devices-page.mjs</code>）与保存结果：</p>
+<table>
+  <tr><th>现场配置项</th><th>界面控件</th><th>可填写</th><th>可保存</th><th>实测说明</th></tr>
+  <tr><td>设备类型 switch</td><td>类型下拉</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>—</td></tr>
+  <tr><td>接入方式「自定义」</td><td><code>access_method</code> 下拉</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>选中后出现协议编辑器</td></tr>
+  <tr><td>协议 MQTT</td><td><code>custom_protocol</code> 下拉</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>—</td></tr>
+  <tr><td>broker 10.10.100.123:1883、无认证</td><td><code>host</code> / <code>port</code> / <code>username</code> / <code>password</code></td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>—</td></tr>
+  <tr><td>主题前缀 <code>test</code></td><td><code>topic_prefix</code> 文本框</td><td><span class="badge pass">是</span></td><td><span class="badge fail">否</span></td><td>400 <code>invalid-access-field</code>：topic_prefix 至少两段</td></tr>
+  <tr><td>5 出</td><td><code>cfg_out_count</code> 数字框</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>与下一行的 clamp 校验联动，单独填 5 会触发 400</td></tr>
+  <tr><td>字段 <code>ant</code>（u8，可写）</td><td>字段行：id / 类型 / 可写</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>—</td></tr>
+  <tr><td>命令 <code>select</code> 绑定字段 <code>ant</code></td><td><code>command_id</code> + <code>cmd_bind_fields</code></td><td><span class="badge pass">是</span></td><td><span class="badge fail">否</span></td><td>见下一行</td></tr>
+  <tr><td>参数名 <code>outlet</code></td><td><code>cmd_bind_args</code></td><td><span class="badge pass">是</span></td><td><span class="badge fail">否</span></td><td>400 <code>invalid-command-param</code>：select.outlet 需要 range；界面无 clamp 控件</td></tr>
+  <tr><td>载荷模板 <code>{value}</code></td><td><code>cmd_payload</code></td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>模板本身合法，随命令一起被上一条挡住</td></tr>
+  <tr><td>连线 电台 out→切换器 in、ant1…ant5→五副天线 in</td><td>画布拖线</td><td><span class="badge pass">是</span></td><td><span class="badge pass">是</span></td><td>端口由 <code>out_count</code> 派生；本次用等价行数据验证了走线反推</td></tr>
+</table>
+
+<h3>保存接口实测（POST /api/devices，action=save）</h3>
+<table>
+  <tr><th style="width:38%">提交内容</th><th style="width:14%">HTTP</th><th>响应</th></tr>
+  <tr><td>A. 现场原样：前缀 <code>test</code>，<code>outlet</code> 无 clamp</td><td><span class="badge fail">400</span></td><td><code>{"ok":false,"error":"invalid-access-field","detail":"topic_prefix 至少两段"}</code></td></tr>
+  <tr><td>B. 仅把前缀改成 <code>test/</code></td><td><span class="badge fail">400</span></td><td><code>{"ok":false,"error":"invalid-command-param","detail":"select.outlet 需要 range"}</code></td></tr>
+  <tr><td>C. 前缀 <code>test/</code> + 绑定加 <code>clamp:[1,5]</code></td><td><span class="badge pass">201</span></td><td>保存成功；落库前缀 <code>test/</code> → 实际主题 <code>test/command</code>、<code>test/heartbeat</code></td></tr>
+  <tr><td>D. 前缀 <code>test/</code> + 不填 <code>out_count</code></td><td><span class="badge fail">400</span></td><td><code>invalid-command-param: select.outlet 需要 range</code>（少填路数也不能绕过）</td></tr>
+</table>
+
+<div class="callout bad">
+  <b>根因（均为 main 上已有、非本 PR 引入，但直接卡住本任务的"按现场结构配置"）：</b>
+  <ul style="margin:6px 0 0">
+    <li>主题前缀校验：<a href="file:///workspace/dx-compass-ti10jkol/lib/devices/custom/schema.js#L226-L228">schema.js</a> 要求 <code>topic_prefix</code> 含 <code>/</code>；而单段 <code>test</code> 恰好能派生出 <code>test/command</code>，与现场设备的 <code>test/#</code> 完全匹配。界面标签只写"主题前缀"，没有提示需要两段。</li>
+    <li>档位范围校验：<a href="file:///workspace/dx-compass-ti10jkol/lib/devices/custom/schema.js#L590-L619">schema.js</a> 对 switch 的 <code>outlet/port/channel/in/out</code> 参数强制要求 <code>binding.transform.clamp</code>，由 <a href="file:///workspace/dx-compass-ti10jkol/lib/devices/model.js#L775-L778">model.js</a> 在保存时调用；界面收集绑定时只产出 <code>{field, arg}</code>（<a href="file:///workspace/dx-compass-ti10jkol/public/js/pages/devices-page.mjs#L2640-L2647">devices-page.mjs</a>），没有生成 clamp 的入口。官方预设因命令带 <code>preset:true</code> 跳过这条规则，所以"选预设"能存、"手写同样命令"存不了。</li>
+  </ul>
+</div>
+
+<h3>复现步骤（界面）</h3>
+<ol>
+  <li>设备页新建 <b>切换器</b>，接入方式选 <b>自定义</b>，协议 <b>MQTT</b>，填 host <code>10.10.100.123</code>、端口 <code>1883</code>、主题前缀 <code>test</code>，路数 5，保存 → <b>400 invalid-access-field（topic_prefix 至少两段）</b>。</li>
+  <li>把前缀改成 <code>test/</code>；字段行填 <code>ant</code> / <code>u8</code> / 勾"可写"；命令行填 <code>select</code>、绑定字段 <code>ant</code>、参数名 <code>outlet</code>、载荷模板 <code>{value}</code>，保存 → <b>400 invalid-command-param（select.outlet 需要 range）</b>，且界面没有任何"档位范围/clamp"输入框可补。</li>
+  <li>唯一能存下来的等价写法是：前缀 <code>test/</code>、绑定带 <code>transform.clamp</code>（需导入 JSON 或直接改库），或改用官方预设 <code>dx-json-switch</code>（但载荷变成 <code>{"cmd":"remote_control",...}</code>，不是现场要的裸端口号）。</li>
+</ol>
+
+<h2>4. 运行期端到端结果（13/13 通过）</h2>
+<p>设备行使用与现场一致的结构（<code>access_method=custom</code>、MQTT、前缀 <code>test</code>、5 出、字段 <code>ant</code>、命令 <code>select</code> 绑定 <code>outlet</code>、载荷 <code>{value}</code>），电台 <code>out</code>→切换器 <code>in</code>，<code>ant1…ant5</code>→五副天线 <code>in</code>；OP 席位 <code>OP-A</code> 在线、20 m。</p>
+<table>
+  <tr><th style="width:6%">#</th><th style="width:36%">断言</th><th style="width:9%">结果</th><th>证据</th></tr>
+  <tr><td>1.1</td><td>OP 点 ANT 3 的 HTTP 状态</td><td><span class="badge pass">通过</span></td><td><code>statusCode=202</code></td></tr>
+  <tr><td>1.2</td><td>返回体逐步说明拨了哪一台</td><td><span class="badge pass">通过</span></td><td><code>steps=[{device_id:"sw-1",port:"in",outlet:"ant3",status:202}]</code></td></tr>
+  <tr><td>1.3</td><td>发布主题与载荷</td><td><span class="badge pass">通过</span></td><td><code>test/command</code> ← <code>"3"</code>（裸端口号，与现场设备约定一致）</td></tr>
+  <tr><td>1.4</td><td>设备不回 ACK 时的表现</td><td><span class="badge pass">通过</span></td><td>无 <code>ack-timeout</code>、无 <code>error</code>，耗时 <b>34 ms</b></td></tr>
+  <tr><td>1.5</td><td>运行态记账</td><td><span class="badge pass">通过</span></td><td><code>switch.commanded.in="ant3"</code>、<code>state="unverified"</code>、<code>switch.protocol="mqtt"</code>、<code>custom.last_action="select"</code>、<code>custom.online=true</code>、未伪写 <code>ports</code></td></tr>
+  <tr><td>1.6</td><td>原故障码是否消失</td><td><span class="badge pass">通过</span></td><td>响应中无 <code>unknown-channel</code></td></tr>
+  <tr><td>1.7</td><td>设备面板直接 <code>select</code>（in→ant5）</td><td><span class="badge pass">通过</span></td><td>202，<code>test/command</code> ← <code>"5"</code></td></tr>
+  <tr><td>2.1</td><td>JSON 预设套用（前缀 <code>test</code>）</td><td><span class="badge pass">通过</span></td><td><code>preset=dx-json-switch</code></td></tr>
+  <tr><td>2.2</td><td>预设切换 + ACK 回路</td><td><span class="badge pass">通过</span></td><td>发布 <code>test/command</code>，在 <code>test/heartbeat</code> 收到 <code>msg_id</code>，<code>ack=true</code></td></tr>
+  <tr><td>2.3</td><td>相对主题展开</td><td><span class="badge pass">通过</span></td><td><code>heartbeat</code> → <code>test/heartbeat</code></td></tr>
+  <tr><td>2.4</td><td>轮询读回走展开后的主题</td><td><span class="badge pass">通过</span></td><td><code>test/heartbeat</code> 的 <code>data.position</code> → <code>position=3</code></td></tr>
+  <tr><td>2.5</td><td>绝对主题不被前缀改写</td><td><span class="badge pass">通过</span></td><td><code>other/cmd</code> 原样</td></tr>
+  <tr><td>2.6</td><td>对照组：带 ack 的预设不回包</td><td><span class="badge pass">通过</span></td><td>按预期返回 <code>ack-timeout</code>（说明 1.4 的"不超时"确实来自自定义设备无 ack，而不是超时被吞）</td></tr>
+</table>
+
+<div class="callout good">
+  <b>结论：</b>PR 的核心改动按预期工作——<code>select</code> 识别自定义/JSON 预设切换器后，把 <code>in/antN</code> 反推成口位号，经设备命令表用 MQTT 下发裸端口号；只写设备不谎报已切换；相对主题统一按 <code>topic_prefix</code> 展开。原 <code>unknown-channel</code> 不再出现。
+</div>
+
+<h2>5. 发现的问题</h2>
+
+<h3>P1-1 主题前缀 <code>test</code> 无法保存（阻塞现场原样配置）</h3>
+<p>保存接口返回 400 <code>invalid-access-field</code> / <code>topic_prefix 至少两段</code>。现场主题就是 <code>test/#</code>，前缀必须能写成 <code>test</code> 才能派生出 <code>test/command</code>。<br>
+<b>变通：</b>填 <code>test/</code>（尾斜杠可通过校验，<code>topicFor</code> 会去掉尾斜杠，最终主题仍是 <code>test/command</code>，已实测 201）。<br>
+<b>建议：</b>放宽为"允许单段前缀"，或在输入框加提示/就地校验；顺带给 <code>test</code> 这种常见写法补一条保存用例。</p>
+
+<h3>P1-2 手写 <code>select</code> 的 <code>outlet</code> 参数要求 clamp，界面无法填（阻塞现场原样配置）</h3>
+<p>保存接口返回 400 <code>invalid-command-param</code> / <code>select.outlet 需要 range</code>。规则本身合理（防止越界档位），但界面没有对应控件，导致"手写命令"永远存不下来，用户只能选官方预设（载荷格式又和现场设备不同）。<br>
+<b>建议：</b>命令行的参数名旁边提供"档位范围"输入（落成 <code>binding.transform.clamp</code>），或在 switch/matrix 下按 <code>out_count</code> 自动补 <code>[1, out_count]</code>。</p>
+
+<h3>P2-1 测试覆盖缺口：新增用例绕过了保存校验</h3>
+<p><code>tests/devices.test.js</code> 的新用例直接把 <code>topic_prefix:'test'</code> 的 <code>access_json</code> 写进行数据，没有经过 <code>model.normalizeDevice</code> / 保存接口，所以上面两处 400 不会暴露；<code>tests/custom-kernel.test.js</code> 也是同样做法。<br>
+<b>建议：</b>补一条 <code>save(201) → route(202) → test/command</code> 的端到端用例，让"能配出来"也进回归。</p>
+
+<h3>P2-2 语义提醒：自定义无 ACK 是"只写下发"，状态不会自动变绿</h3>
+<p>OP 页会提示"指令已发送"，但运行态停在 <code>unverified</code>（这是修复的既定语义，不是缺陷）。若现场希望"切到位才变绿"，应配 <code>ack</code> 主题；但那样设备不回包时会按 <code>timeout_ms</code>（预设默认 15 s）报 <code>ack-timeout</code> 并 502，需在文档与现场配置里写清。已在 2.6 做了对照验证。</p>
+
+<h3>P3 错误码文案齐全</h3>
+<p><code>unknown-command</code> / <code>invalid-arg</code> / <code>unknown-port</code> 在 OP 页与设备页都有 <code>dev.error.*</code> 中英文案，新增拒绝路径不会露出裸错误码。</p>
+
+<h2>6. 回归结果</h2>
+<table>
+  <tr><th>范围</th><th>命令</th><th>结果</th></tr>
+  <tr><td>devices</td><td><code>node --test tests/devices.test.js</code></td><td><span class="badge pass">117/117</span></td></tr>
+  <tr><td>switch-link</td><td><code>node --test tests/switch-link.test.js</code></td><td><span class="badge pass">36/36</span></td></tr>
+  <tr><td>custom-kernel</td><td><code>node --test tests/custom-kernel.test.js</code></td><td><span class="badge pass">21/21</span></td></tr>
+  <tr><td>device-access</td><td><code>node --test tests/device-access.test.js</code></td><td><span class="badge pass">25/25</span></td></tr>
+  <tr><td>custom-transport</td><td><code>node --test tests/custom-transport.test.js</code></td><td><span class="badge pass">9/9</span></td></tr>
+  <tr><td>PR 新增 4 条用例（按名筛选）</td><td><code>--test-name-pattern</code></td><td><span class="badge pass">4/4</span></td></tr>
+  <tr><td>全量</td><td><code>node --test</code></td><td><span class="badge warn">987/993</span> 通过，6 项失败</td></tr>
+</table>
+<p>全量失败的 6 项：<code>adif-import</code>、<code>qso-placeholders</code>、<code>sync-config-guard</code>、<code>sync-lotw</code>、<code>sync-probe</code>、<code>backend-settings</code> 的 <i>Node-RED exposes only the unified dx facade</i>。在 main（<code>631cc98</code>）上逐个复跑<b>同样失败</b>，且 <code>architecture.test.js</code> 单独跑通过——判定为<b>环境/存量问题（缺 node_modules 下的 node-red 依赖）</b>，<b>与本 PR 无关</b>。</p>
+
+<h2>7. 未覆盖与限制</h2>
+<ul>
+  <li>未启动完整 Node-RED（见第 2 节原因），因此没有浏览器点击验收；"界面能否填写"由控件静态核对 + 保存接口实测 + 画布走线行数据等价验证组成。</li>
+  <li>未访问测试服 103.82.54.63，未注入 fixture，无清理 diff（零改动）。</li>
+  <li>未验证设备固件侧行为（ACK 载荷字段、QoS/retain 的实际效果）以及 15 s 真实 ack 超时（用 600 ms 缩短验证同一分支逻辑）。</li>
+</ul>
+
+<h2>8. 清理与合规</h2>
+<ul>
+  <li>测试服：<b>未触碰</b>，无临时 fixture，清理 diff 为空。</li>
+  <li>主工作区 <code>/workspace/dx-compass-ti10jkol</code>：<code>git status</code> 干净，HEAD 仍在原分支 <code>trae/agent-b3aff59223964a6c</code>。</li>
+  <li>独立验证副本：<code>/home/trae/pr11-verify</code>（本地分支 <code>verify/pr11</code>，需要时可 <code>git worktree remove /home/trae/pr11-verify</code> 清理）。</li>
+  <li>证据脚本与日志：<code>/home/trae/pr11-evidence/</code>（<code>e2e.js</code>、<code>save-api.js</code>、<code>e2e-output.txt</code>、<code>save-api-output.txt</code>）；broker 依赖在 <code>/tmp/pr11-lab</code>（临时）。</li>
+  <li><b>未合并、未发版、未打 tag、未改版本号</b>（仍 0.4.27）。</li>
+</ul>
+
+<footer>
+  验证脚本可复跑：<code>cd /home/trae/pr11-verify &amp;&amp; NODE_PATH=/tmp/pr11-lab/node_modules node /home/trae/pr11-evidence/e2e.js</code><br>
+  报告生成：2026-12-31 · 仅表示本次隔离环境结论，不替代现场联调。
+</footer>
+
+</main>
+</body>
+</html>
