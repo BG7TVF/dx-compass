@@ -403,6 +403,60 @@ test('custom protocol definitions are validated field by field', () => {
         .error, 'access-too-large');
 });
 
+test('single-segment topic_prefix has its own error code, preset fills the default', () => {
+    const schema = require('../lib/devices/custom/schema.js');
+    const preset = prefix => ({id: 'switch-1', type: 'switch', access_method: 'custom',
+        config: {in_count: 1, out_count: 5},
+        access: {protocol: 'mqtt', preset: 'dx-json-switch',
+            connection: Object.assign({host: '10.10.20.202', port: 1883}, prefix ? {topic_prefix: prefix} : {})}});
+
+    // 单段前缀（现场填的 test）此前报 invalid-access-field，界面翻成「字段 ID 无效或重复」，
+    // 把人引到字段表里找不存在的重复项。规则本身不变（§4B 裁定 2：前缀必须 ≥2 段），只换错误码。
+    const short = submit(preset('test'));
+    assert.equal(short.ok, false);
+    assert.equal(short.error, 'access-topic-prefix-too-short');
+    assert.equal(short.detail, 'test');
+
+    // 留空 → 预设自带前缀补齐成 <class>/device/<device_id>，预设字段/命令原样落地。
+    const filled = submit(preset(''));
+    assert.equal(filled.ok, true, filled.error);
+    assert.equal(filled.access_json.connection.topic_prefix, 'switch/device/switch-1');
+    assert.deepEqual(filled.access_json.fields.map(field => field.id),
+        ['state', 'out_count', 'position', 'switching', 'rf_detected', 'tx_active', 'temperature', 'selected_out']);
+    assert.deepEqual(filled.access_json.commands.map(command => command.id), ['select']);
+
+    // 两段自定义前缀同样能存；带预设时官方命名空间是允许的（预设存在的意义），
+    // 不带预设的自定义前缀仍走 access-topic-prefix-reserved（见上面的校验分支）。
+    assert.equal(submit(preset('test/switch')).ok, true);
+    assert.equal(submit(preset('switch/device/1')).ok, true);
+
+    // 字段 ID：ant / state / selected_out 都合法；大写与重复仍归 invalid-access-field。
+    const mqtt = fields => ({id: 'switch-1', type: 'switch', access_method: 'custom', config: {},
+        access: {protocol: 'mqtt', connection: {host: 'h', port: 1883, topic_prefix: 'test/switch'},
+            fields, commands: []}});
+    for (const id of ['ant', 'state', 'selected_out']) {
+        assert.equal(submit(mqtt([{id, data_type: 'u8', writable: true}])).ok, true, id + ' 应该合法');
+    }
+    assert.equal(submit(mqtt([{id: 'Ant', data_type: 'u8'}])).error, 'invalid-access-field');
+    assert.equal(submit(mqtt([{id: 'ant', data_type: 'u8'}, {id: 'ant', data_type: 'u8'}])).error,
+        'invalid-access-field');
+
+    // 手工重建的命令：参数名用 outlet 就必须声明档位 clamp（界面没有这个控件），
+    // 参数名用 ant 则不需要，且 OP 页 route→select 同样认（commands.js CUSTOM_SELECT_OUT_ARGS）。
+    const command = arg => ({id: 'switch-1', type: 'switch', access_method: 'custom', config: {},
+        access: {protocol: 'mqtt', connection: {host: 'h', port: 1883, topic_prefix: 'test/switch'},
+            fields: [{id: 'ant', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', mode: 'set', bindings: [{field: 'ant', arg}],
+                payload_template: '{"ports":{"in":"ant{value}"},"action":"select"}'}]}});
+    const byAnt = submit(command('ant'));
+    assert.equal(byAnt.ok, true, byAnt.error);
+    assert.deepEqual(schema.commandRangeErrors(byAnt.access_json, {in_count: 1, out_count: 5}, 'switch'), []);
+    const byOutlet = submit(command('outlet'));
+    assert.equal(byOutlet.ok, true, byOutlet.error);
+    assert.equal(schema.commandRangeErrors(byOutlet.access_json, {in_count: 1, out_count: 5}, 'switch')[0]
+        .error, 'invalid-command-param');
+});
+
 test('local COM ports need the probe, a value and a free port', () => {
     const base = () => ({id: 'x', type: 'switch', access_method: 'custom', config: {},
         access: {protocol: 'serial-server', connection: {via: 'local', serial_port: 'COM7'}}});
