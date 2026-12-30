@@ -38,7 +38,9 @@ test('设备页错误文案：席位/天线约束的错误码都要有专属文�
         'access-not-custom',
         'invalid-action',
         'invalid-arg',
-        'invalid-command-param'
+        'invalid-command-param',
+        // 单段主题前缀：与字段 ID 无关，必须有专属文案，不能再落到「字段 ID 无效或重复」。
+        'access-topic-prefix-too-short'
     ];
     for (const code of codes) {
         assert.ok(map[code], code + ' 必须映射到 dev.error.' + code);

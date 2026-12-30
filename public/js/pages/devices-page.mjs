@@ -301,6 +301,7 @@ const ERROR_KEYS = {
     'access-field-unbound': 'dev.error.access-field-unbound',
     'access-route-type-reserved': 'dev.error.access-route-type-reserved',
     'access-topic-prefix-reserved': 'dev.error.access-topic-prefix-reserved',
+    'access-topic-prefix-too-short': 'dev.error.access-topic-prefix-too-short',
     'access-url-self-reference': 'dev.error.access-url-self-reference',
     'access-serial-unavailable': 'dev.error.access-serial-unavailable',
     'access-serial-port-required': 'dev.error.access-serial-port-required',
