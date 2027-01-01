@@ -321,6 +321,8 @@ const ERROR_KEYS = {
     'transport-connect': 'dev.error.transport-connect',
     'transport-protocol': 'dev.error.transport-protocol',
     'transport-not-configured': 'dev.error.transport-not-configured',
+    'ack-timeout': 'dev.error.ack-timeout',
+    'ack-id-missing': 'dev.error.ack-id-missing',
     'tx-active': 'dev.error.tx-active',
     'invalid-config': 'dev.error.invalid-config',
     'invalid-amp-brand': 'dev.error.invalid-amp-brand',
@@ -2343,6 +2345,12 @@ export function createDevicesPage(ctx) {
         const fields = bindings.map(binding => binding.field).filter(Boolean).join(',');
         const args = bindings.map(binding => binding.arg).filter(Boolean).join(',');
         const script = bindings.length && bindings[0].expr ? bindings[0].expr : '';
+        /* 界面没有编辑入口的绑定属性（transform.clamp、预设标记）必须原样带回，
+         * 否则保存一次就把「1..5」的区间校验和 preset 身份弄丢，后端会 400。 */
+        const transforms = bindings.map(binding =>
+            binding && binding.transform && typeof binding.transform === 'object' ? binding.transform : null);
+        const hidden = `<input type="hidden" name="cmd_transforms" value="${esc(JSON.stringify(transforms))}">` +
+            (item.preset ? '<input type="hidden" name="cmd_preset" value="1">' : '');
         const modes = (snapshot && snapshot.access && snapshot.access.command_modes) || ['set', 'pulse', 'hold'];
         const modeOptions = modes.map(mode =>
             `<option value="${esc(mode)}"${mode === (item.mode || 'set') ? ' selected' : ''}>${esc(mode)}</option>`).join('');
@@ -2368,6 +2376,7 @@ export function createDevicesPage(ctx) {
             <input name="cmd_bind_fields" placeholder="${esc(t('dev.custom.bindFields'))}" value="${esc(fields)}">
             <input name="cmd_bind_args" placeholder="${esc(t('dev.custom.bindArgs'))}" value="${esc(args)}">
             ${output}
+            ${hidden}
             <label class="dev-flag"><input class="set-check" type="checkbox" name="cmd_interlock"${item.interlock ? ' checked' : ''}>${esc(t('dev.custom.interlock'))}</label>
             <input name="command_expr" placeholder="${esc(t('dev.custom.script'))}" value="${esc(script)}">
             <button class="dev-btn" type="button" data-remove-row="1" title="${esc(t('dev.custom.removeRow'))}">×</button>
@@ -2537,6 +2546,15 @@ export function createDevicesPage(ctx) {
                 </select></label>`
             : '';
         const parts = customConnectionParts(protocol, String(connection.via || ''), connection, value);
+        /* MQTT 设备显式 ACK 开关：不勾 = 发出去即完成；勾选 = 等 heartbeat 回执。
+         * 预设默认带 ack，所以现场能直接看到它是开着的。关闭时库里只留 ack:false，
+         * 原来的 spec 存在 ack_off 里 —— 隐藏字段要回填它，重新勾选才不会退回默认 15s。 */
+        const ackSpec = access.ack && typeof access.ack === 'object' ? access.ack
+            : (access.ack_off && typeof access.ack_off === 'object' ? access.ack_off : null);
+        const ackToggle = protocol === 'mqtt'
+            ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${access.ack ? ' checked' : ''}>ACK</label>
+               <input type="hidden" name="custom_ack_json" value="${esc(ackSpec ? JSON.stringify(ackSpec) : '')}">`
+            : '';
         const probe = value.id
             ? `<button class="dev-btn" type="button" id="devProbeAccess">${esc(t('dev.custom.probe'))}</button><span class="dev-note" id="devProbeResult"></span>`
             : `<span class="dev-note">${esc(t('dev.custom.probeDraft'))}</span>`;
@@ -2545,6 +2563,7 @@ export function createDevicesPage(ctx) {
             <div class="dev-grid" data-conn="1">
                 <label>${t('dev.custom.protocol')}<select name="custom_protocol">${protocolOptions}</select></label>
                 ${presetSelect}
+                ${ackToggle}
                 ${parts.core}
             </div>
             <p class="dev-note" data-conn="1">${esc(t('dev.custom.minimumHint'))}</p>
@@ -2638,13 +2657,25 @@ export function createDevicesPage(ctx) {
         if (!id) return null;
         const fieldList = rowValue(row, 'cmd_bind_fields').split(/[,，\s]+/).filter(Boolean);
         const argList = rowValue(row, 'cmd_bind_args').split(/[,，\s]+/).filter(Boolean);
+        // 隐藏字段带回界面上没有编辑入口的绑定属性；解析失败就按没有处理。
+        let transforms = [];
+        try {
+            const parsed = JSON.parse(rowValue(row, 'cmd_transforms') || '[]');
+            if (Array.isArray(parsed)) transforms = parsed;
+        } catch (error) { transforms = []; }
         const command = {
             id,
             label: rowValue(row, 'command_label') || id,
             mode: rowValue(row, 'command_mode') || 'set',
-            bindings: fieldList.slice(0, 8).map((field, index) =>
-                (argList[index] ? {field, arg: argList[index]} : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field})))
+            bindings: fieldList.slice(0, 8).map((field, index) => {
+                const binding = argList[index] ? {field, arg: argList[index]}
+                    : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field});
+                const transform = transforms[index];
+                if (transform && typeof transform === 'object') binding.transform = transform;
+                return binding;
+            })
         };
+        if (rowValue(row, 'cmd_preset') === '1') command.preset = true;
         const writeValue = (name, key) => {
             const value = rowValue(row, name);
             if (value) command[key] = value;
@@ -2705,6 +2736,19 @@ export function createDevicesPage(ctx) {
             .map(row => collectFieldRow(row, kind)).filter(Boolean);
         access.commands = [...form.querySelectorAll('[data-kind="command"]')]
             .map(row => collectCommandRow(row, kind)).filter(Boolean);
+        /* ACK 开关：不勾提交 false（持久关闭），勾选沿用原对象或让后端套默认值。 */
+        const ackBox = form.querySelector('[name="custom_ack"]');
+        if (ackBox && protocol === 'mqtt') {
+            if (!ackBox.checked) {
+                access.ack = false;
+            } else {
+                let existingAck = null;
+                try {
+                    existingAck = JSON.parse(String((form.querySelector('[name="custom_ack_json"]') || {}).value || ''));
+                } catch (error) { existingAck = null; }
+                access.ack = existingAck && typeof existingAck === 'object' ? existingAck : true;
+            }
+        }
         return access;
     }
 
@@ -3098,7 +3142,12 @@ export function createDevicesPage(ctx) {
     /** 自定义设备的当前读数摘要：`字段=值`，按字段表顺序拼一行。 */
     function customValuesText(runtime) {
         const values = (runtime && runtime.values) || {};
-        return Object.keys(values).map(key => key + '=' + values[key]).join('  ');
+        return Object.keys(values).map(key => {
+            const value = values[key];
+            // ports 之类的 JSON 字段是对象，直接拼会显示 [object Object]。
+            const shown = value && typeof value === 'object' ? JSON.stringify(value) : value;
+            return key + '=' + shown;
+        }).join('  ');
     }
 
     /** 保存前测试连接（§7.6）：只读探测，不改库、不算控制动作。 */
@@ -3812,6 +3861,7 @@ export function createDevicesPage(ctx) {
         clearPendingForm();
         await refresh({force: true});
         await refreshDraftPreview();
+        showToast(t('dev.deleteDone'), 1800);
     }
 
     function wouldCycleClient(childId, parentId) {
@@ -4222,15 +4272,21 @@ export function createDevicesPage(ctx) {
         const portEl = targetEl ? targetEl.closest('.dev-rf-port') : null;
         renderWires(canvasNodes());
         if (!portEl) {
-            // 方形射频口只能连方形射频口。
+            // 方形射频口只能连方形射频口。落在空白处不是「什么都没发生」：
+            // 必须提示用户要拖到另一个方形口上松开，否则会反复试十几次。
             if (targetEl && targetEl.closest('[data-ctl-device], .dev-ctl-port')) {
                 showToast(errorText('mixed-ports'));
+            } else {
+                showToast(t('dev.rf.dropHint'));
             }
             return;
         }
         const to = {deviceId: portEl.dataset.rfDevice, port: portEl.dataset.rfPort};
         if (!to.deviceId || !to.port) return;
-        if (to.deviceId === from.deviceId && to.port === from.port) return;
+        if (to.deviceId === from.deviceId && to.port === from.port) {
+            showToast(t('dev.rf.dropHint'));
+            return;
+        }
         await connectRfPorts(from, to);
     }
 

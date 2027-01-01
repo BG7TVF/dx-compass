@@ -1115,6 +1115,10 @@ body[data-theme="light"] {
 .op-bottom-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-bottom: 1px solid var(--border); }
 .op-bottom-head h3 { flex: 0 0 auto; white-space: nowrap; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
 .op-bottom-note { margin-left: auto; min-width: 0; text-align: right; font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 标题旁提示与 .op-bottom-note 是同一条元素：用双类选择器压过上面的灰色，
+ * 否则黄色「未回执」/红色失败在页面上仍然是灰的。 */
+.op-bottom-note.op-antswitch-pending { color: var(--yellow); }
+.op-bottom-note.bad { color: var(--red); }
 .op-add-wrap { position: relative; margin-left: auto; }
 .op-add-menu {
     position: absolute;
@@ -1191,6 +1195,8 @@ body[data-theme="light"] {
 .op-device.ready { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
 .op-device-result { font-size: 8px; color: var(--text-dim); }
 .op-device-result.bad { color: var(--red); }
+/* 已下发但设备没回执：命令本身没失败，用警示色而不是错误色。 */
+.op-device-result.warn { color: var(--yellow); }
 .op-scp-credit { margin-top: 4px; font-size: 8px; color: var(--text-dim); opacity: .75; }
 .op-device-controls { display: flex; gap: 4px; flex-wrap: wrap; }
 .op-device-controls button, .op-device select {

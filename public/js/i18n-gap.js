@@ -14,6 +14,8 @@
 
     const GAP = {
         de: {
+            "dev.deleteDone": "Gerät gelöscht",
+            "dev.rf.dropHint": "Zum Verbinden auf einem anderen quadratischen HF-Port loslassen; auf leerer Fläche wird keine Leitung erstellt.",
             "menu": "Menü",
             "op.top.total": "Sitzung",
             "rdAurora": "Aurora (OVATION)",
@@ -281,6 +283,8 @@
             "dev.error.has-children": "Dieses Gerät hat noch Kinder; Verschieben oder löschen Sie zuerst den Teilbaum.",
             "wall.dir.nw": "NW",
             "dev.error.transport-timeout": "Das Gerät hat nicht rechtzeitig reagiert",
+            "dev.error.ack-timeout": "Zeitüberschreitung beim Warten auf die Gerätebestätigung (nicht erneut gesendet; Gerät prüfen)",
+            "dev.error.ack-id-missing": "msg_id fehlt, Bestätigung kann nicht abgewartet werden",
             "dev.error.invalid-direction": "Ungültige Richtung",
             "settings.seat.rule.unknown": "unbekannte Regel",
             "settings.field.logLevel.option.info": "Infos",
@@ -304,6 +308,7 @@
             "dev.form.offset": "Versatz installieren (0–359°)",
             "op.work.bToA": "DX→Lokal",
             "op.device.commandSent": "Befehl gesendet",
+            "op.device.commandUnacked": "Gesendet, keine Bestätigung vom Gerät",
             "op.left.space": "Weltraumwetter",
             "dev.control.lastCommander": "zuletzt von {name}",
             "op.opp.target": "Arbeitet",
@@ -445,6 +450,8 @@
             "op.camera.lost": "Kein Signal"
         },
         fr: {
+            "dev.deleteDone": "Appareil supprimé",
+            "dev.rf.dropHint": "Relâchez sur un autre port RF carré pour connecter ; sur le vide, aucun câble n’est créé.",
             "menu": "Menu",
             "op.top.total": "Séance",
             "rdAurora": "Aurore (OVATION)",
@@ -712,6 +719,8 @@
             "dev.error.has-children": "Cet appareil a encore des enfants ; déplacez ou supprimez d'abord le sous-arbre.",
             "wall.dir.nw": "NO",
             "dev.error.transport-timeout": "L'appareil n'a pas répondu à temps",
+            "dev.error.ack-timeout": "Délai dépassé en attendant la confirmation de l’appareil (non renvoyé ; vérifiez l’appareil)",
+            "dev.error.ack-id-missing": "msg_id manquant, impossible d’attendre une confirmation",
             "dev.error.invalid-direction": "Sens invalide",
             "settings.seat.rule.unknown": "règle inconnue",
             "settings.field.logLevel.option.info": "Informations",
@@ -735,6 +744,7 @@
             "dev.form.offset": "Décalage d'installation (0 à 359°)",
             "op.work.bToA": "DX → Local",
             "op.device.commandSent": "Commande envoyée",
+            "op.device.commandUnacked": "Envoyée, aucune confirmation de l’appareil",
             "op.left.space": "Météo spatiale",
             "dev.control.lastCommander": "dernier par {name}",
             "op.opp.target": "Travaille",
@@ -876,6 +886,8 @@
             "op.camera.lost": "Pas de signal"
         },
         es: {
+            "dev.deleteDone": "Dispositivo eliminado",
+            "dev.rf.dropHint": "Suelte sobre otro puerto RF cuadrado para conectar; en el vacío no se crea ningún cable.",
             "menu": "Menú",
             "op.top.total": "Sesión",
             "rdAurora": "Aurora (OVATION)",
@@ -1143,6 +1155,8 @@
             "dev.error.has-children": "Este dispositivo todavía tiene hijos; mueva o elimine el subárbol primero.",
             "wall.dir.nw": "noroeste",
             "dev.error.transport-timeout": "El dispositivo no respondió a tiempo",
+            "dev.error.ack-timeout": "Se agotó el tiempo de espera de la confirmación del dispositivo (no reenviado; compruebe el dispositivo)",
+            "dev.error.ack-id-missing": "Falta msg_id, no se puede esperar confirmación",
             "dev.error.invalid-direction": "Dirección no válida",
             "settings.seat.rule.unknown": "regla desconocida",
             "settings.field.logLevel.option.info": "Información",
@@ -1166,6 +1180,7 @@
             "dev.form.offset": "Instalar compensación (0–359°)",
             "op.work.bToA": "DX→Local",
             "op.device.commandSent": "Comando enviado",
+            "op.device.commandUnacked": "Enviado, sin confirmación del dispositivo",
             "op.left.space": "Clima espacial",
             "dev.control.lastCommander": "último por {name}",
             "op.opp.target": "Trabaja",
@@ -1307,6 +1322,8 @@
             "op.camera.lost": "Sin señal"
         },
         pt: {
+            "dev.deleteDone": "Dispositivo excluído",
+            "dev.rf.dropHint": "Solte sobre outro porto RF quadrado para ligar; em área vazia nenhum cabo é criado.",
             "menu": "Menu",
             "op.top.total": "Sessão",
             "rdAurora": "Aurora (OVATION)",
@@ -1574,6 +1591,8 @@
             "dev.error.has-children": "Este dispositivo ainda tem filhos; mova ou exclua a subárvore primeiro.",
             "wall.dir.nw": "NO",
             "dev.error.transport-timeout": "O dispositivo não respondeu a tempo",
+            "dev.error.ack-timeout": "Tempo esgotado à espera da confirmação do dispositivo (não reenviado; verifique o dispositivo)",
+            "dev.error.ack-id-missing": "Falta o msg_id, não é possível aguardar confirmação",
             "dev.error.invalid-direction": "Direção inválida",
             "settings.seat.rule.unknown": "regra desconhecida",
             "settings.field.logLevel.option.info": "Informações",
@@ -1597,6 +1616,7 @@
             "dev.form.offset": "Instale o deslocamento (0–359°)",
             "op.work.bToA": "DX→Local",
             "op.device.commandSent": "Comando enviado",
+            "op.device.commandUnacked": "Enviado, sem confirmação do dispositivo",
             "op.left.space": "Clima espacial",
             "dev.control.lastCommander": "último por {name}",
             "op.opp.target": "Trabalha",
@@ -1738,6 +1758,8 @@
             "op.camera.lost": "Sem sinal"
         },
         ru: {
+            "dev.deleteDone": "Устройство удалено",
+            "dev.rf.dropHint": "Отпустите на другом квадратном RF-порту, чтобы соединить; на пустом месте кабель не создаётся.",
             "menu": "Меню",
             "op.top.total": "Сессия",
             "rdAurora": "Аврора (OVATION)",
@@ -2005,6 +2027,8 @@
             "dev.error.has-children": "У этого устройства все еще есть дети; сначала переместите или удалите поддерево.",
             "wall.dir.nw": "СЗ",
             "dev.error.transport-timeout": "Устройство не ответило вовремя",
+            "dev.error.ack-timeout": "Тайм-аут ожидания подтверждения от устройства (повторно не отправлено; проверьте устройство)",
+            "dev.error.ack-id-missing": "Нет msg_id, невозможно дождаться подтверждения",
             "dev.error.invalid-direction": "Неверное направление",
             "settings.seat.rule.unknown": "неизвестное правило",
             "settings.field.logLevel.option.info": "Информация",
@@ -2028,6 +2052,7 @@
             "dev.form.offset": "Установить смещение (0–359°)",
             "op.work.bToA": "DX→Локальный",
             "op.device.commandSent": "Команда отправлена",
+            "op.device.commandUnacked": "Отправлено, устройство не подтвердило",
             "op.left.space": "Космическая погода",
             "dev.control.lastCommander": "последний от {name}",
             "op.opp.target": "Работает",
@@ -2169,6 +2194,8 @@
             "op.camera.lost": "Нет сигнала"
         },
         it: {
+            "dev.deleteDone": "Dispositivo eliminato",
+            "dev.rf.dropHint": "Rilascia su un altro porta RF quadrata per collegare; sul vuoto non viene creato alcun cavo.",
             "menu": "Menu",
             "op.top.total": "Sessione",
             "rdAurora": "Aurora (OVATION)",
@@ -2436,6 +2463,8 @@
             "dev.error.has-children": "Questo dispositivo ha ancora dei figli; spostare o eliminare prima il sottoalbero.",
             "wall.dir.nw": "NO",
             "dev.error.transport-timeout": "Il dispositivo non ha risposto in tempo",
+            "dev.error.ack-timeout": "Timeout in attesa della conferma del dispositivo (non reinviato; controllare il dispositivo)",
+            "dev.error.ack-id-missing": "msg_id mancante, impossibile attendere la conferma",
             "dev.error.invalid-direction": "Direzione non valida",
             "settings.seat.rule.unknown": "regola sconosciuta",
             "settings.field.logLevel.option.info": "Informazioni",
@@ -2459,6 +2488,7 @@
             "dev.form.offset": "Offset di installazione (0–359°)",
             "op.work.bToA": "DX→Locale",
             "op.device.commandSent": "Comando inviato",
+            "op.device.commandUnacked": "Inviato, nessuna conferma dal dispositivo",
             "op.left.space": "Meteo spaziale",
             "dev.control.lastCommander": "ultimo da {name}",
             "op.opp.target": "Sta lavorando",
@@ -2600,6 +2630,8 @@
             "op.camera.lost": "Nessun segnale"
         },
         ar: {
+            "dev.deleteDone": "تم حذف الجهاز",
+            "dev.rf.dropHint": "أفلت فوق منفذ RF مربع آخر للربط؛ الإفلات في الفراغ لا ينشئ كابلًا.",
             "menu": "القائمة",
             "op.top.total": "جلسة",
             "rdAurora": "أورورا (OVATION)",
@@ -2867,6 +2899,8 @@
             "dev.error.has-children": "هذا الجهاز لا يزال لديه أطفال. انقل الشجرة الفرعية أو احذفها أولاً.",
             "wall.dir.nw": "شمال غرب",
             "dev.error.transport-timeout": "الجهاز لم يستجب في الوقت المناسب",
+            "dev.error.ack-timeout": "انتهت مهلة انتظار تأكيد الجهاز (لم يُعَد الإرسال؛ تحقق من الجهاز)",
+            "dev.error.ack-id-missing": "msg_id مفقود، لا يمكن انتظار التأكيد",
             "dev.error.invalid-direction": "اتجاه غير صالح",
             "settings.seat.rule.unknown": "قاعدة غير معروفة",
             "settings.field.logLevel.option.info": "معلومات",
@@ -2890,6 +2924,7 @@
             "dev.form.offset": "تثبيت الإزاحة (0–359°)",
             "op.work.bToA": "DX → محلي",
             "op.device.commandSent": "تم إرسال الأمر",
+            "op.device.commandUnacked": "تم الإرسال، لا تأكيد من الجهاز",
             "op.left.space": "طقس الفضاء",
             "dev.control.lastCommander": "الأخير بواسطة {name}",
             "op.opp.target": "يعمل على",
@@ -3031,6 +3066,8 @@
             "op.camera.lost": "لا توجد إشارة"
         },
         ko: {
+            "dev.deleteDone": "장치가 삭제되었습니다",
+            "dev.rf.dropHint": "연결하려면 다른 사각 RF 포트 위에서 놓으세요. 빈 곳에서 놓으면 케이블이 생성되지 않습니다.",
             "menu": "메뉴",
             "op.top.total": "세션",
             "rdAurora": "오로라 (OVATION)",
@@ -3298,6 +3335,8 @@
             "dev.error.has-children": "이 장치에는 아직 하위 항목이 있습니다. 먼저 하위 트리를 이동하거나 삭제하세요.",
             "wall.dir.nw": "북서쪽",
             "dev.error.transport-timeout": "장치가 제 시간에 응답하지 않았습니다.",
+            "dev.error.ack-timeout": "장치 확인 대기 시간 초과(재전송하지 않음, 장치 확인 필요)",
+            "dev.error.ack-id-missing": "msg_id가 없어 확인을 기다릴 수 없습니다",
             "dev.error.invalid-direction": "잘못된 방향",
             "settings.seat.rule.unknown": "알 수 없는 규칙",
             "settings.field.logLevel.option.info": "정보",
@@ -3321,6 +3360,7 @@
             "dev.form.offset": "오프셋 설치(0–359°)",
             "op.work.bToA": "DX→로컬",
             "op.device.commandSent": "명령이 전송되었습니다",
+            "op.device.commandUnacked": "전송됨, 장치 확인 없음",
             "op.left.space": "우주 기상",
             "dev.control.lastCommander": "마지막으로 {name}",
             "op.opp.target": "작업 중",
@@ -3462,6 +3502,8 @@
             "op.camera.lost": "신호 없음"
         },
         ja: {
+            "dev.deleteDone": "デバイスを削除しました",
+            "dev.rf.dropHint": "接続するには別の四角い RF ポート上で離してください。空白で離してもケーブルは作成されません。",
             "menu": "メニュー",
             "op.top.total": "セッション",
             "rdAurora": "オーロラ (OVATION)",
@@ -3729,6 +3771,8 @@
             "dev.error.has-children": "このデバイスにはまだ子が存在します。最初にサブツリーを移動または削除してください。",
             "wall.dir.nw": "北西",
             "dev.error.transport-timeout": "デバイスが時間内に応答しませんでした",
+            "dev.error.ack-timeout": "デバイス確認の待機がタイムアウト（再送なし、デバイスを確認してください）",
+            "dev.error.ack-id-missing": "msg_id がないため確認を待てません",
             "dev.error.invalid-direction": "無効な方向",
             "settings.seat.rule.unknown": "未知のルール",
             "settings.field.logLevel.option.info": "情報",
@@ -3752,6 +3796,7 @@
             "dev.form.offset": "オフセットを取り付けます (0 ～ 359°)",
             "op.work.bToA": "DX→ローカル",
             "op.device.commandSent": "コマンド送信",
+            "op.device.commandUnacked": "送信済み、デバイス未確認",
             "op.left.space": "宇宙天気",
             "dev.control.lastCommander": "最後に {name} によって",
             "op.opp.target": "運用中",

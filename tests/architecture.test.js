@@ -1202,3 +1202,62 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
         offline(read('public', 'js', 'i18n-gap.js')), 11,
         'settings.field.tiles.option.offline 必须覆盖 11 种语言');
 });
+
+test('device-page error map keeps ACK fallbacks wired', () => {
+    const devices = read('public', 'js', 'pages', 'devices-page.mjs');
+    // ack 超时现在按「已下发未验证」返回 202，但设备页仍要认得这两个码，
+    // 避免将来从别的路径冒出来时只显示通用错误。
+    assert.match(devices, /'ack-timeout': 'dev\.error\.ack-timeout'/);
+    assert.match(devices, /'ack-id-missing': 'dev\.error\.ack-id-missing'/);
+    const i18n = read('public', 'js', 'i18n.js') + read('public', 'js', 'i18n-gap.js');
+    for (const key of ['dev.error.ack-timeout', 'dev.error.ack-id-missing']) {
+        assert.equal((i18n.match(new RegExp("['\"]" + key.replace(/\./g, '\\.') + "['\"]\\s*:", 'g')) || []).length,
+            11, key + ' 必须覆盖 11 种语言');
+    }
+});
+
+test('antenna-switch feedback survives snapshot redraw and keeps its colour', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    // 反馈不能写进会被 renderAntSwitch 重建的 .op-device-result：
+    // 必须先存进常驻状态，再在重绘后恢复到标题旁的 #opAntSwitchNote。
+    assert.match(op, /let antSwitchNotice = null;/);
+    assert.match(op, /function paintAntSwitchNote\(\)/);
+    assert.match(op, /antSwitchNotice = \{text: message, level: ok \? \(level === 'warn' \? 'warn' : 'ok'\) : 'bad'\}/);
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,400}paintAntSwitchNote\(\);/);
+    assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
+        '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
+
+    // 标题旁提示与 .op-bottom-note 同元素，必须用更高特异性压过灰色。
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /\.op-bottom-note\.op-antswitch-pending\s*\{[^}]*color: var\(--yellow\)/);
+    assert.match(css, /\.op-bottom-note\.bad\s*\{[^}]*color: var\(--red\)/);
+});
+
+test('preset command rows keep clamp and preset identity when the form saves', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 界面没有 clamp 编辑入口：必须用隐藏字段把 preset 命令的 transform/preset 原样带回，
+    // 否则保存已存在的预设切换器会 400（select.outlet 需要 range）。
+    assert.match(page, /name="cmd_transforms"/);
+    assert.match(page, /name="cmd_preset"/);
+    assert.match(page, /binding\.transform = transform/);
+    assert.match(page, /command\.preset = true/);
+});
+
+test('OP treats a client-side command timeout as sent-but-unacknowledged', () => {
+    const page = read('public', 'js', 'pages', 'op-page.mjs');
+    assert.match(page, /error\.name === 'TimeoutError' \|\| error\.name === 'AbortError'/);
+    assert.match(page, /t\('op\.device\.commandUnacked'\), 'warn'/);
+});
+
+test('device page exposes an ACK switch and gives RF-link/delete feedback', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // MQTT 自定义设备必须有显式 ACK 开关（勾选沿用原配置，取消写 ack:false）。
+    assert.match(page, /name="custom_ack"/);
+    assert.match(page, /name="custom_ack_json"/);
+    assert.match(page, /access\.ack = false/);
+    // 连线落在空白/同端口要提示；删除成功要有 toast（确认框原本已存在）。
+    assert.match(page, /t\('dev\.rf\.dropHint'\)/);
+    assert.match(page, /t\('dev\.deleteDone'\)/);
+    const css = read('public', 'css', 'devices.css');
+    assert.match(css, /\.dev-rf-port::after\s*\{[^}]*inset:\s*-6px/);
+});
