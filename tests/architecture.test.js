@@ -1344,3 +1344,17 @@ test('switch success requires the readback positions to match the commanded rout
     assert.match(i18n, /'op\.antswitch\.unconfirmed': '已发送，设备未回执（命令可能已执行）'/);
     assert.match(i18n, /'op\.antswitch\.unackedMismatch': '已发送，设备未回执（回读位置仍为 \{pos\}）'/);
 });
+
+test('acked + 口位不一致：先写回读位置，且提示不被同一笔命令的 ACK 顶掉', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 回读到了但位置不对，比「已回执·未回读」更具体：两处（天线区、电台卡）都要先说位置。 */
+    const pendingBlock = op.slice(op.indexOf('function paintAntSwitchNote()'));
+    assert.ok(pendingBlock.indexOf("t('op.antswitch.unackedMismatch'") <
+        pendingBlock.indexOf("t('op.antswitch.acked')"), '天线区 mismatch 要排在 acked 前面');
+    const linkBlock = op.slice(op.indexOf('function linkNoteText(entry)'));
+    assert.ok(linkBlock.indexOf("t('op.antswitch.unackedMismatch'") <
+        linkBlock.indexOf("t('op.antswitch.acked')"), '电台卡同样以 mismatch 优先');
+    /* 只有「后续的新回读结果」能覆盖这条原因，同一笔命令的 ACK 不算新结果。 */
+    assert.doesNotMatch(op, /sw\.acked === true && info && info\.acked === true/);
+    assert.match(op, /const ids = info && Array\.isArray\(info\.route_ids\)/);
+});

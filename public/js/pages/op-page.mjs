@@ -2101,9 +2101,8 @@ export function createOpPage(ctx) {
             ? info.route_ids.map(String) : Object.keys(switches);
         return ids.some(id => {
             const sw = switches[id] || {};
-            // 设备按 ACK 确认过命令，比「没有口位可回读」更强；ACK 没有时间戳，
-            // 只要当前仍是已回执就认为这条提示已经被后续成功取代。
-            if (sw.acked === true && info && info.acked === true) return true;
+            /* 只让「后续的新回读结果」覆盖：同一笔命令的 ACK 不构成新结果，
+             * 否则 acked 会把这次命令自己的口位不一致提示顶掉。 */
             const ts = Date.parse(String(sw.last_readback || ''));
             return Number.isFinite(ts) && ts > at;
         });
@@ -2146,10 +2145,10 @@ export function createOpPage(ctx) {
         if (noticeExpired()) antSwitchNotice = null;
         const mismatch = antSwitchMismatch();
         const pending = {
-            text: antSwitchAcked ? t('op.antswitch.acked')
-                : (mismatch ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
-                    : t('op.antswitch.unconfirmed')),
-            level: 'pending'
+            /* 口位不一致优先于「已回执」：回读是有的，只是位置不对。 */
+            text: mismatch ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+                : (antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed')),
+            level: mismatch ? 'warn' : 'pending'
         };
         const show = antSwitchNotice || (antSwitchUnconfirmed ? pending : null);
         note.textContent = show ? show.text : '';
@@ -2402,11 +2401,11 @@ export function createOpPage(ctx) {
         const ant = (seatOwnership() || {}).view;
         const antSwitch = ant && ant.ant_switch;
         if (antSwitch && antSwitch.unconfirmed) {
-            if (antSwitch.acked) return t('op.antswitch.acked');
+            /* 回读到了但位置不对，比「已回执」更具体：先说清回读位置是哪个口。 */
             const mismatch = antSwitchMismatch(antSwitch);
-            return mismatch
-                ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
-                : t('op.antswitch.unconfirmed');
+            if (mismatch) return t('op.antswitch.unackedMismatch', {pos: mismatch.value});
+            if (antSwitch.acked) return t('op.antswitch.acked');
+            return t('op.antswitch.unconfirmed');
         }
         if (!entry) return t('op.station.linkOff');
         if (!entry.enabled) return t('op.station.linkOff');
