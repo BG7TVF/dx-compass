@@ -1203,6 +1203,19 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
         'settings.field.tiles.option.offline 必须覆盖 11 种语言');
 });
 
+test('device-page error map keeps ACK fallbacks wired', () => {
+    const devices = read('public', 'js', 'pages', 'devices-page.mjs');
+    // ack 超时现在按「已下发未验证」返回 202，但设备页仍要认得这两个码，
+    // 避免将来从别的路径冒出来时只显示通用错误。
+    assert.match(devices, /'ack-timeout': 'dev\.error\.ack-timeout'/);
+    assert.match(devices, /'ack-id-missing': 'dev\.error\.ack-id-missing'/);
+    const i18n = read('public', 'js', 'i18n.js') + read('public', 'js', 'i18n-gap.js');
+    for (const key of ['dev.error.ack-timeout', 'dev.error.ack-id-missing']) {
+        assert.equal((i18n.match(new RegExp("['\"]" + key.replace(/\./g, '\\.') + "['\"]\\s*:", 'g')) || []).length,
+            11, key + ' 必须覆盖 11 种语言');
+    }
+});
+
 test('antenna-switch feedback survives snapshot redraw and keeps its colour', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
     // 反馈不能写进会被 renderAntSwitch 重建的 .op-device-result：
