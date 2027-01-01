@@ -8,7 +8,7 @@ import {
     DEFAULT_BAND_COLORS, SETTINGS_FIELDS, SETTINGS_SCHEMA, SETTINGS_VERSION,
     THEMES, WALL_CHECKS, WALL_LAYERS, mergeSettings, readLocalExtras, sanitizeSettings,
     validateSettingsPatch, writeLocalExtras
-} from '../settings-model.mjs';
+} from '../settings-model.mjs?v=2.4.1';
 import {$, $$, showConfirm, showToast} from '../ui.mjs';
 import {createSyncPanel} from './settings-sync.mjs';
 import {
