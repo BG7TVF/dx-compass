@@ -3091,6 +3091,25 @@ export function createOpPage(ctx) {
             if (refresh) await loadDevices();
             return true;
         } catch (error) {
+            /* transport 层在客户端超时/中止时抛 TimeoutError / AbortError。
+             * 请求可能已经到达服务端并执行，不能按「指令发送失败」回滚；
+             * 按未回执提示，保留当前界面等下一次快照对账。 */
+            if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+                deviceFeedback(feedbackHost(card, device), true,
+                    t('op.device.commandUnacked'), 'warn');
+                return false;
+            }
+            /* 服务端拒绝走 HTTP 4xx（HttpError.body 带结构化错误码）：波段拦截
+             * 在异常分支同样不能包成红色「指令发送失败」。 */
+            const body = error && error.body && typeof error.body === 'object' ? error.body : null;
+            if (body && body.error === 'band-mismatch') {
+                if (refresh) {
+                    try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
+                }
+                deviceFeedback(feedbackHost(card, device), true,
+                    t('op.device.bandBlocked') + errorNote(null, error), 'warn');
+                return false;
+            }
             const message = t('op.device.commandFailed') + errorNote(null, error);
             if (refresh) {
                 try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }

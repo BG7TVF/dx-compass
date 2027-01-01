@@ -1210,13 +1210,16 @@ test('OP antenna field and canvas keep band, overlap and selection affordances',
     assert.match(op, /function stationAntennaRead\(view\)/);
     assert.match(op, /if \(!band\) \{\s*return \{text: '--', cls: 'none', title: t\('op\.station\.outOfBand'\)/);
     assert.match(op, /\.includes\(band\)/);
-    /* 当前接通的天线用强调色描边表达，不再只靠红色（会和失败红撞色）。 */
+    /* 当前接通的天线改用强调色底色，不再只靠红色（会和失败红撞色）。 */
     assert.match(op, /op-antswitch-btn ' \+ cls \+[\s\S]{0,160}is-current/);
-    /* 波段拦截是提示，不是红色的「指令发送失败」。 */
+    /* 波段拦截是提示，不是红色的「指令发送失败」：同步与 HTTP 异常两条路径都要拦住。 */
     assert.match(op, /result\.error === 'band-mismatch'/);
+    assert.match(op, /body\.error === 'band-mismatch'/);
     assert.match(op, /blocked \? t\('op\.device\.bandBlocked'\)/);
     const css = read('public', 'css', 'op.css');
-    assert.match(css, /\.op-antswitch-btn\.is-current\s*\{[^}]*outline: 2px solid var\(--accent\)/);
+    assert.match(css, /\.op-antswitch-btn\.is-current\s*\{[^}]*background: var\(--accent\)/);
+    assert.match(css, /\.op-device-result\.good\s*\{\s*color: var\(--green\)/);
+    assert.match(css, /\.op-bottom-note\.good\s*\{\s*color: var\(--green\)/);
 
     const page = read('public', 'js', 'pages', 'devices-page.mjs');
     // 完全重叠的两张卡：再点一次循环到下层，下层不再永远点不中。
