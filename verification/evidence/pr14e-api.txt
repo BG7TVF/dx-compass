@@ -1,0 +1,72 @@
+
+==== 1a 单跳、未配 ACK：route 外层应为 unverified，steps 带跳级 warning ====
+route 202 elapsed_ms 14 {"ok":true,"command_id":"cmd-mydauqad-2v","target_antenna_id":"ant-70","steps":[{"device_id":"sw-noack","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-noack"]}
+VERDICT 1a PASS
+
+==== 1b 两跳（先配 ACK 超时、后未配 ACK）：外层取 ack-timeout，跳级各自保留 ====
+route 202 elapsed_ms 1515 {"ok":true,"command_id":"cmd-mydauqaq-2x","target_antenna_id":"ant-40","steps":[{"device_id":"sw-a1","port":"in","outlet":"ant1","status":202,"warning":"ack-timeout"},{"device_id":"sw-a2","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-a1","sw-a2"]}
+step warnings ["ack-timeout","unverified"] unacked ["sw-a1","sw-a2"]
+VERDICT 1b PASS
+
+==== 1c 单跳、配了 ACK 但静默：仍是 ack-timeout（回归） ====
+route 202 elapsed_ms 1514 {"ok":true,"command_id":"cmd-mydaurgw-30","target_antenna_id":"ant-20","steps":[{"device_id":"sw-ack","port":"in","outlet":"ant1","status":202,"warning":"ack-timeout"}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-ack"]}
+VERDICT 1c PASS
+
+==== 2a 关闭 ACK：ack_off 保存原 spec（1500ms） ====
+当前 ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+db ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500} db ack_off undefined
+save http 200 ""
+db {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT 2a PASS
+
+==== 2b 重新勾选（ack:true）：恢复 1500ms 而不是 15000ms ====
+save http 200
+db {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT 2b PASS
+
+==== 2c 客户端伪造 ack_off（关闭态）应被忽略 ====
+save http 200
+db {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT 2c PASS
+
+==== 2d 客户端伪造 ack_off（恢复态）应被忽略 ====
+save http 200
+db {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT 2d PASS
+
+==== 3a 502 写 custom.last_error 并在快照可见 ====
+route 502 elapsed_ms 12 {"ok":false,"command_id":"cmd-mydauszs-32","error":"transport-connect","failed_device_id":"sw-down","applied":[]}
+customs {"online":true,"last_error":"transport-connect"}
+switches {"online":true,"error":null,"state":"unverified"}
+status {"online":true}
+VERDICT 3a 失败原因写入并在快照可见 PASS
+offline 后 （40s 内仍判在线）
+INFO 3a-2 三处 error 同源 （sw-down 没有 state 字段，轮询恒成功，online 不会翻 false；switches/status 的 error 按设计只在离线时透出，此处只看 customs.last_error）
+
+==== 3b 4xx（HTTP 400）也留痕 ====
+create sw-http 201 ""
+select 400 {"ok":false,"command_id":"cmd-mydav55y-34","duplicate":false,"error":"transport-error"}
+customs {"last_error":"transport-error"}
+VERDICT 3b PASS
+
+==== 3c 恢复可达后成功下发：last_error 清空 ====
+save http 200
+route 202 {"ok":true,"command_id":"cmd-mydav5ks-35","target_antenna_id":"ant-80","steps":[{"device_id":"sw-down","port":"in","outlet":"ant1","status":202,"warning":"ack-timeout"}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-down"]}
+customs {"online":true,"last_error":null}
+VERDICT 3c PASS
+
+==== 4 回归：ack_msg_id 两种形态 ====
+data route 202 {"ok":true,"command_id":"cmd-mydav6tz-37","target_antenna_id":"ant-15","steps":[{"device_id":"sw-data","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+root route 202 {"ok":true,"command_id":"cmd-mydav6vh-39","target_antenna_id":"ant-30","steps":[{"device_id":"sw-root","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+sw-data values {"selected_out":1,"state":0,"out_count":5,"position":1,"ports":{"in":"ant1"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":32.5}
+sw-root values {"selected_out":1,"state":0,"out_count":5,"position":1,"ports":{"in":"ant1"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":32.5}
+VERDICT 4a PASS
+VERDICT 4b 状态解析 PASS
+
+==== 4c 保存 → route、configured/protocol ====
+route 202 {"ok":true,"command_id":"cmd-mydav8uv-3b","target_antenna_id":"ant-90","steps":[{"device_id":"sw-save","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+VERDICT 4c PASS
+
+==== 4d 关闭 ACK 的设备 route（sw-off） ====
+route 202 {"ok":true,"command_id":"cmd-mydav8wo-3d","target_antenna_id":"ant-91","steps":[{"device_id":"sw-off","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-off"]}
+VERDICT 4d PASS

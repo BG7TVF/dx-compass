@@ -1,0 +1,6 @@
+http stub listening 18888
+HTTP-STUB POST /select {"n":1}
+HTTP-STUB POST /select {"n":1}
+HTTP-STUB POST /select {"n":1}
+HTTP-STUB POST /select {"n":1}
+HTTP-STUB POST /select {"n":1}

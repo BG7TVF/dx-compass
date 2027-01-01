@@ -1,0 +1,19 @@
+
+== 初始状态 ==
+db {"protocol":"mqtt","connection":{"port":18830,"tls":false,"qos":0,"keepalive":60,"retain":false,"timeout_ms":3000,"host":"127.0.0.1","topic_prefix":"e2e/swack"},"fields":[{"id":"state","label":"设备状态","data_type":"string","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.state"}},{"id":"out_count","label":"出口数","data_type":"u8","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.out_count"}},{"id":"position","label":"当前口位","data_type":"u8","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.position"}},{"id":"ports","label":"端口映射","data_type":"json","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.ports"}},{"id":"switching","label":"切换中","data_type":"bool","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.switching"}},{"id":"rf_detected","label":"检测到 RF","data_type":"bool","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.rf_detected"}},{"id":"tx_active","label":"发射中","data_type":"bool","unit":"","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.tx_active"}},{"id":"temperature","label":"温度","data_type":"f32","unit":"°C","scale":1,"offset":0,"writable":false,"stale_ms":0,"read":{"state_topic":"heartbeat","json_path":"data.temperature_c"}},{"id":"selected_out","label":"出口","data_type":"u8","unit":"","scale":1,"offset":0,"writable":true,"stale_ms":0}],"commands":[{"id":"select","label":"选择天线口","mode":"set","interlock":true,"confirm_ms":0,"bindings":[{"field":"selected_out","arg":"outlet","transform":{"clamp":[1,64]}}],"payload_template":"{\"cmd\":\"remote_control\",\"data\":{\"device_id\":\"{field:device_id}\",\"ports\":{\"in\":\"ant{value}\"},\"action\":\"select\"}}","preset":true}],"presence":{"mode":"lwt","stale_ms":15000},"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500},"preset":"dx-json-switch"}
+勾选 true 隐藏 spec {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+VERDICT U1 PASS
+
+== 取消勾选 → 保存 ==
+save [{"status":200,"action":"save","ack":false}]
+db {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT U2 PASS
+
+== 重新打开设备（关闭态）→ 隐藏 spec 仍带 1500 ==
+勾选 false 隐藏 spec {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+VERDICT U3 关闭态未勾选且 spec 回填 PASS
+
+== 重新勾选 → 保存 ==
+save [{"status":200,"action":"save","ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}]
+db {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT U4 恢复 1500ms PASS
