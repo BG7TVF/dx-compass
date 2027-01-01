@@ -515,6 +515,38 @@ test('MQTT 订阅 heartbeat 后既能收 ack，也能被轮询缓存命中', asy
     registry.resetForTests();
 });
 
+
+test('同一主题上 ACK 帧后到也不挤掉带 ports 的状态帧', async () => {
+    const client = new EventEmitter();
+    client.subscribed = [];
+    client.subscribe = (topic, options, callback) => { client.subscribed.push(topic); if (callback) callback(null); };
+    client.publish = (topic, payload, options, callback) => { if (callback) callback(null); };
+    client.end = () => {};
+    setTimeout(() => client.emit('connect'), 0);
+
+    const adapter = mqtt.createMqttAdapter({connect: () => client});
+    const connection = {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'};
+    const topic = 'test/switch/heartbeat';
+    // 先把连接建起来（message 监听在 clientFor 里挂），再让设备说话。
+    assert.equal((await adapter.probe(connection)).ok, true);
+    // 同毫秒：先状态帧（带 ports），紧接着只带 ack_msg_id 的回执帧。
+    const at = Date.now();
+    client.emit('message', topic, Buffer.from(JSON.stringify({data: {ports: {in: 'ant4'}}})));
+    client.emit('message', topic, Buffer.from(JSON.stringify({data: {ack_msg_id: 'm-1'}})));
+
+    /* 只保留最后一条时，这里拿到的是 ack-only 帧 → 无 ports → absent，
+     * 回读只能等下一拍心跳。按主题留多帧后必须挑到带 ports 的那一条。 */
+    const read = await adapter.read(connection, {topic, since: at - 5, path: 'data.ports', timeoutMs: 200});
+    assert.equal(read.ok, true, read.error);
+    assert.deepEqual(JSON.parse(read.raw).data.ports, {in: 'ant4'});
+
+    // since 语义不变：消费过的那一帧（含同毫秒的两条）不能再当新上报。
+    const again = await adapter.read(connection, {topic, since: read.at, path: 'data.ports', timeoutMs: 120});
+    assert.equal(again.ok, false);
+    assert.equal(again.error, 'transport-timeout');
+    adapter.closeAll();
+});
+
 test('missing ACK is reported as delivered-unverified, not as a send failure', async () => {
     const mqtt = {
         calls: [],
