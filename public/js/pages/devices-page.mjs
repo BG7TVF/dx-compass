@@ -2345,6 +2345,12 @@ export function createDevicesPage(ctx) {
         const fields = bindings.map(binding => binding.field).filter(Boolean).join(',');
         const args = bindings.map(binding => binding.arg).filter(Boolean).join(',');
         const script = bindings.length && bindings[0].expr ? bindings[0].expr : '';
+        /* 界面没有编辑入口的绑定属性（transform.clamp、预设标记）必须原样带回，
+         * 否则保存一次就把「1..5」的区间校验和 preset 身份弄丢，后端会 400。 */
+        const transforms = bindings.map(binding =>
+            binding && binding.transform && typeof binding.transform === 'object' ? binding.transform : null);
+        const hidden = `<input type="hidden" name="cmd_transforms" value="${esc(JSON.stringify(transforms))}">` +
+            (item.preset ? '<input type="hidden" name="cmd_preset" value="1">' : '');
         const modes = (snapshot && snapshot.access && snapshot.access.command_modes) || ['set', 'pulse', 'hold'];
         const modeOptions = modes.map(mode =>
             `<option value="${esc(mode)}"${mode === (item.mode || 'set') ? ' selected' : ''}>${esc(mode)}</option>`).join('');
@@ -2370,6 +2376,7 @@ export function createDevicesPage(ctx) {
             <input name="cmd_bind_fields" placeholder="${esc(t('dev.custom.bindFields'))}" value="${esc(fields)}">
             <input name="cmd_bind_args" placeholder="${esc(t('dev.custom.bindArgs'))}" value="${esc(args)}">
             ${output}
+            ${hidden}
             <label class="dev-flag"><input class="set-check" type="checkbox" name="cmd_interlock"${item.interlock ? ' checked' : ''}>${esc(t('dev.custom.interlock'))}</label>
             <input name="command_expr" placeholder="${esc(t('dev.custom.script'))}" value="${esc(script)}">
             <button class="dev-btn" type="button" data-remove-row="1" title="${esc(t('dev.custom.removeRow'))}">×</button>
@@ -2640,13 +2647,25 @@ export function createDevicesPage(ctx) {
         if (!id) return null;
         const fieldList = rowValue(row, 'cmd_bind_fields').split(/[,，\s]+/).filter(Boolean);
         const argList = rowValue(row, 'cmd_bind_args').split(/[,，\s]+/).filter(Boolean);
+        // 隐藏字段带回界面上没有编辑入口的绑定属性；解析失败就按没有处理。
+        let transforms = [];
+        try {
+            const parsed = JSON.parse(rowValue(row, 'cmd_transforms') || '[]');
+            if (Array.isArray(parsed)) transforms = parsed;
+        } catch (error) { transforms = []; }
         const command = {
             id,
             label: rowValue(row, 'command_label') || id,
             mode: rowValue(row, 'command_mode') || 'set',
-            bindings: fieldList.slice(0, 8).map((field, index) =>
-                (argList[index] ? {field, arg: argList[index]} : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field})))
+            bindings: fieldList.slice(0, 8).map((field, index) => {
+                const binding = argList[index] ? {field, arg: argList[index]}
+                    : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field});
+                const transform = transforms[index];
+                if (transform && typeof transform === 'object') binding.transform = transform;
+                return binding;
+            })
         };
+        if (rowValue(row, 'cmd_preset') === '1') command.preset = true;
         const writeValue = (name, key) => {
             const value = rowValue(row, name);
             if (value) command[key] = value;
@@ -3100,7 +3119,12 @@ export function createDevicesPage(ctx) {
     /** 自定义设备的当前读数摘要：`字段=值`，按字段表顺序拼一行。 */
     function customValuesText(runtime) {
         const values = (runtime && runtime.values) || {};
-        return Object.keys(values).map(key => key + '=' + values[key]).join('  ');
+        return Object.keys(values).map(key => {
+            const value = values[key];
+            // ports 之类的 JSON 字段是对象，直接拼会显示 [object Object]。
+            const shown = value && typeof value === 'object' ? JSON.stringify(value) : value;
+            return key + '=' + shown;
+        }).join('  ');
     }
 
     /** 保存前测试连接（§7.6）：只读探测，不改库、不算控制动作。 */

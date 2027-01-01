@@ -16,6 +16,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
 
 const expr = require('../lib/devices/custom/expr.js');
 const templates = require('../lib/devices/custom/templates.js');
@@ -24,6 +25,7 @@ const modbus = require('../lib/devices/custom/modbus.js');
 const schema = require('../lib/devices/custom/schema.js');
 const presets = require('../lib/devices/custom/presets/index.js');
 const kernel = require('../lib/devices/custom/index.js');
+const mqtt = require('../lib/devices/custom/mqtt.js');
 const registry = require('../lib/devices/custom/registry.js');
 const poll = require('../lib/devices/custom/poll.js');
 const ack = require('../lib/devices/custom/ack.js');
@@ -335,9 +337,12 @@ test('preset relative topics expand with the connection prefix', async () => {
         },
         async send(connection, request) {
             this.calls.push({connection, request});
-            // 设备在 heartbeat 上回 ack：msg_id 从平台下发的载荷里取。
+            // 协议 §4.10：设备在 heartbeat 上回 ack，关联 id 放在 data.ack_msg_id。
             const parsed = JSON.parse(request.payload);
-            if (this.handler) this.handler(JSON.stringify({msg_id: parsed.msg_id, result: 'ok'}));
+            if (this.handler) {
+                this.handler(JSON.stringify({msg_id: 'sw-a-ack-1', cmd: 'remote_control',
+                    result: 'ok', data: {ack_msg_id: parsed.msg_id, seq: 1}}));
+            }
             return {ok: true};
         },
         async read(connection, spec) {
@@ -371,6 +376,91 @@ test('preset relative topics expand with the connection prefix', async () => {
     // 带斜杠的绝对主题原样使用，不被前缀改写。
     assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'other/cmd'), 'other/cmd');
     assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'status'), 'test/status');
+    registry.resetForTests();
+});
+
+test('ACK msg_id recognises ack_msg_id in data and on the root', () => {
+    // 协议正文：data.ack_msg_id；现场设备：根上的 ack_msg_id。两处都必须认。
+    assert.equal(ack.msgIdOf({data: {ack_msg_id: 'dxc-1', seq: 42}}), 'dxc-1');
+    assert.equal(ack.msgIdOf({ack_msg_id: 'switch-1-myd7ttcb'}), 'switch-1-myd7ttcb');
+    assert.equal(ack.msgIdOf({ackMsgId: 'dxc-2'}), 'dxc-2');
+    // ack 帧自己的 msg_id 不能盖过关联字段，否则永远匹配不到待确认项。
+    assert.equal(ack.msgIdOf({msg_id: 'sw-a-ack-1', data: {ack_msg_id: 'dxc-3'}}), 'dxc-3');
+    // 老的回显形态保持兼容。
+    assert.equal(ack.msgIdOf({msg_id: 'dxc-4'}), 'dxc-4');
+    assert.equal(ack.msgIdOf('dxc-5'), 'dxc-5');
+});
+
+test('switch heartbeat parses position/switching/out_count/ports', async () => {
+    const raw = JSON.stringify({
+        cmd: 'heartbeat',
+        data: {device_id: 'switch-1', device_class: 'switch', position: 5,
+            ports: {in: 'ant5'}, switching: false, out_count: 5},
+        result: 'ok',
+        ack_msg_id: 'switch-1-myd7ttcb'
+    });
+    registry.setAdapters({mqtt: fakeAdapter({ok: true, raw})});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-1'});
+    assert.equal(preset.ok, true, preset.error);
+    const device = deviceOf('switch-1', 'switch', preset.value);
+
+    const read = await kernel.read({device});
+    assert.equal(read.ok, true, read.error);
+    assert.equal(read.values.position, 5);
+    assert.equal(read.values.switching, false);
+    assert.equal(read.values.out_count, 5);
+    assert.deepEqual(read.values.ports, {in: 'ant5'});
+    registry.resetForTests();
+});
+
+test('MQTT 订阅 heartbeat 后既能收 ack，也能被轮询缓存命中', async () => {
+    const client = new EventEmitter();
+    client.subscribed = [];
+    client.published = [];
+    client.subscribe = (topic, options, callback) => {
+        client.subscribed.push(topic);
+        if (callback) callback(null);
+    };
+    client.publish = (topic, payload, options, callback) => {
+        client.published.push({topic, payload});
+        if (callback) callback(null);
+        // 设备收到命令后在 heartbeat 上回状态 + ack（协议 §4.10 的 data.ack_msg_id）。
+        const sent = JSON.parse(payload);
+        setTimeout(() => client.emit('message', 'test/switch/heartbeat', Buffer.from(JSON.stringify({
+            cmd: 'heartbeat',
+            data: {device_id: 'switch-int', device_class: 'switch', position: 5,
+                ports: {in: 'ant5'}, switching: false, out_count: 5,
+                ack_msg_id: sent.msg_id},
+            result: 'ok'
+        }))), 5);
+    };
+    client.end = () => {};
+    setTimeout(() => client.emit('connect'), 0);
+
+    const adapter = mqtt.createMqttAdapter({connect: () => client});
+    registry.setAdapters({mqtt: adapter});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-int'});
+    const device = deviceOf('switch-int', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 5}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.ack, true, '必须认 data.ack_msg_id');
+    assert.equal(client.published[0].topic, 'test/switch/command');
+    assert.ok(client.subscribed.includes('test/switch/heartbeat'),
+        '平台必须真正订阅设备心跳主题');
+
+    // 同一帧已被全局 message 处理器缓存：poll 不必再等下一个心跳。
+    const read = await kernel.read({device});
+    assert.equal(read.ok, true, read.error);
+    assert.equal(read.values.position, 5);
+    assert.deepEqual(read.values.ports, {in: 'ant5'});
+    adapter.closeAll();
     registry.resetForTests();
 });
 
