@@ -1,0 +1,4 @@
+freq 14020 | band 20M | title 波段 | note 已接在本频段天线上 20M · 20m Yagi
+freq 21470 | band -- | title 当前频率不在已知波段内 | note 当前频率不在已知波段内
+freq 0 | band -- | title 波段 | note 联动已开启，等待频段判定结果
+freq 14020 | band 20M | title 波段 | note 已接在本频段天线上 20M · 20m Yagi
