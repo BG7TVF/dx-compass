@@ -1464,6 +1464,78 @@ test('自定义切换器的在线状态与 custom 轮询同一口径', () => {
     assert.equal(snap.status['sw-live'].last_report, now.toISOString());
 });
 
+test('切换器投影用心跳做回读：不再「从未上报」，心跳到达后转 verified', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const nowMs = now.getTime();
+    const rows = [customSwitchRow('sw-hb', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+    const heartbeat = new Date(nowMs - 2600).toISOString();
+
+    // 下发在 5s 前，2.6s 前收到一帧心跳（写在 entry.last_report_ms）。
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-hb', {
+        switch: {state: 'unverified', readback: false, online: true, commanded: {in: 'ant3'}},
+        last_command_ms: nowMs - 5000,
+        last_report_ms: nowMs - 2600,
+        last_report: heartbeat
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    const view = snap.switches['sw-hb'];
+    assert.equal(view.last_readback, heartbeat, '心跳就是回读时间');
+    assert.equal(view.age_ms, 2600);
+    assert.equal(view.verified, true, '心跳晚于下发 = 设备回报了这一档');
+    assert.equal(view.state, 'verified');
+    assert.equal(view.online, true);
+    const status = snap.status['sw-hb'];
+    assert.equal(status.last_report, heartbeat);
+    assert.equal(status.age_ms, 2600);
+    assert.equal(status.state, 'online');
+    assert.equal(status.switch_state, 'verified');
+
+    // 心跳早于最近一次下发：旧心跳不能替新命令作证，仍是「已发送未回执」。
+    const before = makeContext();
+    runtime.updateEntry(before, 'sw-hb', {
+        switch: {state: 'unverified', readback: false, online: true, commanded: {in: 'ant3'}},
+        last_command_ms: nowMs - 1000,
+        last_report_ms: nowMs - 4000
+    }, now);
+    const beforeSnap = service.snapshot(before, rows, now);
+    assert.equal(beforeSnap.switches['sw-hb'].state, 'unverified');
+    assert.equal(beforeSnap.switches['sw-hb'].verified, false);
+    assert.equal(beforeSnap.status['sw-hb'].state, 'unverified');
+    // 但上报时间照样要有：界面不能写「从未上报」。
+    assert.equal(beforeSnap.switches['sw-hb'].last_readback,
+        new Date(nowMs - 4000).toISOString());
+});
+
+test('还没下发过命令时，只有心跳也要给出上报时间与在线', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const nowMs = now.getTime();
+    const heartbeat = new Date(nowMs - 2600).toISOString();
+    const rows = [customSwitchRow('sw-only-hb', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+
+    // 心跳落在 entry 顶层（B 档上报 / 心跳直灌），还没有任何 switch 运行态。
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-only-hb', {last_report_ms: nowMs - 2600, last_report: heartbeat}, now);
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-only-hb'].last_readback, heartbeat);
+    assert.equal(snap.switches['sw-only-hb'].age_ms, 2600);
+    assert.equal(snap.switches['sw-only-hb'].online, true);
+    assert.equal(snap.status['sw-only-hb'].last_report, heartbeat);
+    assert.equal(snap.status['sw-only-hb'].age_ms, 2600);
+    assert.equal(snap.status['sw-only-hb'].state, 'awaiting');
+});
+
 test('自定义切换器缺少切换命令时明确报 unknown-command', async () => {
     fakeTransports();
     const mqtt = fakeMqttDevice({ok: true});

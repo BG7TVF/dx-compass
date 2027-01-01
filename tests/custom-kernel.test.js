@@ -166,6 +166,20 @@ test('field conversion covers scale, offset, enum and bits', () => {
     assert.equal(convert.clamp(120, [0, 100]), 100);
 });
 
+test('field conversion keeps string, enum and json values intact', () => {
+    /* 心跳里的 `data.state: "idle"` 是字符串：走数值路径会被 Number('idle') 兜成 0，
+     * 界面上就成了「状态 0」，看起来像设备报了故障。 */
+    assert.equal(convert.decode({id: 'state', data_type: 'string'}, 'idle'), 'idle');
+    assert.equal(convert.decode({id: 'state', data_type: 'string'}, 'switching'), 'switching');
+    // enum 按表翻译，缺表时保留原数值（不猜）。
+    assert.equal(convert.decode({id: 'state', data_type: 'enum', enum: {0: 'idle', 1: 'busy'}}, 1), 'busy');
+    assert.equal(convert.decode({id: 'state', data_type: 'enum'}, 1), 1);
+    // json（如 ports 映射）原样返回对象，不能被当成 0。
+    const ports = {in: 'ant3'};
+    assert.equal(convert.decode({id: 'ports', data_type: 'json'}, ports), ports);
+    assert.deepEqual(convert.decode({id: 'ports', data_type: 'json'}, ports), {in: 'ant3'});
+});
+
 test('command bindings resolve constants, args, transforms and scripts', () => {
     const defs = {
         outlet: {id: 'outlet', data_type: 'u8', writable: true},
@@ -394,7 +408,9 @@ test('ACK msg_id recognises ack_msg_id in data and on the root', () => {
 test('switch heartbeat parses position/switching/out_count/ports', async () => {
     const raw = JSON.stringify({
         cmd: 'heartbeat',
-        data: {device_id: 'switch-1', device_class: 'switch', position: 5,
+        // 现场心跳只有这些字段：没有 rf_detected/tx_active/temperature_c。
+        // 缺字段按兜底（false/0）处理，不能让整次读取失败。
+        data: {device_id: 'switch-1', device_class: 'switch', state: 'idle', position: 5,
             ports: {in: 'ant5'}, switching: false, out_count: 5},
         result: 'ok',
         ack_msg_id: 'switch-1-myd7ttcb'
@@ -409,10 +425,15 @@ test('switch heartbeat parses position/switching/out_count/ports', async () => {
 
     const read = await kernel.read({device});
     assert.equal(read.ok, true, read.error);
+    // data.state 是字符串："idle" 不能被 Number() 兜成 0。
+    assert.equal(read.values.state, 'idle');
     assert.equal(read.values.position, 5);
     assert.equal(read.values.switching, false);
     assert.equal(read.values.out_count, 5);
     assert.deepEqual(read.values.ports, {in: 'ant5'});
+    // 设备没报的字段走兜底，不当故障。
+    assert.equal(read.values.rf_detected, false);
+    assert.equal(read.values.tx_active, false);
     registry.resetForTests();
 });
 
