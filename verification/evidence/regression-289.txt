@@ -1,0 +1,1745 @@
+TAP version 13
+# Subtest: page controllers use repositories instead of owning transport
+ok 1 - page controllers use repositories instead of owning transport
+  ---
+  duration_ms: 20.665386
+  type: 'test'
+  ...
+# Subtest: map modules have no network access and data modules have no DOM access
+ok 2 - map modules have no network access and data modules have no DOM access
+  ---
+  duration_ms: 7.880559
+  type: 'test'
+  ...
+# Subtest: prediction formulas have one server-side home
+ok 3 - prediction formulas have one server-side home
+  ---
+  duration_ms: 111.011113
+  type: 'test'
+  ...
+# Subtest: 我的 SPOT 提醒不随当前视图变化
+ok 4 - 我的 SPOT 提醒不随当前视图变化
+  ---
+  duration_ms: 0.916251
+  type: 'test'
+  ...
+# Subtest: SQL is confined to the storage module
+ok 5 - SQL is confined to the storage module
+  ---
+  duration_ms: 41.442037
+  type: 'test'
+  ...
+# Subtest: domain Node-RED function nodes are thin dx adapters
+ok 6 - domain Node-RED function nodes are thin dx adapters
+  ---
+  duration_ms: 15.694307
+  type: 'test'
+  ...
+# Subtest: analysis HTTP routes are registered and wired end to end
+ok 7 - analysis HTTP routes are registered and wired end to end
+  ---
+  duration_ms: 4.77732
+  type: 'test'
+  ...
+# Subtest: multi-statement function nodes emit every message on output 1
+ok 8 - multi-statement function nodes emit every message on output 1
+  ---
+  duration_ms: 2.383685
+  type: 'test'
+  ...
+# Subtest: neighbors schema is delivered as one batch statement
+ok 9 - neighbors schema is delivered as one batch statement
+  ---
+  duration_ms: 3.316182
+  type: 'test'
+  ...
+# Subtest: http request 节点只有一根出线，成败必须在下游判定
+ok 10 - http request 节点只有一根出线，成败必须在下游判定
+  ---
+  duration_ms: 2.891772
+  type: 'test'
+  ...
+# Subtest: DB startup migrates columns and creates neighbor schema in independent branches
+ok 11 - DB startup migrates columns and creates neighbor schema in independent branches
+  ---
+  duration_ms: 4.19504
+  type: 'test'
+  ...
+# Subtest: alert seat migration and frequency claim API are wired end to end
+ok 12 - alert seat migration and frequency claim API are wired end to end
+  ---
+  duration_ms: 3.027453
+  type: 'test'
+  ...
+# Subtest: seat identification API and UDP source header are wired end to end
+ok 13 - seat identification API and UDP source header are wired end to end
+  ---
+  duration_ms: 3.870405
+  type: 'test'
+  ...
+# Subtest: flow node ids are unique
+ok 14 - flow node ids are unique
+  ---
+  duration_ms: 3.007961
+  type: 'test'
+  ...
+# Subtest: analysis routes always answer with a JSON error instead of hanging
+ok 15 - analysis routes always answer with a JSON error instead of hanging
+  ---
+  duration_ms: 3.414914
+  type: 'test'
+  ...
+# Subtest: startup readiness probe covers every schema object
+ok 16 - startup readiness probe covers every schema object
+  ---
+  duration_ms: 8.054929
+  type: 'test'
+  ...
+# Subtest: operational UI does not render operator callsigns
+ok 17 - operational UI does not render operator callsigns
+  ---
+  duration_ms: 7.220244
+  type: 'test'
+  ...
+# Subtest: OP 功放面板：只列本席位链路上的功放，画面永远画出来
+ok 18 - OP 功放面板：只列本席位链路上的功放，画面永远画出来
+  ---
+  duration_ms: 3.402402
+  type: 'test'
+  ...
+# Subtest: OP 天线切换容器：按钮来自拓扑投影，配色沿用波段占用三态
+ok 19 - OP 天线切换容器：按钮来自拓扑投影，配色沿用波段占用三态
+  ---
+  duration_ms: 3.48284
+  type: 'test'
+  ...
+# Subtest: OP 旋转器面板跟随已接通天线：切换天线后自动换到该天线所属的旋转器
+ok 20 - OP 旋转器面板跟随已接通天线：切换天线后自动换到该天线所属的旋转器
+  ---
+  duration_ms: 2.792068
+  type: 'test'
+  ...
+# Subtest: 未配置地址的摄像头只提示摄像头问题，不触发天线提示
+ok 21 - 未配置地址的摄像头只提示摄像头问题，不触发天线提示
+  ---
+  duration_ms: 10.193494
+  type: 'test'
+  ...
+# Subtest: OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到位才收回
+ok 22 - OP 覆盖扇区点击后保持显示，方位文字常驻，切席位/到位才收回
+  ---
+  duration_ms: 5.64291
+  type: 'test'
+  ...
+# Subtest: OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块
+ok 23 - OP 卡片是固定槽位：没有设备也留占位，塔/天线切换仍是设备专属区块
+  ---
+  duration_ms: 3.551175
+  type: 'test'
+  ...
+# Subtest: OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡
+ok 24 - OP 双链路：多张旋转器/塔卡纵向排列，卡片长高由设备列滚动，不互相遮挡
+  ---
+  duration_ms: 2.151393
+  type: 'test'
+  ...
+# Subtest: QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率
+ok 25 - QSO 顶栏常驻：没 QSO 也显示占位符，但不回落实时 VFO，也不罗列电台当前频率
+  ---
+  duration_ms: 1.725013
+  type: 'test'
+  ...
+# Subtest: OP 视频监控卡片：与地图同一行轨道，画面按接通天线绑定的摄像头换源
+ok 26 - OP 视频监控卡片：与地图同一行轨道，画面按接通天线绑定的摄像头换源
+  ---
+  duration_ms: 2.424612
+  type: 'test'
+  ...
+# Subtest: OP 地图：本台位置、本席位与其他席位 QSO、本台 SPOT 都要上图
+ok 27 - OP 地图：本台位置、本席位与其他席位 QSO、本台 SPOT 都要上图
+  ---
+  duration_ms: 3.227832
+  type: 'test'
+  ...
+# Subtest: OP 地图：连线一律大圆绘制，换日线处打断重画
+ok 28 - OP 地图：连线一律大圆绘制，换日线处打断重画
+  ---
+  duration_ms: 0.679852
+  type: 'test'
+  ...
+# Subtest: 摄像头设备：白名单只放行取流地址，天线绑定摄像头 id
+ok 29 - 摄像头设备：白名单只放行取流地址，天线绑定摄像头 id
+  ---
+  duration_ms: 1.214922
+  type: 'test'
+  ...
+# Subtest: cold-start entry points wait for the readiness gate
+ok 30 - cold-start entry points wait for the readiness gate
+  ---
+  duration_ms: 2.617185
+  type: 'test'
+  ...
+# Subtest: schema self-check builder does not await the gate it feeds
+ok 31 - schema self-check builder does not await the gate it feeds
+  ---
+  duration_ms: 3.640018
+  type: 'test'
+  ...
+# Subtest: global gate holds HTTP and WebSocket until schema and flows are ready
+ok 32 - global gate holds HTTP and WebSocket until schema and flows are ready
+  ---
+  duration_ms: 65.229032
+  type: 'test'
+  ...
+# Subtest: read-only wall keeps an exact static whitelist and GET/HEAD boundary
+ok 33 - read-only wall keeps an exact static whitelist and GET/HEAD boundary
+  ---
+  duration_ms: 0.931222
+  type: 'test'
+  ...
+# Subtest: 频率联动：电台卡片、服务端判定与轮询链路都在约定位置
+ok 34 - 频率联动：电台卡片、服务端判定与轮询链路都在约定位置
+  ---
+  duration_ms: 18.868533
+  type: 'test'
+  ...
+# Subtest: QSO 顶栏/速率/落点的数据口径
+ok 35 - QSO 顶栏/速率/落点的数据口径
+  ---
+  duration_ms: 1.095088
+  type: 'test'
+  ...
+# Subtest: 大屏地球的 SPOT/QSO 落点字段与数据规范一致
+ok 36 - 大屏地球的 SPOT/QSO 落点字段与数据规范一致
+  ---
+  duration_ms: 0.48295
+  type: 'test'
+  ...
+# Subtest: Spot 单元格计数反映当前可见标记，过期与超限都会回减
+ok 37 - Spot 单元格计数反映当前可见标记，过期与超限都会回减
+  ---
+  duration_ms: 0.541009
+  type: 'test'
+  ...
+# Subtest: 大屏首屏 KPI 使用含占位的 QSO 总数
+ok 38 - 大屏首屏 KPI 使用含占位的 QSO 总数
+  ---
+  duration_ms: 0.41022
+  type: 'test'
+  ...
+# Subtest: 告警命中黑匣子记录规则与 SPOT 归属
+ok 39 - 告警命中黑匣子记录规则与 SPOT 归属
+  ---
+  duration_ms: 2.418009
+  type: 'test'
+  ...
+# Subtest: 录制状态与定时计划会落库并在重启后恢复
+ok 40 - 录制状态与定时计划会落库并在重启后恢复
+  ---
+  duration_ms: 2.594826
+  type: 'test'
+  ...
+# Subtest: 浏览器端模块都能被解析
+ok 41 - 浏览器端模块都能被解析
+  ---
+  duration_ms: 5119.213026
+  type: 'test'
+  ...
+# Subtest: 设置页保存后不关面板：改设置要连着调几轮，靠 toast 反馈
+ok 42 - 设置页保存后不关面板：改设置要连着调几轮，靠 toast 反馈
+  ---
+  duration_ms: 1.78241
+  type: 'test'
+  ...
+# Subtest: OP 地图走在线瓦片，图源可切换且仍锁死在单个世界
+ok 43 - OP 地图走在线瓦片，图源可切换且仍锁死在单个世界
+  ---
+  duration_ms: 10.511475
+  type: 'test'
+  ...
+# Subtest: restricted expressions evaluate arithmetic, tables and guards
+ok 44 - restricted expressions evaluate arithmetic, tables and guards
+  ---
+  duration_ms: 4.177592
+  type: 'test'
+  ...
+# Subtest: expressions refuse anything outside the whitelist
+ok 45 - expressions refuse anything outside the whitelist
+  ---
+  duration_ms: 0.726524
+  type: 'test'
+  ...
+# Subtest: text templates render values, fields and escaping
+ok 46 - text templates render values, fields and escaping
+  ---
+  duration_ms: 1.087962
+  type: 'test'
+  ...
+# Subtest: hex templates build frames and append a correct CRC
+ok 47 - hex templates build frames and append a correct CRC
+  ---
+  duration_ms: 1.912092
+  type: 'test'
+  ...
+# Subtest: field conversion covers scale, offset, enum and bits
+ok 48 - field conversion covers scale, offset, enum and bits
+  ---
+  duration_ms: 0.790765
+  type: 'test'
+  ...
+# Subtest: command bindings resolve constants, args, transforms and scripts
+ok 49 - command bindings resolve constants, args, transforms and scripts
+  ---
+  duration_ms: 0.587554
+  type: 'test'
+  ...
+# Subtest: modbus frames round-trip across TCP, RTU and byte orders
+ok 50 - modbus frames round-trip across TCP, RTU and byte orders
+  ---
+  duration_ms: 1.035232
+  type: 'test'
+  ...
+# Subtest: schema fills protocol defaults and rejects incomplete connections
+ok 51 - schema fills protocol defaults and rejects incomplete connections
+  ---
+  duration_ms: 1.89287
+  type: 'test'
+  ...
+# Subtest: switch port ranges are enforced at save time and at dispatch
+ok 52 - switch port ranges are enforced at save time and at dispatch
+  ---
+  duration_ms: 0.460692
+  type: 'test'
+  ...
+# Subtest: official JSON presets reuse the MQTT kernel and keep the reserved namespace
+ok 53 - official JSON presets reuse the MQTT kernel and keep the reserved namespace
+  ---
+  duration_ms: 1.583179
+  type: 'test'
+  ...
+# Subtest: the kernel turns a custom action into an MQTT publish
+ok 54 - the kernel turns a custom action into an MQTT publish
+  ---
+  duration_ms: 1.148888
+  type: 'test'
+  ...
+# Subtest: preset relative topics expand with the connection prefix
+ok 55 - preset relative topics expand with the connection prefix
+  ---
+  duration_ms: 1.743104
+  type: 'test'
+  ...
+# Subtest: missing ACK is reported as delivered-unverified, not as a send failure
+ok 56 - missing ACK is reported as delivered-unverified, not as a send failure
+  ---
+  duration_ms: 20.82239
+  type: 'test'
+  ...
+# Subtest: publish failure stays a hard error even when ACK is configured
+ok 57 - publish failure stays a hard error even when ACK is configured
+  ---
+  duration_ms: 0.629181
+  type: 'test'
+  ...
+# Subtest: the kernel writes Modbus registers with the configured byte order
+ok 58 - the kernel writes Modbus registers with the configured byte order
+  ---
+  duration_ms: 0.817712
+  type: 'test'
+  ...
+# Subtest: the kernel reads fields back over MQTT and Modbus
+ok 59 - the kernel reads fields back over MQTT and Modbus
+  ---
+  duration_ms: 0.710537
+  type: 'test'
+  ...
+# Subtest: probe only reports connectivity and never writes
+ok 60 - probe only reports connectivity and never writes
+  ---
+  duration_ms: 0.322034
+  type: 'test'
+  ...
+# Subtest: service probeAccess answers with a latency instead of throwing
+ok 61 - service probeAccess answers with a latency instead of throwing
+  ---
+  duration_ms: 0.485925
+  type: 'test'
+  ...
+# Subtest: polling skips report-only devices and keeps old values while offline
+ok 62 - polling skips report-only devices and keeps old values while offline
+  ---
+  duration_ms: 1.716669
+  type: 'test'
+  ...
+# Subtest: polling honours the per-device interval
+ok 63 - polling honours the per-device interval
+  ---
+  duration_ms: 0.455601
+  type: 'test'
+  ...
+# Subtest: custom actions run through the command channel and reject out-of-range ports
+ok 64 - custom actions run through the command channel and reject out-of-range ports
+  ---
+  duration_ms: 3.487985
+  type: 'test'
+  ...
+# Subtest: a device switched to "no access" only records the operator action
+ok 65 - a device switched to "no access" only records the operator action
+  ---
+  duration_ms: 0.807947
+  type: 'test'
+  ...
+# Subtest: supports metadata stays internal and Hamlib proxies expose stable numbers
+ok 66 - supports metadata stays internal and Hamlib proxies expose stable numbers
+  ---
+  duration_ms: 1.256226
+  type: 'test'
+  ...
+# Subtest: http adapter adds auth, honours timeouts and reads json paths
+ok 67 - http adapter adds auth, honours timeouts and reads json paths
+  ---
+  duration_ms: 3.281695
+  type: 'test'
+  ...
+# Subtest: default registry keeps http enabled by falling back to global fetch
+ok 68 - default registry keeps http enabled by falling back to global fetch
+  ---
+  duration_ms: 56.564822
+  type: 'test'
+  ...
+# Subtest: tcp adapter frames replies, serialises the queue and survives reconnects
+ok 69 - tcp adapter frames replies, serialises the queue and survives reconnects
+  ---
+  duration_ms: 11.374313
+  type: 'test'
+  ...
+# Subtest: tcp adapter reports timeout and connect failures without throwing
+ok 70 - tcp adapter reports timeout and connect failures without throwing
+  ---
+  duration_ms: 127.976047
+  type: 'test'
+  ...
+# Subtest: udp adapter sends datagrams and waits for a reply
+ok 71 - udp adapter sends datagrams and waits for a reply
+  ---
+  duration_ms: 121.98243
+  type: 'test'
+  ...
+# Subtest: mqtt adapter publishes, caches and reads state topics
+ok 72 - mqtt adapter publishes, caches and reads state topics
+  ---
+  duration_ms: 103.493558
+  type: 'test'
+  ...
+# Subtest: serial adapter opens once, frames by delimiter and maps busy ports
+ok 73 - serial adapter opens once, frames by delimiter and maps busy ports
+  ---
+  duration_ms: 17.66981
+  type: 'test'
+  ...
+# Subtest: serial adapter reports unavailable, busy and per-command opens
+ok 74 - serial adapter reports unavailable, busy and per-command opens
+  ---
+  duration_ms: 16.967084
+  type: 'test'
+  ...
+# Subtest: serial adapter supports DTR/RTS initial states
+ok 75 - serial adapter supports DTR/RTS initial states
+  ---
+  duration_ms: 3.490179
+  type: 'test'
+  ...
+# Subtest: access domains split radio, passive, control and no-choice types
+ok 76 - access domains split radio, passive, control and no-choice types
+  ---
+  duration_ms: 5.175236
+  type: 'test'
+  ...
+# Subtest: only a control device switched to none is forced to manual
+ok 77 - only a control device switched to none is forced to manual
+  ---
+  duration_ms: 0.187635
+  type: 'test'
+  ...
+# Subtest: isManual 是下游唯一判定入口：接入方式优先，access_mode 只作存量兜底
+ok 78 - isManual 是下游唯一判定入口：接入方式优先，access_mode 只作存量兜底
+  ---
+  duration_ms: 0.261532
+  type: 'test'
+  ...
+# Subtest: 存量手动行读出即「不接入」：不按 config 痕迹推成原厂/自定义，config_json 不动
+ok 79 - 存量手动行读出即「不接入」：不按 config 痕迹推成原厂/自定义，config_json 不动
+  ---
+  duration_ms: 0.616384
+  type: 'test'
+  ...
+# Subtest: 保存时 access_mode 不可由请求体指定，存量手动行落库即规范化为不接入
+ok 80 - 保存时 access_mode 不可由请求体指定，存量手动行落库即规范化为不接入
+  ---
+  duration_ms: 4.524323
+  type: 'test'
+  ...
+# Subtest: inferLegacy reproduces the pre-migration behaviour for every type
+ok 81 - inferLegacy reproduces the pre-migration behaviour for every type
+  ---
+  duration_ms: 1.792381
+  type: 'test'
+  ...
+# Subtest: backfillPlan writes only rows without an access method and never touches updated_ts
+ok 82 - backfillPlan writes only rows without an access method and never touches updated_ts
+  ---
+  duration_ms: 0.53028
+  type: 'test'
+  ...
+# Subtest: backfillPlan converges so every boot does not rewrite the same empty rows
+ok 83 - backfillPlan converges so every boot does not rewrite the same empty rows
+  ---
+  duration_ms: 0.375208
+  type: 'test'
+  ...
+# Subtest: none clears the protocol definition, vendor keeps only the resolved model
+ok 84 - none clears the protocol definition, vendor keeps only the resolved model
+  ---
+  duration_ms: 0.978563
+  type: 'test'
+  ...
+# Subtest: custom without a protocol stays on the legacy path
+ok 85 - custom without a protocol stays on the legacy path
+  ---
+  duration_ms: 1.800431
+  type: 'test'
+  ...
+# Subtest: custom protocol definitions are validated field by field
+ok 86 - custom protocol definitions are validated field by field
+  ---
+  duration_ms: 6.009254
+  type: 'test'
+  ...
+# Subtest: local COM ports need the probe, a value and a free port
+ok 87 - local COM ports need the probe, a value and a free port
+  ---
+  duration_ms: 0.793057
+  type: 'test'
+  ...
+# Subtest: custom port counts fall back to catalog defaults and only reject illegal values
+ok 88 - custom port counts fall back to catalog defaults and only reject illegal values
+  ---
+  duration_ms: 0.229826
+  type: 'test'
+  ...
+# Subtest: publicAccess masks every credential without changing the definition
+ok 89 - publicAccess masks every credential without changing the definition
+  ---
+  duration_ms: 0.584416
+  type: 'test'
+  ...
+# Subtest: devices table carries exactly two new columns and round-trips them
+ok 90 - devices table carries exactly two new columns and round-trips them
+  ---
+  duration_ms: 0.89877
+  type: 'test'
+  ...
+# Subtest: device migration batch is semicolon-separated so db.exec can run it
+ok 91 - device migration batch is semicolon-separated so db.exec can run it
+  ---
+  duration_ms: 0.544215
+  type: 'test'
+  ...
+# Subtest: insert, update and read keep access_method and access_json aligned
+ok 92 - insert, update and read keep access_method and access_json aligned
+  ---
+  duration_ms: 1.027954
+  type: 'test'
+  ...
+# Subtest: snapshot branches stay column-aligned and expose the two new fields
+ok 93 - snapshot branches stay column-aligned and expose the two new fields
+  ---
+  duration_ms: 0.548611
+  type: 'test'
+  ...
+# Subtest: tower seed migration refuses to touch non-tower rows
+ok 94 - tower seed migration refuses to touch non-tower rows
+  ---
+  duration_ms: 0.299933
+  type: 'test'
+  ...
+# Subtest: normalizeDevice validates the access block and forces manual for none
+ok 95 - normalizeDevice validates the access block and forces manual for none
+  ---
+  duration_ms: 0.744449
+  type: 'test'
+  ...
+# Subtest: service exposes the access contract in the snapshot and persists it on save
+ok 96 - service exposes the access contract in the snapshot and persists it on save
+  ---
+  duration_ms: 132.381859
+  type: 'test'
+  ...
+# Subtest: probe reports an unavailable serial stack without throwing
+ok 97 - probe reports an unavailable serial stack without throwing
+  ---
+  duration_ms: 0.449616
+  type: 'test'
+  ...
+# Subtest: probe caches within the TTL, deduplicates and re-checks on demand
+ok 98 - probe caches within the TTL, deduplicates and re-checks on demand
+  ---
+  duration_ms: 15.549447
+  type: 'test'
+  ...
+# Subtest: a failed enumeration keeps the previous port list and says why
+ok 99 - a failed enumeration keeps the previous port list and says why
+  ---
+  duration_ms: 0.690952
+  type: 'test'
+  ...
+# Subtest: ACK settings survive an edit that omits them; explicit null disables them
+ok 100 - ACK settings survive an edit that omits them; explicit null disables them
+  ---
+  duration_ms: 0.824081
+  type: 'test'
+  ...
+# Subtest: credentials survive a save that omits or blanks them
+ok 101 - credentials survive a save that omits or blanks them
+  ---
+  duration_ms: 0.390158
+  type: 'test'
+  ...
+# Subtest: 设备页错误文案：席位/天线约束的错误码都要有专属文案
+ok 102 - 设备页错误文案：席位/天线约束的错误码都要有专属文案
+  ---
+  duration_ms: 13.110461
+  type: 'test'
+  ...
+# Subtest: 设备页错误码优先读 HttpError.body.error，保留 message 兼容
+ok 103 - 设备页错误码优先读 HttpError.body.error，保留 message 兼容
+  ---
+  duration_ms: 35.655683
+  type: 'test'
+  ...
+# Subtest: 设备页表单内联错误与批量保存都走 deviceErrorCode()
+ok 104 - 设备页表单内联错误与批量保存都走 deviceErrorCode()
+  ---
+  duration_ms: 0.63202
+  type: 'test'
+  ...
+# Subtest: unified node model keeps one parent and rejects cycles
+ok 105 - unified node model keeps one parent and rejects cycles
+  ---
+  duration_ms: 15.839108
+  type: 'test'
+  ...
+# Subtest: antenna bands are required and install offset maps physical to actual azimuth
+ok 106 - antenna bands are required and install offset maps physical to actual azimuth
+  ---
+  duration_ms: 1.339626
+  type: 'test'
+  ...
+# Subtest: seat lease releases immediately on band change and after 60s without heartbeat
+ok 107 - seat lease releases immediately on band change and after 60s without heartbeat
+  ---
+  duration_ms: 2.6369
+  type: 'test'
+  ...
+# Subtest: 1xN exclusive antennas never produce a yellow state
+ok 108 - 1xN exclusive antennas never produce a yellow state
+  ---
+  duration_ms: 0.365401
+  type: 'test'
+  ...
+# Subtest: rotator target dedup compares against the current target, 360 equals 0
+ok 109 - rotator target dedup compares against the current target, 360 equals 0
+  ---
+  duration_ms: 1.399444
+  type: 'test'
+  ...
+# Subtest: unknown is the default device state and is never back-filled from old values
+ok 110 - unknown is the default device state and is never back-filled from old values
+  ---
+  duration_ms: 119.167786
+  type: 'test'
+  ...
+# Subtest: offline rotator never leaks a stale azimuth into antenna ownership
+ok 111 - offline rotator never leaks a stale azimuth into antenna ownership
+  ---
+  duration_ms: 6.455098
+  type: 'test'
+  ...
+# Subtest: tower resolves NO/NC wiring, faults and travel timeouts
+ok 112 - tower resolves NO/NC wiring, faults and travel timeouts
+  ---
+  duration_ms: 0.459468
+  type: 'test'
+  ...
+# Subtest: TX sources pick by priority, degrade on timeout and ignore duplicate seq
+ok 113 - TX sources pick by priority, degrade on timeout and ignore duplicate seq
+  ---
+  duration_ms: 6.872935
+  type: 'test'
+  ...
+# Subtest: TX ingest validates payload, token and source id
+ok 114 - TX ingest validates payload, token and source id
+  ---
+  duration_ms: 0.622967
+  type: 'test'
+  ...
+# Subtest: device reports validate type-specific fields and are stored server-side only
+ok 115 - device reports validate type-specific fields and are stored server-side only
+  ---
+  duration_ms: 1.847333
+  type: 'test'
+  ...
+# Subtest: device writes keep only type-owned fields and never expose relay tokens
+ok 116 - device writes keep only type-owned fields and never expose relay tokens
+  ---
+  duration_ms: 1.216839
+  type: 'test'
+  ...
+# Subtest: TX source configuration keeps the token private and validates ranges
+ok 117 - TX source configuration keeps the token private and validates ranges
+  ---
+  duration_ms: 0.558212
+  type: 'test'
+  ...
+# Subtest: storage creates every table and migrates missing columns idempotently
+ok 118 - storage creates every table and migrates missing columns idempotently
+  ---
+  duration_ms: 0.839779
+  type: 'test'
+  ...
+# Subtest: device SQL escapes text values and keeps created_ts on update
+ok 119 - device SQL escapes text values and keeps created_ts on update
+  ---
+  duration_ms: 0.146962
+  type: 'test'
+  ...
+# Subtest: flow registers device routes and startup schema migration
+ok 120 - flow registers device routes and startup schema migration
+  ---
+  duration_ms: 3.53667
+  type: 'test'
+  ...
+# Subtest: device migration chain runs the seed branch exactly once per boot
+ok 121 - device migration chain runs the seed branch exactly once per boot
+  ---
+  duration_ms: 11.936766
+  type: 'test'
+  ...
+# Subtest: tower limit switch and pulse live on the device, not in global settings
+ok 122 - tower limit switch and pulse live on the device, not in global settings
+  ---
+  duration_ms: 5.033048
+  type: 'test'
+  ...
+# Subtest: command channel requires seat identity and rejects malformed requests
+ok 123 - command channel requires seat identity and rejects malformed requests
+  ---
+  duration_ms: 3.059535
+  type: 'test'
+  ...
+# Subtest: rotate 缺方位（null/空串/false）不得被当成 0 真的下发
+ok 124 - rotate 缺方位（null/空串/false）不得被当成 0 真的下发
+  ---
+  duration_ms: 0.60252
+  type: 'test'
+  ...
+# Subtest: device lease allows one seat, renews and expires after 30s
+ok 125 - device lease allows one seat, renews and expires after 30s
+  ---
+  duration_ms: 1.008734
+  type: 'test'
+  ...
+# Subtest: angle idempotency returns the first result and treats 360 as 0
+ok 126 - angle idempotency returns the first result and treats 360 as 0
+  ---
+  duration_ms: 1.411193
+  type: 'test'
+  ...
+# Subtest: rotator delays new directions after arrival
+ok 127 - rotator delays new directions after arrival
+  ---
+  duration_ms: 0.397485
+  type: 'test'
+  ...
+# Subtest: select is blocked with 423 when a TX source reports active
+ok 128 - select is blocked with 423 when a TX source reports active
+  ---
+  duration_ms: 1.975736
+  type: 'test'
+  ...
+# Subtest: 设备台账彻底不再有 enabled 定义
+ok 129 - 设备台账彻底不再有 enabled 定义
+  ---
+  duration_ms: 12.929425
+  type: 'test'
+  ...
+# Subtest: TX 源 source_id 命中设备 id 时在读侧自动绑定该设备
+ok 130 - TX 源 source_id 命中设备 id 时在读侧自动绑定该设备
+  ---
+  duration_ms: 0.807607
+  type: 'test'
+  ...
+# Subtest: TX 降级排序：功放 > 驻波表 > 电台（N1MM）
+ok 131 - TX 降级排序：功放 > 驻波表 > 电台（N1MM）
+  ---
+  duration_ms: 0.988544
+  type: 'test'
+  ...
+# Subtest: 内部发射源只在确实正在发射且未过期时出现
+ok 132 - 内部发射源只在确实正在发射且未过期时出现
+  ---
+  duration_ms: 0.265338
+  type: 'test'
+  ...
+# Subtest: 同一台设备上健康的外部上报优先，内部推断只兜底
+ok 133 - 同一台设备上健康的外部上报优先，内部推断只兜底
+  ---
+  duration_ms: 0.199999
+  type: 'test'
+  ...
+# Subtest: tower hold skeleton validates direction and channels
+ok 134 - tower hold skeleton validates direction and channels
+  ---
+  duration_ms: 0.492654
+  type: 'test'
+  ...
+# Subtest: device protocol config is validated and secrets stay out of the DTO
+ok 135 - device protocol config is validated and secrets stay out of the DTO
+  ---
+  duration_ms: 2.036891
+  type: 'test'
+  ...
+# Subtest: relay dry contacts post channel actions as JSON
+ok 136 - relay dry contacts post channel actions as JSON
+  ---
+  duration_ms: 0.947441
+  type: 'test'
+  ...
+# Subtest: relay request times out instead of hanging
+ok 137 - relay request times out instead of hanging
+  ---
+  duration_ms: 2003.29974
+  type: 'test'
+  ...
+# Subtest: select drives the relay with the mapped channel and records the port as unverified
+ok 138 - select drives the relay with the mapped channel and records the port as unverified
+  ---
+  duration_ms: 3.021594
+  type: 'test'
+  ...
+# Subtest: 自定义 MQTT 切换器的 select 走设备命令表，不再要求继电器通道
+ok 139 - 自定义 MQTT 切换器的 select 走设备命令表，不再要求继电器通道
+  ---
+  duration_ms: 32.055955
+  type: 'test'
+  ...
+# Subtest: 自定义切换器没收到 ACK 时按「已下发未验证」返回 202
+ok 140 - 自定义切换器没收到 ACK 时按「已下发未验证」返回 202
+  ---
+  duration_ms: 76.218517
+  type: 'test'
+  ...
+# Subtest: 自定义切换器 publish 失败仍是 502，不写 commanded
+ok 141 - 自定义切换器 publish 失败仍是 502，不写 commanded
+  ---
+  duration_ms: 1.119048
+  type: 'test'
+  ...
+# Subtest: 自定义切换器缺少切换命令时明确报 unknown-command
+ok 142 - 自定义切换器缺少切换命令时明确报 unknown-command
+  ---
+  duration_ms: 0.471099
+  type: 'test'
+  ...
+# Subtest: 自定义矩阵按命令声明的 in/out 参数下发口位号
+ok 143 - 自定义矩阵按命令声明的 in/out 参数下发口位号
+  ---
+  duration_ms: 0.711248
+  type: 'test'
+  ...
+# Subtest: commands only apply to matching device types
+ok 144 - commands only apply to matching device types
+  ---
+  duration_ms: 0.302058
+  type: 'test'
+  ...
+# Subtest: tower hold keeps the output closed, renews on heartbeat and times out at 1500ms
+ok 145 - tower hold keeps the output closed, renews on heartbeat and times out at 1500ms
+  ---
+  duration_ms: 1.168329
+  type: 'test'
+  ...
+# Subtest: tower release is immediate and two channels never close together
+ok 146 - tower release is immediate and two channels never close together
+  ---
+  duration_ms: 0.640787
+  type: 'test'
+  ...
+# Subtest: tower hold needs a configured channel and startup releases every output
+ok 147 - tower hold needs a configured channel and startup releases every output
+  ---
+  duration_ms: 0.635892
+  type: 'test'
+  ...
+# Subtest: tower commands go through the command channel with heartbeats and audit
+ok 148 - tower commands go through the command channel with heartbeats and audit
+  ---
+  duration_ms: 0.880097
+  type: 'test'
+  ...
+# Subtest: auto layout is deterministic and keeps every device on the canvas
+ok 149 - auto layout is deterministic and keeps every device on the canvas
+  ---
+  duration_ms: 0.469709
+  type: 'test'
+  ...
+# Subtest: layout writes validate coordinates and device ids
+ok 150 - layout writes validate coordinates and device ids
+  ---
+  duration_ms: 0.356836
+  type: 'test'
+  ...
+# Subtest: layout action writes separate rows and delete cleans them up
+ok 151 - layout action writes separate rows and delete cleans them up
+  ---
+  duration_ms: 0.47334
+  type: 'test'
+  ...
+# Subtest: snapshot prefers saved layout and falls back to auto layout
+ok 152 - snapshot prefers saved layout and falls back to auto layout
+  ---
+  duration_ms: 1.10939
+  type: 'test'
+  ...
+# Subtest: rotator model catalog drives protocol and action whitelist
+ok 153 - rotator model catalog drives protocol and action whitelist
+  ---
+  duration_ms: 0.602563
+  type: 'test'
+  ...
+# Subtest: GS-232 link sends C2/Mxxx/S and parses both reply formats
+ok 154 - GS-232 link sends C2/Mxxx/S and parses both reply formats
+  ---
+  duration_ms: 17.74969
+  type: 'test'
+  ...
+# Subtest: rotator transport resolves GS-232 from the model and requires a port
+ok 155 - rotator transport resolves GS-232 from the model and requires a port
+  ---
+  duration_ms: 1.699454
+  type: 'test'
+  ...
+# Subtest: rotctld link formats GS-232 commands and parses the position reply
+ok 156 - rotctld link formats GS-232 commands and parses the position reply
+  ---
+  duration_ms: 2.263565
+  type: 'test'
+  ...
+# Subtest: rotctld link reports timeouts and connection failures without faking success
+ok 157 - rotctld link reports timeouts and connection failures without faking success
+  ---
+  duration_ms: 33.812784
+  type: 'test'
+  ...
+# Subtest: rotator polling turns a successful read into a real state report
+ok 158 - rotator polling turns a successful read into a real state report
+  ---
+  duration_ms: 2008.638178
+  type: 'test'
+  ...
+# Subtest: rotator polling inherits the serial server address from a control link
+ok 159 - rotator polling inherits the serial server address from a control link
+  ---
+  duration_ms: 3.400721
+  type: 'test'
+  ...
+# Subtest: radio status comes from the bound seat instead of device reports
+ok 160 - radio status comes from the bound seat instead of device reports
+  ---
+  duration_ms: 4.516227
+  type: 'test'
+  ...
+# Subtest: rotator motion state follows the target and the travel window
+ok 161 - rotator motion state follows the target and the travel window
+  ---
+  duration_ms: 2.898945
+  type: 'test'
+  ...
+# Subtest: RF ports are derived from type, counts and combiner bands
+ok 162 - RF ports are derived from type, counts and combiner bands
+  ---
+  duration_ms: 0.612034
+  type: 'test'
+  ...
+# Subtest: RF links are undirected, canonical and reject unknown ports
+ok 163 - RF links are undirected, canonical and reject unknown ports
+  ---
+  duration_ms: 0.507692
+  type: 'test'
+  ...
+# Subtest: TX reachability follows port direction and prunes bands per device
+ok 164 - TX reachability follows port direction and prunes bands per device
+  ---
+  duration_ms: 0.712407
+  type: 'test'
+  ...
+# Subtest: combiner matches the band at its in port and still lands on one antenna
+ok 165 - combiner matches the band at its in port and still lands on one antenna
+  ---
+  duration_ms: 0.270834
+  type: 'test'
+  ...
+# Subtest: RF warnings flag multi-upstream antennas, combiner coverage and orphan links
+ok 166 - RF warnings flag multi-upstream antennas, combiner coverage and orphan links
+  ---
+  duration_ms: 0.275915
+  type: 'test'
+  ...
+# Subtest: ownership follows RF reachability and falls back to band matching
+ok 167 - ownership follows RF reachability and falls back to band matching
+  ---
+  duration_ms: 0.911442
+  type: 'test'
+  ...
+# Subtest: 共享矩阵选择未知时，功放归属只认自己电台到矩阵之间的那台
+ok 168 - 共享矩阵选择未知时，功放归属只认自己电台到矩阵之间的那台
+  ---
+  duration_ms: 2.708701
+  type: 'test'
+  ...
+# Subtest: 天线切换：物理可达忽略切换器指向，接通归属只看那一路
+ok 169 - 天线切换：物理可达忽略切换器指向，接通归属只看那一路
+  ---
+  duration_ms: 1.955741
+  type: 'test'
+  ...
+# Subtest: routeToAntenna 反推链路：只动本席位那一路，优先保留已有指向
+ok 170 - routeToAntenna 反推链路：只动本席位那一路，优先保留已有指向
+  ---
+  duration_ms: 0.655802
+  type: 'test'
+  ...
+# Subtest: route 指令：下发链路通到天线，冲突按席位归属判定
+ok 171 - route 指令：下发链路通到天线，冲突按席位归属判定
+  ---
+  duration_ms: 3.155251
+  type: 'test'
+  ...
+# Subtest: combiner and BPF require bands; radio stores only its addressing identity
+ok 172 - combiner and BPF require bands; radio stores only its addressing identity
+  ---
+  duration_ms: 0.371401
+  type: 'test'
+  ...
+# Subtest: RF link actions attach, dedupe and remove links; port edits clean stale links
+ok 173 - RF link actions attach, dedupe and remove links; port edits clean stale links
+  ---
+  duration_ms: 1.082004
+  type: 'test'
+  ...
+# Subtest: 切换器端口数由型号派生，与拓扑、面板同源
+ok 174 - 切换器端口数由型号派生，与拓扑、面板同源
+  ---
+  duration_ms: 1.418269
+  type: 'test'
+  ...
+# Subtest: 换型号导致端口减少：先列出失效连线，确认后才删除
+ok 175 - 换型号导致端口减少：先列出失效连线，确认后才删除
+  ---
+  duration_ms: 0.692626
+  type: 'test'
+  ...
+# Subtest: control addressing resolves direct network devices and serial-server proxies
+ok 176 - control addressing resolves direct network devices and serial-server proxies
+  ---
+  duration_ms: 0.607231
+  type: 'test'
+  ...
+# Subtest: control links only join serial-server ports to device control ports
+ok 177 - control links only join serial-server ports to device control ports
+  ---
+  duration_ms: 0.319776
+  type: 'test'
+  ...
+# Subtest: control link actions persist, dedupe and remove independently of RF links
+ok 178 - control link actions persist, dedupe and remove independently of RF links
+  ---
+  duration_ms: 1.535471
+  type: 'test'
+  ...
+# Subtest: serial server form fields reject free-form serial parameters
+ok 179 - serial server form fields reject free-form serial parameters
+  ---
+  duration_ms: 0.235415
+  type: 'test'
+  ...
+# Subtest: TX interlock only locks the switches on the transmitting path
+ok 180 - TX interlock only locks the switches on the transmitting path
+  ---
+  duration_ms: 1.240941
+  type: 'test'
+  ...
+# Subtest: TX interlock follows the selected matrix input instead of the whole matrix
+ok 181 - TX interlock follows the selected matrix input instead of the whole matrix
+  ---
+  duration_ms: 0.64172
+  type: 'test'
+  ...
+# Subtest: RF port occupancy rejects a second link on the same connector
+ok 182 - RF port occupancy rejects a second link on the same connector
+  ---
+  duration_ms: 0.276013
+  type: 'test'
+  ...
+# Subtest: draft preview exposes draft ports and validates draft links
+ok 183 - draft preview exposes draft ports and validates draft links
+  ---
+  duration_ms: 0.545938
+  type: 'test'
+  ...
+# Subtest: draft preview resolves serial addressing before anything is saved
+ok 184 - draft preview resolves serial addressing before anything is saved
+  ---
+  duration_ms: 0.287325
+  type: 'test'
+  ...
+# Subtest: save-batch assigns ids and writes devices, layouts and draft links together
+ok 185 - save-batch assigns ids and writes devices, layouts and draft links together
+  ---
+  duration_ms: 1.01485
+  type: 'test'
+  ...
+# Subtest: save-batch rejects the whole batch when a draft link conflicts
+ok 186 - save-batch rejects the whole batch when a draft link conflicts
+  ---
+  duration_ms: 0.319479
+  type: 'test'
+  ...
+# Subtest: save-batch carries draft control links onto the assigned device ids
+ok 187 - save-batch carries draft control links onto the assigned device ids
+  ---
+  duration_ms: 0.312545
+  type: 'test'
+  ...
+# Subtest: seat binding matches StationName when packets carry no ComputerName
+ok 188 - seat binding matches StationName when packets carry no ComputerName
+  ---
+  duration_ms: 0.15945
+  type: 'test'
+  ...
+# Subtest: AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断
+ok 189 - AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断
+  ---
+  duration_ms: 7.041687
+  type: 'test'
+  ...
+# Subtest: AMP1000 下发命令只走白名单，校准/工程参数一律拒绝
+ok 190 - AMP1000 下发命令只走白名单，校准/工程参数一律拒绝
+  ---
+  duration_ms: 0.730259
+  type: 'test'
+  ...
+# Subtest: Elecraft KPA500：ASCII 状态解析与串口动作白名单
+ok 191 - Elecraft KPA500：ASCII 状态解析与串口动作白名单
+  ---
+  duration_ms: 2.166776
+  type: 'test'
+  ...
+# Subtest: KPA500 命令入口：只接受型号描述表里的动作
+ok 192 - KPA500 命令入口：只接受型号描述表里的动作
+  ---
+  duration_ms: 0.472201
+  type: 'test'
+  ...
+# Subtest: ACOM：五个型号共用二进制帧，温度偏移与动作表按型号
+ok 193 - ACOM：五个型号共用二进制帧，温度偏移与动作表按型号
+  ---
+  duration_ms: 0.168296
+  type: 'test'
+  ...
+# Subtest: ACOM：72 字节和校验、状态/读数解析与温度偏移
+ok 194 - ACOM：72 字节和校验、状态/读数解析与温度偏移
+  ---
+  duration_ms: 0.641598
+  type: 'test'
+  ...
+# Subtest: ACOM：遥测启停、状态上卡与三个动作下发
+ok 195 - ACOM：遥测启停、状态上卡与三个动作下发
+  ---
+  duration_ms: 0.810399
+  type: 'test'
+  ...
+# Subtest: ACOM 命令入口：只接受三个动作，拒绝校准与 MQTT 字段
+ok 196 - ACOM 命令入口：只接受三个动作，拒绝校准与 MQTT 字段
+  ---
+  duration_ms: 0.416246
+  type: 'test'
+  ...
+# Subtest: Elecraft KPA1500：只读轮询的型号表与 ASCII 解析
+ok 197 - Elecraft KPA1500：只读轮询的型号表与 ASCII 解析
+  ---
+  duration_ms: 0.916613
+  type: 'test'
+  ...
+# Subtest: SPE Expert：三个型号共用状态串，2K 额外两层温度
+ok 198 - SPE Expert：三个型号共用状态串，2K 额外两层温度
+  ---
+  duration_ms: 0.164943
+  type: 'test'
+  ...
+# Subtest: SPE Expert：19 字段状态串解析、校验与流式拼帧
+ok 199 - SPE Expert：19 字段状态串解析、校验与流式拼帧
+  ---
+  duration_ms: 0.782889
+  type: 'test'
+  ...
+# Subtest: SPE Expert：串口只读轮询与动作拒绝
+ok 200 - SPE Expert：串口只读轮询与动作拒绝
+  ---
+  duration_ms: 0.475108
+  type: 'test'
+  ...
+# Subtest: RF-Kit RF2K-S：只读 /info 身份与版本
+ok 201 - RF-Kit RF2K-S：只读 /info 身份与版本
+  ---
+  duration_ms: 111.111458
+  type: 'test'
+  ...
+# Subtest: OM Power：2501A/3501A/4001A 走原生 TCP
+ok 202 - OM Power：2501A/3501A/4001A 走原生 TCP
+  ---
+  duration_ms: 0.320963
+  type: 'test'
+  ...
+# Subtest: OM Power：官方文本 token 解析（ST/PO/电压/SWR/频率/INFO）
+ok 203 - OM Power：官方文本 token 解析（ST/PO/电压/SWR/频率/INFO）
+  ---
+  duration_ms: 1.720077
+  type: 'test'
+  ...
+# Subtest: OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 COFF 重建
+ok 204 - OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 COFF 重建
+  ---
+  duration_ms: 1702.68914
+  type: 'test'
+  ...
+# Subtest: OM Power：文本探测超时后降级到二进制并标为未验证
+ok 205 - OM Power：文本探测超时后降级到二进制并标为未验证
+  ---
+  duration_ms: 2151.153758
+  type: 'test'
+  ...
+# Subtest: OM Power 命令入口：只接受官方文本动作
+ok 206 - OM Power 命令入口：只接受官方文本动作
+  ---
+  duration_ms: 0.908417
+  type: 'test'
+  ...
+# Subtest: AMP1000 配置：MQTT 字段白名单与口令隐藏
+ok 207 - AMP1000 配置：MQTT 字段白名单与口令隐藏
+  ---
+  duration_ms: 0.324053
+  type: 'test'
+  ...
+# Subtest: 功放型号描述表：品牌/型号解析与协议派生
+ok 208 - 功放型号描述表：品牌/型号解析与协议派生
+  ---
+  duration_ms: 0.879052
+  type: 'test'
+  ...
+# Subtest: 功放切换型号保留已配置的地址与凭据
+ok 209 - 功放切换型号保留已配置的地址与凭据
+  ---
+  duration_ms: 1.117955
+  type: 'test'
+  ...
+# Subtest: 接入模式纯派生：不接入→manual、原厂/自定义→auto，提交的 access_mode 一律忽略
+ok 210 - 接入模式纯派生：不接入→manual、原厂/自定义→auto，提交的 access_mode 一律忽略
+  ---
+  duration_ms: 0.424817
+  type: 'test'
+  ...
+# Subtest: 无接入通道的类型恒为 auto：一次无关保存不得把无源件/电台/摄像头翻成手动
+ok 211 - 无接入通道的类型恒为 auto：一次无关保存不得把无源件/电台/摄像头翻成手动
+  ---
+  duration_ms: 0.197793
+  type: 'test'
+  ...
+# Subtest: 手动设备不建连接、不轮询、不接受上报，切回自动恢复
+ok 212 - 手动设备不建连接、不轮询、不接受上报，切回自动恢复
+  ---
+  duration_ms: 4.778785
+  type: 'test'
+  ...
+# Subtest: 手动设备照常派生端口、参与波段剪枝与 TX 互锁
+ok 213 - 手动设备照常派生端口、参与波段剪枝与 TX 互锁
+  ---
+  duration_ms: 0.381263
+  type: 'test'
+  ...
+# Subtest: 接入方式范围：天线与合路器忽略该字段，手动电台仍显示 N1MM 状态
+ok 214 - 接入方式范围：天线与合路器忽略该字段，手动电台仍显示 N1MM 状态
+  ---
+  duration_ms: 1.931106
+  type: 'test'
+  ...
+# Subtest: 手动设备：操作员的指令按「人工已完成」生效，全员看到同一份状态
+ok 215 - 手动设备：操作员的指令按「人工已完成」生效，全员看到同一份状态
+  ---
+  duration_ms: 1.911094
+  type: 'test'
+  ...
+# Subtest: 手动塔方向靠按住心跳续命：1.5 秒没有 hold 就归零
+ok 216 - 手动塔方向靠按住心跳续命：1.5 秒没有 hold 就归零
+  ---
+  duration_ms: 2.833661
+  type: 'test'
+  ...
+# Subtest: 频率联动：目标频段的天线怎么选
+ok 217 - 频率联动：目标频段的天线怎么选
+  ---
+  duration_ms: 0.745214
+  type: 'test'
+  ...
+# Subtest: 频率联动：开关存在 global 里，打开即重判，非法席位键拒绝
+ok 218 - 频率联动：开关存在 global 里，打开即重判，非法席位键拒绝
+  ---
+  duration_ms: 0.480222
+  type: 'test'
+  ...
+# Subtest: 频率联动：优先天线落在天线属性里，配置与快照都透传
+ok 219 - 频率联动：优先天线落在天线属性里，配置与快照都透传
+  ---
+  duration_ms: 0.227352
+  type: 'test'
+  ...
+# Subtest: 频率联动：换频段才下发，同频段与占用中的频段不重复动手
+ok 220 - 频率联动：换频段才下发，同频段与占用中的频段不重复动手
+  ---
+  duration_ms: 0.820478
+  type: 'test'
+  ...
+# Subtest: 频率联动：发射中挂起重试，次数用完明确放弃
+ok 221 - 频率联动：发射中挂起重试，次数用完明确放弃
+  ---
+  duration_ms: 0.673213
+  type: 'test'
+  ...
+# Subtest: 频率联动：API 动作、快照字段与轮询入口
+ok 222 - 频率联动：API 动作、快照字段与轮询入口
+  ---
+  duration_ms: 9.079019
+  type: 'test'
+  ...
+# Subtest: 频率联动不替人工确认：链路上是手动切换器时联动不动手，OP 自己点照样生效
+ok 223 - 频率联动不替人工确认：链路上是手动切换器时联动不动手，OP 自己点照样生效
+  ---
+  duration_ms: 6.051011
+  type: 'test'
+  ...
+# Subtest: all eleven locales expose the same key set
+ok 224 - all eleven locales expose the same key set
+  ---
+  duration_ms: 24.896409
+  type: 'test'
+  ...
+# Subtest: no locale contains empty values or untranslated key echoes
+ok 225 - no locale contains empty values or untranslated key echoes
+  ---
+  duration_ms: 23.250916
+  type: 'test'
+  ...
+# Subtest: placeholders are identical across locales
+ok 226 - placeholders are identical across locales
+  ---
+  duration_ms: 4.434165
+  type: 'test'
+  ...
+# Subtest: no duplicate keys inside any source dictionary block
+ok 227 - no duplicate keys inside any source dictionary block
+  ---
+  duration_ms: 38.47084
+  type: 'test'
+  ...
+# Subtest: the settings/wall merge never overwrites a legacy key
+ok 228 - the settings/wall merge never overwrites a legacy key
+  ---
+  duration_ms: 0.553515
+  type: 'test'
+  ...
+# Subtest: forbidden machine-translation terms never appear
+ok 229 - forbidden machine-translation terms never appear
+  ---
+  duration_ms: 42.596448
+  type: 'test'
+  ...
+# Subtest: every locale translates the shared vocabulary instead of falling back
+ok 230 - every locale translates the shared vocabulary instead of falling back
+  ---
+  duration_ms: 4.036658
+  type: 'test'
+  ...
+# Subtest: no locale mixes Chinese into a non-CJK translation
+ok 231 - no locale mixes Chinese into a non-CJK translation
+  ---
+  duration_ms: 2.02395
+  type: 'test'
+  ...
+# Subtest: every schema field and enum has dictionary entries
+ok 232 - every schema field and enum has dictionary entries
+  ---
+  duration_ms: 1.255697
+  type: 'test'
+  ...
+# Subtest: every literal t() key used by the UI still resolves
+ok 233 - every literal t() key used by the UI still resolves
+  ---
+  duration_ms: 81.143931
+  type: 'test'
+  ...
+# Subtest: every dev-namespaced key used by the UI resolves in all languages
+ok 234 - every dev-namespaced key used by the UI resolves in all languages
+  ---
+  duration_ms: 146.432078
+  type: 'test'
+  ...
+# Subtest: every data-i18n key in the wall shell resolves in all languages
+ok 235 - every data-i18n key in the wall shell resolves in all languages
+  ---
+  duration_ms: 1.649024
+  type: 'test'
+  ...
+# Subtest: the wall translator resolves composed keys and placeholders
+ok 236 - the wall translator resolves composed keys and placeholders
+  ---
+  duration_ms: 2.512386
+  type: 'test'
+  ...
+# Subtest: wall and toolbar strings are no longer hard-coded
+ok 237 - wall and toolbar strings are no longer hard-coded
+  ---
+  duration_ms: 11.336322
+  type: 'test'
+  ...
+# Subtest: 未绑定电台只生成空席：有号、无 radio_ids、不写回设备，OP 席位表为空
+ok 238 - 未绑定电台只生成空席：有号、无 radio_ids、不写回设备，OP 席位表为空
+  ---
+  duration_ms: 3.095785
+  type: 'test'
+  ...
+# Subtest: 设备电台按 config.seat 归席，席位键由 computer+RadioName 反查
+ok 239 - 设备电台按 config.seat 归席，席位键由 computer+RadioName 反查
+  ---
+  duration_ms: 32.615534
+  type: 'test'
+  ...
+# Subtest: 一席最多 2 台电台：第三台同号被拒绝，两台合法
+ok 240 - 一席最多 2 台电台：第三台同号被拒绝，两台合法
+  ---
+  duration_ms: 16.279772
+  type: 'test'
+  ...
+# Subtest: X-DX-Seat 认 S1，也兼容旧实时键反查；租约与审计统一用稳定键
+ok 241 - X-DX-Seat 认 S1，也兼容旧实时键反查；租约与审计统一用稳定键
+  ---
+  duration_ms: 6.354815
+  type: 'test'
+  ...
+# Subtest: 离线判定是 UDP 与 TX 源的「且」：任一路由在报就不算离线
+ok 242 - 离线判定是 UDP 与 TX 源的「且」：任一路由在报就不算离线
+  ---
+  duration_ms: 3.904054
+  type: 'test'
+  ...
+# Subtest: 超过 1 小时的席位被拒绝一切控制命令
+ok 243 - 超过 1 小时的席位被拒绝一切控制命令
+  ---
+  duration_ms: 1.566791
+  type: 'test'
+  ...
+# Subtest: TX 源沿 RF 向上游，遇切换器即停；合路器下游共享给所有上游席位
+ok 244 - TX 源沿 RF 向上游，遇切换器即停；合路器下游共享给所有上游席位
+  ---
+  duration_ms: 4.937698
+  type: 'test'
+  ...
+# Subtest: 接管离线席位前先把它改到空闲可达天线，失败则明确拒绝
+ok 245 - 接管离线席位前先把它改到空闲可达天线，失败则明确拒绝
+  ---
+  duration_ms: 6.595889
+  type: 'test'
+  ...
+# Subtest: 在线但未满 1 小时的席位仍视为占用，不允许抢占
+ok 246 - 在线但未满 1 小时的席位仍视为占用，不允许抢占
+  ---
+  duration_ms: 1.304824
+  type: 'test'
+  ...
+# Subtest: 塔由天线父链自动推导：一塔多天线只出一张，链路外塔不出现
+ok 247 - 塔由天线父链自动推导：一塔多天线只出一张，链路外塔不出现
+  ---
+  duration_ms: 1.027594
+  type: 'test'
+  ...
+# Subtest: SO2R 两路不同天线：两副天线的旋转器都显示，共用塔只出一张
+ok 248 - SO2R 两路不同天线：两副天线的旋转器都显示，共用塔只出一张
+  ---
+  duration_ms: 1.395175
+  type: 'test'
+  ...
+# Subtest: SO2R 两路接同一天线：链路与旋转器/塔全部去重
+ok 249 - SO2R 两路接同一天线：链路与旋转器/塔全部去重
+  ---
+  duration_ms: 11.172206
+  type: 'test'
+  ...
+# Subtest: 链路 DTO：切换器只作路由节点；功放只算切换器之前的
+ok 250 - 链路 DTO：切换器只作路由节点；功放只算切换器之前的
+  ---
+  duration_ms: 3.9869
+  type: 'test'
+  ...
+# Subtest: 跨波段手动选天线被拒绝并提示
+ok 251 - 跨波段手动选天线被拒绝并提示
+  ---
+  duration_ms: 0.982829
+  type: 'test'
+  ...
+# Subtest: 快捷转向预设按「席位 + 旋转器」存服务端，空槽保持为空
+ok 252 - 快捷转向预设按「席位 + 旋转器」存服务端，空槽保持为空
+  ---
+  duration_ms: 2.104712
+  type: 'test'
+  ...
+# Subtest: by_seat 只含有绑定电台的席位，并带离线状态与链路字段
+ok 253 - by_seat 只含有绑定电台的席位，并带离线状态与链路字段
+  ---
+  duration_ms: 0.587525
+  type: 'test'
+  ...
+# [switch] ZSERVER status port 50335 bind failed: EADDRINUSE
+# Subtest: AG legacy frame encodes length, header and payload
+ok 254 - AG legacy frame encodes length, header and payload
+  ---
+  duration_ms: 1.27782
+  type: 'test'
+  ...
+# Subtest: AG legacy stream parser keeps incomplete tails
+ok 255 - AG legacy stream parser keeps incomplete tails
+  ---
+  duration_ms: 0.519652
+  type: 'test'
+  ...
+# Subtest: AG 0x401 ports tolerate one or two seven-field blocks
+ok 256 - AG 0x401 ports tolerate one or two seven-field blocks
+  ---
+  duration_ms: 1.076661
+  type: 'test'
+  ...
+# Subtest: AG 0x412 and 0x082 payloads become antenna and band rows
+ok 257 - AG 0x412 and 0x082 payloads become antenna and band rows
+  ---
+  duration_ms: 0.309923
+  type: 'test'
+  ...
+# Subtest: AG band masks expand to band names
+ok 258 - AG band masks expand to band names
+  ---
+  duration_ms: 0.317756
+  type: 'test'
+  ...
+# Subtest: AG v4 list and port lines parse into the same shape
+ok 259 - AG v4 list and port lines parse into the same shape
+  ---
+  duration_ms: 0.917178
+  type: 'test'
+  ...
+# Subtest: AG v4 response envelope is decoded
+ok 260 - AG v4 response envelope is decoded
+  ---
+  duration_ms: 0.342068
+  type: 'test'
+  ...
+# Subtest: ZSERVER command is JSON and status is matched by id/host
+ok 261 - ZSERVER command is JSON and status is matched by id/host
+  ---
+  duration_ms: 0.457912
+  type: 'test'
+  ...
+# Subtest: Green Heron frame carries radio and antenna after US separator
+ok 262 - Green Heron frame carries radio and antenna after US separator
+  ---
+  duration_ms: 0.813595
+  type: 'test'
+  ...
+# Subtest: wa4mcm ASCII select/query and replies
+ok 263 - wa4mcm ASCII select/query and replies
+  ---
+  duration_ms: 0.753346
+  type: 'test'
+  ...
+# Subtest: Amplitec status frame exposes remote/manual and position
+ok 264 - Amplitec status frame exposes remote/manual and position
+  ---
+  duration_ms: 10.406207
+  type: 'test'
+  ...
+# Subtest: RCS-4 frame checksums the four bytes
+ok 265 - RCS-4 frame checksums the four bytes
+  ---
+  duration_ms: 2.851172
+  type: 'test'
+  ...
+# Subtest: Station Genius frames are fixed 64 bytes with key codes
+ok 266 - Station Genius frames are fixed 64 bytes with key codes
+  ---
+  duration_ms: 0.306255
+  type: 'test'
+  ...
+# Subtest: Six2Two topics address one relay per input/output pair
+ok 267 - Six2Two topics address one relay per input/output pair
+  ---
+  duration_ms: 0.127441
+  type: 'test'
+  ...
+# Subtest: switch model catalog resolves by type and marks Stack Match unsupported
+ok 268 - switch model catalog resolves by type and marks Stack Match unsupported
+  ---
+  duration_ms: 0.67738
+  type: 'test'
+  ...
+# Subtest: switch config normalizes protocol, counts and rejects unsupported models
+ok 269 - switch config normalizes protocol, counts and rejects unsupported models
+  ---
+  duration_ms: 3.096813
+  type: 'test'
+  ...
+# Subtest: mapping derives port bands from the RF topology and follows changes immediately
+ok 270 - mapping derives port bands from the RF topology and follows changes immediately
+  ---
+  duration_ms: 2.05767
+  type: 'test'
+  ...
+# Subtest: parallel antennas behind one port are unioned, not first-link-wins
+ok 271 - parallel antennas behind one port are unioned, not first-link-wins
+  ---
+  duration_ms: 0.38186
+  type: 'test'
+  ...
+# Subtest: manual fallback is silent when it agrees and explicit when it conflicts
+ok 272 - manual fallback is silent when it agrees and explicit when it conflicts
+  ---
+  duration_ms: 0.601343
+  type: 'test'
+  ...
+# Subtest: device readback still wins over topology and manual
+ok 273 - device readback still wins over topology and manual
+  ---
+  duration_ms: 0.415405
+  type: 'test'
+  ...
+# Subtest: snapshot exposes topology mapping per port without manual configuration
+ok 274 - snapshot exposes topology mapping per port without manual configuration
+  ---
+  duration_ms: 153.382705
+  type: 'test'
+  ...
+# Subtest: AG select is pending until readback and never writes ports early
+ok 275 - AG select is pending until readback and never writes ports early
+  ---
+  duration_ms: 3.902011
+  type: 'test'
+  ...
+# Subtest: switches keep independent namespaces and verified/unverified state
+ok 276 - switches keep independent namespaces and verified/unverified state
+  ---
+  duration_ms: 3.784653
+  type: 'test'
+  ...
+# Subtest: unsupported model and read-only model are rejected before any transport
+ok 277 - unsupported model and read-only model are rejected before any transport
+  ---
+  duration_ms: 5.361104
+  type: 'test'
+  ...
+# Subtest: rf.findPort keeps switch in/ant and matrix in/out directions
+ok 278 - rf.findPort keeps switch in/ant and matrix in/out directions
+  ---
+  duration_ms: 4.1328
+  type: 'test'
+  ...
+# Subtest: RCS-4 select opens every port before setting the target
+ok 279 - RCS-4 select opens every port before setting the target
+  ---
+  duration_ms: 6.651625
+  type: 'test'
+  ...
+# Subtest: Six2Two remembers the previous topic per input, not per device
+ok 280 - Six2Two remembers the previous topic per input, not per device
+  ---
+  duration_ms: 2.050043
+  type: 'test'
+  ...
+# Subtest: AG uses an active probe and refuses to guess while mode is unknown
+ok 281 - AG uses an active probe and refuses to guess while mode is unknown
+  ---
+  duration_ms: 3.739264
+  type: 'test'
+  ...
+# Subtest: AG recognises legacy frames and keeps a re-probe path
+ok 282 - AG recognises legacy frames and keeps a re-probe path
+  ---
+  duration_ms: 1.191678
+  type: 'test'
+  ...
+# Subtest: ZSERVER select leaves over UDP and a status broadcast flips the port to verified
+ok 283 - ZSERVER select leaves over UDP and a status broadcast flips the port to verified
+  ---
+  duration_ms: 1.518143
+  type: 'test'
+  ...
+# Subtest: ZSERVER status port binding failure is reported instead of silently losing readback
+ok 284 - ZSERVER status port binding failure is reported instead of silently losing readback
+  ---
+  duration_ms: 1.722711
+  type: 'test'
+  ...
+# Subtest: Green Heron select writes the SET_SWITCH frame and SWITCHUPDATE verifies the port
+ok 285 - Green Heron select writes the SET_SWITCH frame and SWITCHUPDATE verifies the port
+  ---
+  duration_ms: 0.673005
+  type: 'test'
+  ...
+# Subtest: wa4mcm select writes A<n> and an A<n> reply verifies the port
+ok 286 - wa4mcm select writes A<n> and an A<n> reply verifies the port
+  ---
+  duration_ms: 0.503962
+  type: 'test'
+  ...
+# Subtest: Amplitec status frame verifies readback without ever sending a select
+ok 287 - Amplitec status frame verifies readback without ever sending a select
+  ---
+  duration_ms: 0.472951
+  type: 'test'
+  ...
+# Subtest: Station Genius connects with 0x89, keeps alive with 0x84 and selects a key frame
+ok 288 - Station Genius connects with 0x89, keeps alive with 0x84 and selects a key frame
+  ---
+  duration_ms: 0.434379
+  type: 'test'
+  ...
+# Subtest: AG without any reply falls back to legacy and keeps polling
+ok 289 - AG without any reply falls back to legacy and keeps polling
+  ---
+  duration_ms: 657.286712
+  type: 'test'
+  ...
+1..289
+# tests 289
+# suites 0
+# pass 289
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9803.451691

@@ -1,0 +1,64 @@
+### T1/T2: 静默设备 202（未回执）+ 会回 ACK 设备原路径
+
+==== seed second chain: radio-2 (S2) -> sw-ok -> ant-15 ====
+radio-2 200 {"ok":true,"created":false,"device":{"id":"radio-2","name":"Radio 2","type":"radio","parent_id":null,"bands":[],"install_offset_deg":0,"access_mode":"auto","access_method":"n1mm","travel_timeout_sec":0,"notes":"","config":{"seat":2},"layout":null,"port_plan":null,"layout_saved":false,"has_relay_token":false,"created_ts":"2027-01-01T16:09:33.011Z","updated_ts":"2027-01-01T16:18:16.396Z","access":{"logger":"n1mm","identity":{"computer":"","radio_name":"","station_name":"","callsign":"","radio_nr":0,"seat":"2"}}},"removed_links":0,"removed_control_links":0}
+ant-15 200 {"ok":true,"created":false,"device":{"id":"ant-15","name":"15m Yagi","type":"antenna","parent_id":null,"bands":["15m"],"install_offset_deg":0,"access_mode":"auto","access_method":"","travel_timeout_sec":0,"notes":"","config":{},"layout":null,"port_plan":null,"layout_saved":false,"has_relay_token":false,"created_ts":"2027-01-01T16:09:33.019Z","updated_ts":"2027-01-01T16:18:16.403Z","access":{}},"removed_links":0,"removed_control_links":0}
+sw-ok 200 {"ok":true,"created":false,"device":{"id":"sw-ok","name":"1x5 MQTT (ack)","type":"switch","parent_id":null,"bands":[],"install_offset_deg":0,"access_mode":"auto","access_method":"custom","travel_timeout_sec":0,"notes":"","config":{"protocol":"relay","out_count":5},"layout":null,"port_plan":{"source"
+link 200 {"ok":true,"duplicate":true,"link":{"link_id":"rf:radio-2:out~sw-ok:in","a_device":"radio-2","a_port":"out","b_device":"sw-ok","b_port":"in","created_ts":"2027-01-01T16:09:33.037Z"}}
+link 200 {"ok":true,"duplicate":true,"link":{"link_id":"rf:ant-15:in~sw-ok:ant1","a_device":"ant-15","a_port":"in","b_device":"sw-ok","b_port":"ant1","created_ts":"2027-01-01T16:09:33.044Z"}}
+
+==== T1 route through silent device (no ACK) => 202 + ack:false ====
+elapsed_ms 1512
+http 202 {"ok":true,"command_id":"cmd-myd75rsd-1h","target_antenna_id":"ant-20","steps":[{"device_id":"sw-ack","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-ack"]}
+snapshot sw-ack: state=unverified online=true commanded={"in":"ant1"}
+snapshot sw-ack: configured=true protocol=mqtt
+switch selection null
+
+==== T2 route through acking device => 202 + ack:true (原有成功路径) ====
+elapsed_ms 60
+http 202 {"ok":true,"command_id":"cmd-myd75syq-1j","target_antenna_id":"ant-15","steps":[{"device_id":"sw-ok","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+snapshot sw-ok: state=unverified online=true commanded={"in":"ant1"} protocol=mqtt configured=true
+
+==== T1b direct select on silent switch ====
+http 202 {"ok":true,"command_id":"cmd-myd75t0n-1l","duplicate":false,"dispatched":true,"port":"in","outlet":"ant2","channel":null,"verified":false,"state":"unverified","protocol_verified":true,"interlock":"not-enabled","ack":false,"warning":"ack-timeout"}
+snapshot sw-ack: state=unverified commanded={"in":"ant2"}
+
+### T3b: broker 不可达 -> 502，不写 commanded
+
+==== T3b 新建 sw-down（端口无人监听） ====
+save 201 true
+radio 201 {"ok":true,"created":true,"device":{"id":"radio-8","name":"Radio 8","type":"radio","parent_id":null,"bands":[],"install_
+link 201
+ant80 201
+link2 201
+route 502 elapsed_ms 10 {"ok":false,"command_id":"cmd-myd75ui2-1m","error":"transport-connect","failed_device_id":"sw-down","applied":[]}
+switch view {"state":"waiting","commanded":null,"online":false}
+
+### T4: ACK 保存语义（预设/非预设）
+
+==== T4a 设备页普通保存（表单不带 ack）：ACK 必须保留 ====
+before ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+save http 200 created false
+after  ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+
+==== T4b 显式 ack:null（预设切换器）：预期关闭 ACK ====
+save http 200
+after  ack {"topic":"heartbeat","match":"msg_id","timeout_ms":15000}
+
+==== T4c 非预设自定义切换器：ack:null 是否关闭 ====
+create http 201 {"ok":true,"created":true,"device":{"id":"sw-custom","name":"自定义 MQTT","type":"switch","parent_id":null,"bands":[],"install_offset_deg":0,"access_mode":"auto","
+created ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1200}
+omit save http 200
+omit  ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1200}
+null save http 200
+null  ack undefined
+
+### T5: 保存 201 -> route 202
+
+==== T5 save(201) -> route(202) ====
+save 201 created true
+radio/ant 201 201
+link1 201
+link2 201
+route 202 {"ok":true,"command_id":"cmd-myd75uvt-1o","target_antenna_id":"ant-30","steps":[{"device_id":"sw-save","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-save"]}
+switch view {"state":"unverified","commanded":{"in":"ant1"},"configured":true,"protocol":"mqtt","online":true}
