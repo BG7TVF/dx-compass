@@ -2239,17 +2239,17 @@ export function createOpPage(ctx) {
     function linkNoteText(entry) {
         if (!entry) return t('op.station.linkOff');
         if (!entry.enabled) return t('op.station.linkOff');
+        const radio = radioOf(stationSeatKey() || currentSeat());
+        const freqKhz = Number(radio && radio.freqKhz);
+        const reported = Number.isFinite(freqKhz) && freqKhz > 0;
+        /* 表外频率优先于任何旧结论：QSY 出已知波段后，last 里上一个波段的
+         * 结论已经失效，不能继续挂在结论栏上。 */
+        if (reported && !bandOfKhz(freqKhz)) return t('op.station.outOfBand');
+        /* 0 / 无读数按"未上报"处理（徽标此时也是 --）：没有当前频率就没有
+         * 判定依据，结论栏说还没有判定结果，不猜表外、也不沿用旧结论。 */
+        if (!reported) return t('op.station.linkWaiting');
         const last = entry.last;
-        if (!last || !last.reason) {
-            /* 电台报了频率却不在任何已知波段：联动没有结论可给，就该说清
-             * 是"频率在表外"，不能让它一直停在"等待频段判定结果"。 */
-            const radio = radioOf(stationSeatKey() || currentSeat());
-            const freqKhz = Number(radio && radio.freqKhz);
-            if (Number.isFinite(freqKhz) && freqKhz > 0 && !currentBand()) {
-                return t('op.station.outOfBand');
-            }
-            return t('op.station.linkWaiting');
-        }
+        if (!last || !last.reason) return t('op.station.linkWaiting');
         const key = 'op.station.reason.' + last.reason;
         const label = t(key);
         const reason = label === key ? last.reason : label;
