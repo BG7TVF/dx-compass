@@ -744,10 +744,10 @@ test('ACK settings survive an edit that omits them; explicit null disables them'
     assert.deepEqual(omitted.access_json.ack,
         {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
 
-    // 显式 ack:null = 现场设备不回执，明确关闭等待。
+    // 显式 ack:null = 现场设备不回执，明确关闭等待；持久化为 false 便于后续保存区分。
     const disabled = submitAccess({ack: null});
     assert.equal(disabled.ok, true, disabled.error);
-    assert.equal(disabled.access_json.ack, undefined);
+    assert.equal(disabled.access_json.ack, false);
 });
 
 test('preset devices honour explicit ack:null and only fill ACK when omitted', () => {
@@ -769,7 +769,7 @@ test('preset devices honour explicit ack:null and only fill ACK when omitted', (
     // 显式 ack:null：现场设备不回执，必须保持关闭，不能被预设填回。
     const disabled = submitPreset({ack: null});
     assert.equal(disabled.ok, true, disabled.error);
-    assert.equal(disabled.access_json.ack, undefined);
+    assert.equal(disabled.access_json.ack, false);
 
     // 关闭过 ACK 的设备，后续普通保存（表单仍不带 ack）也要保持关闭。
     const existingNull = {
@@ -777,7 +777,7 @@ test('preset devices honour explicit ack:null and only fill ACK when omitted', (
         access_json: JSON.stringify(Object.assign({}, base, {
             fields: omitted.access_json.fields,
             commands: omitted.access_json.commands,
-            ack: null
+            ack: false
         }))
     };
     const stillOff = access.normalizeAccess({
@@ -785,7 +785,43 @@ test('preset devices honour explicit ack:null and only fill ACK when omitted', (
         access: Object.assign({}, base)
     }, {devices: [], existing: existingNull, serialAvailable: true});
     assert.equal(stillOff.ok, true, stillOff.error);
-    assert.equal(stillOff.access_json.ack, undefined);
+    assert.equal(stillOff.access_json.ack, false);
+});
+
+test('explicit ACK off survives repeated real save round-trips', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const ctx = makeContext();
+    const connection = {host: '10.10.100.123', topic_prefix: 'test/switch'};
+    const created = service.handle(ctx, [], {
+        action: 'save',
+        device: {
+            id: 'sw-ack-save', name: 'SW', type: 'switch', access_method: 'custom',
+            config: {out_count: 5},
+            access: {protocol: 'mqtt', preset: 'dx-json-switch', connection, ack: null}
+        }
+    }, now);
+    assert.equal(created.status, 201, JSON.stringify(created.payload));
+    assert.equal(created.payload.device.access.ack, false, '关闭状态要落库为 false');
+
+    // 模拟数据库行，再走一次普通保存（界面表单不会带 ack）。
+    const stored = {
+        kind: 'device', id: 'sw-ack-save', name: 'SW', type: 'switch', parent_id: null,
+        access_method: 'custom', access_mode: 'auto',
+        access_json: JSON.stringify(created.payload.device.access),
+        config_json: JSON.stringify(created.payload.device.config),
+        created_ts: now.toISOString(), updated_ts: now.toISOString()
+    };
+    const again = service.handle(ctx, [stored], {
+        action: 'save',
+        device: {
+            id: 'sw-ack-save', name: 'SW', type: 'switch', access_method: 'custom',
+            config: {out_count: 5},
+            access: {protocol: 'mqtt', preset: 'dx-json-switch', connection}
+        }
+    }, now);
+    assert.equal(again.status, 200, JSON.stringify(again.payload));
+    assert.equal(again.payload.device.access.ack, false,
+        '普通保存不能把显式关闭的 ACK 又填回 15000ms');
 });
 
 test('credentials survive a save that omits or blanks them', () => {

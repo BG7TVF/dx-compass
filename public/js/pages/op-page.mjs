@@ -3067,6 +3067,14 @@ export function createOpPage(ctx) {
             if (refresh) await loadDevices();
             return true;
         } catch (error) {
+            /* transport 层在客户端超时/中止时抛 TimeoutError / AbortError。
+             * 请求可能已经到达服务端并执行，不能按「指令发送失败」回滚；
+             * 按未回执提示，保留当前界面等下一次快照对账。 */
+            if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+                deviceFeedback(feedbackHost(card, device), true,
+                    t('op.device.commandUnacked'), 'warn');
+                return false;
+            }
             const message = t('op.device.commandFailed') + errorNote(null, error);
             if (refresh) {
                 try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }

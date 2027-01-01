@@ -1232,3 +1232,19 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     assert.match(css, /\.op-bottom-note\.op-antswitch-pending\s*\{[^}]*color: var\(--yellow\)/);
     assert.match(css, /\.op-bottom-note\.bad\s*\{[^}]*color: var\(--red\)/);
 });
+
+test('preset command rows keep clamp and preset identity when the form saves', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 界面没有 clamp 编辑入口：必须用隐藏字段把 preset 命令的 transform/preset 原样带回，
+    // 否则保存已存在的预设切换器会 400（select.outlet 需要 range）。
+    assert.match(page, /name="cmd_transforms"/);
+    assert.match(page, /name="cmd_preset"/);
+    assert.match(page, /binding\.transform = transform/);
+    assert.match(page, /command\.preset = true/);
+});
+
+test('OP treats a client-side command timeout as sent-but-unacknowledged', () => {
+    const page = read('public', 'js', 'pages', 'op-page.mjs');
+    assert.match(page, /error\.name === 'TimeoutError' \|\| error\.name === 'AbortError'/);
+    assert.match(page, /t\('op\.device\.commandUnacked'\), 'warn'/);
+});
