@@ -14,6 +14,8 @@
 
     const GAP = {
         de: {
+            "dev.deleteDone": "Gerät gelöscht",
+            "dev.rf.dropHint": "Zum Verbinden auf einem anderen quadratischen HF-Port loslassen; auf leerer Fläche wird keine Leitung erstellt.",
             "menu": "Menü",
             "op.top.total": "Sitzung",
             "rdAurora": "Aurora (OVATION)",
@@ -448,6 +450,8 @@
             "op.camera.lost": "Kein Signal"
         },
         fr: {
+            "dev.deleteDone": "Appareil supprimé",
+            "dev.rf.dropHint": "Relâchez sur un autre port RF carré pour connecter ; sur le vide, aucun câble n’est créé.",
             "menu": "Menu",
             "op.top.total": "Séance",
             "rdAurora": "Aurore (OVATION)",
@@ -882,6 +886,8 @@
             "op.camera.lost": "Pas de signal"
         },
         es: {
+            "dev.deleteDone": "Dispositivo eliminado",
+            "dev.rf.dropHint": "Suelte sobre otro puerto RF cuadrado para conectar; en el vacío no se crea ningún cable.",
             "menu": "Menú",
             "op.top.total": "Sesión",
             "rdAurora": "Aurora (OVATION)",
@@ -1316,6 +1322,8 @@
             "op.camera.lost": "Sin señal"
         },
         pt: {
+            "dev.deleteDone": "Dispositivo excluído",
+            "dev.rf.dropHint": "Solte sobre outro porto RF quadrado para ligar; em área vazia nenhum cabo é criado.",
             "menu": "Menu",
             "op.top.total": "Sessão",
             "rdAurora": "Aurora (OVATION)",
@@ -1750,6 +1758,8 @@
             "op.camera.lost": "Sem sinal"
         },
         ru: {
+            "dev.deleteDone": "Устройство удалено",
+            "dev.rf.dropHint": "Отпустите на другом квадратном RF-порту, чтобы соединить; на пустом месте кабель не создаётся.",
             "menu": "Меню",
             "op.top.total": "Сессия",
             "rdAurora": "Аврора (OVATION)",
@@ -2184,6 +2194,8 @@
             "op.camera.lost": "Нет сигнала"
         },
         it: {
+            "dev.deleteDone": "Dispositivo eliminato",
+            "dev.rf.dropHint": "Rilascia su un altro porta RF quadrata per collegare; sul vuoto non viene creato alcun cavo.",
             "menu": "Menu",
             "op.top.total": "Sessione",
             "rdAurora": "Aurora (OVATION)",
@@ -2618,6 +2630,8 @@
             "op.camera.lost": "Nessun segnale"
         },
         ar: {
+            "dev.deleteDone": "تم حذف الجهاز",
+            "dev.rf.dropHint": "أفلت فوق منفذ RF مربع آخر للربط؛ الإفلات في الفراغ لا ينشئ كابلًا.",
             "menu": "القائمة",
             "op.top.total": "جلسة",
             "rdAurora": "أورورا (OVATION)",
@@ -3052,6 +3066,8 @@
             "op.camera.lost": "لا توجد إشارة"
         },
         ko: {
+            "dev.deleteDone": "장치가 삭제되었습니다",
+            "dev.rf.dropHint": "연결하려면 다른 사각 RF 포트 위에서 놓으세요. 빈 곳에서 놓으면 케이블이 생성되지 않습니다.",
             "menu": "메뉴",
             "op.top.total": "세션",
             "rdAurora": "오로라 (OVATION)",
@@ -3486,6 +3502,8 @@
             "op.camera.lost": "신호 없음"
         },
         ja: {
+            "dev.deleteDone": "デバイスを削除しました",
+            "dev.rf.dropHint": "接続するには別の四角い RF ポート上で離してください。空白で離してもケーブルは作成されません。",
             "menu": "メニュー",
             "op.top.total": "セッション",
             "rdAurora": "オーロラ (OVATION)",

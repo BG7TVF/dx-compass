@@ -2546,6 +2546,12 @@ export function createDevicesPage(ctx) {
                 </select></label>`
             : '';
         const parts = customConnectionParts(protocol, String(connection.via || ''), connection, value);
+        /* MQTT 设备显式 ACK 开关：不勾 = 发出去即完成；勾选 = 等 heartbeat 回执。
+         * 预设默认带 ack，所以现场能直接看到它是开着的。 */
+        const ackToggle = protocol === 'mqtt'
+            ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${access.ack ? ' checked' : ''}>ACK</label>
+               <input type="hidden" name="custom_ack_json" value="${esc(access.ack && typeof access.ack === 'object' ? JSON.stringify(access.ack) : '')}">`
+            : '';
         const probe = value.id
             ? `<button class="dev-btn" type="button" id="devProbeAccess">${esc(t('dev.custom.probe'))}</button><span class="dev-note" id="devProbeResult"></span>`
             : `<span class="dev-note">${esc(t('dev.custom.probeDraft'))}</span>`;
@@ -2554,6 +2560,7 @@ export function createDevicesPage(ctx) {
             <div class="dev-grid" data-conn="1">
                 <label>${t('dev.custom.protocol')}<select name="custom_protocol">${protocolOptions}</select></label>
                 ${presetSelect}
+                ${ackToggle}
                 ${parts.core}
             </div>
             <p class="dev-note" data-conn="1">${esc(t('dev.custom.minimumHint'))}</p>
@@ -2726,6 +2733,19 @@ export function createDevicesPage(ctx) {
             .map(row => collectFieldRow(row, kind)).filter(Boolean);
         access.commands = [...form.querySelectorAll('[data-kind="command"]')]
             .map(row => collectCommandRow(row, kind)).filter(Boolean);
+        /* ACK 开关：不勾提交 false（持久关闭），勾选沿用原对象或让后端套默认值。 */
+        const ackBox = form.querySelector('[name="custom_ack"]');
+        if (ackBox && protocol === 'mqtt') {
+            if (!ackBox.checked) {
+                access.ack = false;
+            } else {
+                let existingAck = null;
+                try {
+                    existingAck = JSON.parse(String((form.querySelector('[name="custom_ack_json"]') || {}).value || ''));
+                } catch (error) { existingAck = null; }
+                access.ack = existingAck && typeof existingAck === 'object' ? existingAck : true;
+            }
+        }
         return access;
     }
 
@@ -3838,6 +3858,7 @@ export function createDevicesPage(ctx) {
         clearPendingForm();
         await refresh({force: true});
         await refreshDraftPreview();
+        showToast(t('dev.deleteDone'), 1800);
     }
 
     function wouldCycleClient(childId, parentId) {
@@ -4248,15 +4269,21 @@ export function createDevicesPage(ctx) {
         const portEl = targetEl ? targetEl.closest('.dev-rf-port') : null;
         renderWires(canvasNodes());
         if (!portEl) {
-            // 方形射频口只能连方形射频口。
+            // 方形射频口只能连方形射频口。落在空白处不是「什么都没发生」：
+            // 必须提示用户要拖到另一个方形口上松开，否则会反复试十几次。
             if (targetEl && targetEl.closest('[data-ctl-device], .dev-ctl-port')) {
                 showToast(errorText('mixed-ports'));
+            } else {
+                showToast(t('dev.rf.dropHint'));
             }
             return;
         }
         const to = {deviceId: portEl.dataset.rfDevice, port: portEl.dataset.rfPort};
         if (!to.deviceId || !to.port) return;
-        if (to.deviceId === from.deviceId && to.port === from.port) return;
+        if (to.deviceId === from.deviceId && to.port === from.port) {
+            showToast(t('dev.rf.dropHint'));
+            return;
+        }
         await connectRfPorts(from, to);
     }
 
