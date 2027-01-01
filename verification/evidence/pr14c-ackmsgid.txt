@@ -1,0 +1,27 @@
+
+==== A1 data.ack_msg_id ====
+route http 202 elapsed_ms 77 {"ok":true,"command_id":"cmd-myd8md8e-e","target_antenna_id":"ant-15","steps":[{"device_id":"sw-data","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+VERDICT A1 data.ack_msg_id ACK 命中 PASS（77ms，无 warning）
+runtime values {"state":0,"out_count":5,"position":2,"ports":{"in":"ant2"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":0,"selected_out":1} (waited_ms 12311)
+VERDICT A1 data.ack_msg_id 状态解析 FAIL（{"state":0,"out_count":5,"position":2,"ports":{"in":"ant2"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":0,"selected_out":1}）
+
+==== A2 根上 ack_msg_id ====
+route http 202 elapsed_ms 72 {"ok":true,"command_id":"cmd-myd8mmsi-g","target_antenna_id":"ant-30","steps":[{"device_id":"sw-root","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+VERDICT A2 根上 ack_msg_id ACK 命中 PASS（72ms，无 warning）
+runtime values {"state":0,"out_count":5,"position":1,"ports":{"in":"ant1"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":0,"selected_out":1} (waited_ms 12)
+VERDICT A2 根上 ack_msg_id 状态解析 PASS（position=1 switching=false out_count=5 ports={"in":"ant1"}）
+
+==== A3 换出口（data.ack_msg_id, ant2） ====
+route http 202 elapsed_ms 70 {"ok":true,"command_id":"cmd-myd8mmuv-i","target_antenna_id":"ant-16","steps":[{"device_id":"sw-data","port":"in","outlet":"ant2","status":202}],"preempted":[]}
+VERDICT A3 换出口（data.ack_msg_id, ant2） ACK 命中 PASS（70ms，无 warning）
+runtime values {"state":0,"out_count":5,"position":2,"ports":{"in":"ant2"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":0,"selected_out":2} (waited_ms 12)
+VERDICT A3 换出口（data.ack_msg_id, ant2） 状态解析 PASS（position=2 switching=false out_count=5 ports={"in":"ant2"}）
+
+==== A4 切回 ant1，确认端口跟随（双向） ====
+route http 202 {"ok":true,"command_id":"cmd-myd8mmx6-k","target_antenna_id":"ant-15","steps":[{"device_id":"sw-data","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+runtime values {"state":0,"out_count":5,"position":2,"ports":{"in":"ant2"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":0,"selected_out":1}
+VERDICT A4 FAIL
+
+==== A5 控制投影：controls.ports / switch_state ====
+controls sw-data {"lease":{"seat":"S2","expires_ms":1798822792890},"last_commander":"S2","last_command":"select","last_command_id":"cmd-myd8mmx6-l","target_azimuth":null,"ports":null,"commanded_ports":{"in":"ant1"},"switch_state":"unverified","tower_direction":null}
+switch view sw-data {"model":"","brand":"","protocol":"mqtt","readback":false,"protocol_verified":true,"control":true,"supported":true,"configured":true,"state":"unverified","verified":false,"stale":false,"online":true,"ports":null,"commanded":{"in":"ant1"},"antenna_bands":{"source":"topology","bands":["15m","17m"],"antennas":[{"id":"ant-15","name":"15m Yagi","bands":["15m"]},{"id":"ant-16","name":"17m Yagi","bands":["17m"]}],"ports":{"ant1":{"source":"topology","bands":["15m"],"antennas":[{"id":"ant-15","name":"15m Yagi","bands":["15m"]}]},"ant2":{"source":"topology","bands":["17m"],"antennas":[{"id":"ant-16","name":"17m Yagi","bands":["17m"]}]},"ant3":{"source":"none","bands":[],"antennas":[]},"ant4":{"source":"none","bands":[],"antennas":[]},"ant5":{"source":"none","bands":[],"antennas":[]}},"conflicts":[]},"port_mapping":{"ant1":{"source":"topology","bands":["15m"],"antennas":[{"id":"ant-15","name":"15m Yagi","bands":["15m"]}]},"ant2":{"source":"topology","bands":["17m"],"antennas":[{"id":"ant-16","name":"17m Yagi","bands":["17m"]}]},"ant3":{"source":"none","bands":[],"antennas":[]},"ant4":{"source":"none","bands":[],"antennas":[]},"ant5":{"source":"none","bands":[],"antennas":[]}},"conflicts":[],"antennas":[{"id":"ant-15","name":"15m Yagi","bands":["15m"]},{"id":"ant-16","name":"17m Yagi","bands":["17m"]}],"bands":["15m","17m"],"error":null,"last_readback":null,"age_ms":null}

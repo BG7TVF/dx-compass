@@ -1,0 +1,19 @@
+== 前置：确保 sw-pr14b 是「已关闭 ACK」的预设切换器 ==
+close http 200 db {"hasAckKey":true,"ack":false}
+sw-ack 前置 {"hasAckKey":true,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+
+== 打开设备 sw-pr14b，不做任何修改直接保存 ==
+隐藏字段 {"transforms":true,"preset":true,"presetValue":"dx-json-switch"}
+save requests [{"action":"save","id":"sw-pr14b","accessHasAck":false,"commandPreset":true,"clamp":[1,64],"status":200}]
+db after {"hasAckKey":true,"ack":false}
+
+== 打开设备 sw-ack，不做任何修改直接保存 ==
+隐藏字段 {"transforms":true,"preset":true,"presetValue":"dx-json-switch"}
+save requests [{"action":"save","id":"sw-ack","accessHasAck":false,"commandPreset":true,"clamp":[1,64],"status":200}]
+db after {"hasAckKey":true,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+
+errors []
+VERDICT ISSUE-6 预设切换器保存不再 400 PASS
+VERDICT 回传 transform.clamp 与 preset 标记 PASS（clamp=[1,64]）
+VERDICT 界面保存后 ACK 仍关闭 PASS
+VERDICT 界面保存后 1500ms 的 ACK 未被改写 PASS

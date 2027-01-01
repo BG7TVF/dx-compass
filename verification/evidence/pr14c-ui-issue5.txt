@@ -1,0 +1,29 @@
+前置：sw-slow ack -> {"status":200,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+chips ["ant-10","ant-20","ant-60"]
+
+== S1 预设默认 ack 15s（客户端 25s 应有富余） ==
+elapsed_ms 16560
+command {"status":202,"ack":false,"warning":"ack-timeout"}
+requestfailed []
+note {"text":"已发送，设备未回执","cls":"op-bottom-note op-antswitch-pending","color":"rgb(241, 196, 15)"}
+toasts []
+VERDICT S1 未被浏览器中止 PASS（202，无 ERR_ABORTED）
+VERDICT S1 黄色未回执提示 PASS
+VERDICT S1 不弹红字 PASS
+
+前置：把 sw-slow 的 ack 超时调到 60s（大于客户端 25s，制造真实中止）
+{"status":200,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":60000}}
+
+== S2 客户端 25s 中止 → 必须显示黄色未回执 ==
+elapsed_ms 33596
+command {"status":null}
+requestfailed [{"url":"http://127.0.0.1:57581/api/devices/ant-60/command","error":"net::ERR_ABORTED"}]
+note {"text":"已发送，设备未回执","cls":"op-bottom-note op-antswitch-pending","color":"rgb(241, 196, 15)"}
+toasts []
+VERDICT S2 确实被浏览器中止 PASS（net::ERR_ABORTED）
+VERDICT S2 中止后显示黄色未回执 PASS
+VERDICT S2 中止不弹红字 PASS
+
+前置：恢复 sw-slow 的 ack 15s
+{"status":200,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]

@@ -1,0 +1,37 @@
+
+==== R1 不回执设备 route → 202 + ack:false + unverified ====
+route http 202 elapsed_ms 1514 {"ok":true,"command_id":"cmd-myd8mwlp-m","target_antenna_id":"ant-20","steps":[{"device_id":"sw-ack","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-ack"]}
+switch view {"state":"unverified","online":true,"commanded":{"in":"ant1"},"configured":true,"protocol":"mqtt"}
+VERDICT R1 PASS
+
+==== R2 直连 select（不经 route） ====
+select http 202 {"ok":true,"command_id":"cmd-myd8mxsd-o","duplicate":false,"dispatched":true,"port":"in","outlet":"ant2","channel":null,"verified":false,"state":"unverified","protocol_verified":true,"interlock":"not-enabled","ack":false,"warning":"ack-timeout"}
+switch view {"state":"unverified","commanded":{"in":"ant2"}}
+VERDICT R2 PASS
+
+==== R3 broker 不可达 → 502 且不写 commanded ====
+sw-down save 201
+radio-6 200
+ant-80 201
+links 201 201
+route http 502 elapsed_ms 10 {"ok":false,"command_id":"cmd-myd8mz0x-p","error":"transport-connect","failed_device_id":"sw-down","applied":[]}
+switch view {"state":"waiting","commanded":null,"online":false}
+VERDICT R3 PASS
+
+==== R4 保存(201) → route(202) ====
+save http 201 created true
+radio-7 200
+ant-90 200
+links 201 201
+route http 202 {"ok":true,"command_id":"cmd-myd8mz2s-r","target_antenna_id":"ant-90","steps":[{"device_id":"sw-save","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-save"]}
+switch view {"state":"unverified","commanded":{"in":"ant1"},"configured":true,"protocol":"mqtt"}
+VERDICT R4 PASS
+
+==== R5 显式关闭 ACK 的设备：route 不再等超时（ack:false 语义） ====
+save http 200 ack false
+radio-8 200
+ant-91 200
+links 200 200
+route http 202 elapsed_ms 9 {"ok":true,"command_id":"cmd-myd8mzqe-t","target_antenna_id":"ant-91","steps":[{"device_id":"sw-off","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+switch view {"state":"unverified","commanded":{"in":"ant1"}}
+VERDICT R5 PASS（9ms，未等 15s）
