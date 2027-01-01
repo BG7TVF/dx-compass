@@ -10,7 +10,7 @@
  * trivial per-radio rates over the same QSO rows.
  */
 import {$, cssVar, escapeHtml as esc} from '../ui.mjs';
-import {CONTEST_CATEGORIES, bandLabel, bandOfKhz, dbRowToQso} from '../settings-model.mjs';
+import {CONTEST_CATEGORIES, bandLabel, bandOfKhz, dbRowToQso} from '../settings-model.mjs?v=2.4.1';
 import {fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {getPropSnapshot, selectForecast} from '../../shared/data/propagation.mjs';

@@ -10,7 +10,7 @@ import {$, escapeHtml as esc} from '../ui.mjs';
 import {getBandStats} from '../../shared/data/stats.mjs';
 import {createPoller} from '../../shared/monitoring/poller.mjs';
 import {drawLine, drawMultiLine, drawBars} from '../../bigscreen/wall-charts.mjs';
-import {DEFAULT_BAND_COLORS, normalizeBand} from '../settings-model.mjs';
+import {DEFAULT_BAND_COLORS, normalizeBand} from '../settings-model.mjs?v=2.4.1';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const FALLBACK = '#7aa8ff';
