@@ -6689,3 +6689,4 @@ ok 1054 - prefixSet 对同一前缀去重
 # todo 0
 # duration_ms 17012.908666
 EXIT=0
+EXIT=124

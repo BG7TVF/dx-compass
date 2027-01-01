@@ -28,7 +28,8 @@ let seq = 0;
 
 function conf(id) {
     if (!devs.has(id)) {
-        devs.set(id, {pos: null, interval: 500, echo: true, ack: true, stuck: false, delayMs: 0, timer: null});
+        devs.set(id, {pos: null, interval: 500, echo: true, ack: true, stuck: false, delayMs: 0,
+            splitAck: false, timer: null});
     }
     return devs.get(id);
 }
@@ -72,6 +73,8 @@ client.on('message', (topic, payload) => {
         if (body && body.stuck !== undefined) dev.stuck = !!body.stuck;
         // delay_ms：执行后延迟这么久再上报新口位（模拟慢执行设备）
         if (body && body.delay_ms !== undefined) dev.delayMs = Number(body.delay_ms) || 0;
+        // split_ack：ACK 帧与状态帧分两条（同毫秒）发布
+        if (body && body.split_ack !== undefined) dev.splitAck = !!body.split_ack;
         if (!body || body.align !== false) schedule(id);
         log('CONTROL ' + stamp() + ' ' + id + ' ' + JSON.stringify(body));
         return;
@@ -87,9 +90,21 @@ client.on('message', (topic, payload) => {
          * delay_ms > 0 时按延迟上报，模拟「设备 0.3 秒后才更新口位」。 */
         dev.pos = target;
         const delayMs = Number(dev.delayMs) || 0;
+        const splitAck = !!dev.splitAck;
         const emit = () => {
             seq += 1;
             const data = {state: 'idle', out_count: 4, position: 1, ports: {in: target}};
+            if (splitAck && dev.ack && msgId) {
+                /* 同一毫秒先回一帧 ACK（不带口位），紧跟着一帧状态（带口位）：
+                 * 复现「ACK 把 since 推到 T，同毫秒的状态帧被判成旧帧」。 */
+                client.publish('e2e/pv/' + id + '/heartbeat', JSON.stringify({cmd: 'heartbeat',
+                    msg_id: 'a' + seq, data: {ack_msg_id: msgId}}), {qos: 0});
+                log('FRAME ' + stamp() + ' ' + id + ' ports=- ack=' + msgId + ' ackonly-split');
+                client.publish('e2e/pv/' + id + '/heartbeat',
+                    JSON.stringify({cmd: 'heartbeat', msg_id: 'r' + seq, result: 'ok', data}), {qos: 0});
+                log('FRAME ' + stamp() + ' ' + id + ' ports=' + target + ' ack=- split-ports');
+                return;
+            }
             if (dev.ack && msgId) data.ack_msg_id = msgId;
             client.publish('e2e/pv/' + id + '/heartbeat',
                 JSON.stringify({cmd: 'heartbeat', msg_id: 'r' + seq, result: 'ok', data}), {qos: 0});
