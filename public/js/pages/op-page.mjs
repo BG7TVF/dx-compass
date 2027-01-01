@@ -2065,6 +2065,7 @@ export function createOpPage(ctx) {
         note.classList.toggle('op-antswitch-pending',
             !!show && (show.level === 'warn' || show.level === 'pending'));
         note.classList.toggle('bad', !!show && show.level === 'bad');
+        note.classList.toggle('good', !!show && show.level === 'good');
     }
 
     function renderAntSwitch() {
@@ -2076,6 +2077,7 @@ export function createOpPage(ctx) {
                 note.textContent = '';
                 note.classList.remove('op-antswitch-pending');
                 note.classList.remove('bad');
+                note.classList.remove('good');
                 antSwitchNotice = null;
             }
             antSwitchUnconfirmed = false;
@@ -3043,7 +3045,7 @@ export function createOpPage(ctx) {
         if (antSwitch) {
             antSwitchNotice = {
                 text: message,
-                level: ok ? (level === 'warn' ? 'warn' : 'ok') : 'bad',
+                level: ok ? (level === 'warn' ? 'warn' : (level === 'good' ? 'good' : 'ok')) : 'bad',
                 at: Date.now()
             };
             paintAntSwitchNote();
@@ -3060,6 +3062,8 @@ export function createOpPage(ctx) {
             note.classList.toggle('bad', !ok);
             // 已下发但没回执：黄色提示，不按失败处理（不弹红、不重拉快照）。
             note.classList.toggle('warn', ok && level === 'warn');
+            // 设备已回执：明确的成功态，不再是一行灰字。
+            note.classList.toggle('good', ok && level === 'good');
         }
         if (!ok) opToast(message);
     }
@@ -3133,7 +3137,9 @@ export function createOpPage(ctx) {
                 : (action ? action + ' · ' : '') +
                     t(result.ack === false
                         ? 'op.device.commandUnacked'
-                        : (result.manual ? 'op.device.manualDone' : 'op.device.commandSent'));
+                        : (result.manual ? 'op.device.manualDone'
+                            : (result.ack === true ? 'op.device.commandConfirmed'
+                                : 'op.device.commandSent')));
             if (!ok) {
                 /* 失败先回滚：本地不做任何 route/chain 的乐观修改，界面完全以
                  * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
@@ -3170,9 +3176,10 @@ export function createOpPage(ctx) {
             }
             /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
              * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
-             * 不能当成失败弹红字或回滚链路。 */
+             * 不能当成失败弹红字或回滚链路；有 ACK 的走绿色成功态。 */
             deviceFeedback(feedbackHost(card, device), true, done,
-                result && result.ack === false ? 'warn' : '');
+                result && result.ack === false ? 'warn'
+                    : (result && result.ack === true ? 'good' : ''));
             if (notifySuccess) opToast(done);
             if (refresh) await loadDevices();
             return true;

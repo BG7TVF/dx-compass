@@ -1222,7 +1222,7 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     // 必须先存进常驻状态，再在重绘后恢复到标题旁的 #opAntSwitchNote。
     assert.match(op, /let antSwitchNotice = null;/);
     assert.match(op, /function paintAntSwitchNote\(\)/);
-    assert.match(op, /antSwitchNotice = \{[\s\S]{0,160}level: ok \? \(level === 'warn' \? 'warn' : 'ok'\) : 'bad'/);
+    assert.match(op, /antSwitchNotice = \{[\s\S]{0,220}level: ok \? \(level === 'warn' \? 'warn' : \(level === 'good' \? 'good' : 'ok'\)\) : 'bad'/);
     assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,400}paintAntSwitchNote\(\);/);
     assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
         '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
@@ -1290,4 +1290,17 @@ test('OP antenna field and canvas keep band, overlap and selection affordances',
     assert.match(page, /pick = stack\[\(index \+ 1\) % stack\.length\]/);
     // 没有选中时也说清删除入口在哪，不再只在选中后才凭空出现。
     assert.match(page, /dev\.inspector\.deleteHint/);
+});
+
+test('switch presence and ACK markers keep one shared source of truth', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 有 ACK 的成功回执用绿色成功态文案；天线切换标题旁也必须能落成 good，不再只是灰字。 */
+    assert.match(op, /'op\.device\.commandConfirmed'/);
+    assert.match(op, /level === 'good' \? 'good' : 'ok'/);
+    assert.match(op, /classList\.toggle\('good'/);
+
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 画布卡片和属性面板读同一份 status；状态行已有结论时不再并排补「在线/离线」。
+    assert.match(page, /const status = deviceStatus\(device\.id\);/);
+    assert.match(page, /const covered = status\.state === 'online'/);
 });

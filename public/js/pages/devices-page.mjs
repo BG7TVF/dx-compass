@@ -3038,7 +3038,12 @@ export function createDevicesPage(ctx) {
          * 断了也显示最后一次值（服务端保留旧值，不把面板清空）。 */
         const custom = snapshot.customs && snapshot.customs[device.id];
         if (custom) {
-            parts.push(t(custom.online ? 'dev.custom.online' : 'dev.custom.offline'));
+            /* 状态行已经写了在线/未回读/通信中断时，不再并排补一句
+             * 「在线」/「离线」：同一条状态说两遍，还会出现「在线 · 离线」。
+             * 只有状态行本身没有线路结论（未知/无状态源）时才补。 */
+            const covered = status.state === 'online' || status.state === 'unverified' ||
+                status.state === 'offline' || status.state === 'awaiting';
+            if (!covered) parts.push(t(custom.online ? 'dev.custom.online' : 'dev.custom.offline'));
             if (custom.stale) parts.push(t('dev.custom.stale'));
             if (custom.last_error) parts.push(t('dev.custom.errorShort', {reason: custom.last_error}));
             if (custom.values && Object.keys(custom.values).length) parts.push(customValuesText(custom));
