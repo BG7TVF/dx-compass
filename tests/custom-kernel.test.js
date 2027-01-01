@@ -374,6 +374,58 @@ test('preset relative topics expand with the connection prefix', async () => {
     registry.resetForTests();
 });
 
+test('missing ACK is reported as delivered-unverified, not as a send failure', async () => {
+    const mqtt = {
+        calls: [],
+        async subscribe() { return () => {}; },
+        async send(connection, request) {
+            this.calls.push({connection, request});
+            return {ok: true};
+        },
+        async read() { return {ok: false}; },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-9'});
+    assert.equal(preset.ok, true, preset.error);
+    // 现场设备不回 heartbeat：把等待压到 20ms，验证「已发出但无回执」的语义。
+    preset.value.ack.timeout_ms = 20;
+    const device = deviceOf('sw-9', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.dispatched, true);
+    assert.equal(sent.ack, false);
+    assert.equal(sent.warning, 'ack-timeout');
+    assert.equal(mqtt.calls.length, 1);
+    assert.equal(mqtt.calls[0].request.topic, 'test/switch/command');
+    registry.resetForTests();
+});
+
+test('publish failure stays a hard error even when ACK is configured', async () => {
+    const mqtt = {
+        async subscribe() { return () => {}; },
+        async send() { return {ok: false, error: 'transport-connect'}; },
+        async read() { return {ok: false}; },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-10'});
+    preset.value.ack.timeout_ms = 20;
+    const device = deviceOf('sw-10', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, false);
+    assert.equal(sent.error, 'transport-connect');
+    registry.resetForTests();
+});
+
 test('the kernel writes Modbus registers with the configured byte order', async () => {
     const tcp = fakeAdapter(() => ({ok: true, bytes: modbus.mbap(Buffer.from([16, 0, 0, 0, 2]), 1, 1)}));
     registry.setAdapters({tcp});

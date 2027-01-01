@@ -721,6 +721,35 @@ test('a failed enumeration keeps the previous port list and says why', async () 
     assert.deepEqual(recovered.serial_ports.map(p => p.path), ['COM1']);
 });
 
+test('ACK settings survive an edit that omits them; explicit null disables them', () => {
+    const definition = {
+        protocol: 'mqtt',
+        connection: {host: 'h', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}],
+        ack: {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000}
+    };
+    const existing = {
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(definition)
+    };
+    const submitAccess = extra => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, definition, {ack: undefined}, extra || {})
+    }, {devices: [], existing, serialAvailable: true});
+
+    // 设备页表单没有 ack 编辑项：回传里缺这个键时必须沿用库里那份。
+    const omitted = submitAccess();
+    assert.equal(omitted.ok, true, omitted.error);
+    assert.deepEqual(omitted.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
+    // 显式 ack:null = 现场设备不回执，明确关闭等待。
+    const disabled = submitAccess({ack: null});
+    assert.equal(disabled.ok, true, disabled.error);
+    assert.equal(disabled.access_json.ack, undefined);
+});
+
 test('credentials survive a save that omits or blanks them', () => {
     const existing = {
         id: 'x', type: 'swr', access_method: 'custom',

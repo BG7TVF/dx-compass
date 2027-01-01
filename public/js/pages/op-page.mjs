@@ -2917,7 +2917,7 @@ export function createOpPage(ctx) {
         }, 6000);
     }
 
-    function deviceFeedback(target, ok, text) {
+    function deviceFeedback(target, ok, text, level) {
         const message = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
         /* target 可能是按钮、chip，也可能就是卡片本身（功放面板没有
          * .op-device 外壳），两种都要找得到反馈行。 */
@@ -2927,6 +2927,8 @@ export function createOpPage(ctx) {
         if (note) {
             note.textContent = message;
             note.classList.toggle('bad', !ok);
+            // 已下发但没回执：黄色提示，不按失败处理（不弹红、不重拉快照）。
+            note.classList.toggle('warn', ok && level === 'warn');
         }
         if (!ok) opToast(message);
     }
@@ -2998,7 +3000,9 @@ export function createOpPage(ctx) {
              * 文案必须分开，否则操作员会一直盯着界面等设备回报。 */
             const done = !ok ? t('op.device.commandFailed')
                 : (action ? action + ' · ' : '') +
-                    t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
+                    t(result.ack === false
+                        ? 'op.device.commandUnacked'
+                        : (result.manual ? 'op.device.manualDone' : 'op.device.commandSent'));
             if (!ok) {
                 /* 失败先回滚：本地不做任何 route/chain 的乐观修改，界面完全以
                  * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
@@ -3029,8 +3033,10 @@ export function createOpPage(ctx) {
                 if (state.map) state.map.clearTarget();
             }
             /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
-             * 内联那行随即被清掉。 */
-            deviceFeedback(feedbackHost(card, device), true, done);
+             * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
+             * 不能当成失败弹红字或回滚链路。 */
+            deviceFeedback(feedbackHost(card, device), true, done,
+                result && result.ack === false ? 'warn' : '');
             if (notifySuccess) opToast(done);
             if (refresh) await loadDevices();
             return true;
