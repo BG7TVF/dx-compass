@@ -1,0 +1,16 @@
+
+==== 2 回读确认后 OP 与设备页口径 ====
+回读后 {"sw":{"state":"verified","verified":true,"acked":true},"ant":{"unconfirmed":false,"acked":false},"note":{"text":"指令已发送","cls":"op-bottom-note","hidden":false}}
+VERDICT 2d 回读到达时归属投影 unconfirmed=false、acked=false PASS {"ant":{"reachable":["ant-20","ant-40x","ant-6","ant-d6"],"routed":["ant-20","ant-d6"],"confirmed":[],"unconfirmed":false,"acked":false}}
+VERDICT 2e OP 天线面板不再显示「已回执·未回读」 PASS {"note":{"text":"指令已发送","cls":"op-bottom-note","hidden":false}}
+设备页 {"ctrl":"在线 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 回读已确认 · 已下发 in→ant1 · 最后回读 2027-01-01T20:10:49.461Z · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 租约 S1","foot":"在线 最近上报 04:10:49"}
+VERDICT 2f 设备页写「回读已确认」且不再「已回执·未回读」 PASS {"ctrl":"在线 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 回读已确认 · 已下发 in→ant1 · 最后回读 2027-01-01T20:10:49.461Z · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · a"}
+
+==== 1b / 5 离线设备的面板文案 ====
+离线设备 {"ctrl":"通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已过期 · 映射来源 未配置 · 端口映射 · ant1: 未配置 — · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 设备或 MQTT 代理响应超时","foot":"通信中断（设备无响应（超时）） 最近上报 04:02:24"}
+VERDICT 1b-1 属性面板写明离线/通信中断 PASS {"ctrl":"通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已"}
+VERDICT 5a-1 面板不出现「在线 · 离线」这类自相矛盾的并列 PASS {"ctrl":"通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已"}
+VERDICT 5a-2 卡片与面板同口径（都写通信中断） PASS {"foot":"通信中断（设备无响应（超时）） 最近上报 04:02:24"}
+
+SUMMARY {"total":6,"pass":6,"fail":0}
+FAILED none

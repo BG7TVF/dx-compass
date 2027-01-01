@@ -1,0 +1,36 @@
+
+==== 1 broker 断开 120 秒后的在线口径 ====
+create sw-d6-long 201 ""
+在线时 {"status":null,"sw":null,"custom":null}
+VERDICT 1a 停报前三处都是在线、状态回读已确认 FAIL {"status":null}
+select 202 {"ack":false,"state":"unverified"}
+停报时刻 2027-01-01T20:02:26.423Z
+转离线 {"state":"offline","after_ms":12220}
+VERDICT 1b 停报后转离线（不再靠 state.online 旧标记假装在线） PASS {"state":"offline"}
+120 秒后 {"status":{"state":"offline","online":false,"last_report":"2027-01-01T20:02:24.950Z","age_ms":123805,"error":"transport-timeout"},"switch":{"state":"unverified","online":false,"verified":false},"custom":{"online":false,"stale":true}}
+VERDICT 1c 断开 120 秒后 status.online=false PASS {"state":"offline"}
+VERDICT 1d 同一时刻 switches.online=false 且状态是离线 FAIL {"state":"unverified"}
+VERDICT 1e 同一时刻 customs.online=false PASS {"online":false}
+VERDICT 1f 三处口径一致（不再出现 online=false 而 state=online） PASS {"status":false,"switch":false,"custom":false}
+VERDICT 1g 离线仍带最后上报时间与 age_ms（读数不丢） PASS {"last_report":"2027-01-01T20:02:24.950Z","age_ms":123805}
+
+==== 2 / 6 回读确认后归属投影与设备视图一致 ====
+radio-d6 201
+sw-d6-val 201 ""
+link radio-d6 -> sw-d6-val 201
+ant-d6 201
+link sw-d6-val:ant1 -> ant-d6 201
+route ant-d6 202 {"error":null}
+VERDICT 6a 有 ACK 的切换在响应里带 ack:true FAIL {}
+回读确认后 {"switch":{"state":"verified","verified":true,"acked":true},"ant":{"unconfirmed":false,"acked":false,"confirmed":[]}}
+VERDICT 2a 设备视图写「回读已确认」（verified=true） PASS {"verified":true}
+VERDICT 2b 同一时刻归属投影不再是「未回读」 PASS {"unconfirmed":false}
+VERDICT 2c 同一时刻「已回执·未回读」也随之为 false PASS {"acked":false}
+
+==== 7 回归：预设 ACK 默认、70cm ====
+preset 201 {"topic":"heartbeat","match":"msg_id","timeout_ms":15000}
+VERDICT 7a 新建 dx-json-switch 预设默认开启 ACK PASS {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+VERDICT 7b 70cm 保存成功、非法写法仍拒 PASS {"bands":["70cm","2m"],"bad":"invalid-band"}
+
+==== 汇总 ====
+{"total":13,"pass":10,"fail":3,"failed":["1a 停报前三处都是在线、状态回读已确认","1d 同一时刻 switches.online=false 且状态是离线","6a 有 ACK 的切换在响应里带 ack:true"]}
