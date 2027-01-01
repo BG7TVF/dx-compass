@@ -2061,7 +2061,12 @@ export function createOpPage(ctx) {
         /* 没有投影 = 本席位没有绑定电台 / 没有 RF 连线：不列天线，
          * 更不能把所有天线都摆出来让未绑定席位操作（那等于自动认领）。 */
         if (!info || !Array.isArray(info.reachable)) {
-            antEmpty('op.antswitch.unknown');
+            /* 建了电台节点却没在属性里填席位号时，seat_plan 只剩占位席，
+             * OP 既没有席位也画不出走线。这不是链路缺陷，界面必须说清缺哪一步。 */
+            const radios = (Array.isArray(snapshot.devices) ? snapshot.devices : [])
+                .filter(device => device.type === 'radio');
+            const bound = radios.filter(device => String((device.config || {}).seat || '').trim() !== '');
+            antEmpty(radios.length && !bound.length ? 'op.antswitch.unbound' : 'op.antswitch.unknown');
             return;
         }
         if (!info.reachable.length) {
