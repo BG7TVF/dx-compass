@@ -67,10 +67,26 @@ test.after(() => {
     switchLink.resetForTests({mqttFactory: offlineClient});
     commands.resetForTests();
     /* 护栏：用例体里若把适配器换回真实 mqtt，会在重置前留下 socket，
-     * 每秒重连的 ref 定时器让进程退不出去（B1 复发的唯一入口）。 */
+     * 每秒重连的 ref 定时器让进程退不出去（B1 复发的唯一入口）。
+     * 连接与已建立的句柄都要查：只查其一会漏掉还停在 connecting 的那一半。 */
     const live = process.getActiveResourcesInfo()
         .filter(item => item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
     assert.deepEqual(live, [], '用例结束后不得残留 TCP 连接：' + live.join(','));
+});
+
+test('resetForTests({mqtt}) 之后适配器仍是同一个离线实例，不回落实网实现', () => {
+    /* 这条与机器网络无关：只要实例被保留，用例里就不会有到 broker 的连接，
+     * 也不依赖「连接快速失败」这种巧合。 */
+    const offline = offlineMqtt();
+    customRegistry.setAdapters({mqtt: offline});
+    assert.equal(customRegistry.get('mqtt'), offline);
+    customRegistry.resetForTests({mqtt: offline});
+    assert.equal(customRegistry.get('mqtt'), offline, '重置时给的实例必须被保留');
+    const defaults = customRegistry.defaults({mqtt: offline});
+    assert.equal(defaults.mqtt, offline, 'createDefaults 也要认实例');
+    // 不给实例时仍是默认实现（生产行为不变）。
+    assert.notEqual(customRegistry.defaults({}).mqtt, offline);
+    customRegistry.setAdapters({mqtt: offlineMqtt()});
 });
 
 function fakeTransports() {
