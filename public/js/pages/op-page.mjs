@@ -2052,14 +2052,20 @@ export function createOpPage(ctx) {
         }
         const antennas = new Map(((snapshot.ownership || {}).antennas || [])
             .map(item => [String(item.id), item]));
+        const routed = new Set((Array.isArray(info.routed) ? info.routed : []).map(String));
         const chips = info.reachable.map(id => {
             const antenna = antennas.get(String(id)) || {};
             const color = (antenna.switch_color_by_seat || {})[hit.key] || 'green';
             const cls = color === 'red' ? 'occupied' : color === 'yellow' ? 'preempted' : 'free';
+            /* 当前接通的那一副单独加一个描边：席位色（红/黄/绿）表达归属，
+             * 描边表达「就是这一路」，不再让选中态和失败提示抢同一个红。 */
+            const current = routed.has(String(id));
             // 标签只显示天线名称，占用者与波段都不显示。
             const name = deviceLabel(antenna.name || id);
             return '<button type="button" class="op-antswitch-btn ' + cls +
-                '" data-op-ant-route="' + esc(id) + '" title="' + esc(name) + '">' +
+                (current ? ' is-current' : '') + '" data-op-ant-route="' + esc(id) +
+                '" aria-pressed="' + (current ? 'true' : 'false') +
+                '" title="' + esc(name) + '">' +
                 esc(name) + '</button>';
         }).join('');
         // 外壳带 .op-device，让既有的 deviceFeedback 能找到这条反馈栏。
@@ -2275,7 +2281,9 @@ export function createOpPage(ctx) {
     }
 
     /* 接通的天线来自拓扑投影，名字查 ownership.antennas；
-     * 只下发未回读的用弱色标出，与天线切换面板同一口径。 */
+     * 只下发未回读的用弱色标出，与天线切换面板同一口径。
+     * 天线必须在当前波段上：切换器停在 20m 时电台换到 70cm（或表外频率），
+     * 那一副天线并不工作，界面显示上一副等于报了个假读数，一律置 `--`。 */
     function stationAntennaRead(view) {
         const switcher = view ? view.ant_switch : null;
         if (!switcher) {
@@ -2283,19 +2291,34 @@ export function createOpPage(ctx) {
         }
         const antennas = new Map((((deviceSnapshot() || {}).ownership || {}).antennas || [])
             .map(item => [String(item.id), item]));
-        const names = (switcher.routed || []).map(id => {
+        const count = (switcher.reachable || []).length;
+        const band = currentBand();
+        if (!band) {
+            return {text: '--', cls: 'none', title: t('op.station.outOfBand'), count};
+        }
+        const names = (switcher.routed || []).filter(id => {
+            const bands = (antennas.get(String(id)) || {}).bands;
+            // 没有声明波段的天线视为全段可用（与 rf.deviceAllowsBand 同口径）。
+            if (!Array.isArray(bands) || !bands.length) return true;
+            return bands.map(item => String(item).toLowerCase()).includes(band);
+        }).map(id => {
             const antenna = antennas.get(String(id)) || {};
             return deviceLabel(antenna.name || id);
         });
         if (!names.length) {
-            return {text: '--', cls: 'none', title: t('op.station.antennaIdle'),
-                count: (switcher.reachable || []).length};
+            return {
+                text: '--',
+                cls: 'none',
+                title: (switcher.routed || []).length
+                    ? t('op.station.reason.no-antenna') : t('op.station.antennaIdle'),
+                count
+            };
         }
         const extra = names.length > 1 ? ' +' + (names.length - 1) : '';
         let title = names.join(' / ');
         if (switcher.unconfirmed) title += ' · ' + t('op.antswitch.unconfirmed');
         return {text: names[0] + extra, cls: switcher.unconfirmed ? 'pending' : '',
-            title, count: (switcher.reachable || []).length};
+            title, count};
     }
 
     function renderStationCard() {
@@ -3032,8 +3055,13 @@ export function createOpPage(ctx) {
                  * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
                  * 改掉的链路、按钮配色立刻拉回来，再把原因写回刷新后的卡片。 */
                 if (refresh) await loadDevices();
-                deviceFeedback(feedbackHost(card, device), false,
-                    t('op.device.commandFailed') + errorNote(result));
+                /* 波段拦截不是「指令发送失败」：服务端根本没下发，红色失败
+                 * 文案会让操作员以为设备或链路坏了。按黄色拦截提示写清原因。 */
+                const blocked = !!result && result.error === 'band-mismatch';
+                deviceFeedback(feedbackHost(card, device), blocked,
+                    (blocked ? t('op.device.bandBlocked') : t('op.device.commandFailed')) +
+                        errorNote(result),
+                    blocked ? 'warn' : '');
                 return false;
             }
             const target = Number(body.azimuth);
