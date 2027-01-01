@@ -337,8 +337,9 @@ test('接管离线席位前先把它改到空闲可达天线，失败则明确�
     assert.equal(result.status, 202);
     assert.deepEqual(result.payload.preempted,
         [{seat: 'S1', antenna_id: 'ant-c', from: 'ant-b'}]);
-    assert.deepEqual(result.payload.steps,
-        [{device_id: 'mx-1', port: 'in2', outlet: 'out2', status: 202}]);
+    assert.deepEqual(result.payload.steps.map(step => ({
+        device_id: step.device_id, port: step.port, outlet: step.outlet, status: step.status
+    })), [{device_id: 'mx-1', port: 'in2', outlet: 'out2', status: 202}]);
     const entry = runtime.stateOf(globalCtx, 'mx-1');
     assert.equal(entry.switch.commanded.in1, 'out3');
     // 路由记录写明归属：两根同轴分别记到 S1 / S2。

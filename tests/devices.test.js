@@ -1222,8 +1222,14 @@ test('自定义 MQTT 切换器的 select 走设备命令表，不再要求继电
     let result = await service.handleCommand(globalCtx, rows, 'ant-20',
         {command: 'route'}, headers, now);
     assert.equal(result.status, 202, JSON.stringify(result.payload));
-    assert.deepEqual(result.payload.steps,
-        [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202, warning: 'unverified'}]);
+    // route 是 select 的聚合：每跳除档位外还要带 verified 与回读诊断。
+    assert.deepEqual(result.payload.steps.map(step => ({
+        device_id: step.device_id, port: step.port, outlet: step.outlet,
+        status: step.status, warning: step.warning
+    })), [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202, warning: 'unverified'}]);
+    assert.equal(result.payload.steps[0].verified, false);
+    assert.ok(result.payload.readback_probe, 'route 202 必须带回读诊断');
+    assert.equal(result.payload.readback_probe.source, 'custom');
     assert.equal(mqtt.calls.length, 1);
     assert.equal(mqtt.calls[0].request.topic, 'test/command');
     assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
@@ -2812,8 +2818,14 @@ test('route 指令：下发链路通到天线，冲突按席位归属判定', as
     const ok = await service.handleCommand(globalCtx, fx.rows, 'ant-40',
         {command: 'route'}, headers, fx.now);
     assert.equal(ok.status, 202);
-    assert.deepEqual(ok.payload.steps,
-        [{device_id: 'matrix-1', port: 'in1', outlet: 'out4', status: 202}]);
+    assert.deepEqual(ok.payload.steps.map(step => ({
+        device_id: step.device_id, port: step.port, outlet: step.outlet, status: step.status
+    })), [{device_id: 'matrix-1', port: 'in1', outlet: 'out4', status: 202}]);
+    /* 型号 / 继电器链路也必须在窗口内主动催读，并把探针诊断带回来。 */
+    assert.ok(ok.payload.readback_probe, 'route 202 必须带回读诊断');
+    assert.equal(ok.payload.readback_probe.source, 'model');
+    assert.ok(ok.payload.readback_probe.probes >= 1 || ok.payload.readback_probe.skipped === 'no-readback',
+        '型号链路要么真的催读，要么明确写清没有回读可用');
     const entry = runtime.stateOf(globalCtx, 'matrix-1');
     assert.equal(entry.switch.commanded.in1, 'out4');
     assert.equal(runtime.routes(globalCtx)['ant-40'].seat, 'OP-A');
