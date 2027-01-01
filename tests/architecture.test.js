@@ -1223,7 +1223,7 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     assert.match(op, /let antSwitchNotice = null;/);
     assert.match(op, /function paintAntSwitchNote\(\)/);
     assert.match(op, /antSwitchNotice = \{[\s\S]{0,220}level: ok \? \(level === 'warn' \? 'warn' : \(level === 'good' \? 'good' : 'ok'\)\) : 'bad'/);
-    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,400}paintAntSwitchNote\(\);/);
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,900}paintAntSwitchNote\(\);/);
     assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
         '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
     /* 旧的失败/未验证提示要有作废条件：通路已被回读确认、或超过提示寿命，
@@ -1318,4 +1318,23 @@ test('stale antenna-switch notice is cleared by the next successful switch', () 
     // 202 且 ack 正常的成功下发即刻撤掉上一次的红/黄提示。
     assert.match(op, /function clearStaleAntSwitchNotice\(\)/);
     assert.match(op, /result\.ack !== false\) clearStaleAntSwitchNotice\(\)/);
+});
+
+test('readback confirmation shows a fading green success note', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 回读确认的跳变要落一条绿色成功确认，不能只是把提示清空。 */
+    assert.match(op, /wasUnconfirmed && !antSwitchUnconfirmed/);
+    assert.match(op, /'op\.antswitch\.switched'/);
+    assert.match(op, /ANT_NOTICE_OK_AGE_MS/);
+    // 命令成功后的近距离补刷，让「已回执·未回读」在同一刷新周期内消失。
+    assert.match(op, /function scheduleDeviceFollowUp\(\)/);
+    assert.match(op, /scheduleDeviceFollowUp\(\);/);
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /\.op-bottom-note\.good\s*\{[^}]*animation: op-note-fade/);
+    assert.match(css, /@keyframes op-note-fade/);
+
+    // 席位说法统一：设备属性用「所属席位」，不再写「已配置席位」。
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    assert.match(page, /labelOverrides: \{seat: 'dev\.seat\.assign'\}/);
+    assert.doesNotMatch(page, /dev\.seat\.configured/);
 });

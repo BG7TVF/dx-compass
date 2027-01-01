@@ -1128,7 +1128,12 @@ body[data-theme="light"] {
  * 否则黄色「未回执」/红色失败在页面上仍然是灰的。 */
 .op-bottom-note.op-antswitch-pending { color: var(--yellow); }
 .op-bottom-note.bad { color: var(--red); }
-.op-bottom-note.good { color: var(--green); }
+.op-bottom-note.good { color: var(--green); animation: op-note-fade 6000ms ease-out forwards; }
+/* 回读确认的成功提示留几秒再淡出：提示不能一闪就没，也不必一直占着标题行。 */
+@keyframes op-note-fade {
+    0%, 70% { opacity: 1; }
+    100% { opacity: 0; }
+}
 .op-add-wrap { position: relative; margin-left: auto; }
 .op-add-menu {
     position: absolute;

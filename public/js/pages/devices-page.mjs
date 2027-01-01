@@ -1998,7 +1998,7 @@ export function createDevicesPage(ctx) {
                 values: Object.assign({}, value.config, {seat: seatBindingOf(value)}),
                 options: {seats: seatChoices(seatBindingOf(value))},
                 // 席位下拉是「已配置席位」，与页头的在线席位数区分开。
-                labelOverrides: {seat: 'dev.seat.configured'}
+                labelOverrides: {seat: 'dev.seat.assign'}
             });
         }
         // 原厂四类还要先解析型号表：型号表决定「有哪些键」，字段表决定「每格的取值域与标签」。

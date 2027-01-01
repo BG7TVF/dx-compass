@@ -1921,6 +1921,21 @@ export function createOpPage(ctx) {
     /* 设备快照按到达顺序取用：慢链路上先发的轮询可能后到，旧快照覆盖新快照会
      * 让刚按下的塔/旋转器状态又退回上一步。只认最后一次发出的请求。 */
     let deviceLoadSeq = 0;
+    /* 回读通常比 202 晚到一点：命令成功后再补两次近距离刷新，
+     * 「已回执·未回读」在同一个刷新周期内消失，不用等 3 秒轮询。 */
+    let deviceFollowUpTimer = null;
+
+    function scheduleDeviceFollowUp() {
+        if (deviceFollowUpTimer) clearTimeout(deviceFollowUpTimer);
+        let rounds = 0;
+        const step = () => {
+            if (!state.active) return;
+            void loadDevices();
+            rounds += 1;
+            if (rounds < 2) deviceFollowUpTimer = setTimeout(step, 700);
+        };
+        deviceFollowUpTimer = setTimeout(step, 350);
+    }
 
     async function loadDevices() {
         const seq = ++deviceLoadSeq;
@@ -2028,12 +2043,15 @@ export function createOpPage(ctx) {
     let antSwitchUnconfirmed = false;
     let antSwitchAcked = false;
     /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
-     * 免得 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。 */
+     * 免得 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。
+     * 回读确认后的绿色成功提示只留几秒（CSS 同步淡出），不占着标题行。 */
     const ANT_NOTICE_MAX_AGE_MS = 30000;
+    const ANT_NOTICE_OK_AGE_MS = 6000;
 
     function noticeExpired() {
-        return !!antSwitchNotice && Number.isFinite(antSwitchNotice.at) &&
-            Date.now() - antSwitchNotice.at > ANT_NOTICE_MAX_AGE_MS;
+        if (!antSwitchNotice || !Number.isFinite(antSwitchNotice.at)) return false;
+        const max = antSwitchNotice.level === 'good' ? ANT_NOTICE_OK_AGE_MS : ANT_NOTICE_MAX_AGE_MS;
+        return Date.now() - antSwitchNotice.at > max;
     }
 
     /** 提示之后只要有一次成功（回读前进或下发被接受），旧的失败/未验证提示就让位。
@@ -2123,6 +2141,8 @@ export function createOpPage(ctx) {
             antEmpty(unmatched ? 'op.antswitch.unmatched' : 'op.antswitch.none');
             return;
         }
+        /* 记下上一轮是否还在等待回读，用来识别「本轮刚刚确认」的跳变。 */
+        const wasUnconfirmed = antSwitchUnconfirmed;
         /* 新一轮快照已回读确认通路：上一轮的失败/未验证提示作废。 */
         if (noticeSuperseded(info)) antSwitchNotice = null;
         const antennas = new Map(((snapshot.ownership || {}).antennas || [])
@@ -2151,6 +2171,17 @@ export function createOpPage(ctx) {
          * 设备已按 msg_id 回执（acked）时这条提示会明确写成「已回执·未回读」。 */
         antSwitchUnconfirmed = !!info.unconfirmed;
         antSwitchAcked = !!(info.unconfirmed && info.acked);
+        /* 上一轮还在「未回读」，这一轮设备已经回读确认：给一条绿色成功确认，
+         * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。 */
+        if (wasUnconfirmed && !antSwitchUnconfirmed && routed.size) {
+            const first = routed.values().next().value;
+            const antenna = antennas.get(String(first)) || {};
+            antSwitchNotice = {
+                text: t('op.antswitch.switched', {name: deviceLabel(antenna.name || first)}),
+                level: 'good',
+                at: Date.now()
+            };
+        }
         paintAntSwitchNote();
     }
 
@@ -3197,6 +3228,7 @@ export function createOpPage(ctx) {
                     : (result && result.ack === true ? 'good' : ''));
             if (notifySuccess) opToast(done);
             if (refresh) await loadDevices();
+            scheduleDeviceFollowUp();
             return true;
         } catch (error) {
             /* transport 层在客户端超时/中止时抛 TimeoutError / AbortError。
