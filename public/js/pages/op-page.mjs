@@ -2087,8 +2087,9 @@ export function createOpPage(ctx) {
     /** 本席位这条走线上，是否有切换器的回读口位与本次目标不一致。
      * 只用于把「已发送未回执」写得更具体（回读位置仍为 X），不作为成功依据。 */
     function antSwitchMismatch(info) {
-        const seat = info || (seatOwnership() || {}).view;
-        const ant = seat && seat.ant_switch;
+        /* 允许传整席位视图，也允许直接传 ant_switch 投影（电台卡那边拿到的是后者）。 */
+        const source = info || (seatOwnership() || {}).view;
+        const ant = source && (source.ant_switch || (Array.isArray(source.route_ids) ? source : null));
         if (!ant) return null;
         const switches = (deviceSnapshot() || {}).switches || {};
         const ids = Array.isArray(ant.route_ids) && ant.route_ids.length

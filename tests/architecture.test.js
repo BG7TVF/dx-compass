@@ -1325,8 +1325,11 @@ test('switch success requires the readback positions to match the commanded rout
     /* 「已发送·未回读」要落到具体回读位置：设备没动时不能凭心跳升级成成功。 */
     assert.match(op, /function antSwitchMismatch\(info\)/);
     assert.match(op, /t\('op\.antswitch\.unackedMismatch', \{pos: mismatch\.value\}\)/);
-    // 电台卡的结论栏与天线切换区共用同一句未回执提示（黄色）。
+    // 电台卡的结论栏与天线切换区共用同一句未回执提示（黄色）；
+    // 电台卡传的是 ant_switch 投影，比对函数要认这种入参。
     assert.match(op, /const antSwitch = ant && ant\.ant_switch/);
+    assert.match(op, /antSwitchMismatch\(antSwitch\)/);
+    assert.match(op, /source\.ant_switch \|\| \(Array\.isArray\(source\.route_ids\)/);
     assert.match(op, /function seatSwitchUnconfirmed\(\)/);
 
     const i18n = read('public', 'js', 'i18n.js');
