@@ -2146,7 +2146,10 @@ export function createOpPage(ctx) {
         const mismatch = antSwitchMismatch();
         const pending = {
             /* 口位不一致优先于「已回执」：回读是有的，只是位置不对。 */
-            text: mismatch ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+            text: mismatch
+                ? (antSwitchAcked
+                    ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                    : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                 : (antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed')),
             level: mismatch ? 'warn' : 'pending'
         };
@@ -2403,7 +2406,12 @@ export function createOpPage(ctx) {
         if (antSwitch && antSwitch.unconfirmed) {
             /* 回读到了但位置不对，比「已回执」更具体：先说清回读位置是哪个口。 */
             const mismatch = antSwitchMismatch(antSwitch);
-            if (mismatch) return t('op.antswitch.unackedMismatch', {pos: mismatch.value});
+            /* 「未回执」与「已回执」只决定前缀：两种都必须说清回读位置。 */
+            if (mismatch) {
+                return antSwitch.acked
+                    ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                    : t('op.antswitch.unackedMismatch', {pos: mismatch.value});
+            }
             if (antSwitch.acked) return t('op.antswitch.acked');
             return t('op.antswitch.unconfirmed');
         }
@@ -3309,7 +3317,9 @@ export function createOpPage(ctx) {
                 const warn = antSwitchUnconfirmed || !!mismatch;
                 antSwitchNotice = {
                     text: mismatch
-                        ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+                        ? (antSwitchAcked
+                            ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                            : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
                             : t('op.device.commandConfirmed')),
                     level: warn ? 'warn' : 'good',

@@ -7189,6 +7189,8 @@ const OP_I18N = {
         'op.antswitch.unconfirmed': '已发送，设备未回执（命令可能已执行）',
         'op.antswitch.unackedMismatch': '已发送，设备未回执（回读位置仍为 {pos}）',
         'op.antswitch.acked': '已回执·未回读：设备确认收到命令，口位还没有回读',
+        /* 已回执、但回读到的位置和命令不一致：说位置，不说「没有回读」。 */
+        'op.antswitch.ackedMismatch': '已回执·未回读（回读位置仍为 {pos}）',
         'op.antswitch.switched': '已切换到 {name}',
         'op.station.title': '电台',
         'op.station.txrx': '收发',
@@ -8039,6 +8041,7 @@ const OP_I18N = {
         'op.antswitch.unconfirmed': 'Sent, not acknowledged (the command may have run)',
         'op.antswitch.unackedMismatch': 'Sent, not acknowledged (readback still {pos})',
         'op.antswitch.acked': 'Acknowledged, not read back: the device confirmed the command, port positions are still unread',
+        'op.antswitch.ackedMismatch': 'Acknowledged, not read back (reported position is still {pos})',
         'op.antswitch.switched': 'Switched to {name}',
         'op.station.title': 'Radio',
         'op.station.txrx': 'TX/RX',
