@@ -1,0 +1,654 @@
+{
+ "tierA": [
+  {
+   "verifiedAt": 80,
+   "greenAt": 80,
+   "greenText": "设备已回执，切换成功",
+   "switchedAt": null,
+   "switchedText": "",
+   "frameOffset": 14,
+   "greenMinusFrame": 66,
+   "samples": [
+    {
+     "t": 21,
+     "text": "",
+     "cls": "op-bottom-note"
+    },
+    {
+     "t": 594,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1164,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1731,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2301,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2871,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    }
+   ]
+  },
+  {
+   "verifiedAt": 77,
+   "greenAt": 17,
+   "greenText": "设备已回执，切换成功",
+   "switchedAt": null,
+   "switchedText": "",
+   "frameOffset": 35,
+   "greenMinusFrame": -18,
+   "samples": [
+    {
+     "t": 17,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 595,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1165,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1740,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2305,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2877,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    }
+   ]
+  },
+  {
+   "verifiedAt": 72,
+   "greenAt": 15,
+   "greenText": "设备已回执，切换成功",
+   "switchedAt": null,
+   "switchedText": "",
+   "frameOffset": 8,
+   "greenMinusFrame": 7,
+   "samples": [
+    {
+     "t": 15,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 579,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1155,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1719,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2281,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2852,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    }
+   ]
+  }
+ ],
+ "tierB": [
+  {
+   "verifiedAt": 19,
+   "greenAt": 75,
+   "greenText": "设备已回执，切换成功",
+   "switchedAt": null,
+   "switchedText": "",
+   "frameOffset": 895,
+   "greenMinusFrame": -820,
+   "samples": [
+    {
+     "t": 19,
+     "text": "",
+     "cls": "op-bottom-note"
+    },
+    {
+     "t": 583,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1150,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 1724,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2295,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 2865,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 3433,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 4001,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 4577,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 5148,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 5721,
+     "text": "设备已回执，切换成功",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 6327,
+     "text": "",
+     "cls": "op-bottom-note"
+    },
+    {
+     "t": 6899,
+     "text": "",
+     "cls": "op-bottom-note"
+    },
+    {
+     "t": 7470,
+     "text": "",
+     "cls": "op-bottom-note"
+    }
+   ]
+  },
+  {
+   "verifiedAt": 5025,
+   "greenAt": 5257,
+   "greenText": "已切换到 G 20m A",
+   "switchedAt": 5257,
+   "switchedText": "已切换到 G 20m A",
+   "frameOffset": 4978,
+   "greenMinusFrame": 279,
+   "samples": [
+    {
+     "t": 17,
+     "text": "",
+     "cls": "op-bottom-note"
+    },
+    {
+     "t": 582,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 1179,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 1743,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 2317,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 2879,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 3441,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 4002,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 4575,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 5138,
+     "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+     "cls": "op-bottom-note op-antswitch-pending"
+    },
+    {
+     "t": 5710,
+     "text": "已切换到 G 20m A",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 6273,
+     "text": "已切换到 G 20m A",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 6837,
+     "text": "已切换到 G 20m A",
+     "cls": "op-bottom-note good"
+    },
+    {
+     "t": 7398,
+     "text": "已切换到 G 20m A",
+     "cls": "op-bottom-note good"
+    }
+   ]
+  }
+ ],
+ "item4": [
+  {
+   "t": 20,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 587,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 1148,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 1708,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 2279,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 2855,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 3428,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 3999,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 4569,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 5146,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 5711,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 6274,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 6853,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 7429,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 7998,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 8560,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  }
+ ],
+ "item4e": [
+  {
+   "t": 17,
+   "text": "已切换到 G 20m B",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 587,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 1153,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 1724,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 2296,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 2866,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 3443,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 4019,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 4585,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 5153,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 5724,
+   "text": "设备已回执，切换成功",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 6294,
+   "text": "",
+   "cls": "op-bottom-note"
+  },
+  {
+   "t": 6860,
+   "text": "",
+   "cls": "op-bottom-note"
+  }
+ ],
+ "item5": [
+  {
+   "t": 19,
+   "text": "",
+   "cls": "op-bottom-note"
+  },
+  {
+   "t": 586,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 1157,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 1733,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 2303,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 2875,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 3438,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 4007,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 4571,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 5136,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 5700,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 6264,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 6824,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 7401,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 7969,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 8538,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 9108,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 9672,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 10244,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 10807,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 11375,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 11937,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  },
+  {
+   "t": 12497,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  }
+ ],
+ "isolation": {
+  "noDead": [
+   {
+    "t0": 1798838018049,
+    "sentStatus": 202,
+    "verifiedAt": 69,
+    "frameOffset": 3
+   },
+   {
+    "t0": 1798838019620,
+    "sentStatus": 202,
+    "verifiedAt": 66,
+    "frameOffset": 0
+   }
+  ],
+  "withDead": [
+   {
+    "t0": 1798838030275,
+    "sentStatus": 202,
+    "verifiedAt": 67,
+    "frameOffset": 2
+   },
+   {
+    "t0": 1798838031842,
+    "sentStatus": 202,
+    "verifiedAt": 66,
+    "frameOffset": 4
+   }
+  ],
+  "delta": -1,
+  "deadStates": [
+   {
+    "id": "dead-g1",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g2",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g3",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g4",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g5",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g6",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g7",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g8",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g9",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   }
+  ]
+ },
+ "final": {
+  "note": "已回执·未回读：设备确认收到命令，口位还没有回读",
+  "cls": "op-bottom-note op-antswitch-pending",
+  "station": "已回执·未回读：设备确认收到命令，口位还没有回读",
+  "buttons": [
+   "ant-g1:free",
+   "ant-g2:free is-current",
+   "ant-g3:free"
+  ]
+ }
+}
