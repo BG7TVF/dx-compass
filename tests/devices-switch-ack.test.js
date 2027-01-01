@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const storage = require('../lib/storage');
 const runtime = require('../lib/devices/runtime.js');
 const service = require('../lib/devices/service.js');
+const commands = require('../lib/devices/commands.js');
 
 function makeContext(initial) {
     const store = Object.assign({}, initial || {});
@@ -238,4 +239,42 @@ test('口位字面不同（ant4 / ANT04 / 4）也按同一口比对', () => {
     const snap = service.snapshot(globalCtx, rows, now);
     assert.equal(snap.switches['sw-1'].verified, true);
     assert.equal(snap.switches['sw-1'].state, 'verified');
+});
+
+test('命令等待 ACK 期间收到匹配口位：立即判 verified，不等 ACK 超时', async () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'pending', commanded: {in: 'ant4'}, ports: {in: 'ant1'}},
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {ports: {in: 'ant1'}}, last_report_ms: now.getTime()}
+    }, now);
+
+    /* 命令仍在等 ACK（15 秒）时，设备已经回读成 ant4：应在这个等待窗口里
+     * 立即判定，而不是等 ACK 超时、再等下一轮 5 秒轮询。 */
+    const started = Date.now();
+    setTimeout(() => {
+        runtime.updateEntry(globalCtx, 'sw-1', {
+            custom: {online: true, values: {position: 4, ports: {in: 'ant4'}}, last_report_ms: Date.now()}
+        }, new Date());
+    }, 300);
+    const ports = await commands.waitSwitchReadback(globalCtx, 'sw-1', {in: 'ant4'}, 4000);
+    const elapsed = Date.now() - started;
+
+    assert.deepEqual(ports, {in: 'ant4'});
+    assert.ok(elapsed < 2000, '命中应发生在 1–2 秒内，实际 ' + elapsed + 'ms');
+    const snap = service.snapshot(globalCtx, rows, new Date());
+    assert.equal(snap.switches['sw-1'].verified, true);
+    assert.equal(snap.switches['sw-1'].state, 'verified');
+});
+
+test('等待窗口内没有匹配口位：返回 null，保持未确认', async () => {
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'pending', commanded: {in: 'ant4'}, ports: null},
+        custom: {online: true, values: {ports: {in: 'ant3'}}, last_report_ms: Date.now()}
+    }, new Date());
+    const ports = await commands.waitSwitchReadback(globalCtx, 'sw-1', {in: 'ant4'}, 400);
+    assert.equal(ports, null);
 });
