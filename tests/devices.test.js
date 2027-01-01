@@ -24,6 +24,28 @@ const rotatorModels = require('../lib/devices/rotator-models.js');
 const bandLink = require('../lib/devices/band-link.js');
 const service = require('../lib/devices/service.js');
 
+/* 兜底适配器：任何用例都不许真的去连 broker。
+ * 夹具里的 host 只是配置字符串，但没注入适配器的用例会落到默认 mqtt 实现上，
+ * 于是建出真 socket 并每 1 秒重连，测试进程再也退不出去（B1）。
+ * 这里的实现全部本地返回、不新建连接；需要的用例再自行 setAdapters 覆盖。 */
+function offlineMqtt() {
+    return {
+        async send() { return {ok: true}; },
+        async subscribe() { return () => {}; },
+        async read() { return {ok: false, errors: [{error: 'transport-offline'}], values: {}}; },
+        async probe() { return {ok: false, detail: 'offline'}; },
+        close() {},
+        closeAll() {}
+    };
+}
+test.beforeEach(() => {
+    customRegistry.setAdapters({mqtt: offlineMqtt()});
+});
+test.after(() => {
+    customRegistry.resetForTests();
+    commands.resetForTests();
+});
+
 function fakeTransports() {
     commands.resetForTests();
     commands.setTransports({

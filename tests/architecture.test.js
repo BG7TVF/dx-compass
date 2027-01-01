@@ -1372,8 +1372,12 @@ test('切换提示按 acked 分档：已回执与未回执都说清回读位置'
 
 test('当前 acked/mismatch 现算文案优先于上一轮 pending 提示', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
-    assert.match(op, /const stale = antSwitchNotice && antSwitchNotice\.level === 'pending' \? live : null;/);
+    /* pending 与 warn 都要能被现算结果盖掉；只有结论类（band/bad/good）保留优先级。 */
+    assert.match(op, /const keep = antSwitchNotice && \(antSwitchNotice\.kind === 'band'/);
+    assert.match(op, /const stale = antSwitchNotice && !keep \? live : null;/);
     assert.match(op, /const show = stale \|\| antSwitchNotice \|\| live;/);
+    // 波段拦截是结论：两处拦截分支都要打 band 标记。
+    assert.equal((op.match(/'band'/g) || []).length >= 2, true, '两处波段拦截都要标 band');
 });
 
 test('切换成功文案带天线名，且资源版本位引用一致', () => {
@@ -1384,8 +1388,8 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
     assert.match(i18n, /'op\.device\.commandConfirmedSwitch': '已切换到 \{ant\}（设备已回执）'/);
     assert.match(op, /t\('op\.device\.commandConfirmedSwitch', \{ant: antennaName\}\)/);
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.50)/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.51)/);
     assert.match(html, /js\/i18n\.js\?v=2\.4\.50/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.50/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.51/);
 });

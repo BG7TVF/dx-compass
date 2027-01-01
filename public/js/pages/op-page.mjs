@@ -2158,7 +2158,11 @@ export function createOpPage(ctx) {
          * 把这次真实的未回执状态盖住。bad/warn/good 结论仍按原优先级保留
          * （波段拦截、回读位置不一致这类原因不能被普通状态顶掉）。 */
         const live = antSwitchUnconfirmed ? pending : null;
-        const stale = antSwitchNotice && antSwitchNotice.level === 'pending' ? live : null;
+        /* pending 与 warn 都是「过程状态」，同一台设备的新结果必须能盖掉；
+         * 只有结论类（波段拦截 band、失败 bad、成功 good）保留优先级。 */
+        const keep = antSwitchNotice && (antSwitchNotice.kind === 'band'
+            || antSwitchNotice.level === 'bad' || antSwitchNotice.level === 'good');
+        const stale = antSwitchNotice && !keep ? live : null;
         const show = stale || antSwitchNotice || live;
         note.textContent = show ? show.text : '';
         note.classList.toggle('op-antswitch-pending',
@@ -3172,7 +3176,7 @@ export function createOpPage(ctx) {
         }, 6000);
     }
 
-    function deviceFeedback(target, ok, text, level) {
+    function deviceFeedback(target, ok, text, level, reason) {
         const message = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
         /* 天线切换的反馈行在快照重绘时会被重建：改写到常驻的标题旁提示，
          * 由 renderAntSwitch 在重绘后按 antSwitchNotice 恢复，避免只闪一下。 */
@@ -3181,6 +3185,8 @@ export function createOpPage(ctx) {
             antSwitchNotice = {
                 text: message,
                 level: ok ? (level === 'warn' ? 'warn' : (level === 'good' ? 'good' : 'ok')) : 'bad',
+                /* 波段拦截是结论不是状态，重绘时要能压住普通的现算提示。 */
+                kind: reason || '',
                 at: Date.now()
             };
             paintAntSwitchNote();
@@ -3292,7 +3298,7 @@ export function createOpPage(ctx) {
                 deviceFeedback(feedbackHost(card, device), blocked,
                     (blocked ? t('op.device.bandBlocked') : t('op.device.commandFailed')) +
                         errorNote(result),
-                    blocked ? 'warn' : '');
+                    blocked ? 'warn' : '', blocked ? 'band' : '');
                 return false;
             }
             const target = Number(body.azimuth);
@@ -3373,7 +3379,7 @@ export function createOpPage(ctx) {
                     try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
                 }
                 deviceFeedback(feedbackHost(card, device), true,
-                    t('op.device.bandBlocked') + errorNote(null, error), 'warn');
+                    t('op.device.bandBlocked') + errorNote(null, error), 'warn', 'band');
                 return false;
             }
             const message = t('op.device.commandFailed') + errorNote(null, error);
