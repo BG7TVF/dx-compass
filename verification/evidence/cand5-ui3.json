@@ -1,0 +1,206 @@
+{
+  "results": [
+    {
+      "name": "联动确实执行",
+      "ok": true,
+      "detail": {
+        "reason": "single-band"
+      }
+    },
+    {
+      "name": "联动成功后旧红字立即撤掉（不等 30 秒）",
+      "ok": false,
+      "detail": {
+        "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+        "cls": "op-bottom-note bad",
+        "elapsed": 12269
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "t": 1026,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 2052,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 3080,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 4100,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 5120,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 6142,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 7168,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 8187,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 9207,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 10229,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 11248,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    },
+    {
+      "t": 12269,
+      "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+      "cls": "op-bottom-note bad",
+      "band": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    }
+  ],
+  "linkResult": {
+    "S1": {
+      "enabled": true,
+      "operator": "BG7TV",
+      "updated_ts": "2027-01-01T19:54:33.148Z",
+      "last": {
+        "ts": "2027-01-01T19:54:44.959Z",
+        "band": "40m",
+        "from": "20m",
+        "antenna_id": "ant-40x",
+        "antenna_name": "40m Dipole",
+        "reason": "single-band",
+        "status": 202
+      }
+    }
+  }
+}
