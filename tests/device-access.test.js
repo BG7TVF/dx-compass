@@ -750,6 +750,44 @@ test('ACK settings survive an edit that omits them; explicit null disables them'
     assert.equal(disabled.access_json.ack, undefined);
 });
 
+test('preset devices honour explicit ack:null and only fill ACK when omitted', () => {
+    const base = {
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'h', topic_prefix: 'test/switch'}
+    };
+    const submitPreset = extra => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, base, extra || {})
+    }, {devices: [], existing: null, serialAvailable: true});
+
+    // 没提交 ack：套预设默认值（15s 等 heartbeat）。
+    const omitted = submitPreset();
+    assert.equal(omitted.ok, true, omitted.error);
+    assert.deepEqual(omitted.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
+    // 显式 ack:null：现场设备不回执，必须保持关闭，不能被预设填回。
+    const disabled = submitPreset({ack: null});
+    assert.equal(disabled.ok, true, disabled.error);
+    assert.equal(disabled.access_json.ack, undefined);
+
+    // 关闭过 ACK 的设备，后续普通保存（表单仍不带 ack）也要保持关闭。
+    const existingNull = {
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(Object.assign({}, base, {
+            fields: omitted.access_json.fields,
+            commands: omitted.access_json.commands,
+            ack: null
+        }))
+    };
+    const stillOff = access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, base)
+    }, {devices: [], existing: existingNull, serialAvailable: true});
+    assert.equal(stillOff.ok, true, stillOff.error);
+    assert.equal(stillOff.access_json.ack, undefined);
+});
+
 test('credentials survive a save that omits or blanks them', () => {
     const existing = {
         id: 'x', type: 'swr', access_method: 'custom',
