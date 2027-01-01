@@ -10,7 +10,7 @@
  * trivial per-radio rates over the same QSO rows.
  */
 import {$, cssVar, escapeHtml as esc} from '../ui.mjs';
-import {CONTEST_CATEGORIES, bandLabel, dbRowToQso} from '../settings-model.mjs';
+import {CONTEST_CATEGORIES, bandLabel, bandOfKhz, dbRowToQso} from '../settings-model.mjs';
 import {fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {getPropSnapshot, selectForecast} from '../../shared/data/propagation.mjs';
@@ -21,7 +21,7 @@ import {getStationState} from '../../shared/data/station.mjs';
 import {drawBars, perMinute} from '../../bigscreen/wall-charts.mjs';
 import {fetchAdvice} from '../../shared/data/advice.mjs';
 import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
-import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
+import {bandConditionCells, spaceWeatherCells} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
 import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.35';
@@ -746,12 +746,18 @@ export function createOpPage(ctx) {
         return {workable: 3, marginal: 2, unworkable: 1}[value] || 0;
     }
 
+    /* 本席位当前波段：电台报了频率就按频率判（与服务端 lib/radio/bands.js
+     * 同一张 kHz 表，频率联动、天线切换与 route 的波段校验用的也是它），
+     * 表外频率返回空串——绝不编一个相邻波段出来。电台没报频率时才看服务端
+     * 投影，最后才退回最近一条 QSO 的波段（纯日志站点没有实时电台数据）。 */
     function currentBand() {
-        const key = currentSeat();
-        const radio = radioOf(key);
-        const band = radio && radio.freqKhz ? bandOf(radio.freqKhz) : '';
-        if (band) return band.toLowerCase();
-        const latest = lastQsoFor(key);
+        const radio = radioOf(currentSeat());
+        const freqKhz = Number(radio && radio.freqKhz);
+        if (Number.isFinite(freqKhz) && freqKhz > 0) return bandOfKhz(freqKhz).toLowerCase();
+        const hit = seatOwnership();
+        const projected = hit && hit.view && hit.view.band ? String(hit.view.band) : '';
+        if (projected) return projected.toLowerCase();
+        const latest = lastQsoFor(currentSeat());
         return latest ? bandKey(latest.band || bandLabel(latest.freqKhz)).toLowerCase() : '';
     }
 
@@ -766,7 +772,7 @@ export function createOpPage(ctx) {
     }
 
     /* Band-occupancy strip: one cell per HF band.
-     *   occupied  — a seat's radio is on this band (bandOf(freqKhz)).
+     *   occupied  — a seat's radio is on this band (bandOfKhz(freqKhz)).
      *   preempted — a seat claimed a frequency on this band while its radio is
      *               still elsewhere; only meaningful with an active switcher.
      *   free      — neither. The operator callsign stacks under the band so the
@@ -783,7 +789,7 @@ export function createOpPage(ctx) {
             const radio = radios()[key] || {};
             const freq = Number(radio.freqKhz);
             if (!Number.isFinite(freq) || freq <= 0) continue;
-            const band = bandOf(freq);
+            const band = bandOfKhz(freq);
             if (!HF_BANDS.includes(band)) continue;
             const list = occupied.get(band) || [];
             const call = String(radio.opCall || '').trim();
@@ -795,11 +801,11 @@ export function createOpPage(ctx) {
             for (const claim of frequencyClaims()) {
                 const freq = Number(claim && claim.freqKhz);
                 if (!Number.isFinite(freq) || freq <= 0) continue;
-                const band = bandOf(freq);
+                const band = bandOfKhz(freq);
                 if (!HF_BANDS.includes(band)) continue;
                 const seatRadio = radioOf(claim.seat) || {};
                 const seatFreq = Number(seatRadio.freqKhz);
-                const seatBand = Number.isFinite(seatFreq) && seatFreq > 0 ? bandOf(seatFreq) : '';
+                const seatBand = Number.isFinite(seatFreq) && seatFreq > 0 ? bandOfKhz(seatFreq) : '';
                 if (seatBand === band) continue; // radio already here → occupied, not pre-empted
                 const list = preempted.get(band) || [];
                 const call = String(claim.operator || seatRadio.opCall || '').trim();
@@ -1191,9 +1197,9 @@ export function createOpPage(ctx) {
 
     /* SPOT rows carry no seat field, so a seat owns the spots its own radio
      * could have produced: same band, same mode family. Both sides are read
-     * with the same ruler (wall bandOf over kHz, one mode vocabulary), so the
-     * labels can never disagree across a case or a VHF boundary. A side that
-     * cannot be determined widens the match instead of hiding data. */
+     * with the same ruler (the shared kHz band table, one mode vocabulary), so
+     * the labels can never disagree across a case or a VHF boundary. A side
+     * that cannot be determined widens the match instead of hiding data. */
     function modeFamily(value) {
         const mode = String(value || '').trim().toUpperCase();
         if (!mode) return '';
@@ -1219,11 +1225,11 @@ export function createOpPage(ctx) {
         /* No radio state for this seat yet: the whole station's spots stay on
          * the map rather than an empty one. */
         if (!freq) return live;
-        const band = bandOf(freq);
+        const band = bandOfKhz(freq);
         const mode = modeFamily(radio.mode);
         return live.filter(spot => {
             const spotFreq = Number(spot.freq);
-            if (!spotFreq || bandOf(spotFreq) !== band) return false;
+            if (!spotFreq || bandOfKhz(spotFreq) !== band) return false;
             const spotMode = modeFamily(spot.mode) || modeFamily(spot.comment);
             return !mode || !spotMode || spotMode === mode;
         });
@@ -1984,7 +1990,8 @@ export function createOpPage(ctx) {
             const radio = radioOf(key);
             return '<div class="op-radio-card ' + radioTheme(key) + '"><b>' +
                 esc(radioName(key)) + '</b><span>' +
-                esc(radio && radio.freqKhz ? bandOf(radio.freqKhz) + ' ' + mini(radio.mode) : t('op.radio.waiting')) +
+                esc(radio && radio.freqKhz ? (bandOfKhz(radio.freqKhz) || '--') + ' ' + mini(radio.mode)
+                    : t('op.radio.waiting')) +
                 '</span>' + claimControls(key, radio) + '</div>';
         }).join('');
         const recent = [...state.qsos.values()].slice(-6).reverse().map(qso =>
@@ -2216,7 +2223,16 @@ export function createOpPage(ctx) {
         if (!entry) return t('op.station.linkOff');
         if (!entry.enabled) return t('op.station.linkOff');
         const last = entry.last;
-        if (!last || !last.reason) return t('op.station.linkWaiting');
+        if (!last || !last.reason) {
+            /* 电台报了频率却不在任何已知波段：联动没有结论可给，就该说清
+             * 是"频率在表外"，不能让它一直停在"等待频段判定结果"。 */
+            const radio = radioOf(stationSeatKey() || currentSeat());
+            const freqKhz = Number(radio && radio.freqKhz);
+            if (Number.isFinite(freqKhz) && freqKhz > 0 && !currentBand()) {
+                return t('op.station.outOfBand');
+            }
+            return t('op.station.linkWaiting');
+        }
         const key = 'op.station.reason.' + last.reason;
         const label = t(key);
         const reason = label === key ? last.reason : label;
@@ -2292,10 +2308,14 @@ export function createOpPage(ctx) {
         const seatHit = antSwitchSeatHit();
         const seat = currentSeat();
         const seatView = seatHit ? seatHit.view : null;
-        const band = currentBand() || (radio && radio.freqKhz ? bandOf(radio.freqKhz) : '');
         const transmitting = !!(radio && radio.isTransmitting);
         const freqKhz = radio ? Number(radio.txFreqKhz || radio.freqKhz) : NaN;
         const hasFreq = Number.isFinite(freqKhz) && freqKhz > 0;
+        /* 波段与频率必须来自同一次判定：电台报了频率但落在表外（VHF 以上、
+         * 波段与波段之间）时宁可不写波段，也不能挂一个与频率对不上的名字。 */
+        const band = currentBand();
+        const bandTitle = band ? t('op.station.band')
+            : (hasFreq ? t('op.station.outOfBand') : t('op.station.band'));
         const sendFreqKhz = radio && radio.isSplit ? Number(radio.freqKhz) : NaN;
         const antenna = stationAntennaRead(seatView);
         const heartbeat = stationHeartbeat(seatView, radio);
@@ -2303,7 +2323,7 @@ export function createOpPage(ctx) {
         const seatKnown = Boolean(stationSeatKey());
         host.innerHTML =
             '<div class="op-station-read ' + radioTheme(seat) + (transmitting ? ' tx' : '') + '">' +
-                '<span class="op-station-band" title="' + esc(t('op.station.band')) + '">' +
+                '<span class="op-station-band" title="' + esc(bandTitle) + '">' +
                     esc(band ? String(band).toUpperCase() : '--') + '</span>' +
                 '<span class="op-station-hz" title="' +
                     esc(hasFreq ? t('op.station.freq') + ' · ' + freqKhz + ' kHz' : t('op.station.freq')) + '">' +
@@ -2344,6 +2364,15 @@ export function createOpPage(ctx) {
         }
     }
 
+    /* 开关是谁打开的：操作员名跟席位铭牌同源（席位计划里的 operator），
+     * 与服务端 tick 用的席视图是同一份数据。这里曾经按 QSO 页的站态去取
+     * （本页 state 并没有那个键），于是每次点击都在发请求之前抛 TypeError，
+     * 被下面的 catch 当成保存失败：勾选立刻弹回、服务端永远收不到开关。 */
+    function bandLinkOperator(seat) {
+        const choice = seatChoices().find(item => item.value === String(seat));
+        return (choice && choice.operator) || '';
+    }
+
     async function applyBandLink(want) {
         const seat = stationSeatKey();
         const host = $('#opStationBody');
@@ -2353,8 +2382,7 @@ export function createOpPage(ctx) {
         if (toggle.parentElement) toggle.parentElement.dataset.busy = '1';
         let ok = false;
         try {
-            const result = await setBandLink(seat, want,
-                {operator: state.station.operators[state.station.op] || ''});
+            const result = await setBandLink(seat, want, {operator: bandLinkOperator(seat)});
             ok = !!result && result.ok !== false;
         } catch (error) {
             ok = false;
@@ -2800,7 +2828,7 @@ export function createOpPage(ctx) {
         const rawFrequency = ampValue(amp && amp.work_freq);
         /* 0 Hz means "not tuned", so it gets no readout rather than 0.000. */
         const frequency = rawFrequency !== null && rawFrequency > 0 ? rawFrequency : null;
-        const band = (amp && amp.band) || (frequency === null ? '' : bandOf(frequency / 1000));
+        const band = (amp && amp.band) || (frequency === null ? '' : bandOfKhz(frequency / 1000));
         const flags = [];
         if (transmitting) flags.push('<span class="op-amp-chip tx">TX</span>');
         const pa = ampPaChip(amp);

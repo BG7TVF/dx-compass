@@ -147,6 +147,18 @@ export function bandLabel(band, freqKhz) {
     return normalizeBand(band, freqKhz);
 }
 
+/**
+ * 频率（kHz）→ 展示用波段名（20M / 6M / 70CM），表外返回空串。
+ *
+ * OP 页的电台卡与波段占用条必须走这一条：粗分桶的 bandOf（<2 就是 160M、
+ * ≥30MHz 一律 VHF）会把 6m/2m/70cm 折叠成 VHF、把表外频率算进相邻波段，
+ * 与后端 lib/radio/bands.js 判出来的波段不是同一个结论，界面提示就会和
+ * 频率联动/天线切换的实际判定对不上。表外宁可留空，也不猜一个波段名。
+ */
+export function bandOfKhz(freqKhz) {
+    return bandFromKhz(freqKhz);
+}
+
 export function dbRowToQso(row) {
     return {
         type: 'qso', n1mmId: row.n1mm_id, ts: row.timestamp, mycall: row.mycall,
