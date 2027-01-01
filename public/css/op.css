@@ -1191,6 +1191,8 @@ body[data-theme="light"] {
 .op-device.ready { border-color: color-mix(in srgb, var(--green) 45%, var(--border)); }
 .op-device-result { font-size: 8px; color: var(--text-dim); }
 .op-device-result.bad { color: var(--red); }
+/* 已下发但设备没回执：命令本身没失败，用警示色而不是错误色。 */
+.op-device-result.warn { color: var(--yellow); }
 .op-scp-credit { margin-top: 4px; font-size: 8px; color: var(--text-dim); opacity: .75; }
 .op-device-controls { display: flex; gap: 4px; flex-wrap: wrap; }
 .op-device-controls button, .op-device select {

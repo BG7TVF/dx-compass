@@ -321,6 +321,8 @@ const ERROR_KEYS = {
     'transport-connect': 'dev.error.transport-connect',
     'transport-protocol': 'dev.error.transport-protocol',
     'transport-not-configured': 'dev.error.transport-not-configured',
+    'ack-timeout': 'dev.error.ack-timeout',
+    'ack-id-missing': 'dev.error.ack-id-missing',
     'tx-active': 'dev.error.tx-active',
     'invalid-config': 'dev.error.invalid-config',
     'invalid-amp-brand': 'dev.error.invalid-amp-brand',
