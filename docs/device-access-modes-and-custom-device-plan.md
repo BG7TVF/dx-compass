@@ -1900,7 +1900,7 @@ tower 的 `cfg_relay_url/relay_token/pulse_ms/up_channel/down_channel/limit_swit
    电台的 `access_method` 存报文来源（`n1mm|hrd|dxlog|tr4w`）但不建控制链路，对下发层恒等价于
    `none`，§3.5 的迁移规则成立。
 2. **席位由用户自行绑定电台，本次保持不变**：沿用 `config.seat` + `seatPlan()` 派生链路
-   （`docs/seat-radio-binding-refactor-plan.md` 已实施），本次只加「报文来源」过滤，
+   （席位绑定改造已实施），本次只加「报文来源」过滤，
    不改席位模型、不做自动认领；非电台设备仍没有席位。
 3. **摄像头不涉及改动**：保持现状（既有 `access_mode` + RTSP/ONVIF 字段），不进入
    `none/vendor/custom` 三选一。
