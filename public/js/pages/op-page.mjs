@@ -2026,12 +2026,41 @@ export function createOpPage(ctx) {
      * 提示必须写进没被替换的 #opAntSwitchNote，并在重绘后按状态恢复。 */
     let antSwitchNotice = null;
     let antSwitchUnconfirmed = false;
+    let antSwitchAcked = false;
+    /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
+     * 免得 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。 */
+    const ANT_NOTICE_MAX_AGE_MS = 30000;
+
+    function noticeExpired() {
+        return !!antSwitchNotice && Number.isFinite(antSwitchNotice.at) &&
+            Date.now() - antSwitchNotice.at > ANT_NOTICE_MAX_AGE_MS;
+    }
+
+    /** 新一轮快照已经把通路回读确认：旧的失败/未验证提示必须让位。
+     * 只认「提示之后又发生了一次回读」，否则失败当次刷新就会把原因抹掉。 */
+    function noticeSuperseded(info) {
+        if (!antSwitchNotice || antSwitchNotice.level === 'ok') return false;
+        if (!info || info.unconfirmed === true || !Array.isArray(info.routed) || !info.routed.length) {
+            return false;
+        }
+        const at = Number(antSwitchNotice.at);
+        if (!Number.isFinite(at)) return false;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        return Object.keys(switches).some(id => {
+            const ts = Date.parse(String((switches[id] || {}).last_readback || ''));
+            return Number.isFinite(ts) && ts > at;
+        });
+    }
 
     function paintAntSwitchNote() {
         const note = $('#opAntSwitchNote');
         if (!note) return;
-        const show = antSwitchNotice || (antSwitchUnconfirmed
-            ? {text: t('op.antswitch.unconfirmed'), level: 'pending'} : null);
+        if (noticeExpired()) antSwitchNotice = null;
+        const pending = {
+            text: antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed'),
+            level: 'pending'
+        };
+        const show = antSwitchNotice || (antSwitchUnconfirmed ? pending : null);
         note.textContent = show ? show.text : '';
         note.classList.toggle('op-antswitch-pending',
             !!show && (show.level === 'warn' || show.level === 'pending'));
@@ -2049,6 +2078,8 @@ export function createOpPage(ctx) {
                 note.classList.remove('bad');
                 antSwitchNotice = null;
             }
+            antSwitchUnconfirmed = false;
+            antSwitchAcked = false;
             host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
         };
         const snapshot = deviceSnapshot();
@@ -2070,9 +2101,14 @@ export function createOpPage(ctx) {
             return;
         }
         if (!info.reachable.length) {
-            antEmpty('op.antswitch.none');
+            /* 席位绑了电台号，但实时报文还没匹配上（计算机名/电台型号对不上）：
+             * 这时没有波段就算不出可达天线，提示必须指向缺的那一项。 */
+            const unmatched = !!hit && Array.isArray(hit.view.keys) && !hit.view.keys.length;
+            antEmpty(unmatched ? 'op.antswitch.unmatched' : 'op.antswitch.none');
             return;
         }
+        /* 新一轮快照已回读确认通路：上一轮的失败/未验证提示作废。 */
+        if (noticeSuperseded(info)) antSwitchNotice = null;
         const antennas = new Map(((snapshot.ownership || {}).antennas || [])
             .map(item => [String(item.id), item]));
         const chips = info.reachable.map(id => {
@@ -2089,8 +2125,10 @@ export function createOpPage(ctx) {
         host.innerHTML = '<div class="op-antswitch-track op-device">' + chips +
             '<span class="op-device-result"></span></div>';
         /* 接通只来自下发的命令、硬件还没回读证实：标题旁一个弱标记，不改按钮主色。
-         * 有本席位的操作回执时优先显示回执，避免两条提示互相覆盖。 */
+         * 有本席位的操作回执时优先显示回执，避免两条提示互相覆盖；
+         * 设备已按 msg_id 回执（acked）时这条提示会明确写成「已回执·未回读」。 */
         antSwitchUnconfirmed = !!info.unconfirmed;
+        antSwitchAcked = !!(info.unconfirmed && info.acked);
         paintAntSwitchNote();
     }
 
@@ -2655,12 +2693,19 @@ export function createOpPage(ctx) {
         const reachable = info && Array.isArray(info.reachable) ? info.reachable : null;
         const chain = view && Array.isArray(view.chain) ? view.chain : [];
         const onChain = type => chain.some(item => item.type === type);
+        /* 有电台节点但一台都没填席位号时，投影给不出可达天线（reachable 为空）。
+         * 那张卡必须照常出现并写明缺哪一步，否则 OP 上只剩「0 个按钮」，
+         * 操作员无从判断是没天线还是没绑定。 */
+        const radios = Array.isArray(snapshot.devices)
+            ? snapshot.devices.filter(device => device.type === 'radio') : [];
+        const unboundOnly = radios.length > 0 &&
+            !radios.some(device => String((device.config || {}).seat || '').trim() !== '');
         return {
             rotator: true,
             tower: onChain('tower'),
             amp: true,
             camera: true,
-            antswitch: !!(reachable && reachable.length),
+            antswitch: !!(reachable && reachable.length) || unboundOnly,
             station: true
         };
     }
@@ -2973,7 +3018,11 @@ export function createOpPage(ctx) {
          * 由 renderAntSwitch 在重绘后按 antSwitchNotice 恢复，避免只闪一下。 */
         const antSwitch = target && target.closest ? target.closest('.op-antswitch') : null;
         if (antSwitch) {
-            antSwitchNotice = {text: message, level: ok ? (level === 'warn' ? 'warn' : 'ok') : 'bad'};
+            antSwitchNotice = {
+                text: message,
+                level: ok ? (level === 'warn' ? 'warn' : 'ok') : 'bad',
+                at: Date.now()
+            };
             paintAntSwitchNote();
             if (!ok) opToast(message);
             return;

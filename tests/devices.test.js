@@ -2648,6 +2648,28 @@ test('天线切换：物理可达忽略切换器指向，接通归属只看那�
     assert.deepEqual(mixed.by_seat['OP-A'].ant_switch.routed, ['ant-80']);
     assert.equal(mixed.by_seat['OP-A'].ant_switch.unconfirmed, false);
 
+    /* 设备按 msg_id 回了执、矩阵还没回读：OP 才有「已回执·未回读」这条常驻提示。
+     * 回读一旦确认，回执证据就不再单独显示。 */
+    const acked = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'unverified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }}
+    });
+    assert.equal(acked.by_seat['OP-A'].ant_switch.unconfirmed, true);
+    assert.equal(acked.by_seat['OP-A'].ant_switch.acked, true);
+    const verified = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'verified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }}
+    });
+    assert.equal(verified.by_seat['OP-A'].ant_switch.acked, false);
+
     // 席位没绑到电台节点：投影给不出结论，ant_switch 为 null 而不是空清单。
     const unbound = ownership.project({
         devices: fx.devices, links: fx.links, now: fx.now,
