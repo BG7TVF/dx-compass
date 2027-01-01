@@ -1330,6 +1330,59 @@ test('自定义切换器 publish 失败仍是 502，不写 commanded', async () 
     customRegistry.resetForTests();
 });
 
+test('命令后心跳带回匹配口位：202 在 2 秒内返回且已 verified，不等 ACK 超时', async () => {
+    fakeTransports();
+    /* 心跳周期 1 秒、命令不带 ACK：回读比 ACK 更强，窗口内命中就该结束等待。 */
+    const cache = new Map();
+    const mqtt = {
+        async send() {
+            setTimeout(() => cache.set('test/switch/heartbeat', {
+                payload: JSON.stringify({data: {ports: {in: 'ant4'}}}),
+                at: Date.now()
+            }), 1000);
+            return {ok: true};
+        },
+        async read(connection, spec) {
+            const hit = cache.get(spec.topic);
+            if (hit && hit.at > (Number(spec.since) || 0)) {
+                return {ok: true, raw: hit.payload, at: hit.at};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        close() {}
+    };
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-fast', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+    const started = Date.now();
+    const result = await service.handleCommand(globalCtx, rows, 'sw-fast',
+        {command: 'select', port: 'in', outlet: 'ant4'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202);
+    /* 命令本身立即返回；回读在后台命中后应把运行态推进到已验证，
+     * OP 的近距离刷新据此出绿色，整体必须在 2 秒左右而不是等轮询。 */
+    let view = null;
+    while (Date.now() - started < 3000) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        view = service.snapshot(globalCtx, rows, new Date()).switches['sw-fast'];
+        if (view.verified) break;
+    }
+    const elapsed = Date.now() - started;
+    assert.equal(view.verified, true, '心跳命中后应判成已验证');
+    assert.ok(elapsed < 2500, '应在 2 秒左右完成确认（实际 ' + elapsed + 'ms）');
+    assert.deepEqual(view.ports, {in: 'ant4'});
+    customRegistry.resetForTests();
+});
+
 test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假装已验证', async () => {
     fakeTransports();
     const mqtt = fakeMqttDevice({ok: true});

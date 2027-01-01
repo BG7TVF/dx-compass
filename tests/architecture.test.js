@@ -1330,6 +1330,14 @@ test('switch success requires the readback positions to match the commanded rout
     assert.match(op, /const antSwitch = ant && ant\.ant_switch/);
     assert.match(op, /antSwitchMismatch\(antSwitch\)/);
     assert.match(op, /source\.ant_switch \|\| \(Array\.isArray\(source\.route_ids\)/);
+    /* 切换命令的说法以回读为准：未回执/位置不一致时不能写「指令已发送」。 */
+    assert.match(op, /const switchCommand = \(body\.command === 'select' \|\| body\.command === 'route'\)/);
+    assert.match(op, /antSwitchUnconfirmed \? t\('op\.antswitch\.unconfirmed'\)/);
+    /* 回读命中后按 400ms 连刷，不等 3 秒轮询。 */
+    assert.match(op, /function scheduleSwitchFollowUp\(\)/);
+    assert.match(op, /if \(switchCommand\) scheduleSwitchFollowUp\(\);/);
+    /* 提示只被同一走线上的切换器顶掉。 */
+    assert.match(op, /const ids = info && Array\.isArray\(info\.route_ids\)/);
     assert.match(op, /function seatSwitchUnconfirmed\(\)/);
 
     const i18n = read('public', 'js', 'i18n.js');
