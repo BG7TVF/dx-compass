@@ -508,6 +508,7 @@ test('MQTT 订阅 heartbeat 后既能收 ack，也能被轮询缓存命中', asy
 
     // 同一帧已被全局 message 处理器缓存：poll 不必再等下一个心跳。
     const read = await kernel.read({device});
+    console.log('DBG read=' + JSON.stringify(read));
     assert.equal(read.ok, true, read.error);
     assert.equal(read.values.position, 5);
     assert.deepEqual(read.values.ports, {in: 'ant5'});
