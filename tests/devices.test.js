@@ -1533,7 +1533,9 @@ test('还没下发过命令时，只有心跳也要给出上报时间与在线',
     assert.equal(snap.switches['sw-only-hb'].online, true);
     assert.equal(snap.status['sw-only-hb'].last_report, heartbeat);
     assert.equal(snap.status['sw-only-hb'].age_ms, 2600);
-    assert.equal(snap.status['sw-only-hb'].state, 'awaiting');
+    // 心跳刚到就是在线，只是还没回读口位：这里必须是「在线·未回读」，
+    // 不能再说「等待首次上报」（那句话与 online=true 自相矛盾）。
+    assert.equal(snap.status['sw-only-hb'].state, 'unverified');
 });
 
 test('自定义切换器缺少切换命令时明确报 unknown-command', async () => {
