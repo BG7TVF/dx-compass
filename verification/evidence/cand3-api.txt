@@ -1,0 +1,46 @@
+
+==== A 夹具：绑定席位 1 的电台 + ACK-only 切换器 + 天线 ====
+radio-ack 201
+sw-ackonly 201 ""
+link radio-ack:out -> sw-ackonly:in 201
+ant-acksum 201
+link sw-ackonly:ant1 -> ant-acksum:in 201
+
+==== 1 席位 1 的 ant_switch.reachable / route ====
+S1.source rf radios ["radio-1","radio-ack"]
+S1.ant_switch {"reachable":["ant-20","ant-40x","ant-6","ant-acksum"],"routed":["ant-20"],"confirmed":[],"unconfirmed":true}
+VERDICT 1a ant_switch 有投影且按拓扑出天线 PASS {"reachable":["ant-20","ant-40x","ant-6","ant-acksum"]}
+route ant-20 202 {"ok":true,"command_id":"cmd-mydd80wh-2e","target_antenna_id":"ant-20","steps":[{"device_id":"matrix-1","port":"in1","outlet":"out1","status":202}],"preempted":[]}
+VERDICT 1b route 不再 rf-graph-missing PASS {"status":202,"error":null}
+
+==== 2 ACK-only（无回读）切换器 ====
+route ant-acksum 202 {"ok":true,"command_id":"cmd-mydd80wz-2g","target_antenna_id":"ant-acksum","steps":[{"device_id":"sw-ackonly","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+switch view {"state":"acked","acked":true,"verified":false,"ports":null,"online":true,"configured":true}
+status view {"state":"unverified","online":true,"last_report":null}
+VERDICT 2a 命令 202 且 ACK 被记录（不阻塞） PASS {"status":202,"error":null}
+VERDICT 2b 投影为已回执·未回读（acked=true、verified=false、ports=null） PASS {"state":"acked","verified":false,"ports":null}
+VERDICT 2c 状态文案不再“等待上报”与“在线”并存 PASS {"state":"unverified","online":true}
+
+==== 3 70cm 波段保存与非法写法 ====
+70cm 201 ["70cm","2m"]
+VERDICT 3a 70cm 保存成功 PASS {"bands":["70cm","2m"]}
+bad 400 "invalid-band" 400 "invalid-band"
+VERDICT 3b 非法写法仍拒 PASS {"a":"invalid-band","b":"invalid-band"}
+
+==== 4 dx-json-switch 预设的 ACK 默认与 msg_id ====
+create preset 201 ""
+db access {"preset":"dx-json-switch","ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000},"fields":9,"commands":1}
+VERDICT 4a 预设保存后 ack 默认写入（heartbeat+msg_id） PASS {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+link sw-ackonly:ant2 -> sw-preset2:in 201
+ant-preset 201 ""
+link sw-preset2:ant1 -> ant-preset:in 201
+route ant-preset 202 {"ok":true,"command_id":"cmd-mydd82ty-2i","target_antenna_id":"ant-preset","steps":[{"device_id":"sw-ackonly","port":"in","outlet":"ant2","status":202},{"device_id":"sw-preset2","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+broker3 log ["e2e/ackonly/command {\"action\":\"select\",\"ports\":{\"in\":\"ant2\"},\"msg_id\":\"sw-ackonly-mydd82u6\"}","switch/device/sw-preset2/command {\"cmd\":\"remote_control\",\"data\":{\"device_id\":\"sw-preset2\",\"ports\":{\"in\":\"ant1\"},\"action\":\"select\"},\"msg_id\":\"sw-preset2-mydd82v5\"}"]
+VERDICT 4b 下发报文带 msg_id PASS {"lines":["switch/device/sw-preset2/command {\"cmd\":\"remote_control\",\"data\":{\"device_id\":\"sw-preset2\",\"ports\":{\"in\":\"ant1\"},\"action\":\"select\"},\"msg_id\":\"sw-preset2-mydd82v5\"}"]}
+
+==== 5 显式关闭 ACK 不被打回默认 ====
+after off 200 {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+VERDICT 5a ack:false 落库且原 spec 存 ack_off PASS {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+
+SUMMARY [{"name":"1a ant_switch 有投影且按拓扑出天线","ok":true},{"name":"1b route 不再 rf-graph-missing","ok":true},{"name":"2a 命令 202 且 ACK 被记录（不阻塞）","ok":true},{"name":"2b 投影为已回执·未回读（acked=true、verified=false、ports=null）","ok":true},{"name":"2c 状态文案不再“等待上报”与“在线”并存","ok":true},{"name":"3a 70cm 保存成功","ok":true},{"name":"3b 非法写法仍拒","ok":true},{"name":"4a 预设保存后 ack 默认写入（heartbeat+msg_id）","ok":true},{"name":"4b 下发报文带 msg_id","ok":true},{"name":"5a ack:false 落库且原 spec 存 ack_off","ok":true}]
+FAILED none
