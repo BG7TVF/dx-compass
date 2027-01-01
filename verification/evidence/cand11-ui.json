@@ -1,0 +1,324 @@
+{
+  "results": [
+    {
+      "name": "R1 版本位 main/op-page 2.4.46、i18n 2.4.36、op.css 1.6.12",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "R2 新版本位后是本次改动",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "1a 点击后 1–2 秒内 verified",
+      "ok": false,
+      "detail": {
+        "verifiedAt": 2643
+      }
+    },
+    {
+      "name": "1b 同步出绿色「已切换到 F 20m」",
+      "ok": false,
+      "detail": {
+        "greenAt": 5572,
+        "greenText": "已切换到 F 20m"
+      }
+    },
+    {
+      "name": "1c 绿色保留约 6 秒后淡出",
+      "ok": false,
+      "detail": {
+        "g3": {
+          "t": 3045,
+          "text": "已切换到 F 20m",
+          "opacity": 1
+        },
+        "last": {
+          "t": 3045,
+          "text": "已切换到 F 20m",
+          "opacity": 1
+        }
+      }
+    },
+    {
+      "name": "2a 不匹配不出绿色",
+      "ok": true,
+      "detail": {
+        "green": false
+      }
+    },
+    {
+      "name": "2b 黄字写明「回读位置仍为 …」",
+      "ok": false,
+      "detail": {
+        "note": "指令已发送"
+      }
+    },
+    {
+      "name": "2c 同周期内保持黄色 pending 样式",
+      "ok": false,
+      "detail": {
+        "cls": "op-bottom-note"
+      }
+    },
+    {
+      "name": "3a 电台卡与天线区括号文案一致",
+      "ok": false,
+      "detail": {
+        "ant": "指令已发送",
+        "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+      }
+    },
+    {
+      "name": "R3 band-mismatch 黄色、不写失败",
+      "ok": false,
+      "detail": {
+        "note": "指令已发送"
+      }
+    },
+    {
+      "name": "R4 继电器停掉后出现红色失败提示",
+      "ok": true,
+      "detail": {
+        "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+        "cls": "op-bottom-note bad"
+      }
+    },
+    {
+      "name": "R5 成功切换后旧红字不再残留",
+      "ok": true,
+      "detail": {
+        "note": "指令已发送",
+        "cls": "op-bottom-note"
+      }
+    },
+    {
+      "name": "R6 表外「天线」为 -- 且给原因",
+      "ok": true,
+      "detail": {
+        "oob": {
+          "value": "--",
+          "title": "当前频率不在已知波段内"
+        }
+      }
+    },
+    {
+      "name": "R7 预设默认勾选 ACK",
+      "ok": true,
+      "detail": {
+        "checked": true
+      }
+    },
+    {
+      "name": "R8 70cm 保存成功、非法写法仍拒",
+      "ok": true,
+      "detail": {
+        "bad": "invalid-band"
+      }
+    },
+    {
+      "name": "R9 回执帧不清零读数",
+      "ok": true,
+      "detail": {
+        "before": {
+          "state": "idle",
+          "out_count": 4,
+          "position": 2,
+          "ports": {
+            "in": "ant2"
+          }
+        },
+        "after": {
+          "state": "idle",
+          "out_count": 4,
+          "position": 2,
+          "ports": {
+            "in": "ant2"
+          }
+        }
+      }
+    }
+  ],
+  "track": [
+    {
+      "t": 0,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 117,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 234,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 349,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 469,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 585,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 701,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 817,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 933,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1051,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1173,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1288,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1405,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1521,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1638,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1755,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1871,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 1989,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2105,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2222,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2340,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2456,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2572,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2691,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2809,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 2927,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    },
+    {
+      "t": 3045,
+      "text": "已切换到 F 20m",
+      "opacity": 1
+    }
+  ],
+  "misTrack": [
+    {
+      "t": 0,
+      "note": "",
+      "cls": "op-bottom-note",
+      "station": "频率联动已关闭"
+    },
+    {
+      "t": 1000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    },
+    {
+      "t": 2000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    },
+    {
+      "t": 3000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    },
+    {
+      "t": 4000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    },
+    {
+      "t": 5000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    },
+    {
+      "t": 6000,
+      "note": "指令已发送",
+      "cls": "op-bottom-note",
+      "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+    }
+  ]
+}

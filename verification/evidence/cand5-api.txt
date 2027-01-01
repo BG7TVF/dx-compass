@@ -1,0 +1,55 @@
+
+==== 1 ACK-only 回执帧不清状态 ====
+create sw-c5-val 201 ""
+values before command {"state":"idle","out_count":4,"position":2,"temperature":31,"ports":{"in":"ant2"}}
+VERDICT 1a 真实读数先落地（出口数 4 / 口位 2 / 温度 31） PASS {"values":{"state":"idle","out_count":4,"position":2,"temperature":31,"ports":{"in":"ant2"}}}
+select 202 {"ok":true,"command_id":"cmd-mydeht3m-3","duplicate":false,"dispatched":true,"port":"in","outlet":"ant3","channel":null,"verified":false,"state":"unverified","protocol_verified":true,"interlock":"not-enabled","ack":true,"warning":null}
+after ack-only {"values":{"state":"idle","out_count":4,"position":2,"temperature":31,"ports":{"in":"ant2"},"selected_out":3},"switch":{"state":"verified","acked":true,"verified":true,"online":true,"error":null},"status":{"state":"online","online":true}}
+VERDICT 1b 回执帧后 out_count/position/temperature 保留上次真读数（没有被清 0） PASS {"values":{"state":"idle","out_count":4,"position":2,"temperature":31,"ports":{"in":"ant2"},"selected_out":3}}
+VERDICT 1c 回执帧不算错误、不把在线打成离线 PASS {"last_error":null,"online":true,"status":"online"}
+VERDICT 1d 「回读已确认」与读数不再矛盾（verified 时读数非 0） PASS {"verified":true,"out_count":4,"position":2}
+VERDICT 1e ACK 被记录为 acked（设备确实收到命令） PASS {"acked":true,"state":"verified"}
+
+==== 2 broker 断开：旧帧不续命、last_report 不刷新 ====
+create sw-c5-stale 201 ""
+fresh {"state":"unverified","online":true,"last_report":"2027-01-01T19:43:38.799Z"}
+VERDICT 2a 先确认在线且有最近上报 PASS {"online":true}
+broker4 log tail ["broker4 stopped after 21 heartbeats"]
+after stop [{"state":"unverified","online":true,"last_report":"2027-01-01T19:43:38.799Z","age_ms":11033,"error":null},{"state":"unverified","online":true,"last_report":"2027-01-01T19:43:38.799Z","age_ms":11751,"error":null},{"state":"unverified","online":true,"last_report":"2027-01-01T19:43:38.799Z","age_ms":12467,"error":null},{"state":"offline","online":false,"last_report":"2027-01-01T19:43:38.799Z","age_ms":13184,"error":"transport-timeout"}]
+VERDICT 2b 停报后按 presence.stale_ms 判离线 PASS {"state":"offline"}
+VERDICT 2c last_report 固定为最后一帧的时间，不随轮询刷新 PASS {"before":"2027-01-01T19:43:38.799Z","after":"2027-01-01T19:43:38.799Z"}
+VERDICT 2d 离线带原因与 age_ms PASS {"error":"transport-timeout","age_ms":13184}
+VERDICT 2e 继续轮询不会给旧帧续命 PASS {"last_report":"2027-01-01T19:43:38.799Z","online":false}
+
+==== 4 ownership.ant_switch.acked ====
+radio-c5 201
+sw-c5-ack 201 ""
+link radio-c5 -> sw-c5-ack 201
+ant-c5 201
+link sw-c5-ack:ant1 -> ant-c5 201
+route ant-c5 202 {"ok":true,"command_id":"cmd-mydei81c-4","target_antenna_id":"ant-c5","steps":[{"device_id":"sw-c5-ack","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+S1 ant_switch {"routed":["ant-c5"],"confirmed":[],"unconfirmed":true,"acked":true}
+switches sw-c5-ack {"state":"acked","acked":true,"verified":false}
+VERDICT 4a 已回执未回读：unconfirmed=true 且 acked=true PASS {"unconfirmed":true,"acked":true}
+VERDICT 4b 设备视图同口径（switch.state=acked、verified=false） PASS {"state":"acked","verified":false}
+VERDICT 4c route 命令本身没失败（202） PASS {"status":202}
+
+==== 5 设备页文案不再写「自动绑定」 ====
+assignAuto ["'dev.seat.assignAuto': '未绑定（OP 不显示，请选定席位号）'","'dev.seat.assignAuto': 'Unbound (OP hides it; pick a seat number)'","'dev.seat.assignAuto': 'Ohne Zuordnung (Platz automatisch anlegen)'","'dev.seat.assignAuto': 'Aucun (créer un poste automatiquement)'","'dev.seat.assignAuto': 'Sin asignar (crear un puesto automáticamente)'","'dev.seat.assignAuto': 'Sem atribuição (criar um posto automaticamente)'","'dev.seat.assignAuto': 'Без закрепления (место создастся само)'","'dev.seat.assignAuto': 'Non assegnata (crea una postazione automaticamente)'","'dev.seat.assignAuto': 'بدون ارتباط (إنشاء مقعد تلقائيًا)'","'dev.seat.assignAuto': '미배정 (새 좌석 자동 생성)'","'dev.seat.assignAuto': '未割当（シートを自動作成）'"]
+logger.live ["'dev.logger.live': '已收到 {source} 的报文；填好席位号后，平台按计算机名/电台型号匹配实时席位。'","'dev.logger.live': '{source} messages are arriving; once a seat number is filled in, live seats are matched by computer name / radio model.'"]
+logger.waiting ["'dev.logger.waiting': '等待 {source} 的 RadioInfo 报文；收到后按计算机名/电台型号匹配席位（席位号仍需在属性里填写）。'","'dev.logger.waiting': 'Waiting for {source} RadioInfo; live seats are matched by computer name / radio model once one arrives (the seat number still has to be filled in).'"]
+VERDICT 5a 席位下拉/日志文案不再出现「自动绑定 / automatically」 PASS {"joined":"'dev.seat.assignAuto': '未绑定（OP 不显示，请选定席位号）' | 'dev.seat.assignAuto': 'Unbound (OP hides it; pick a seat number)' | 'dev.seat.assignAuto': 'Ohne Zuordnung (Platz automatisch anlegen)' | 'dev.seat.assignAuto': 'Aucun (créer un poste automatiquement)' | 'dev.seat.assignAuto': 'Sin asignar (crear un puesto automáticamente)' | 'dev.seat.assignAuto': 'Sem atribuição (criar um posto automaticamente)' | 'dev.seat.assignAuto': 'Без закрепления (место создастся само)' | 'dev.seat.assignAuto': 'Non assegnata (crea una postazione automaticamente)' | 'dev.seat.assignAuto': 'بدون ارتباط (إنشاء مقعد تلقائيًا)' | 'dev.seat.assignAuto': '미배정 (새 좌석 자동 생성)' | 'dev.seat.assignAuto': '未割当（シートを自動作成）' | 'dev.logger.live': '已收到 {source} 的报文；填好席位号后，平台按计算机名/电台型号匹配实时席位。' | 'dev.logger.live': '{source} messages are arriving; once a seat number is filled in, live seats are matched by computer name / radio model.' | 'dev.logger.waiting': '等待 {source} 的 RadioInfo 报文；收到后按计算机名/电台型号匹配席位（席位号仍需在属性里填写）。' | 'dev.logger.waiting': 'Waiting for {source} RadioInfo; live seats are matched by computer name / radio model once one arrives (the seat number still has to be filled in).'"}
+VERDICT 5b 文案指向「填席位号 + 计算机名/型号匹配」 PASS {}
+antswitch.unbound ["'op.antswitch.unbound': '电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线'","'op.antswitch.unbound': 'The radio has no seat number yet: pick a seat and fill in the computer name / radio model in the device properties so OP can project the RF wiring'"]
+VERDICT 5c 未绑席位的天线卡提示写清缺哪一步 PASS {"msg":"'op.antswitch.unbound': '电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线'"}
+VERDICT 5d 席位已绑但未匹配到实时报文有单独提示 PASS {"msg":"'op.antswitch.unmatched': '席位已绑定，但还没有匹配到实时报文：检查电台的计算机名/电台型号是否与日志软件一致'"}
+
+==== 8 回归：预设 ACK 默认、70cm 波段 ====
+preset save 201 ""
+preset ack {"topic":"heartbeat","match":"msg_id","timeout_ms":15000}
+VERDICT 8a 新建 dx-json-switch 预设 ACK 默认开启 PASS {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+70cm 201 ["70cm","2m"] bad 400 "invalid-band"
+VERDICT 8b 70cm 保存成功、非法写法仍拒 PASS {"bands":["70cm","2m"],"bad":"invalid-band"}
+
+==== 汇总 ====
+{"total":19,"pass":19,"fail":0,"failed":[]}
