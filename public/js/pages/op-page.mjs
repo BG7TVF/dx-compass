@@ -2036,20 +2036,34 @@ export function createOpPage(ctx) {
             Date.now() - antSwitchNotice.at > ANT_NOTICE_MAX_AGE_MS;
     }
 
-    /** 新一轮快照已经把通路回读确认：旧的失败/未验证提示必须让位。
-     * 只认「提示之后又发生了一次回读」，否则失败当次刷新就会把原因抹掉。 */
+    /** 提示之后只要有一次成功（回读前进或下发被接受），旧的失败/未验证提示就让位。
+     *
+     * 不能再拿 `unconfirmed === false` 当条件：联动切换走的继电器矩阵只回
+     * unverified、永远没有 ports，`unconfirmed` 恒为 true，红字就会一直挂到过期。
+     * 这里只比较时间——失败当次刷新时 last_readback 还停在提示之前，不会被抹掉。 */
     function noticeSuperseded(info) {
-        if (!antSwitchNotice || antSwitchNotice.level === 'ok') return false;
-        if (!info || info.unconfirmed === true || !Array.isArray(info.routed) || !info.routed.length) {
+        if (!antSwitchNotice || antSwitchNotice.level === 'ok' || antSwitchNotice.level === 'good') {
             return false;
         }
         const at = Number(antSwitchNotice.at);
         if (!Number.isFinite(at)) return false;
         const switches = (deviceSnapshot() || {}).switches || {};
         return Object.keys(switches).some(id => {
-            const ts = Date.parse(String((switches[id] || {}).last_readback || ''));
+            const sw = switches[id] || {};
+            // 设备按 ACK 确认过命令，比「没有口位可回读」更强；ACK 没有时间戳，
+            // 只要当前仍是已回执就认为这条提示已经被后续成功取代。
+            if (sw.acked === true && info && info.acked === true) return true;
+            const ts = Date.parse(String(sw.last_readback || ''));
             return Number.isFinite(ts) && ts > at;
         });
+    }
+
+    /** 本次下发已被设备接受（202 且 ack 正常）：撤掉上一次留下的红/黄提示。 */
+    function clearStaleAntSwitchNotice() {
+        if (!antSwitchNotice) return;
+        if (antSwitchNotice.level !== 'bad' && antSwitchNotice.level !== 'warn') return;
+        antSwitchNotice = null;
+        paintAntSwitchNote();
     }
 
     function paintAntSwitchNote() {
@@ -3149,6 +3163,7 @@ export function createOpPage(ctx) {
             /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
              * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
              * 不能当成失败弹红字或回滚链路；有 ACK 的走绿色成功态。 */
+            if (result && result.ack !== false) clearStaleAntSwitchNotice();
             deviceFeedback(feedbackHost(card, device), true, done,
                 result && result.ack === false ? 'warn'
                     : (result && result.ack === true ? 'good' : ''));
