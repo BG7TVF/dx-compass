@@ -1,0 +1,2964 @@
+{
+ "probes": [
+  {
+   "target": "ant-g2",
+   "status": 202,
+   "verifiedAt": 85,
+   "stepVerified": true,
+   "probe": {
+    "probes": 1,
+    "hit": true,
+    "source": "custom",
+    "lastValues": {
+     "state": "idle",
+     "ports": {
+      "in": "ant2"
+     }
+    }
+   },
+   "stateAt": 1798843150479,
+   "ackAt": 1798843150503,
+   "ports": "ant2"
+  },
+  {
+   "target": "ant-g1",
+   "status": 202,
+   "verifiedAt": 102,
+   "stepVerified": false,
+   "probe": {
+    "probes": 1,
+    "source": "custom",
+    "lastValues": {
+     "state": "idle",
+     "ports": {
+      "in": "ant2"
+     }
+    }
+   },
+   "stateAt": 1798843151269,
+   "ackAt": 1798843151293,
+   "ports": "ant1"
+  }
+ ],
+ "frozen": [
+  {
+   "t": 0,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 500,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 1000,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 1500,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 2000,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 2500,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 3000,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 3500,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 4000,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 4500,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 5000,
+   "ports": "ant1",
+   "verified": true
+  },
+  {
+   "t": 5500,
+   "ports": "ant1",
+   "verified": true
+  }
+ ],
+ "okRun": [
+  {
+   "t": 1,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 82,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 162,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 242,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 322,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 402,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 482,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 563,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 643,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 723,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 803,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 883,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 963,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1043,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1123,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1204,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1284,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1364,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1444,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1524,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1604,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1684,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1765,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1845,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 1925,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2005,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2085,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2165,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2245,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2326,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2406,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2486,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2566,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2646,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2726,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2806,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2886,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 2967,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3047,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3127,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3207,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3287,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3367,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3447,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3528,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3608,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3688,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3768,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3848,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 3928,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 4008,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 4089,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 4169,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 1
+  },
+  {
+   "t": 4249,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.984499
+  },
+  {
+   "t": 4329,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.908991
+  },
+  {
+   "t": 4409,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.851014
+  },
+  {
+   "t": 4489,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.780711
+  },
+  {
+   "t": 4570,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.712947
+  },
+  {
+   "t": 4650,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.647526
+  },
+  {
+   "t": 4730,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.584434
+  },
+  {
+   "t": 4810,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.535583
+  },
+  {
+   "t": 4890,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.476787
+  },
+  {
+   "t": 4970,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.420368
+  },
+  {
+   "t": 5050,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.366564
+  },
+  {
+   "t": 5131,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.315449
+  },
+  {
+   "t": 5211,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.276641
+  },
+  {
+   "t": 5291,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.230693
+  },
+  {
+   "t": 5371,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.188003
+  },
+  {
+   "t": 5451,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.148683
+  },
+  {
+   "t": 5531,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.113036
+  },
+  {
+   "t": 5612,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.0873932
+  },
+  {
+   "t": 5692,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.0592207
+  },
+  {
+   "t": 5772,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.0358009
+  },
+  {
+   "t": 5852,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.0176648
+  },
+  {
+   "t": 5932,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.00551541
+  },
+  {
+   "t": 6012,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "green": true,
+   "opacity": 0.0001644
+  },
+  {
+   "t": 6094,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6174,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6254,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6334,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6414,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6494,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6574,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6654,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6734,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6814,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6894,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 6975,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7055,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7135,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7215,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7295,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7375,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7455,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7535,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7615,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7695,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7775,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7855,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 7935,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8016,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8096,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8176,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8256,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8336,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8416,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8496,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8576,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8656,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8736,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8816,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8896,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  },
+  {
+   "t": 8977,
+   "text": "",
+   "green": false,
+   "opacity": 1
+  }
+ ],
+ "ackedRun": [
+  {
+   "t": 1,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 101,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 202,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 302,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 402,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 502,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 602,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 702,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 802,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 902,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1002,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1103,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1203,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1303,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1403,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1503,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1603,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1703,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1803,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1903,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2003,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2103,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2203,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2304,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2404,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2504,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2604,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2704,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2804,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2904,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3004,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3104,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3204,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3305,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3405,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3505,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3605,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3705,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3805,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3905,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4005,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4105,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4205,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4305,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4405,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4505,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4606,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4706,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4806,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4906,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5006,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5106,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5206,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5306,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5406,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5506,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5606,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5706,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5807,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5907,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6007,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6107,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6207,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6307,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6407,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6507,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6607,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6707,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6807,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6908,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7008,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7108,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7208,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7308,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7408,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7508,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7608,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7708,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7808,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7908,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8009,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8109,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8209,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8309,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8409,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8509,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8609,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8709,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8809,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 8910,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  }
+ ],
+ "unackedRun": [
+  {
+   "t": 3,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 103,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 203,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 303,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 406,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 506,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 606,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 706,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 807,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 907,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1007,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1107,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1207,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1307,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1407,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1507,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1612,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1712,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1812,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1913,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2017,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2117,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2217,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2317,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2417,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2517,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2617,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2718,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2818,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2918,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3018,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3118,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3218,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3318,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3418,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3518,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3618,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3718,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3818,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3919,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4020,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4120,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4220,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4320,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4420,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4520,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4620,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4720,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4820,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4920,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5020,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5120,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5221,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5321,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5421,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5521,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5621,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5721,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5821,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5921,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6021,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6121,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6221,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6321,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6422,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6522,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6622,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6722,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6822,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6922,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7022,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7122,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7222,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7322,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7422,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7522,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7622,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7723,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7823,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7923,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ ],
+ "bm": [
+  {
+   "t": 1,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 102,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 202,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 302,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 402,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 502,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 602,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 703,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 803,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 903,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1003,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1103,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1203,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1303,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1403,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1503,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1603,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1703,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1803,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1904,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2004,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2104,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2204,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2304,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2404,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2504,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2604,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2705,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2805,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2905,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3005,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3105,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3205,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3305,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3405,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3505,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3605,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3705,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3805,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3906,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4006,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4106,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4206,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4306,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4406,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4506,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4606,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4706,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4806,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4906,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5006,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5107,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5207,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5307,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5407,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5507,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5612,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5712,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5812,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5912,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6012,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6112,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6213,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6313,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6413,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6513,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6613,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6713,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6813,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 6913,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7013,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7113,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7213,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7314,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7414,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7514,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7614,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7714,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7814,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 7914,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ ],
+ "silent": [
+  {
+   "t": 0,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 101,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 201,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 301,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 401,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 501,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 601,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 701,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 801,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 901,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1001,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1101,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1202,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1302,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1402,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1502,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1602,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1702,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1802,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1902,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2002,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2102,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2203,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2303,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2403,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2503,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2603,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2703,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2803,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2903,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3003,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3103,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3203,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3304,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3404,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3504,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3604,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3704,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3804,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3904,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4004,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4104,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4204,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4304,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4404,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4505,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4605,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4705,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4805,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4905,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5005,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5105,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5205,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5305,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5405,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5505,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5605,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5706,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5806,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5906,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  }
+ ],
+ "modelStep": {}
+}
