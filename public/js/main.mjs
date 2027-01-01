@@ -3,7 +3,7 @@ import {formatClock, clockOptions} from '../shared/core/clock.mjs';
 import {contestCountdown} from '../shared/contest/countdown.mjs';
 import {subscribeWS} from '../shared/core/transport.mjs';
 import {createMonitoringClient} from '../shared/monitoring/client.mjs';
-import {loadLocalSettings} from './settings-model.mjs';
+import {loadLocalSettings} from './settings-model.mjs?v=2.4.1';
 import {createLegacyTranslator} from './legacy-i18n.mjs';
 import {$} from './ui.mjs';
 import {createSpotPage} from './pages/spot-page.mjs';
