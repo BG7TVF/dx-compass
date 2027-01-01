@@ -1,0 +1,49 @@
+
+==== 1a 只有心跳、没有 state 字段：last_readback / age_ms 不再为空 ====
+switches {"state":"waiting","online":true,"last_readback":"2027-01-01T19:05:46.825Z","age_ms":1581}
+status {"state":"awaiting","last_report":"2027-01-01T19:05:46.825Z","online":true}
+VERDICT 1a PASS
+
+==== 1b 心跳晚于下发：state=verified、status.state=online ====
+route 202 {"ok":true,"command_id":"cmd-mydd57yo-1d","target_antenna_id":"ant-95","steps":[{"device_id":"sw-hb","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-hb"]}
+promoted {"waited_ms":821,"state":"verified","verified":true,"last_readback":"2027-01-01T19:05:48.825Z","status_state":"online","status_online":true}
+VERDICT 1b PASS
+
+==== 1c 心跳早于下发：仍 unverified，但上报时间正确 ====
+before {"state":"waiting","last_readback":"2027-01-01T18:59:00.785Z"}
+route 202 {"ok":true,"command_id":"cmd-mydd58me-1f","target_antenna_id":"ant-96","steps":[{"device_id":"sw-hb2","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-hb2"]}
+after {"state":"unverified","verified":false,"last_readback":"2027-01-01T18:59:00.785Z","age_ms":411518,"status_state":"unverified"}
+VERDICT 1c PASS
+
+==== 2 decode：string 原样、enum 映射、json 原样、缺字段不失败 ====
+create sw-dec 201 ""
+values {"state":"ok","mode":"on","ports":{"in":"ant5"}}
+VERDICT 2a string 不被兜成 0 PASS
+VERDICT 2b enum 映射 PASS
+VERDICT 2c json 原样 PASS
+VERDICT 2d 缺字段不失败 PASS
+
+==== 3a 回归：route 逐跳 warning ====
+single 202 {"ok":true,"command_id":"cmd-mydd5bmq-1h","target_antenna_id":"ant-70","steps":[{"device_id":"sw-noack","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-noack"]}
+two 202 {"ok":true,"command_id":"cmd-mydd5bn3-1j","target_antenna_id":"ant-40","steps":[{"device_id":"sw-a1","port":"in","outlet":"ant1","status":202,"warning":"ack-timeout"},{"device_id":"sw-a2","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-a1","sw-a2"]}
+VERDICT 3a PASS
+
+==== 3b 回归：ack_msg_id 两种形态 + 状态解析 ====
+data 202 {"ok":true,"command_id":"cmd-mydd5ct9-1m","target_antenna_id":"ant-15","steps":[{"device_id":"sw-data","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+root 202 {"ok":true,"command_id":"cmd-mydd5cvn-1o","target_antenna_id":"ant-30","steps":[{"device_id":"sw-root","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+sw-root values {"state":"ok","out_count":5,"position":1,"ports":{"in":"ant1"},"switching":false,"rf_detected":false,"tx_active":false,"temperature":32.5,"selected_out":1}
+VERDICT 3b PASS
+
+==== 3c 回归：ACK 勾选 ack_off 往返 ====
+off {"ack":false,"ack_off":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+on {"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":1500}}
+VERDICT 3c PASS
+
+==== 3d 回归：502 写 last_error ====
+route 502 {"ok":false,"command_id":"cmd-mydd5f7s-1q","error":"transport-connect","failed_device_id":"sw-down","applied":[]}
+last_error "transport-connect"
+VERDICT 3d PASS
+
+==== 3e 回归：保存 → route、configured/protocol ====
+save 201 route 202 {"ok":true,"command_id":"cmd-mydd5fqs-1s","target_antenna_id":"ant-98","steps":[{"device_id":"sw-save9","port":"in","outlet":"ant1","status":202}],"preempted":[]}
+VERDICT 3e PASS
