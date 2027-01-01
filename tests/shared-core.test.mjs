@@ -98,3 +98,23 @@ test('WebSocket URL and beacon adapters preserve the current protocol and JSON b
     assert.deepEqual(JSON.parse(sent.payload), {on: false, client: 'x'});
     assert.equal(sendBeacon('/x', {}, {navigatorImpl: null}), false);
 });
+
+test('device commands reserve client timeout headroom over the server ACK window', async () => {
+    const {sendDeviceCommand} = await import('../public/shared/data/devices.mjs');
+    const calls = [];
+    const transport = {
+        postJson(url, body, options) {
+            calls.push({url, body, options});
+            return Promise.resolve({ok: true});
+        }
+    };
+    await sendDeviceCommand('sw-1', {command: 'route'}, {seat: 'OP-A', transport});
+    assert.equal(calls[0].options.timeoutMs, 25000);
+    assert.ok(calls[0].options.timeoutMs > 15000,
+        '客户端超时必须大于服务端默认 15s ACK 等待，否则浏览器先 abort');
+    assert.equal(calls[0].options.headers['X-DX-Seat'], 'OP-A');
+
+    // 调用方仍可显式覆盖（例如更短的交互命令）。
+    await sendDeviceCommand('sw-1', {command: 'stop'}, {seat: 'OP-A', transport, timeoutMs: 5000});
+    assert.equal(calls[1].options.timeoutMs, 5000);
+});

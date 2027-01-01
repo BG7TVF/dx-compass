@@ -1,0 +1,152 @@
+'use strict';
+
+/**
+ * 切换器回执口径（#11 复审第 1、7 项）：
+ *   - 设备按 msg_id 回了 ACK，但还没回读口位 → 投影为 acked「已回执·未回读」，
+ *     不能因为「没有回读」就停在未回执，也不能冒充 verified（互锁只认 ports）；
+ *   - 在线但没回读的设备状态是「未回读」，不是「等待首次上报」。
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const storage = require('../lib/storage');
+const runtime = require('../lib/devices/runtime.js');
+const service = require('../lib/devices/service.js');
+
+function makeContext(initial) {
+    const store = Object.assign({}, initial || {});
+    return {
+        store,
+        get(key) { return store[key]; },
+        set(key, value) { store[key] = value; }
+    };
+}
+
+function switchRow() {
+    return {
+        kind: 'device',
+        id: 'sw-1',
+        name: 'Antenna switch',
+        type: 'switch',
+        parent_id: null,
+        bands: '',
+        install_offset_deg: 0,
+        travel_timeout_sec: 0,
+        notes: '',
+        access_mode: 'auto',
+        access_method: 'custom',
+        access_json: JSON.stringify({
+            protocol: 'mqtt',
+            connection: {host: 'broker.local', port: 1883, topic_prefix: 'switch/device/sw-1'}
+        }),
+        created_ts: '2026-01-01T00:00:00.000Z',
+        updated_ts: '2026-01-01T00:00:00.000Z'
+    };
+}
+
+test('ACK 但未回读：投影为已回执，不冒充回读确认', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {
+            state: 'unverified',
+            commanded: {in: 'ant3'},
+            ports: null,
+            online: true,
+            acked: true,
+            acked_ms: now.getTime()
+        },
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {}, last_action: 'select'}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].state, 'acked');
+    assert.equal(snap.switches['sw-1'].acked, true);
+    // 口位仍然只来自设备的状态报文：没有回读就不许当成已确认，互锁口径不松。
+    assert.equal(snap.switches['sw-1'].verified, false);
+    assert.equal(snap.switches['sw-1'].ports, null);
+    // 在线但没回读 = 「未回读」，不是「等待首次上报」。
+    assert.equal(snap.status['sw-1'].state, 'unverified');
+    assert.equal(snap.status['sw-1'].online, true);
+});
+
+test('没配 ACK 也没有回读：停在线·未回读，不退回等待上报', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'unverified', commanded: {in: 'ant2'}, ports: null, online: true},
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {}, last_action: 'select'}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].state, 'unverified');
+    assert.equal(snap.switches['sw-1'].acked, false);
+    assert.equal(snap.status['sw-1'].state, 'unverified');
+});
+
+test('下发之后设备报回心跳：仍然是已切换的证据（不回退）', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'unverified', commanded: {in: 'ant1'}, ports: null, online: true},
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {}, last_report_ms: now.getTime()}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].state, 'verified');
+    assert.equal(snap.switches['sw-1'].verified, true);
+    // 心跳只证明「设备在动」，口位没有回读仍然是 null。
+    assert.equal(snap.switches['sw-1'].ports, null);
+    assert.equal(snap.status['sw-1'].state, 'online');
+    // 只下发过的通路仍然进「意图」口径，界面能看到操作员要求的是哪一口。
+    assert.deepEqual(snap.controls['sw-1'].commanded_ports, {in: 'ant1'});
+});
+
+test('从未下发过命令、心跳刚到的切换器：在线·未回读，不再说等待首次上报', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    // 只上报、没下发：entry 里没有 switch 子状态，走的是早退分支。
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        last_report_ms: now.getTime(),
+        custom: {online: true, values: {}, last_report_ms: now.getTime()}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.status['sw-1'].online, true);
+    assert.equal(snap.status['sw-1'].state, 'unverified');
+    assert.notEqual(snap.status['sw-1'].state, 'awaiting');
+    // 还没下发过任何命令：切换状态仍然是「尚未回读」，不是「已回执」。
+    assert.equal(snap.switches['sw-1'].state, 'waiting');
+    assert.equal(snap.switches['sw-1'].acked, false);
+});
+
+test('有心跳但已超过 stale 窗口：归通信中断，不再显示等待首次上报', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    const stale = now.getTime() - 11000;
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        last_report_ms: stale,
+        custom: {online: false, values: {}, last_report_ms: stale}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.status['sw-1'].state, 'offline');
+    assert.equal(snap.status['sw-1'].online, false);
+    assert.ok(snap.status['sw-1'].last_report);
+});
+
+test('存储层读出的切换器接入配置在这份测试里可用（防止用例走空数据）', () => {
+    const device = storage.devices.toDevice(switchRow());
+    assert.equal(device.type, 'switch');
+    assert.equal(device.access_method, 'custom');
+    assert.equal(device.access_json.protocol, 'mqtt');
+});

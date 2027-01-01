@@ -655,6 +655,9 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    /* 端口热区比卡片大 24px，100% 缩放下画布铺满视口时会被滚动切口裁掉，
+     * 视觉上正是「端口被右侧属性面板挡住」：留一圈内边距让边缘端口始终可命中。 */
+    padding: 16px;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--bg);
@@ -868,6 +871,13 @@
 .dev-rf-out { top: -7px; border-color: #f0a020; }
 .dev-rf-in { bottom: -7px; border-color: #4aa3ff; }
 .dev-rf-port:hover { transform: scale(1.18); }
+/* 12px 的方形口太难命中：用透明伪元素把可拖拽热区扩到 24px。
+ * 只扩大命中区，不改变视觉尺寸与布线坐标。 */
+.dev-rf-port::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+}
 
 /* Control / status ports: circles, never connectable. */
 .dev-ctl-ports {

@@ -4,7 +4,7 @@ import {fetchSpots} from '../shared/data/spots.mjs';
 import {fetchCallsigns, checkCallsign} from '../shared/data/callsigns.mjs';
 import {fetchQsos, fetchQsoCount, qsoKey} from '../shared/data/qsos.mjs';
 import {getStationState} from '../shared/data/station.mjs';
-import {getDevicesSnapshot} from '../shared/data/devices.mjs';
+import {getDevicesSnapshot} from '../shared/data/devices.mjs?v=2.4.1';
 import {bearing} from '../shared/geo/coordinates.mjs';
 import {getJson, subscribeWS} from '../shared/core/transport.mjs';
 import {createPoller} from '../shared/monitoring/poller.mjs';
