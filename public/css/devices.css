@@ -868,6 +868,13 @@
 .dev-rf-out { top: -7px; border-color: #f0a020; }
 .dev-rf-in { bottom: -7px; border-color: #4aa3ff; }
 .dev-rf-port:hover { transform: scale(1.18); }
+/* 12px 的方形口太难命中：用透明伪元素把可拖拽热区扩到 24px。
+ * 只扩大命中区，不改变视觉尺寸与布线坐标。 */
+.dev-rf-port::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+}
 
 /* Control / status ports: circles, never connectable. */
 .dev-ctl-ports {

@@ -1326,6 +1326,56 @@ test('自定义切换器 publish 失败仍是 502，不写 commanded', async () 
     customRegistry.resetForTests();
 });
 
+test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假装已验证', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    // 预设字段但显式没有 ack：publish 成功只代表命令发出去了。
+    const rows = [customSwitchRow('sw-noack', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}},
+            {id: 'ant', data_type: 'u8', writable: true}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-noack',
+        {command: 'select', port: 'in', outlet: 'ant2'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.ack, false);
+    assert.equal(result.payload.warning, 'unverified');
+    assert.equal(result.payload.state, 'unverified');
+    customRegistry.resetForTests();
+});
+
+test('自定义切换器的在线状态与 custom 轮询同一口径', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-live', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-live', {
+        custom: {
+            online: true, stale: false, values: {position: 3},
+            last_report_ms: now.getTime(), last_report: now.toISOString(), last_error: null
+        }
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.customs['sw-live'].online, true);
+    assert.equal(snap.switches['sw-live'].online, true, 'switches 必须跟 customs 同源');
+    assert.equal(snap.status['sw-live'].online, true);
+    assert.equal(snap.switches['sw-live'].last_readback, now.toISOString());
+    assert.equal(snap.status['sw-live'].last_report, now.toISOString());
+});
+
 test('自定义切换器缺少切换命令时明确报 unknown-command', async () => {
     fakeTransports();
     const mqtt = fakeMqttDevice({ok: true});

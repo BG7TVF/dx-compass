@@ -1248,3 +1248,16 @@ test('OP treats a client-side command timeout as sent-but-unacknowledged', () =>
     assert.match(page, /error\.name === 'TimeoutError' \|\| error\.name === 'AbortError'/);
     assert.match(page, /t\('op\.device\.commandUnacked'\), 'warn'/);
 });
+
+test('device page exposes an ACK switch and gives RF-link/delete feedback', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // MQTT 自定义设备必须有显式 ACK 开关（勾选沿用原配置，取消写 ack:false）。
+    assert.match(page, /name="custom_ack"/);
+    assert.match(page, /name="custom_ack_json"/);
+    assert.match(page, /access\.ack = false/);
+    // 连线落在空白/同端口要提示；删除成功要有 toast（确认框原本已存在）。
+    assert.match(page, /t\('dev\.rf\.dropHint'\)/);
+    assert.match(page, /t\('dev\.deleteDone'\)/);
+    const css = read('public', 'css', 'devices.css');
+    assert.match(css, /\.dev-rf-port::after\s*\{[^}]*inset:\s*-6px/);
+});

@@ -771,6 +771,12 @@ test('preset devices honour explicit ack:null and only fill ACK when omitted', (
     assert.equal(disabled.ok, true, disabled.error);
     assert.equal(disabled.access_json.ack, false);
 
+    // 界面只勾 ACK（true）：套协议默认 heartbeat/msg_id/15s。
+    const enabled = submitPreset({ack: true});
+    assert.equal(enabled.ok, true, enabled.error);
+    assert.deepEqual(enabled.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
     // 关闭过 ACK 的设备，后续普通保存（表单仍不带 ack）也要保持关闭。
     const existingNull = {
         id: 'x', type: 'switch', access_method: 'custom',
