@@ -1202,3 +1202,33 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
         offline(read('public', 'js', 'i18n-gap.js')), 11,
         'settings.field.tiles.option.offline 必须覆盖 11 种语言');
 });
+
+test('device-page error map keeps ACK fallbacks wired', () => {
+    const devices = read('public', 'js', 'pages', 'devices-page.mjs');
+    // ack 超时现在按「已下发未验证」返回 202，但设备页仍要认得这两个码，
+    // 避免将来从别的路径冒出来时只显示通用错误。
+    assert.match(devices, /'ack-timeout': 'dev\.error\.ack-timeout'/);
+    assert.match(devices, /'ack-id-missing': 'dev\.error\.ack-id-missing'/);
+    const i18n = read('public', 'js', 'i18n.js') + read('public', 'js', 'i18n-gap.js');
+    for (const key of ['dev.error.ack-timeout', 'dev.error.ack-id-missing']) {
+        assert.equal((i18n.match(new RegExp("['\"]" + key.replace(/\./g, '\\.') + "['\"]\\s*:", 'g')) || []).length,
+            11, key + ' 必须覆盖 11 种语言');
+    }
+});
+
+test('antenna-switch feedback survives snapshot redraw and keeps its colour', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    // 反馈不能写进会被 renderAntSwitch 重建的 .op-device-result：
+    // 必须先存进常驻状态，再在重绘后恢复到标题旁的 #opAntSwitchNote。
+    assert.match(op, /let antSwitchNotice = null;/);
+    assert.match(op, /function paintAntSwitchNote\(\)/);
+    assert.match(op, /antSwitchNotice = \{text: message, level: ok \? \(level === 'warn' \? 'warn' : 'ok'\) : 'bad'\}/);
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,400}paintAntSwitchNote\(\);/);
+    assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
+        '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
+
+    // 标题旁提示与 .op-bottom-note 同元素，必须用更高特异性压过灰色。
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /\.op-bottom-note\.op-antswitch-pending\s*\{[^}]*color: var\(--yellow\)/);
+    assert.match(css, /\.op-bottom-note\.bad\s*\{[^}]*color: var\(--red\)/);
+});

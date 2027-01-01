@@ -18,6 +18,8 @@ const ampLink = require('../lib/devices/amp-link.js');
 const ampModels = require('../lib/devices/amp-models.js');
 const switchLink = require('../lib/devices/switch-link.js');
 const switchModels = require('../lib/devices/switch-models.js');
+const customRegistry = require('../lib/devices/custom/registry.js');
+const customPresets = require('../lib/devices/custom/presets/index.js');
 const rotatorModels = require('../lib/devices/rotator-models.js');
 const bandLink = require('../lib/devices/band-link.js');
 const service = require('../lib/devices/service.js');
@@ -1155,6 +1157,222 @@ test('select drives the relay with the mapped channel and records the port as un
     // 完全没有映射的出口被拒绝。
     assert.equal(commands.channelFor(storage.devices.toDevice(rows[0]), 'in2', 'out9'), null);
     relay.reset();
+});
+
+/* 官方 JSON 预设的切换器也是自定义设备：没有继电器通道表，
+ * 切换必须交给 custom 内核按设备自己的命令表下发，而不是回 unknown-channel。 */
+function customSwitchRow(id, accessJson, config) {
+    return deviceRow({
+        id, name: id, type: 'switch', bands: '',
+        access_method: 'custom',
+        access_json: JSON.stringify(accessJson),
+        config_json: JSON.stringify(config || {})
+    });
+}
+
+function fakeMqttDevice(responder) {
+    const calls = [];
+    return {
+        calls,
+        async send(connection, request) {
+            calls.push({connection, request});
+            return typeof responder === 'function' ? responder(connection, request) : responder;
+        },
+        async read() { return {ok: false}; },
+        async subscribe() { return () => {}; },
+        close() {}
+    };
+}
+
+test('自定义 MQTT 切换器的 select 走设备命令表，不再要求继电器通道', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    // 预设自带 ack 等待：本用例只验下发路径，不模拟设备回包。
+    delete preset.value.ack;
+
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020, computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-1', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-1', 'in'),
+        rfRow('sw-1', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-1', 'ant2', 'ant-15', 'in')
+    ];
+    const headers = {'X-DX-Seat': 'OP-A'};
+
+    // OP 页点天线：route 反推出 in→ant1，再由 select 交给 MQTT。
+    let result = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, headers, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.deepEqual(result.payload.steps,
+        [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202}]);
+    assert.equal(mqtt.calls.length, 1);
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
+        cmd: 'remote_control',
+        data: {device_id: 'sw-1', ports: {in: 'ant1'}, action: 'select'}
+    });
+    // 只写设备：记下已下发的通路供归属/互锁使用，但不声称已切换。
+    const entry = runtime.stateOf(globalCtx, 'sw-1');
+    assert.equal(entry.switch.commanded.in, 'ant1');
+    assert.equal(entry.switch.state, 'unverified');
+    assert.equal(entry.switch.protocol, 'mqtt');
+    assert.equal(entry.custom.last_action, 'select');
+    assert.equal(entry.custom.online, true);
+    assert.equal(entry.ports, undefined);
+
+    // 直接 select 同一条命令，参数仍按 antN 反查口位号。
+    result = await service.handleCommand(globalCtx, rows, 'sw-1',
+        {command: 'select', port: 'in', outlet: 'ant2'}, headers, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(JSON.parse(mqtt.calls[1].request.payload).data.ports.in, 'ant2');
+
+    customRegistry.resetForTests();
+});
+
+test('自定义切换器没收到 ACK 时按「已下发未验证」返回 202', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-ack'});
+    assert.equal(preset.ok, true, preset.error);
+    // 设备只收不发：20ms 内没有 heartbeat/ack。
+    preset.value.ack.timeout_ms = 20;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-ack', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-ack', 'in'),
+        rfRow('sw-ack', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-ack', 'ant2', 'ant-15', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    // OP 页点天线走 route：整体 202，但设备没回执要把 ack:false 带到外层。
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    assert.equal(routed.payload.warning, 'ack-timeout');
+    assert.deepEqual(routed.payload.unacked, ['sw-ack']);
+    assert.equal(routed.payload.steps[0].outlet, 'ant1');
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-ack',
+        {command: 'select', port: 'in', outlet: 'ant3'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.ok, true);
+    assert.equal(result.payload.ack, false);
+    assert.equal(result.payload.warning, 'ack-timeout');
+    assert.equal(result.payload.state, 'unverified');
+    // 命令确实发出去了，运行态按「已下发」记账，仍不声称已切换。
+    assert.equal(mqtt.calls.length, 2);
+    const entry = runtime.stateOf(globalCtx, 'sw-ack');
+    assert.equal(entry.switch.commanded.in, 'ant3');
+    assert.equal(entry.switch.state, 'unverified');
+    assert.equal(entry.ports, undefined);
+
+    // 自定义 MQTT 切换器在快照里必须是「已配置 + 协议 mqtt」，不是 relay/未配置。
+    const view = service.snapshot(globalCtx, rows, now).switches['sw-ack'];
+    assert.equal(view.configured, true);
+    assert.equal(view.protocol, 'mqtt');
+    assert.equal(view.state, 'unverified');
+    customRegistry.resetForTests();
+});
+
+test('自定义切换器 publish 失败仍是 502，不写 commanded', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: false, error: 'transport-connect'});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-down', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-down',
+        {command: 'select', port: 'in', outlet: 'ant2'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 502);
+    assert.equal(result.payload.error, 'transport-connect');
+    const entry = runtime.stateOf(globalCtx, 'sw-down');
+    assert.ok(!entry || !entry.switch, '失败时不能写下发通路');
+    customRegistry.resetForTests();
+});
+
+test('自定义切换器缺少切换命令时明确报 unknown-command', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-2', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test'},
+        fields: [{id: 'state', data_type: 'string'}],
+        commands: [{id: 'reboot', bindings: []}]
+    }, {out_count: 5})];
+
+    const result = await service.handleCommand(makeContext(), rows, 'sw-2',
+        {command: 'select', port: 'in', outlet: 'ant1'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 400);
+    assert.equal(result.payload.error, 'unknown-command');
+    assert.equal(mqtt.calls.length, 0);
+    customRegistry.resetForTests();
+});
+
+test('自定义矩阵按命令声明的 in/out 参数下发口位号', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-matrix',
+        connection: {host: 'broker.local', topic_prefix: 'test'}
+    }, {deviceId: 'mx-1'});
+    assert.equal(preset.ok, true, preset.error);
+    delete preset.value.ack;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [deviceRow({
+        id: 'mx-1', name: 'MX', type: 'matrix', bands: '',
+        access_method: 'custom',
+        access_json: JSON.stringify(preset.value),
+        config_json: JSON.stringify({in_count: 2, out_count: 6})
+    })];
+
+    const result = await service.handleCommand(makeContext(), rows, 'mx-1',
+        {command: 'select', port: 'in2', outlet: 'out3'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
+        cmd: 'remote_control',
+        data: {device_id: 'mx-1', ports: {in2: 'out3'}}
+    });
+    customRegistry.resetForTests();
 });
 
 test('commands only apply to matching device types', async () => {
