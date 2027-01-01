@@ -18,9 +18,76 @@ const ampLink = require('../lib/devices/amp-link.js');
 const ampModels = require('../lib/devices/amp-models.js');
 const switchLink = require('../lib/devices/switch-link.js');
 const switchModels = require('../lib/devices/switch-models.js');
+const customRegistry = require('../lib/devices/custom/registry.js');
+const customPresets = require('../lib/devices/custom/presets/index.js');
 const rotatorModels = require('../lib/devices/rotator-models.js');
 const bandLink = require('../lib/devices/band-link.js');
 const service = require('../lib/devices/service.js');
+
+/* 兜底适配器：任何用例都不许真的去连 broker。
+ * 夹具里的 host 只是配置字符串，但没注入适配器的用例会落到默认 mqtt 实现上，
+ * 于是建出真 socket 并每 1 秒重连，测试进程再也退不出去（B1）。
+ * 这里的实现全部本地返回、不新建连接；需要的用例再自行 setAdapters 覆盖。 */
+function offlineMqtt() {
+    return {
+        async send() { return {ok: true}; },
+        async subscribe() { return () => {}; },
+        async read() { return {ok: false, errors: [{error: 'transport-offline'}], values: {}}; },
+        async probe() { return {ok: false, detail: 'offline'}; },
+        close() {},
+        closeAll() {}
+    };
+}
+/* 离线 mqtt 客户端：只满足需求，不建 socket。amp-link / switch-link 的注入
+ * 工厂都走这里，避免用例体 reset 之后回落到真实 mqtt 连接（B1）。 */
+function offlineClient() {
+    const client = new EventEmitter();
+    client.connected = false;
+    client.reconnecting = false;
+    client.end = () => {};
+    client.reconnect = () => {};
+    client.publish = (topic, message, options, callback) => {
+        const done = typeof options === 'function' ? options : callback;
+        if (typeof done === 'function') done();
+    };
+    client.subscribe = (topic, callback) => {
+        if (typeof callback === 'function') callback(null, []);
+    };
+    return client;
+}
+test.beforeEach(() => {
+    customRegistry.setAdapters({mqtt: offlineMqtt()});
+    /* 设备链路的两个模块默认会 require('mqtt').connect：测试里一律换成离线客户端。 */
+    ampLink.setClientFactory(offlineClient);
+    switchLink.setMqttFactory(offlineClient);
+});
+test.after(() => {
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+    ampLink.resetForTests({clientFactory: offlineClient});
+    switchLink.resetForTests({mqttFactory: offlineClient});
+    commands.resetForTests();
+    /* 护栏：用例体里若把适配器换回真实 mqtt，会在重置前留下 socket，
+     * 每秒重连的 ref 定时器让进程退不出去（B1 复发的唯一入口）。
+     * 连接与已建立的句柄都要查：只查其一会漏掉还停在 connecting 的那一半。 */
+    const live = process.getActiveResourcesInfo()
+        .filter(item => item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
+    assert.deepEqual(live, [], '用例结束后不得残留 TCP 连接：' + live.join(','));
+});
+
+test('resetForTests({mqtt}) 之后适配器仍是同一个离线实例，不回落实网实现', () => {
+    /* 这条与机器网络无关：只要实例被保留，用例里就不会有到 broker 的连接，
+     * 也不依赖「连接快速失败」这种巧合。 */
+    const offline = offlineMqtt();
+    customRegistry.setAdapters({mqtt: offline});
+    assert.equal(customRegistry.get('mqtt'), offline);
+    customRegistry.resetForTests({mqtt: offline});
+    assert.equal(customRegistry.get('mqtt'), offline, '重置时给的实例必须被保留');
+    const defaults = customRegistry.defaults({mqtt: offline});
+    assert.equal(defaults.mqtt, offline, 'createDefaults 也要认实例');
+    // 不给实例时仍是默认实现（生产行为不变）。
+    assert.notEqual(customRegistry.defaults({}).mqtt, offline);
+    customRegistry.setAdapters({mqtt: offlineMqtt()});
+});
 
 function fakeTransports() {
     commands.resetForTests();
@@ -600,6 +667,10 @@ test('flow registers device routes and startup schema migration', () => {
     assert.ok(poll, 'device poll node exists');
     assert.match(poll.func, /dx\.devices\.pollRotators/);
     assert.match(poll.func, /dx\.devices\.pollAmps/);
+    /* 一台设备超时不能把其它设备排队：四类轮询各自独立跑，不能串行 await。 */
+    assert.match(poll.func, /await Promise\.all\(jobs\.map/, 'device polls must run independently');
+    assert.doesNotMatch(poll.func, /await dx\.devices\.pollRotators[\s\S]*const customs = await dx\.devices\.pollCustoms/,
+        'a slow rotator/custom poll must not hold up the rest');
 
     assert.match(byName('Run tower watchdog').func, /dx\.devices\.towerWatchdog/);
     assert.match(byName('Run tower release on start').func, /dx\.devices\.towerReleaseAll/);
@@ -1155,6 +1226,505 @@ test('select drives the relay with the mapped channel and records the port as un
     // 完全没有映射的出口被拒绝。
     assert.equal(commands.channelFor(storage.devices.toDevice(rows[0]), 'in2', 'out9'), null);
     relay.reset();
+});
+
+/* 官方 JSON 预设的切换器也是自定义设备：没有继电器通道表，
+ * 切换必须交给 custom 内核按设备自己的命令表下发，而不是回 unknown-channel。 */
+function customSwitchRow(id, accessJson, config) {
+    return deviceRow({
+        id, name: id, type: 'switch', bands: '',
+        access_method: 'custom',
+        access_json: JSON.stringify(accessJson),
+        config_json: JSON.stringify(config || {})
+    });
+}
+
+function fakeMqttDevice(responder) {
+    const calls = [];
+    return {
+        calls,
+        async send(connection, request) {
+            calls.push({connection, request});
+            return typeof responder === 'function' ? responder(connection, request) : responder;
+        },
+        async read() { return {ok: false}; },
+        async subscribe() { return () => {}; },
+        close() {}
+    };
+}
+
+test('自定义 MQTT 切换器的 select 走设备命令表，不再要求继电器通道', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    // 预设自带 ack 等待：本用例只验下发路径，不模拟设备回包。
+    delete preset.value.ack;
+
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020, computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-1', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-1', 'in'),
+        rfRow('sw-1', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-1', 'ant2', 'ant-15', 'in')
+    ];
+    const headers = {'X-DX-Seat': 'OP-A'};
+
+    // OP 页点天线：route 反推出 in→ant1，再由 select 交给 MQTT。
+    let result = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, headers, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    // route 是 select 的聚合：每跳除档位外还要带 verified 与回读诊断。
+    assert.deepEqual(result.payload.steps.map(step => ({
+        device_id: step.device_id, port: step.port, outlet: step.outlet,
+        status: step.status, warning: step.warning
+    })), [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202, warning: 'unverified'}]);
+    assert.equal(result.payload.steps[0].verified, false);
+    assert.ok(result.payload.readback_probe, 'route 202 必须带回读诊断');
+    assert.equal(result.payload.readback_probe.source, 'custom');
+    assert.equal(mqtt.calls.length, 1);
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
+        cmd: 'remote_control',
+        data: {device_id: 'sw-1', ports: {in: 'ant1'}, action: 'select'}
+    });
+    // 只写设备：记下已下发的通路供归属/互锁使用，但不声称已切换。
+    const entry = runtime.stateOf(globalCtx, 'sw-1');
+    assert.equal(entry.switch.commanded.in, 'ant1');
+    assert.equal(entry.switch.state, 'unverified');
+    assert.equal(entry.switch.protocol, 'mqtt');
+    assert.equal(entry.custom.last_action, 'select');
+    assert.equal(entry.custom.online, true);
+    assert.equal(entry.ports, undefined);
+
+    // 直接 select 同一条命令，参数仍按 antN 反查口位号。
+    result = await service.handleCommand(globalCtx, rows, 'sw-1',
+        {command: 'select', port: 'in', outlet: 'ant2'}, headers, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(JSON.parse(mqtt.calls[1].request.payload).data.ports.in, 'ant2');
+
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('自定义切换器没收到 ACK 时按「已下发未验证」返回 202', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-ack'});
+    assert.equal(preset.ok, true, preset.error);
+    // 设备只收不发：20ms 内没有 heartbeat/ack。
+    preset.value.ack.timeout_ms = 20;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-ack', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-ack', 'in'),
+        rfRow('sw-ack', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-ack', 'ant2', 'ant-15', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    // OP 页点天线走 route：整体 202，但设备没回执要把 ack:false 带到外层。
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    assert.equal(routed.payload.warning, 'ack-timeout');
+    assert.deepEqual(routed.payload.unacked, ['sw-ack']);
+    assert.equal(routed.payload.steps[0].outlet, 'ant1');
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-ack',
+        {command: 'select', port: 'in', outlet: 'ant3'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.ok, true);
+    assert.equal(result.payload.ack, false);
+    assert.equal(result.payload.warning, 'ack-timeout');
+    assert.equal(result.payload.state, 'unverified');
+    // 命令确实发出去了，运行态按「已下发」记账，仍不声称已切换。
+    assert.equal(mqtt.calls.length, 2);
+    const entry = runtime.stateOf(globalCtx, 'sw-ack');
+    assert.equal(entry.switch.commanded.in, 'ant3');
+    assert.equal(entry.switch.state, 'unverified');
+    assert.equal(entry.ports, undefined);
+
+    // 自定义 MQTT 切换器在快照里必须是「已配置 + 协议 mqtt」，不是 relay/未配置。
+    const view = service.snapshot(globalCtx, rows, now).switches['sw-ack'];
+    assert.equal(view.configured, true);
+    assert.equal(view.protocol, 'mqtt');
+    assert.equal(view.state, 'unverified');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('自定义切换器 publish 失败仍是 502，不写 commanded', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: false, error: 'transport-connect'});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-down', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-down',
+        {command: 'select', port: 'in', outlet: 'ant2'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 502);
+    assert.equal(result.payload.error, 'transport-connect');
+    const entry = runtime.stateOf(globalCtx, 'sw-down');
+    assert.ok(!entry || !entry.switch, '失败时不能写下发通路');
+    // 失败原因必须留痕：界面只拿到 502 的错误码时，靠 custom.last_error 判断是链路还是参数。
+    assert.equal(entry.custom.last_error, 'transport-connect');
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.customs['sw-down'].last_error, 'transport-connect');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('命令后心跳带回匹配口位：202 在 2 秒内返回且已 verified，不等 ACK 超时', async () => {
+    fakeTransports();
+    /* 心跳周期 1 秒、命令不带 ACK：回读比 ACK 更强，窗口内命中就该结束等待。 */
+    const cache = new Map();
+    const mqtt = {
+        async send() {
+            setTimeout(() => cache.set('test/switch/heartbeat', {
+                payload: JSON.stringify({data: {ports: {in: 'ant4'}}}),
+                at: Date.now()
+            }), 1000);
+            return {ok: true};
+        },
+        async read(connection, spec) {
+            const hit = cache.get(spec.topic);
+            if (hit && hit.at > (Number(spec.since) || 0)) {
+                return {ok: true, raw: hit.payload, at: hit.at};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        close() {}
+    };
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-fast', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+    const started = Date.now();
+    const result = await service.handleCommand(globalCtx, rows, 'sw-fast',
+        {command: 'select', port: 'in', outlet: 'ant4'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202);
+    /* 命令本身立即返回；回读在后台命中后应把运行态推进到已验证，
+     * OP 的近距离刷新据此出绿色，整体必须在 2 秒左右而不是等轮询。 */
+    let view = null;
+    while (Date.now() - started < 3000) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        view = service.snapshot(globalCtx, rows, new Date()).switches['sw-fast'];
+        if (view.verified) break;
+    }
+    const elapsed = Date.now() - started;
+    assert.equal(view.verified, true, '心跳命中后应判成已验证');
+    assert.ok(elapsed < 2500, '应在 2 秒左右完成确认（实际 ' + elapsed + 'ms）');
+    assert.deepEqual(view.ports, {in: 'ant4'});
+    /* 响应里带探针诊断：现场能直接看到「探了几次、since 走到哪、读到的帧是哪一刻」，
+     * 不必再靠猜判断回读路径到底有没有在跑。 */
+    const probe = result.payload.readback_probe;
+    assert.ok(probe, '202 必须带回 readback_probe 诊断');
+    /* 无 ACK 设备的 202 早于回读命中，诊断要看命中后的快照。 */
+    const persisted = service.snapshot(globalCtx, rows, new Date()).switches['sw-fast'].readback_probe;
+    assert.ok(persisted, '快照里也要能看到最近一次回读探针');
+    assert.ok(persisted.probes >= 1, '窗口内至少要探过一帧，实际 ' + persisted.probes);
+    assert.equal(persisted.hit, true, '命中要能看出来');
+    assert.ok(Number(persisted.last_at) > 0 && Number.isFinite(Number(persisted.since)),
+        '命中时要带回帧时间与 since');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假装已验证', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    // 预设字段但显式没有 ack：publish 成功只代表命令发出去了。
+    const rows = [customSwitchRow('sw-noack', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}},
+            {id: 'ant', data_type: 'u8', writable: true}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+
+    const result = await service.handleCommand(globalCtx, rows, 'sw-noack',
+        {command: 'select', port: 'in', outlet: 'ant2'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.ack, false);
+    assert.equal(result.payload.warning, 'unverified');
+    assert.equal(result.payload.state, 'unverified');
+    // 成功下发要把上一次的失败原因清掉。
+    assert.equal(runtime.stateOf(globalCtx, 'sw-noack').custom.last_error, null);
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('route 透传跳级 warning：没配 ACK 的切换器不会被标成等超时', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-noack', {
+            protocol: 'mqtt',
+            connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+            fields: [{id: 'ant', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+        }, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        rfRow('radio-1', 'out', 'sw-noack', 'in'),
+        rfRow('sw-noack', 'ant1', 'ant-20', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    /* 没配 ACK 的设备 publish 成功即返回（16ms 级别），聚合层不能把它写成 ack-timeout：
+     * 现场看到「等超时」会去查回执链路，而真正的原因是这台设备根本没有 ACK 配置。 */
+    assert.equal(routed.payload.warning, 'unverified');
+    assert.deepEqual(routed.payload.unacked, ['sw-noack']);
+    assert.equal(routed.payload.steps[0].warning, 'unverified');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('route 多跳时取最严重的 warning，逐跳原因仍保留', async () => {
+    fakeTransports();
+    const timeoutAck = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/a'}
+    }, {deviceId: 'sw-a'});
+    assert.equal(timeoutAck.ok, true, timeoutAck.error);
+    // 第一跳配了 ACK 但设备不回（20ms 超时），第二跳压根没配 ACK。
+    timeoutAck.value.ack.timeout_ms = 20;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-a', timeoutAck.value, {out_count: 5}),
+        customSwitchRow('sw-b', {
+            protocol: 'mqtt',
+            connection: {host: 'broker.local', topic_prefix: 'test/b'},
+            fields: [{id: 'ant', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+        }, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        rfRow('radio-1', 'out', 'sw-a', 'in'),
+        rfRow('sw-a', 'ant1', 'sw-b', 'in'),
+        rfRow('sw-b', 'ant1', 'ant-20', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    assert.equal(routed.payload.warning, 'ack-timeout', '两跳取更严重的 ack-timeout');
+    assert.deepEqual(routed.payload.unacked, ['sw-a', 'sw-b']);
+    assert.deepEqual(routed.payload.steps.map(step => step.warning), ['ack-timeout', 'unverified'],
+        '逐跳原因必须原样保留，供现场定位是哪一台没回执');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('自定义切换器的在线状态与 custom 轮询同一口径', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-live', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-live', {
+        custom: {
+            online: true, stale: false, values: {position: 3},
+            last_report_ms: now.getTime(), last_report: now.toISOString(), last_error: null
+        }
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.customs['sw-live'].online, true);
+    assert.equal(snap.switches['sw-live'].online, true, 'switches 必须跟 customs 同源');
+    assert.equal(snap.status['sw-live'].online, true);
+    assert.equal(snap.switches['sw-live'].last_readback, now.toISOString());
+    assert.equal(snap.status['sw-live'].last_report, now.toISOString());
+});
+
+test('切换器投影用心跳做回读时间：心跳本身不升级 verified', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const nowMs = now.getTime();
+    const rows = [customSwitchRow('sw-hb', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+    const heartbeat = new Date(nowMs - 2600).toISOString();
+
+    // 下发在 5s 前，2.6s 前收到一帧心跳（写在 entry.last_report_ms）。
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-hb', {
+        switch: {state: 'unverified', readback: false, online: true, commanded: {in: 'ant3'}},
+        last_command_ms: nowMs - 5000,
+        last_report_ms: nowMs - 2600,
+        last_report: heartbeat
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    const view = snap.switches['sw-hb'];
+    assert.equal(view.last_readback, heartbeat, '心跳就是回读时间');
+    assert.equal(view.age_ms, 2600);
+    /* 心跳不带口位：设备可能根本没动，不能凭它判成已切换（否则假成功）。 */
+    assert.equal(view.verified, false, '没有口位回读时心跳不等于切换成功');
+    assert.equal(view.state, 'unverified');
+    assert.equal(view.online, true);
+    const status = snap.status['sw-hb'];
+    assert.equal(status.last_report, heartbeat);
+    assert.equal(status.age_ms, 2600);
+    assert.equal(status.state, 'unverified');
+    assert.equal(status.switch_state, 'unverified');
+
+    // 心跳早于最近一次下发：旧心跳不能替新命令作证，仍是「已发送未回执」。
+    const before = makeContext();
+    runtime.updateEntry(before, 'sw-hb', {
+        switch: {state: 'unverified', readback: false, online: true, commanded: {in: 'ant3'}},
+        last_command_ms: nowMs - 1000,
+        last_report_ms: nowMs - 4000
+    }, now);
+    const beforeSnap = service.snapshot(before, rows, now);
+    assert.equal(beforeSnap.switches['sw-hb'].state, 'unverified');
+    assert.equal(beforeSnap.switches['sw-hb'].verified, false);
+    assert.equal(beforeSnap.status['sw-hb'].state, 'unverified');
+    // 但上报时间照样要有：界面不能写「从未上报」。
+    assert.equal(beforeSnap.switches['sw-hb'].last_readback,
+        new Date(nowMs - 4000).toISOString());
+});
+
+test('还没下发过命令时，只有心跳也要给出上报时间与在线', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const nowMs = now.getTime();
+    const heartbeat = new Date(nowMs - 2600).toISOString();
+    const rows = [customSwitchRow('sw-only-hb', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [{id: 'position', data_type: 'u8', read: {state_topic: 'heartbeat', json_path: 'data.position'}}],
+        commands: []
+    }, {out_count: 5})];
+
+    // 心跳落在 entry 顶层（B 档上报 / 心跳直灌），还没有任何 switch 运行态。
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-only-hb', {last_report_ms: nowMs - 2600, last_report: heartbeat}, now);
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-only-hb'].last_readback, heartbeat);
+    assert.equal(snap.switches['sw-only-hb'].age_ms, 2600);
+    assert.equal(snap.switches['sw-only-hb'].online, true);
+    assert.equal(snap.status['sw-only-hb'].last_report, heartbeat);
+    assert.equal(snap.status['sw-only-hb'].age_ms, 2600);
+    // 心跳刚到就是在线，只是还没回读口位：这里必须是「在线·未回读」，
+    // 不能再说「等待首次上报」（那句话与 online=true 自相矛盾）。
+    assert.equal(snap.status['sw-only-hb'].state, 'unverified');
+});
+
+test('自定义切换器缺少切换命令时明确报 unknown-command', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow('sw-2', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test'},
+        fields: [{id: 'state', data_type: 'string'}],
+        commands: [{id: 'reboot', bindings: []}]
+    }, {out_count: 5})];
+
+    const result = await service.handleCommand(makeContext(), rows, 'sw-2',
+        {command: 'select', port: 'in', outlet: 'ant1'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 400);
+    assert.equal(result.payload.error, 'unknown-command');
+    assert.equal(mqtt.calls.length, 0);
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('自定义矩阵按命令声明的 in/out 参数下发口位号', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-matrix',
+        connection: {host: 'broker.local', topic_prefix: 'test'}
+    }, {deviceId: 'mx-1'});
+    assert.equal(preset.ok, true, preset.error);
+    delete preset.value.ack;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [deviceRow({
+        id: 'mx-1', name: 'MX', type: 'matrix', bands: '',
+        access_method: 'custom',
+        access_json: JSON.stringify(preset.value),
+        config_json: JSON.stringify({in_count: 2, out_count: 6})
+    })];
+
+    const result = await service.handleCommand(makeContext(), rows, 'mx-1',
+        {command: 'select', port: 'in2', outlet: 'out3'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
+        cmd: 'remote_control',
+        data: {device_id: 'mx-1', ports: {in2: 'out3'}}
+    });
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('commands only apply to matching device types', async () => {
@@ -2218,6 +2788,41 @@ test('天线切换：物理可达忽略切换器指向，接通归属只看那�
     assert.deepEqual(mixed.by_seat['OP-A'].ant_switch.routed, ['ant-80']);
     assert.equal(mixed.by_seat['OP-A'].ant_switch.unconfirmed, false);
 
+    /* 设备按 msg_id 回了执、矩阵还没回读：OP 才有「已回执·未回读」这条常驻提示。
+     * 回读一旦确认，回执证据就不再单独显示。 */
+    const acked = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'unverified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }}
+    });
+    assert.equal(acked.by_seat['OP-A'].ant_switch.unconfirmed, true);
+    assert.equal(acked.by_seat['OP-A'].ant_switch.acked, true);
+    const verified = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'verified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }}
+    });
+    assert.equal(verified.by_seat['OP-A'].ant_switch.acked, false);
+    /* 设备页已经写「回读已确认」（switchView.verified，含命令后收到心跳的等价确认）时，
+     * OP 不能再挂着「已回执·未回读」：verifiedSwitches 一进来，两个标记都清掉。 */
+    const readback = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'unverified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }},
+        verifiedSwitches: {'matrix-1': true}
+    });
+    assert.equal(readback.by_seat['OP-A'].ant_switch.unconfirmed, false);
+    assert.equal(readback.by_seat['OP-A'].ant_switch.acked, false);
+
     // 席位没绑到电台节点：投影给不出结论，ant_switch 为 null 而不是空清单。
     const unbound = ownership.project({
         devices: fx.devices, links: fx.links, now: fx.now,
@@ -2278,8 +2883,14 @@ test('route 指令：下发链路通到天线，冲突按席位归属判定', as
     const ok = await service.handleCommand(globalCtx, fx.rows, 'ant-40',
         {command: 'route'}, headers, fx.now);
     assert.equal(ok.status, 202);
-    assert.deepEqual(ok.payload.steps,
-        [{device_id: 'matrix-1', port: 'in1', outlet: 'out4', status: 202}]);
+    assert.deepEqual(ok.payload.steps.map(step => ({
+        device_id: step.device_id, port: step.port, outlet: step.outlet, status: step.status
+    })), [{device_id: 'matrix-1', port: 'in1', outlet: 'out4', status: 202}]);
+    /* 型号 / 继电器链路也必须在窗口内主动催读，并把探针诊断带回来。 */
+    assert.ok(ok.payload.readback_probe, 'route 202 必须带回读诊断');
+    assert.equal(ok.payload.readback_probe.source, 'model');
+    assert.ok(ok.payload.readback_probe.probes >= 1 || ok.payload.readback_probe.skipped === 'no-readback',
+        '型号链路要么真的催读，要么明确写清没有回读可用');
     const entry = runtime.stateOf(globalCtx, 'matrix-1');
     assert.equal(entry.switch.commanded.in1, 'out4');
     assert.equal(runtime.routes(globalCtx)['ant-40'].seat, 'OP-A');
@@ -2916,7 +3527,7 @@ function ampRow(overrides) {
 }
 
 test('AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const now = new Date('2026-03-01T12:00:00.000Z');
     const globalCtx = makeContext();
     const rows = [ampRow()];
@@ -2985,7 +3596,7 @@ test('AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断
     assert.equal(published.message.data.pa_switch, 0);
     assert.equal(published.message.data.device_id, 'AMP1000-A');
 
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('AMP1000 下发命令只走白名单，校准/工程参数一律拒绝', async () => {
@@ -3098,7 +3709,7 @@ test('Elecraft KPA500：ASCII 状态解析与串口动作白名单', async () =>
         removeAllListeners() { super.removeAllListeners(); return this; }
         destroy() { return this; }
     }
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let fake = null;
     ampLink.setSocketFactory(() => { fake = new FakeSocket(); return fake; });
     const globalCtx = makeContext();
@@ -3146,12 +3757,12 @@ test('Elecraft KPA500：ASCII 状态解析与串口动作白名单', async () =>
     assert.equal(denied.ok, false);
     assert.equal(denied.status, 400);
 
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let linkedSocket = null;
     ampLink.setSocketFactory(() => { linkedSocket = new FakeSocket(); return linkedSocket; });
     ampLink.pollAmps(globalCtx, [linkedAmp], new Date(), {devices: [serialServer, linkedAmp], links: [link]});
     assert.ok(linkedSocket, 'linked serial amp must connect through the serial server address');
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('KPA500 命令入口：只接受型号描述表里的动作', async () => {
@@ -3312,7 +3923,7 @@ test('ACOM：72 字节和校验、状态/读数解析与温度偏移', () => {
 });
 
 test('ACOM：遥测启停、状态上卡与三个动作下发', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let socket = null;
     ampLink.setSocketFactory(() => { socket = new AcomSocket(); return socket; });
     const globalCtx = makeContext();
@@ -3361,7 +3972,7 @@ test('ACOM：遥测启停、状态上卡与三个动作下发', async () => {
     assert.equal(socket.writes.length, 3);
 
     // 断开前发 Stop Telemetry，避免设备继续推送。
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     assert.equal(socket.writes.length, 4);
     assert.deepEqual([...socket.writes[3]], ampLink.ACOM_DISABLE_TELEMETRY);
 });
@@ -3446,7 +4057,7 @@ test('Elecraft KPA1500：只读轮询的型号表与 ASCII 解析', async () => 
         removeAllListeners() { super.removeAllListeners(); return this; }
         destroy() { return this; }
     }
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let fake = null;
     ampLink.setSocketFactory(() => { fake = new FakeSocket(); return fake; });
     const globalCtx = makeContext();
@@ -3469,7 +4080,7 @@ test('Elecraft KPA1500：只读轮询的型号表与 ASCII 解析', async () => 
     assert.equal(entry.amp.current_temperature, 55);
     assert.equal(entry.amp.fan_speed, 2);
     assert.equal(entry.amp.alarm_active, false);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 
     // 只读阶段：动作一律拒绝，MQTT 字段也拒绝。
     fakeTransports();
@@ -3566,7 +4177,7 @@ test('SPE Expert：19 字段状态串解析、校验与流式拼帧', () => {
 });
 
 test('SPE Expert：串口只读轮询与动作拒绝', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let socket = null;
     ampLink.setSocketFactory(() => { socket = new AcomSocket(); return socket; });
     const globalCtx = makeContext();
@@ -3607,7 +4218,7 @@ test('SPE Expert：串口只读轮询与动作拒绝', async () => {
     const result = await service.handleCommand(globalCtx, [row], 'spe-1',
         {command: 'amp_set', args: {action: 'operate'}}, {'X-DX-Seat': 'OP-A'}, new Date());
     assert.equal(result.status, 400);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('RF-Kit RF2K-S：只读 /info 身份与版本', async () => {
@@ -3857,7 +4468,7 @@ function omDevice(id, host) {
 }
 
 test('OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 COFF 重建', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const sockets = [];
     ampLink.setSocketFactory(() => {
         const socket = new OmSocket();
@@ -3919,12 +4530,12 @@ test('OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 C
         socket.emit('data', Buffer.from('CON;'));
         assert.equal(runtime.stateOf(globalCtx, 'om-text').amp.protocol, 'text');
     } finally {
-        ampLink.resetForTests();
+        ampLink.resetForTests({clientFactory: offlineClient});
     }
 });
 
 test('OM Power：文本探测超时后降级到二进制并标为未验证', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const sockets = [];
     ampLink.setSocketFactory(() => {
         const socket = new OmSocket();
@@ -3953,7 +4564,7 @@ test('OM Power：文本探测超时后降级到二进制并标为未验证', asy
         assert.equal(state.amp.protocol, 'binary-legacy');
         assert.equal(state.amp.protocol_verified, false);
     } finally {
-        ampLink.resetForTests();
+        ampLink.resetForTests({clientFactory: offlineClient});
     }
 });
 
@@ -4147,9 +4758,9 @@ test('无接入通道的类型恒为 auto：一次无关保存不得把无源件
 });
 
 test('手动设备不建连接、不轮询、不接受上报，切回自动恢复', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     rotatorLink.resetLinks();
-    switchLink.resetForTests();
+    switchLink.resetForTests({mqttFactory: offlineClient});
     let mqttClients = 0;
     let switchSockets = 0;
     let rotatorSockets = 0;
@@ -4227,9 +4838,9 @@ test('手动设备不建连接、不轮询、不接受上报，切回自动恢�
     ampLink.setClientFactory(null);
     rotatorLink.setSocketFactory(null);
     switchLink.setSocketFactory(null);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     rotatorLink.resetLinks();
-    switchLink.resetForTests();
+    switchLink.resetForTests({mqttFactory: offlineClient});
 });
 
 test('手动设备照常派生端口、参与波段剪枝与 TX 互锁', () => {
@@ -4789,4 +5400,116 @@ test('频率联动不替人工确认：链路上是手动切换器时联动不�
     const routed = service.snapshot(globalCtx, rows, fx.now);
     assert.deepEqual(routed.ownership.by_seat['OP-A'].ant_switch.routed, ['ant-40']);
     commands.resetForTests();
+});
+
+test('ACK 帧与回读帧同毫秒到达：状态帧仍要能用来比对，不能等下一拍心跳', async () => {
+    fakeTransports();
+    /* 现场复现：设备在同一毫秒里先回 ACK（只有 ack_msg_id），紧接着再报 ports。
+     * 探针按 ACK 帧把 since 推到 T 之后，严格「> since」会把同毫秒的 ports 帧
+     * 判成旧帧丢掉，于是只能等下一拍心跳（现场偶发多等 4.55 秒）。
+     * 这里把两帧的 at 钉成同一个值：只有给了容差才读得到状态帧。 */
+    let ackAt = 0;
+    let portReads = 0;
+    customRegistry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async subscribe() { return () => {}; },
+        async read(connection, spec) {
+            if (!ackAt) {
+                ackAt = Date.now();
+                return {ok: true, raw: JSON.stringify({data: {ack_msg_id: 'm-1'}}), at: ackAt};
+            }
+            if (Number(spec.since) < ackAt) {
+                portReads += 1;
+                return {ok: true, raw: JSON.stringify({data: {ports: {in: 'ant4'}}}), at: ackAt};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        close() {}
+    }});
+    const device = storage.devices.toDevice(customSwitchRow('sw-same-ms', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5}));
+    const started = Date.now();
+    const ports = await commands.waitSwitchReadback(makeContext(), device, {in: 'ant4'}, 900, {probes: 0});
+    const elapsed = Date.now() - started;
+    assert.ok(ports, '同毫秒的状态帧必须能用于比对，实际等了 ' + elapsed + 'ms');
+    assert.deepEqual(ports, {in: 'ant4'});
+    assert.ok(portReads >= 1, '同毫秒状态帧要被真的读出来');
+    assert.ok(elapsed < 900, '不能等下一拍心跳，实际 ' + elapsed + 'ms');
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('route 的每跳 verified 按实际回读结果返回，不写死 false', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    /* 保留预设的 ACK 等待：这一跳会等回读，verified 必须是回读的结果。 */
+    customRegistry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection, spec) {
+            const at = Date.now();
+            if (at > (Number(spec.since) || 0) + 1) {
+                return {ok: true, raw: JSON.stringify({data: {ports: {in: 'ant1'}}}), at};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        close() {}
+    }});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020, computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+    const rows = [
+        deviceRow({id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})}),
+        customSwitchRow('sw-1', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-1', 'in'),
+        rfRow('sw-1', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-1', 'ant2', 'ant-15', 'in')
+    ];
+    const result = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.steps.length, 1);
+    assert.equal(result.payload.steps[0].verified, true, '回读命中时这一跳必须是 verified');
+    assert.equal(result.payload.steps[0].readback_probe.hit, true);
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+});
+
+test('命令后第一帧（早于 ACK 记账）也要参与比对，不等下一拍心跳', async () => {
+    /* 现场：设备命令后第一帧就报目标口位，这一帧可能与 ACK 同毫秒、甚至早几毫秒，
+     * ACK 记账在它之后。若判据用「帧时间 ≥ ACK 记账时间」，这一帧就被丢掉，
+     * 只能等下一拍心跳（5 秒）。这里把帧时间钉在命令时间之前 50ms 验证容差。 */
+    const now = Date.now();
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-early', {
+        switch: {commanded: {in: 'ant1'}, state: 'pending', last_command_ms: now},
+        custom: {values: {ports: {in: 'ant1'}}, last_report_ms: now - 50, last_frame_ms: now - 50},
+        last_command_ms: now
+    }, new Date(now));
+    const rows = [customSwitchRow('sw-early', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const snap = service.snapshot(globalCtx, rows, new Date(now + 120));
+    const view = snap.switches['sw-early'];
+    assert.equal(view.verified, true, '同毫秒/略早于命令时间的帧必须能用来确认');
+    assert.deepEqual(view.ports, {in: 'ant1'});
 });

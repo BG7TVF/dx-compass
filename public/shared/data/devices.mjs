@@ -109,6 +109,9 @@ export function sendDeviceCommand(deviceId, command, {
     seat,
     operator,
     transport = defaultTransport,
+    /* 服务端 ACK 默认等 15s 才回 202；浏览器若用同一个 15000ms 会先 abort
+     * （ERR_ABORTED），命令其实已执行却只能看到失败。客户端必须留出余量。 */
+    timeoutMs = 25000,
     ...options
 } = {}) {
     const headers = Object.assign({}, options.headers, {'X-DX-Seat': String(seat || '')});
@@ -116,7 +119,7 @@ export function sendDeviceCommand(deviceId, command, {
     return transport.postJson(
         `/api/devices/${encodeURIComponent(deviceId)}/command`,
         command,
-        Object.assign({}, options, {headers})
+        Object.assign({}, options, {headers, timeoutMs})
     );
 }
 

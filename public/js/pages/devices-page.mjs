@@ -27,7 +27,7 @@ import {
     previewDrafts,
     saveDraftBatch,
     sendDeviceCommand
-} from '../../shared/data/devices.mjs';
+} from '../../shared/data/devices.mjs?v=2.4.1';
 import {getSeatIdentities} from '../../shared/data/station.mjs';
 /*
  * 字段分组语义与取值域的唯一真值源（docs/device-field-matrix.md §2 §3 §7.1）。
@@ -232,6 +232,7 @@ let accessDraftOverride = null;
 let draftOverrideOwner = '';
 const SWITCH_STATE_KEYS = {
     verified: 'dev.switch.stateVerified',
+    acked: 'dev.switch.stateAcked',
     pending: 'dev.switch.statePending',
     unverified: 'dev.switch.stateUnverified',
     waiting: 'dev.switch.stateWaiting',
@@ -321,6 +322,8 @@ const ERROR_KEYS = {
     'transport-connect': 'dev.error.transport-connect',
     'transport-protocol': 'dev.error.transport-protocol',
     'transport-not-configured': 'dev.error.transport-not-configured',
+    'ack-timeout': 'dev.error.ack-timeout',
+    'ack-id-missing': 'dev.error.ack-id-missing',
     'tx-active': 'dev.error.tx-active',
     'invalid-config': 'dev.error.invalid-config',
     'invalid-amp-brand': 'dev.error.invalid-amp-brand',
@@ -1995,7 +1998,7 @@ export function createDevicesPage(ctx) {
                 values: Object.assign({}, value.config, {seat: seatBindingOf(value)}),
                 options: {seats: seatChoices(seatBindingOf(value))},
                 // 席位下拉是「已配置席位」，与页头的在线席位数区分开。
-                labelOverrides: {seat: 'dev.seat.configured'}
+                labelOverrides: {seat: 'dev.seat.assign'}
             });
         }
         // 原厂四类还要先解析型号表：型号表决定「有哪些键」，字段表决定「每格的取值域与标签」。
@@ -2343,6 +2346,12 @@ export function createDevicesPage(ctx) {
         const fields = bindings.map(binding => binding.field).filter(Boolean).join(',');
         const args = bindings.map(binding => binding.arg).filter(Boolean).join(',');
         const script = bindings.length && bindings[0].expr ? bindings[0].expr : '';
+        /* 界面没有编辑入口的绑定属性（transform.clamp、预设标记）必须原样带回，
+         * 否则保存一次就把「1..5」的区间校验和 preset 身份弄丢，后端会 400。 */
+        const transforms = bindings.map(binding =>
+            binding && binding.transform && typeof binding.transform === 'object' ? binding.transform : null);
+        const hidden = `<input type="hidden" name="cmd_transforms" value="${esc(JSON.stringify(transforms))}">` +
+            (item.preset ? '<input type="hidden" name="cmd_preset" value="1">' : '');
         const modes = (snapshot && snapshot.access && snapshot.access.command_modes) || ['set', 'pulse', 'hold'];
         const modeOptions = modes.map(mode =>
             `<option value="${esc(mode)}"${mode === (item.mode || 'set') ? ' selected' : ''}>${esc(mode)}</option>`).join('');
@@ -2368,6 +2377,7 @@ export function createDevicesPage(ctx) {
             <input name="cmd_bind_fields" placeholder="${esc(t('dev.custom.bindFields'))}" value="${esc(fields)}">
             <input name="cmd_bind_args" placeholder="${esc(t('dev.custom.bindArgs'))}" value="${esc(args)}">
             ${output}
+            ${hidden}
             <label class="dev-flag"><input class="set-check" type="checkbox" name="cmd_interlock"${item.interlock ? ' checked' : ''}>${esc(t('dev.custom.interlock'))}</label>
             <input name="command_expr" placeholder="${esc(t('dev.custom.script'))}" value="${esc(script)}">
             <button class="dev-btn" type="button" data-remove-row="1" title="${esc(t('dev.custom.removeRow'))}">×</button>
@@ -2537,6 +2547,22 @@ export function createDevicesPage(ctx) {
                 </select></label>`
             : '';
         const parts = customConnectionParts(protocol, String(connection.via || ''), connection, value);
+        /* MQTT 设备显式 ACK 开关：不勾 = 发出去即完成；勾选 = 等 heartbeat 回执。
+         * 预设默认带 ack，所以现场能直接看到它是开着的。关闭时库里只留 ack:false，
+         * 原来的 spec 存在 ack_off 里 —— 隐藏字段要回填它，重新勾选才不会退回默认 15s。 */
+        /* 新建走官方预设（dx-json-*）时复选框必须默认勾选：预设自身就带
+         * heartbeat+msg_id 回执，不勾会让表单提交 ack:false，报文里连 msg_id
+         * 都不注入，设备回了 data.ack_msg_id 平台也无从匹配。 */
+        const presetSpec = presetList.find(item => item.id === preset) || null;
+        const ackSpec = access.ack && typeof access.ack === 'object' ? access.ack
+            : (access.ack_off && typeof access.ack_off === 'object' ? access.ack_off : null);
+        const ackOn = access.ack === false || access.ack === null
+            ? false
+            : (!!ackSpec || !!(presetSpec && presetSpec.ack));
+        const ackToggle = protocol === 'mqtt'
+            ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${ackOn ? ' checked' : ''}>ACK</label>
+               <input type="hidden" name="custom_ack_json" value="${esc(ackSpec ? JSON.stringify(ackSpec) : '')}">`
+            : '';
         const probe = value.id
             ? `<button class="dev-btn" type="button" id="devProbeAccess">${esc(t('dev.custom.probe'))}</button><span class="dev-note" id="devProbeResult"></span>`
             : `<span class="dev-note">${esc(t('dev.custom.probeDraft'))}</span>`;
@@ -2545,6 +2571,7 @@ export function createDevicesPage(ctx) {
             <div class="dev-grid" data-conn="1">
                 <label>${t('dev.custom.protocol')}<select name="custom_protocol">${protocolOptions}</select></label>
                 ${presetSelect}
+                ${ackToggle}
                 ${parts.core}
             </div>
             <p class="dev-note" data-conn="1">${esc(t('dev.custom.minimumHint'))}</p>
@@ -2638,13 +2665,25 @@ export function createDevicesPage(ctx) {
         if (!id) return null;
         const fieldList = rowValue(row, 'cmd_bind_fields').split(/[,，\s]+/).filter(Boolean);
         const argList = rowValue(row, 'cmd_bind_args').split(/[,，\s]+/).filter(Boolean);
+        // 隐藏字段带回界面上没有编辑入口的绑定属性；解析失败就按没有处理。
+        let transforms = [];
+        try {
+            const parsed = JSON.parse(rowValue(row, 'cmd_transforms') || '[]');
+            if (Array.isArray(parsed)) transforms = parsed;
+        } catch (error) { transforms = []; }
         const command = {
             id,
             label: rowValue(row, 'command_label') || id,
             mode: rowValue(row, 'command_mode') || 'set',
-            bindings: fieldList.slice(0, 8).map((field, index) =>
-                (argList[index] ? {field, arg: argList[index]} : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field})))
+            bindings: fieldList.slice(0, 8).map((field, index) => {
+                const binding = argList[index] ? {field, arg: argList[index]}
+                    : (field.startsWith('!') ? {field: field.slice(1), value: true} : {field});
+                const transform = transforms[index];
+                if (transform && typeof transform === 'object') binding.transform = transform;
+                return binding;
+            })
         };
+        if (rowValue(row, 'cmd_preset') === '1') command.preset = true;
         const writeValue = (name, key) => {
             const value = rowValue(row, name);
             if (value) command[key] = value;
@@ -2705,6 +2744,19 @@ export function createDevicesPage(ctx) {
             .map(row => collectFieldRow(row, kind)).filter(Boolean);
         access.commands = [...form.querySelectorAll('[data-kind="command"]')]
             .map(row => collectCommandRow(row, kind)).filter(Boolean);
+        /* ACK 开关：不勾提交 false（持久关闭），勾选沿用原对象或让后端套默认值。 */
+        const ackBox = form.querySelector('[name="custom_ack"]');
+        if (ackBox && protocol === 'mqtt') {
+            if (!ackBox.checked) {
+                access.ack = false;
+            } else {
+                let existingAck = null;
+                try {
+                    existingAck = JSON.parse(String((form.querySelector('[name="custom_ack_json"]') || {}).value || ''));
+                } catch (error) { existingAck = null; }
+                access.ack = existingAck && typeof existingAck === 'object' ? existingAck : true;
+            }
+        }
         return access;
     }
 
@@ -2986,7 +3038,12 @@ export function createDevicesPage(ctx) {
          * 断了也显示最后一次值（服务端保留旧值，不把面板清空）。 */
         const custom = snapshot.customs && snapshot.customs[device.id];
         if (custom) {
-            parts.push(t(custom.online ? 'dev.custom.online' : 'dev.custom.offline'));
+            /* 状态行已经写了在线/未回读/通信中断时，不再并排补一句
+             * 「在线」/「离线」：同一条状态说两遍，还会出现「在线 · 离线」。
+             * 只有状态行本身没有线路结论（未知/无状态源）时才补。 */
+            const covered = status.state === 'online' || status.state === 'unverified' ||
+                status.state === 'offline' || status.state === 'awaiting';
+            if (!covered) parts.push(t(custom.online ? 'dev.custom.online' : 'dev.custom.offline'));
             if (custom.stale) parts.push(t('dev.custom.stale'));
             if (custom.last_error) parts.push(t('dev.custom.errorShort', {reason: custom.last_error}));
             if (custom.values && Object.keys(custom.values).length) parts.push(customValuesText(custom));
@@ -3098,7 +3155,12 @@ export function createDevicesPage(ctx) {
     /** 自定义设备的当前读数摘要：`字段=值`，按字段表顺序拼一行。 */
     function customValuesText(runtime) {
         const values = (runtime && runtime.values) || {};
-        return Object.keys(values).map(key => key + '=' + values[key]).join('  ');
+        return Object.keys(values).map(key => {
+            const value = values[key];
+            // ports 之类的 JSON 字段是对象，直接拼会显示 [object Object]。
+            const shown = value && typeof value === 'object' ? JSON.stringify(value) : value;
+            return key + '=' + shown;
+        }).join('  ');
     }
 
     /** 保存前测试连接（§7.6）：只读探测，不改库、不算控制动作。 */
@@ -3214,8 +3276,10 @@ export function createDevicesPage(ctx) {
                 return;
             }
             formBox.innerHTML = selectedKeys.size > 1
-                ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>`
-                : `<p class="dev-empty">${t('dev.inspector.none')}</p>`;
+                ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>` +
+                    `<p class="dev-note">${t('dev.inspector.deleteHint')}</p>`
+                : `<p class="dev-empty">${t('dev.inspector.none')}</p>` +
+                    `<p class="dev-note">${t('dev.inspector.deleteHint')}</p>`;
             formSignature = null;
             clearPendingForm();
             renderControl();
@@ -3781,9 +3845,22 @@ export function createDevicesPage(ctx) {
         }
     }
 
-    async function removeSelected() {        const realIds = [...selectedKeys].filter(key => !isDraftKey(key));
+    async function removeSelected() {
+        /* 属性面板正摆着某台设备时，「删除设备」必须删它：选择集被轮询清理掉的
+         * 那一瞬间按钮仍在 DOM 里，过去这里静默 return，现场看到的就是
+         * 「点了没确认框、没提示、设备还在」。 */
+        if (!selectedKeys.size) {
+            const shown = $('#devFormEl');
+            const shownId = shown ? String(shown.dataset.devId || '') : '';
+            if (shownId) selectedKeys = new Set([shownId]);
+        }
+        const realIds = [...selectedKeys].filter(key => !isDraftKey(key));
         const draftKeys = [...selectedKeys].filter(key => isDraftKey(key));
-        if (!realIds.length && !draftKeys.length) return;
+        if (!realIds.length && !draftKeys.length) {
+            // 什么都不选就点删除：给一句话，而不是让按钮看起来是坏的。
+            showToast(t('dev.deleteNone'));
+            return;
+        }
         const total = realIds.length + draftKeys.length;
         const only = selectedKeys.size === 1 ? selectedValue() : null;
         const confirmed = await showConfirm(ctx, total > 1
@@ -3812,6 +3889,7 @@ export function createDevicesPage(ctx) {
         clearPendingForm();
         await refresh({force: true});
         await refreshDraftPreview();
+        showToast(t('dev.deleteDone'), 1800);
     }
 
     function wouldCycleClient(childId, parentId) {
@@ -4177,6 +4255,46 @@ export function createDevicesPage(ctx) {
         }
     }
 
+    /* 端口热区兜底：只扩「命中判定」，不改布线坐标。
+     * 100% 缩放下画布是 1600×1000，端口方块会贴在滚动容器边缘（右侧就是属性面板），
+     * 视觉上被切掉一半，点十次也起不来一条线。 */
+    function nearestRfPort(event) {
+        const nodes = $('#devNodes');
+        if (!nodes || !event) return null;
+        const limit = 10;
+        let best = null;
+        let bestDistance = Infinity;
+        for (const port of nodes.querySelectorAll('.dev-rf-port')) {
+            const rect = port.getBoundingClientRect();
+            const dx = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
+            const dy = Math.max(rect.top - event.clientY, 0, event.clientY - rect.bottom);
+            const distance = Math.hypot(dx, dy);
+            if (distance <= limit && distance < bestDistance) {
+                best = port;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /* 落点下的全部卡片，上层的排在前面。两张卡完全重叠时，上层那张会吃掉
+     * 所有指针事件，下层永远点不中；已经选中上层时再点一次就轮到下一张。 */
+    function nodesAt(event) {
+        const canvas = $('#devCanvas');
+        if (!canvas || !event) return [];
+        const rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / zoom;
+        const y = (event.clientY - rect.top) / zoom;
+        const hits = [];
+        for (const node of canvasNodes()) {
+            const {x: left, y: top} = node.layout;
+            if (x < left || x > left + NODE_W || y < top || y > top + NODE_H) continue;
+            hits.push(node.key);
+        }
+        // canvasNodes 的顺序 = DOM 顺序 = 绘制顺序，后出现的在上层。
+        return hits.reverse();
+    }
+
     function beginRfWire(portEl, event) {        const deviceId = portEl.dataset.rfDevice;
         const port = portEl.dataset.rfPort;
         const point = rfPortPoint(deviceId, port);
@@ -4222,15 +4340,21 @@ export function createDevicesPage(ctx) {
         const portEl = targetEl ? targetEl.closest('.dev-rf-port') : null;
         renderWires(canvasNodes());
         if (!portEl) {
-            // 方形射频口只能连方形射频口。
+            // 方形射频口只能连方形射频口。落在空白处不是「什么都没发生」：
+            // 必须提示用户要拖到另一个方形口上松开，否则会反复试十几次。
             if (targetEl && targetEl.closest('[data-ctl-device], .dev-ctl-port')) {
                 showToast(errorText('mixed-ports'));
+            } else {
+                showToast(t('dev.rf.dropHint'));
             }
             return;
         }
         const to = {deviceId: portEl.dataset.rfDevice, port: portEl.dataset.rfPort};
         if (!to.deviceId || !to.port) return;
-        if (to.deviceId === from.deviceId && to.port === from.port) return;
+        if (to.deviceId === from.deviceId && to.port === from.port) {
+            showToast(t('dev.rf.dropHint'));
+            return;
+        }
         await connectRfPorts(from, to);
     }
 
@@ -4508,6 +4632,13 @@ export function createDevicesPage(ctx) {
                 beginRfWire(rfPort, event);
                 return;
             }
+            /* 方形口只有 12px，落在卡片边缘或滚动容器切口上时常常点不中：
+             * 落点在最近端口 10px 内也按命中处理，避免「拖了 6 次都没反应」。 */
+            const nearPort = nearestRfPort(event);
+            if (nearPort) {
+                beginRfWire(nearPort, event);
+                return;
+            }
             const mount = event.target.closest('.dev-mount-handle');
             const node = event.target.closest('[data-node-key]');
             if (!node) return;
@@ -4522,8 +4653,16 @@ export function createDevicesPage(ctx) {
                 selectNode(key, true);
                 return;
             }
-            if (!selectedKeys.has(key)) selectNode(key, false);
-            if (selectedKeys.has(key)) beginDrag(key, event);
+            /* 完全重叠的两张卡：点一次选上层，再点一次循环到下层，
+             * 否则下面那张只能靠先拖开上层才点得到。 */
+            const stack = nodesAt(event);
+            let pick = key;
+            if (stack.length > 1 && selectedKeys.size === 1 && selectedKeys.has(key)) {
+                const index = stack.indexOf(key);
+                pick = stack[(index + 1) % stack.length] || key;
+            }
+            if (!selectedKeys.has(pick)) selectNode(pick, false);
+            if (selectedKeys.has(pick)) beginDrag(pick, event);
         });
         $('#devNodes').addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;

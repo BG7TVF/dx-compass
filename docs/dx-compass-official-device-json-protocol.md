@@ -165,20 +165,29 @@ LWT 用法（MQTT 3.1.1 §3.1.2.5）：设备在 CONNECT 时注册遗嘱，broke
 ### 3.4 主题命名规范
 
 ```
-{topic_prefix}/{device_id}/heartbeat       设备 → 平台：状态快照、ack
-{topic_prefix}/{device_id}/json_command    平台 → 设备：控制增量
-{topic_prefix}/{device_id}/status          设备 → 平台：LWT 在线状态（retain）
+{topic_prefix}/heartbeat       设备 → 平台：状态快照、ack
+{topic_prefix}/command         平台 → 设备：控制增量（dx-json-switch 预设实际发送）
+{topic_prefix}/status          设备 → 平台：LWT 在线状态（retain）
 ```
 
-`topic_prefix` 缺省值：
+> **实现口径（2026-01 修正）**：`topic_prefix` 是**完整前缀**，平台不会自动追加
+> `device_id`。预设 `dx-json-switch` 的 `state_topic` / `ack.topic` 是相对段
+> `heartbeat`，下发命令固定用相对段 `command`，都由 `topic_prefix` 展开。因此
+> 现场把前缀配成 `test/switch` 时，实际主题是 `test/switch/command` 与
+> `test/switch/heartbeat`；协议早期文字里的 `json_command` 是参考名，不是第二条
+> 线上主题，平台**不会同时向 `command` 和 `json_command` 双发**（双发会让不支持
+> 去重的设备执行两次）。设备若只认 `json_command`，请让其同时订阅两者，或在
+> 自定义命令里显式配置 `command_topic`。
+
+`topic_prefix` 缺省值（**必须包含设备 id**）：
 
 | 设备类 | 缺省 `topic_prefix` | heartbeat 示例 |
 |---|---|---|
-| 切换器 | `switch/device` | `switch/device/SW-A/heartbeat` |
-| 矩阵 | `matrix/device` | `matrix/device/MX-A/heartbeat` |
-| 铁塔 | `tower/device` | `tower/device/TW-A/heartbeat` |
-| BPF | `bpf/device` | `bpf/device/BPF-A/heartbeat` |
-| 驻波表 | `swr/device` | `swr/device/SWR-A/heartbeat` |
+| 切换器 | `switch/device/SW-A` | `switch/device/SW-A/heartbeat` |
+| 矩阵 | `matrix/device/MX-A` | `matrix/device/MX-A/heartbeat` |
+| 铁塔 | `tower/device/TW-A` | `tower/device/TW-A/heartbeat` |
+| BPF | `bpf/device/BPF-A` | `bpf/device/BPF-A/heartbeat` |
+| 驻波表 | `swr/device/SWR-A` | `swr/device/SWR-A/heartbeat` |
 
 | 规则 | 说明 |
 |---|---|

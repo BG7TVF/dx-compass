@@ -6,7 +6,7 @@ import {createTerminator} from '../../shared/map/terminator.mjs';
 import {addTrackPaths} from '../../shared/map/layers.mjs';
 import {greatCirclePaths} from '../../shared/geo/great-circle.mjs';
 import {createSpotStore, fetchSpots, spotKey} from '../../shared/data/spots.mjs';
-import {bandColorOf, ttlForMode} from '../settings-model.mjs';
+import {bandColorOf, ttlForMode} from '../settings-model.mjs?v=2.4.1';
 import {$, $$, formatTime, timeAgo} from '../ui.mjs';
 
 const MAX_CELLS = 9;
