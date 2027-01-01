@@ -38,11 +38,33 @@ function offlineMqtt() {
         closeAll() {}
     };
 }
+/* 离线 mqtt 客户端：只满足需求，不建 socket。amp-link / switch-link 的注入
+ * 工厂都走这里，避免用例体 reset 之后回落到真实 mqtt 连接（B1）。 */
+function offlineClient() {
+    const client = new EventEmitter();
+    client.connected = false;
+    client.reconnecting = false;
+    client.end = () => {};
+    client.reconnect = () => {};
+    client.publish = (topic, message, options, callback) => {
+        const done = typeof options === 'function' ? options : callback;
+        if (typeof done === 'function') done();
+    };
+    client.subscribe = (topic, callback) => {
+        if (typeof callback === 'function') callback(null, []);
+    };
+    return client;
+}
 test.beforeEach(() => {
     customRegistry.setAdapters({mqtt: offlineMqtt()});
+    /* 设备链路的两个模块默认会 require('mqtt').connect：测试里一律换成离线客户端。 */
+    ampLink.setClientFactory(offlineClient);
+    switchLink.setMqttFactory(offlineClient);
 });
 test.after(() => {
     customRegistry.resetForTests({mqtt: offlineMqtt()});
+    ampLink.resetForTests({clientFactory: offlineClient});
+    switchLink.resetForTests({mqttFactory: offlineClient});
     commands.resetForTests();
     /* 护栏：用例体里若把适配器换回真实 mqtt，会在重置前留下 socket，
      * 每秒重连的 ref 定时器让进程退不出去（B1 复发的唯一入口）。 */
@@ -3489,7 +3511,7 @@ function ampRow(overrides) {
 }
 
 test('AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const now = new Date('2026-03-01T12:00:00.000Z');
     const globalCtx = makeContext();
     const rows = [ampRow()];
@@ -3558,7 +3580,7 @@ test('AMP1000 心跳驱动设备状态：连接、读数、告警与通信中断
     assert.equal(published.message.data.pa_switch, 0);
     assert.equal(published.message.data.device_id, 'AMP1000-A');
 
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('AMP1000 下发命令只走白名单，校准/工程参数一律拒绝', async () => {
@@ -3671,7 +3693,7 @@ test('Elecraft KPA500：ASCII 状态解析与串口动作白名单', async () =>
         removeAllListeners() { super.removeAllListeners(); return this; }
         destroy() { return this; }
     }
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let fake = null;
     ampLink.setSocketFactory(() => { fake = new FakeSocket(); return fake; });
     const globalCtx = makeContext();
@@ -3719,12 +3741,12 @@ test('Elecraft KPA500：ASCII 状态解析与串口动作白名单', async () =>
     assert.equal(denied.ok, false);
     assert.equal(denied.status, 400);
 
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let linkedSocket = null;
     ampLink.setSocketFactory(() => { linkedSocket = new FakeSocket(); return linkedSocket; });
     ampLink.pollAmps(globalCtx, [linkedAmp], new Date(), {devices: [serialServer, linkedAmp], links: [link]});
     assert.ok(linkedSocket, 'linked serial amp must connect through the serial server address');
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('KPA500 命令入口：只接受型号描述表里的动作', async () => {
@@ -3885,7 +3907,7 @@ test('ACOM：72 字节和校验、状态/读数解析与温度偏移', () => {
 });
 
 test('ACOM：遥测启停、状态上卡与三个动作下发', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let socket = null;
     ampLink.setSocketFactory(() => { socket = new AcomSocket(); return socket; });
     const globalCtx = makeContext();
@@ -3934,7 +3956,7 @@ test('ACOM：遥测启停、状态上卡与三个动作下发', async () => {
     assert.equal(socket.writes.length, 3);
 
     // 断开前发 Stop Telemetry，避免设备继续推送。
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     assert.equal(socket.writes.length, 4);
     assert.deepEqual([...socket.writes[3]], ampLink.ACOM_DISABLE_TELEMETRY);
 });
@@ -4019,7 +4041,7 @@ test('Elecraft KPA1500：只读轮询的型号表与 ASCII 解析', async () => 
         removeAllListeners() { super.removeAllListeners(); return this; }
         destroy() { return this; }
     }
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let fake = null;
     ampLink.setSocketFactory(() => { fake = new FakeSocket(); return fake; });
     const globalCtx = makeContext();
@@ -4042,7 +4064,7 @@ test('Elecraft KPA1500：只读轮询的型号表与 ASCII 解析', async () => 
     assert.equal(entry.amp.current_temperature, 55);
     assert.equal(entry.amp.fan_speed, 2);
     assert.equal(entry.amp.alarm_active, false);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 
     // 只读阶段：动作一律拒绝，MQTT 字段也拒绝。
     fakeTransports();
@@ -4139,7 +4161,7 @@ test('SPE Expert：19 字段状态串解析、校验与流式拼帧', () => {
 });
 
 test('SPE Expert：串口只读轮询与动作拒绝', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     let socket = null;
     ampLink.setSocketFactory(() => { socket = new AcomSocket(); return socket; });
     const globalCtx = makeContext();
@@ -4180,7 +4202,7 @@ test('SPE Expert：串口只读轮询与动作拒绝', async () => {
     const result = await service.handleCommand(globalCtx, [row], 'spe-1',
         {command: 'amp_set', args: {action: 'operate'}}, {'X-DX-Seat': 'OP-A'}, new Date());
     assert.equal(result.status, 400);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
 });
 
 test('RF-Kit RF2K-S：只读 /info 身份与版本', async () => {
@@ -4430,7 +4452,7 @@ function omDevice(id, host) {
 }
 
 test('OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 COFF 重建', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const sockets = [];
     ampLink.setSocketFactory(() => {
         const socket = new OmSocket();
@@ -4492,12 +4514,12 @@ test('OM Power：文本握手、1 秒遥测、发射中 250 ms 快速功率与 C
         socket.emit('data', Buffer.from('CON;'));
         assert.equal(runtime.stateOf(globalCtx, 'om-text').amp.protocol, 'text');
     } finally {
-        ampLink.resetForTests();
+        ampLink.resetForTests({clientFactory: offlineClient});
     }
 });
 
 test('OM Power：文本探测超时后降级到二进制并标为未验证', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     const sockets = [];
     ampLink.setSocketFactory(() => {
         const socket = new OmSocket();
@@ -4526,7 +4548,7 @@ test('OM Power：文本探测超时后降级到二进制并标为未验证', asy
         assert.equal(state.amp.protocol, 'binary-legacy');
         assert.equal(state.amp.protocol_verified, false);
     } finally {
-        ampLink.resetForTests();
+        ampLink.resetForTests({clientFactory: offlineClient});
     }
 });
 
@@ -4720,9 +4742,9 @@ test('无接入通道的类型恒为 auto：一次无关保存不得把无源件
 });
 
 test('手动设备不建连接、不轮询、不接受上报，切回自动恢复', async () => {
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     rotatorLink.resetLinks();
-    switchLink.resetForTests();
+    switchLink.resetForTests({mqttFactory: offlineClient});
     let mqttClients = 0;
     let switchSockets = 0;
     let rotatorSockets = 0;
@@ -4800,9 +4822,9 @@ test('手动设备不建连接、不轮询、不接受上报，切回自动恢�
     ampLink.setClientFactory(null);
     rotatorLink.setSocketFactory(null);
     switchLink.setSocketFactory(null);
-    ampLink.resetForTests();
+    ampLink.resetForTests({clientFactory: offlineClient});
     rotatorLink.resetLinks();
-    switchLink.resetForTests();
+    switchLink.resetForTests({mqttFactory: offlineClient});
 });
 
 test('手动设备照常派生端口、参与波段剪枝与 TX 互锁', () => {
