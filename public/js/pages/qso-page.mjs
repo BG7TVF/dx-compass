@@ -10,7 +10,7 @@ import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
 import {createQsoStore, fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {applyStationMessage, getStationState} from '../../shared/data/station.mjs';
-import {bandColorOf, bandLabel, dbRowToQso} from '../settings-model.mjs';
+import {bandColorOf, bandLabel, dbRowToQso} from '../settings-model.mjs?v=2.4.1';
 import {formatDuration} from '../../shared/core/clock.mjs';
 import {quietHoursActive} from '../../shared/monitoring/quiet-hours.mjs';
 import {MySpotBatcher, MY_SPOT_WINDOW_MS} from '../../shared/alerts/my-spot-batch.mjs';
