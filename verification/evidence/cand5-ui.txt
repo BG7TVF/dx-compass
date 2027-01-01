@@ -1,0 +1,109 @@
+
+==== 8e 缓存版本位 ====
+GET /js/main.mjs?v=2.4.41 200 8879
+GET /js/pages/op-page.mjs?v=2.4.41 200 184251
+GET /js/pages/devices-page.mjs?v=2.4.16 200 222794
+GET /js/i18n.js?v=2.4.32 200 701546
+GET /css/op.css?v=1.6.10 200 75177
+GET /css/devices.css?v=2.1.3 200 20782
+VERDICT 8e-1 入口引用新版本位（main 2.4.41 / i18n 2.4.32 / op.css 1.6.10 / devices.css 2.1.3） PASS {}
+VERDICT 8e-2 main.mjs 内 page import 提升到 op-page 2.4.41 / devices-page 2.4.16 PASS {}
+VERDICT 8e-3 新版本位后面确实是新内容 PASS {}
+VERDICT 8e-4 旧版本位 URL 取不到旧内容（服务端返回当前实现） PASS {}
+
+==== 夹具 ====
+matrix-drag 201
+ant-drag 201
+ant-drag2 201
+ant-del 201
+ant-ov1 201
+ant-ov2 201
+layouts 200
+
+==== 7c 未选中时属性面板的删除提示 ====
+未选中面板 "选中画布上的设备进行编辑。删除入口在选中设备后出现的属性面板底部；多选时也可以直接按 Delete。"
+VERDICT 7c-1 未选中时面板写明删除入口在选中后出现 PASS {"text":"选中画布上的设备进行编辑。删除入口在选中设备后出现的属性面板底部；多选时也可以直接按 Delete。"}
+
+==== 7d 重叠卡片循环选中 ====
+重叠点 {"x":728,"y":527}
+三次点击选中 ["ant-ov2","ant-ov1","ant-ov2"]
+VERDICT 7d-1 完全重叠的两张卡再点一次会循环选中下层 PASS {"picked":["ant-ov2","ant-ov1","ant-ov2"]}
+
+==== 8c 100% 缩放下端口拖拽 ====
+拖动结果 {"pair":true,"link":{"link_id":"rf:ant-drag:in~matrix-drag:out1","a_device":"ant-drag","a_port":"in","b_device":"matrix-drag","b_port":"out1","created_ts":"2027-01-01T19:49:00.101Z"}}
+VERDICT 8c-1 端口拖拽命中并建立连线 PASS {"link":{"link_id":"rf:ant-drag:in~matrix-drag:out1","a_device":"ant-drag","a_port":"in","b_device":"matrix-drag","b_port":"out1","created_ts":"2027-01-01T19:49:00.101Z"}}
+裁切 {"worst":0,"padLeft":"16px","padRight":"16px"}
+VERDICT 8c-2 右侧面板不裁切端口热区 PASS {"worst":0,"padLeft":"16px","padRight":"16px"}
+
+==== 8d 删除设备 ====
+删除 {"modal":{"open":true,"text":"确定删除设备「待删天线」吗？"},"delToast":"设备已删除","gone":true}
+VERDICT 8d-1 有选择→确认框→成功 toast→设备消失 PASS {"modal":"确定删除设备「待删天线」吗？","delToast":"设备已删除"}
+
+==== 8a 新建预设 ACK 默认勾选 ====
+ack {"checked":true}
+VERDICT 8a-1 预设默认勾选 ACK PASS {"checked":true}
+
+==== OP：席位 1 上线（20m） ====
+天线按钮 ["ant-20","ant-40x","ant-6","ant-c5"]
+VERDICT OP-0 席位 1 列出可达天线（含 ACK-only 链路上的天线） PASS {"ids":["ant-20","ant-40x","ant-6","ant-c5"]}
+
+==== 3b / 6a / 7a 成功切换、天线字段、强调色 ====
+成功反馈 {"note":"指令已发送","cls":"op-bottom-note","antField":{"text":"天线20m Yagi","title":""}}
+VERDICT 3b-1 切换成功后没有残留的红字 PASS {"note":"指令已发送"}
+VERDICT 6a 20m 时「天线」字段显示当前波段上的天线 PASS {"antField":{"text":"天线20m Yagi","title":""}}
+VERDICT 7a-1 当前接通的按钮带 is-current 描边 + aria-pressed=true FAIL {"current":[{"id":"ant-20","text":"20m Yagi","current":true,"pressed":"true","cls":"op-antswitch-btn occupied is-current"},{"id":"ant-c5","text":"C5 20m antenna","current":true,"pressed":"true","cls":"op-antswitch-btn occupied is-current"}]}
+VERDICT 7a-2 选中用强调色描边而不是红色 PASS {}
+
+==== 7b band-mismatch 黄色且不写「指令发送失败」 ====
+mismatch 反馈 {"note":"指令发送失败 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note bad","responses":[{"device":"ant-6","status":409}]}
+VERDICT 7b-1 波段拦截是黄色提示且写明未下发 FAIL {"note":"指令发送失败 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note bad"}
+VERDICT 7b-2 不再写「指令发送失败」 FAIL {"note":"指令发送失败 · 该天线不支持 20m，可用 6m"}
+VERDICT 7b-3 服务端按 band-mismatch 拒绝（400） FAIL {"responses":[{"device":"ant-6","status":409}]}
+
+==== 3a 提示 30 秒过期 ====
+过期观察 null
+VERDICT 3a-1 黄/红提示 30 秒后自动撤掉 FAIL {"note":"未在 40s 内消失"}
+
+==== 4a 常驻「已回执·未回读」 ====
+常驻提示采样 [{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"}]
+VERDICT 4a-1 ACK-only 路线常驻显示「已回执·未回读」 PASS {"samples":[{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"},{"note":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-bottom-note op-antswitch-pending"}]}
+VERDICT 4a-2 服务端口径一致（state=acked、verified=false） PASS {"state":"acked","verified":false}
+
+==== 夹具：席位 1 换成手动矩阵（写 verified ports） ====
+radio-c5m 201
+mx-c5 201
+ant-c5m 201
+link radio-c5m -> mx-c5 201
+link mx-c5:out1 -> ant-c5m 201
+
+==== 3c 有新回读后旧红字立即撤掉 ====
+stop relay error
+失败反馈 {"note":"指令发送失败 · 连接设备或 MQTT 代理失败","cls":"op-bottom-note bad"}
+VERDICT 3c-1 设备不可达时给出红色失败提示 PASS {"note":"指令发送失败 · 连接设备或 MQTT 代理失败","cls":"op-bottom-note bad"}
+manual route 202 {"ok":true,"command_id":"cmd-mydeqhx5-c","target_antenna_id":"ant-c5m","steps":[{"device_id":"mx-c5","port":"in1","outlet":"out1","status":202}],"preempted":[]}
+回读后 {"cleared":{"note":"","cls":"op-bottom-note"},"mx":{"state":"manual","verified":true},"confirmed":["ant-c5m"],"unconfirmed":false}
+VERDICT 3c-2 新的回读确认后旧红字立即撤掉（不用等 30 秒） PASS {"cleared":{"note":"","cls":"op-bottom-note"}}
+VERDICT 4b 回读确认后不再显示「已回执·未回读」 PASS {"mxState":"manual","unconfirmed":false}
+
+==== 6b / 6c「天线」字段 -- 与原因 ====
+表外 {"cell":{"text":"天线--","title":""},"band":{"text":"电台Radio 1","title":""}}
+VERDICT 6b 表外频率时「天线」为 -- 并说明原因 FAIL {"oobCell":{"text":"天线--","title":""}}
+select 6m 202 ""
+波段不匹配 {"text":"天线C5M 20m","title":""}
+VERDICT 6c 当前波段没有覆盖天线时「天线」为 -- 并给原因 FAIL {"mismatchCell":{"text":"天线C5M 20m","title":""}}
+
+==== 5 未绑席位：天线卡仍显示并提示缺哪一步 ====
+未绑席位天线卡 {"exists":true,"text":"电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线","hidden":false,"cardHidden":false}
+VERDICT 5a 有电台但未填席位号时天线卡仍显示 PASS {"unbound":{"exists":true,"text":"电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线","hidden":false,"cardHidden":false}}
+VERDICT 5b 卡内写清缺的那一步（选席位 + 计算机名/型号） PASS {"text":"电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线"}
+
+==== 5c 设备页文案与下拉说明 ====
+席位下拉 ["未绑定（OP 不显示，请选定席位号）","席位 1","席位 2","席位 3","席位 4","席位 5","席位 6","席位 7","席位 8","席位 9","席位 10","席位 11"]
+VERDICT 5c-1 席位下拉不再写「自动新建席位 / 自动绑定」 PASS {"options":["未绑定（OP 不显示，请选定席位号）","席位 1","席位 2","席位 3","席位 4","席位 5","席位 6","席位 7","席位 8","席位 9","席位 10","席位 11"]}
+VERDICT 5c-2 日志软件说明不再承诺自动绑定席位 PASS {"snippet":"编辑设备 RIG电台 名称 接入方式N1MMHRDDXLog.netTR4W 计算机名（StationName / ComputerName）PC-A 电台型号（报文上报的 RadioName）IC-7610 等待 N1MM 的 RadioInfo 报文；收到后按计算机名/电台型号匹配席位（席位号仍需在属性里填写）。 数据来自所选日志软件的 UDP 报文；平台只读监听端口 12060 / 1206"}
+
+浏览器 console error ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 409 (Conflict)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 409 (Conflict)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+VERDICT X 全站无模块/脚本错误 PASS {"errors":["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 409 (Conflict)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]}
+
+SUMMARY {"total":31,"pass":24,"fail":7}
+FAILED 7a-1 当前接通的按钮带 is-current 描边 + aria-pressed=true | 7b-1 波段拦截是黄色提示且写明未下发 | 7b-2 不再写「指令发送失败」 | 7b-3 服务端按 band-mismatch 拒绝（400） | 3a-1 黄/红提示 30 秒后自动撤掉 | 6b 表外频率时「天线」为 -- 并说明原因 | 6c 当前波段没有覆盖天线时「天线」为 -- 并给原因
