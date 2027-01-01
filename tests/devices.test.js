@@ -5422,3 +5422,29 @@ test('route 的每跳 verified 按实际回读结果返回，不写死 false', a
     assert.equal(result.payload.steps[0].readback_probe.hit, true);
     customRegistry.resetForTests();
 });
+
+test('命令后第一帧（早于 ACK 记账）也要参与比对，不等下一拍心跳', async () => {
+    /* 现场：设备命令后第一帧就报目标口位，这一帧可能与 ACK 同毫秒、甚至早几毫秒，
+     * ACK 记账在它之后。若判据用「帧时间 ≥ ACK 记账时间」，这一帧就被丢掉，
+     * 只能等下一拍心跳（5 秒）。这里把帧时间钉在命令时间之前 50ms 验证容差。 */
+    const now = Date.now();
+    const globalCtx = makeContext();
+    runtime.updateEntry(globalCtx, 'sw-early', {
+        switch: {commanded: {in: 'ant1'}, state: 'pending', last_command_ms: now},
+        custom: {values: {ports: {in: 'ant1'}}, last_report_ms: now - 50, last_frame_ms: now - 50},
+        last_command_ms: now
+    }, new Date(now));
+    const rows = [customSwitchRow('sw-early', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5})];
+    const snap = service.snapshot(globalCtx, rows, new Date(now + 120));
+    const view = snap.switches['sw-early'];
+    assert.equal(view.verified, true, '同毫秒/略早于命令时间的帧必须能用来确认');
+    assert.deepEqual(view.ports, {in: 'ant1'});
+});
