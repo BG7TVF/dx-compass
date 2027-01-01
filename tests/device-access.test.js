@@ -794,6 +794,47 @@ test('preset devices honour explicit ack:null and only fill ACK when omitted', (
     assert.equal(stillOff.access_json.ack, false);
 });
 
+test('re-enabling ACK restores the previous spec instead of the 15s default', () => {
+    const definition = {
+        protocol: 'mqtt',
+        connection: {host: 'h', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}],
+        // 现场把回执超时调到 1500ms 的那份配置。
+        ack: {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500}
+    };
+    const submit = (existing, extra) => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({protocol: 'mqtt', connection: definition.connection}, extra || {})
+    }, {devices: [], existing, serialAvailable: true});
+    const row = accessJson => ({
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(accessJson)
+    });
+
+    // 关闭 ACK：ack 落 false，原来那份 spec 存进 ack_off 供恢复。
+    const off = submit(row(definition), {ack: false});
+    assert.equal(off.ok, true, off.error);
+    assert.equal(off.access_json.ack, false);
+    assert.deepEqual(off.access_json.ack_off,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+
+    // 重新勾选（界面提交 ack:true）：恢复 1500ms，不能退回预设默认 15000ms。
+    const on = submit(row(off.access_json), {ack: true});
+    assert.equal(on.ok, true, on.error);
+    assert.deepEqual(on.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+
+    // 客户端自带的 ack_off 一律忽略，只认服务端存过的那份。
+    const forged = submit(row(off.access_json), {
+        ack: false,
+        ack_off: {topic: 'evil', match: 'msg_id', timeout_ms: 200}
+    });
+    assert.equal(forged.ok, true, forged.error);
+    assert.deepEqual(forged.access_json.ack_off,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+});
+
 test('explicit ACK off survives repeated real save round-trips', () => {
     const now = new Date('2026-03-01T12:00:00.000Z');
     const ctx = makeContext();

@@ -1219,7 +1219,7 @@ test('自定义 MQTT 切换器的 select 走设备命令表，不再要求继电
         {command: 'route'}, headers, now);
     assert.equal(result.status, 202, JSON.stringify(result.payload));
     assert.deepEqual(result.payload.steps,
-        [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202}]);
+        [{device_id: 'sw-1', port: 'in', outlet: 'ant1', status: 202, warning: 'unverified'}]);
     assert.equal(mqtt.calls.length, 1);
     assert.equal(mqtt.calls[0].request.topic, 'test/command');
     assert.deepEqual(JSON.parse(mqtt.calls[0].request.payload), {
@@ -1323,6 +1323,10 @@ test('自定义切换器 publish 失败仍是 502，不写 commanded', async () 
     assert.equal(result.payload.error, 'transport-connect');
     const entry = runtime.stateOf(globalCtx, 'sw-down');
     assert.ok(!entry || !entry.switch, '失败时不能写下发通路');
+    // 失败原因必须留痕：界面只拿到 502 的错误码时，靠 custom.last_error 判断是链路还是参数。
+    assert.equal(entry.custom.last_error, 'transport-connect');
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.customs['sw-down'].last_error, 'transport-connect');
     customRegistry.resetForTests();
 });
 
@@ -1349,6 +1353,90 @@ test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假
     assert.equal(result.payload.ack, false);
     assert.equal(result.payload.warning, 'unverified');
     assert.equal(result.payload.state, 'unverified');
+    // 成功下发要把上一次的失败原因清掉。
+    assert.equal(runtime.stateOf(globalCtx, 'sw-noack').custom.last_error, null);
+    customRegistry.resetForTests();
+});
+
+test('route 透传跳级 warning：没配 ACK 的切换器不会被标成等超时', async () => {
+    fakeTransports();
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-noack', {
+            protocol: 'mqtt',
+            connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+            fields: [{id: 'ant', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+        }, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        rfRow('radio-1', 'out', 'sw-noack', 'in'),
+        rfRow('sw-noack', 'ant1', 'ant-20', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    /* 没配 ACK 的设备 publish 成功即返回（16ms 级别），聚合层不能把它写成 ack-timeout：
+     * 现场看到「等超时」会去查回执链路，而真正的原因是这台设备根本没有 ACK 配置。 */
+    assert.equal(routed.payload.warning, 'unverified');
+    assert.deepEqual(routed.payload.unacked, ['sw-noack']);
+    assert.equal(routed.payload.steps[0].warning, 'unverified');
+    customRegistry.resetForTests();
+});
+
+test('route 多跳时取最严重的 warning，逐跳原因仍保留', async () => {
+    fakeTransports();
+    const timeoutAck = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/a'}
+    }, {deviceId: 'sw-a'});
+    assert.equal(timeoutAck.ok, true, timeoutAck.error);
+    // 第一跳配了 ACK 但设备不回（20ms 超时），第二跳压根没配 ACK。
+    timeoutAck.value.ack.timeout_ms = 20;
+    const mqtt = fakeMqttDevice({ok: true});
+    customRegistry.setAdapters({mqtt});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [
+        deviceRow({
+            id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})
+        }),
+        customSwitchRow('sw-a', timeoutAck.value, {out_count: 5}),
+        customSwitchRow('sw-b', {
+            protocol: 'mqtt',
+            connection: {host: 'broker.local', topic_prefix: 'test/b'},
+            fields: [{id: 'ant', data_type: 'u8', writable: true}],
+            commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+        }, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        rfRow('radio-1', 'out', 'sw-a', 'in'),
+        rfRow('sw-a', 'ant1', 'sw-b', 'in'),
+        rfRow('sw-b', 'ant1', 'ant-20', 'in')
+    ];
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020,
+            computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+
+    const routed = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(routed.status, 202, JSON.stringify(routed.payload));
+    assert.equal(routed.payload.ack, false);
+    assert.equal(routed.payload.warning, 'ack-timeout', '两跳取更严重的 ack-timeout');
+    assert.deepEqual(routed.payload.unacked, ['sw-a', 'sw-b']);
+    assert.deepEqual(routed.payload.steps.map(step => step.warning), ['ack-timeout', 'unverified'],
+        '逐跳原因必须原样保留，供现场定位是哪一台没回执');
     customRegistry.resetForTests();
 });
 

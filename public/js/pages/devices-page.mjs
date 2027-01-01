@@ -2547,10 +2547,13 @@ export function createDevicesPage(ctx) {
             : '';
         const parts = customConnectionParts(protocol, String(connection.via || ''), connection, value);
         /* MQTT 设备显式 ACK 开关：不勾 = 发出去即完成；勾选 = 等 heartbeat 回执。
-         * 预设默认带 ack，所以现场能直接看到它是开着的。 */
+         * 预设默认带 ack，所以现场能直接看到它是开着的。关闭时库里只留 ack:false，
+         * 原来的 spec 存在 ack_off 里 —— 隐藏字段要回填它，重新勾选才不会退回默认 15s。 */
+        const ackSpec = access.ack && typeof access.ack === 'object' ? access.ack
+            : (access.ack_off && typeof access.ack_off === 'object' ? access.ack_off : null);
         const ackToggle = protocol === 'mqtt'
             ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${access.ack ? ' checked' : ''}>ACK</label>
-               <input type="hidden" name="custom_ack_json" value="${esc(access.ack && typeof access.ack === 'object' ? JSON.stringify(access.ack) : '')}">`
+               <input type="hidden" name="custom_ack_json" value="${esc(ackSpec ? JSON.stringify(ackSpec) : '')}">`
             : '';
         const probe = value.id
             ? `<button class="dev-btn" type="button" id="devProbeAccess">${esc(t('dev.custom.probe'))}</button><span class="dev-note" id="devProbeResult"></span>`
