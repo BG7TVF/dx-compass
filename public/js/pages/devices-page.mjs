@@ -232,6 +232,7 @@ let accessDraftOverride = null;
 let draftOverrideOwner = '';
 const SWITCH_STATE_KEYS = {
     verified: 'dev.switch.stateVerified',
+    acked: 'dev.switch.stateAcked',
     pending: 'dev.switch.statePending',
     unverified: 'dev.switch.stateUnverified',
     waiting: 'dev.switch.stateWaiting',
@@ -2549,10 +2550,17 @@ export function createDevicesPage(ctx) {
         /* MQTT 设备显式 ACK 开关：不勾 = 发出去即完成；勾选 = 等 heartbeat 回执。
          * 预设默认带 ack，所以现场能直接看到它是开着的。关闭时库里只留 ack:false，
          * 原来的 spec 存在 ack_off 里 —— 隐藏字段要回填它，重新勾选才不会退回默认 15s。 */
+        /* 新建走官方预设（dx-json-*）时复选框必须默认勾选：预设自身就带
+         * heartbeat+msg_id 回执，不勾会让表单提交 ack:false，报文里连 msg_id
+         * 都不注入，设备回了 data.ack_msg_id 平台也无从匹配。 */
+        const presetSpec = presetList.find(item => item.id === preset) || null;
         const ackSpec = access.ack && typeof access.ack === 'object' ? access.ack
             : (access.ack_off && typeof access.ack_off === 'object' ? access.ack_off : null);
+        const ackOn = access.ack === false || access.ack === null
+            ? false
+            : (!!ackSpec || !!(presetSpec && presetSpec.ack));
         const ackToggle = protocol === 'mqtt'
-            ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${access.ack ? ' checked' : ''}>ACK</label>
+            ? `<label class="dev-flag"><input class="set-check" type="checkbox" name="custom_ack"${ackOn ? ' checked' : ''}>ACK</label>
                <input type="hidden" name="custom_ack_json" value="${esc(ackSpec ? JSON.stringify(ackSpec) : '')}">`
             : '';
         const probe = value.id
@@ -3830,9 +3838,22 @@ export function createDevicesPage(ctx) {
         }
     }
 
-    async function removeSelected() {        const realIds = [...selectedKeys].filter(key => !isDraftKey(key));
+    async function removeSelected() {
+        /* 属性面板正摆着某台设备时，「删除设备」必须删它：选择集被轮询清理掉的
+         * 那一瞬间按钮仍在 DOM 里，过去这里静默 return，现场看到的就是
+         * 「点了没确认框、没提示、设备还在」。 */
+        if (!selectedKeys.size) {
+            const shown = $('#devFormEl');
+            const shownId = shown ? String(shown.dataset.devId || '') : '';
+            if (shownId) selectedKeys = new Set([shownId]);
+        }
+        const realIds = [...selectedKeys].filter(key => !isDraftKey(key));
         const draftKeys = [...selectedKeys].filter(key => isDraftKey(key));
-        if (!realIds.length && !draftKeys.length) return;
+        if (!realIds.length && !draftKeys.length) {
+            // 什么都不选就点删除：给一句话，而不是让按钮看起来是坏的。
+            showToast(t('dev.deleteNone'));
+            return;
+        }
         const total = realIds.length + draftKeys.length;
         const only = selectedKeys.size === 1 ? selectedValue() : null;
         const confirmed = await showConfirm(ctx, total > 1
@@ -4227,6 +4248,28 @@ export function createDevicesPage(ctx) {
         }
     }
 
+    /* 端口热区兜底：只扩「命中判定」，不改布线坐标。
+     * 100% 缩放下画布是 1600×1000，端口方块会贴在滚动容器边缘（右侧就是属性面板），
+     * 视觉上被切掉一半，点十次也起不来一条线。 */
+    function nearestRfPort(event) {
+        const nodes = $('#devNodes');
+        if (!nodes || !event) return null;
+        const limit = 10;
+        let best = null;
+        let bestDistance = Infinity;
+        for (const port of nodes.querySelectorAll('.dev-rf-port')) {
+            const rect = port.getBoundingClientRect();
+            const dx = Math.max(rect.left - event.clientX, 0, event.clientX - rect.right);
+            const dy = Math.max(rect.top - event.clientY, 0, event.clientY - rect.bottom);
+            const distance = Math.hypot(dx, dy);
+            if (distance <= limit && distance < bestDistance) {
+                best = port;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
     function beginRfWire(portEl, event) {        const deviceId = portEl.dataset.rfDevice;
         const port = portEl.dataset.rfPort;
         const point = rfPortPoint(deviceId, port);
@@ -4562,6 +4605,13 @@ export function createDevicesPage(ctx) {
             const rfPort = event.target.closest('.dev-rf-port');
             if (rfPort) {
                 beginRfWire(rfPort, event);
+                return;
+            }
+            /* 方形口只有 12px，落在卡片边缘或滚动容器切口上时常常点不中：
+             * 落点在最近端口 10px 内也按命中处理，避免「拖了 6 次都没反应」。 */
+            const nearPort = nearestRfPort(event);
+            if (nearPort) {
+                beginRfWire(nearPort, event);
                 return;
             }
             const mount = event.target.closest('.dev-mount-handle');

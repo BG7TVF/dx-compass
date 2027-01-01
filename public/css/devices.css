@@ -655,6 +655,9 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    /* 端口热区比卡片大 24px，100% 缩放下画布铺满视口时会被滚动切口裁掉，
+     * 视觉上正是「端口被右侧属性面板挡住」：留一圈内边距让边缘端口始终可命中。 */
+    padding: 16px;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--bg);
