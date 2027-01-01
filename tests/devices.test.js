@@ -42,8 +42,13 @@ test.beforeEach(() => {
     customRegistry.setAdapters({mqtt: offlineMqtt()});
 });
 test.after(() => {
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
     commands.resetForTests();
+    /* 护栏：用例体里若把适配器换回真实 mqtt，会在重置前留下 socket，
+     * 每秒重连的 ref 定时器让进程退不出去（B1 复发的唯一入口）。 */
+    const live = process.getActiveResourcesInfo()
+        .filter(item => item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
+    assert.deepEqual(live, [], '用例结束后不得残留 TCP 连接：' + live.join(','));
 });
 
 function fakeTransports() {
@@ -1273,7 +1278,7 @@ test('自定义 MQTT 切换器的 select 走设备命令表，不再要求继电
     assert.equal(result.status, 202, JSON.stringify(result.payload));
     assert.equal(JSON.parse(mqtt.calls[1].request.payload).data.ports.in, 'ant2');
 
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('自定义切换器没收到 ACK 时按「已下发未验证」返回 202', async () => {
@@ -1333,7 +1338,7 @@ test('自定义切换器没收到 ACK 时按「已下发未验证」返回 202',
     assert.equal(view.configured, true);
     assert.equal(view.protocol, 'mqtt');
     assert.equal(view.state, 'unverified');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('自定义切换器 publish 失败仍是 502，不写 commanded', async () => {
@@ -1359,7 +1364,7 @@ test('自定义切换器 publish 失败仍是 502，不写 commanded', async () 
     assert.equal(entry.custom.last_error, 'transport-connect');
     const snap = service.snapshot(globalCtx, rows, now);
     assert.equal(snap.customs['sw-down'].last_error, 'transport-connect');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('命令后心跳带回匹配口位：202 在 2 秒内返回且已 verified，不等 ACK 超时', async () => {
@@ -1423,7 +1428,7 @@ test('命令后心跳带回匹配口位：202 在 2 秒内返回且已 verified�
     assert.equal(persisted.hit, true, '命中要能看出来');
     assert.ok(Number(persisted.last_at) > 0 && Number.isFinite(Number(persisted.since)),
         '命中时要带回帧时间与 since');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假装已验证', async () => {
@@ -1451,7 +1456,7 @@ test('自定义切换器没配 ACK 时按「已发送未回执」返回，不假
     assert.equal(result.payload.state, 'unverified');
     // 成功下发要把上一次的失败原因清掉。
     assert.equal(runtime.stateOf(globalCtx, 'sw-noack').custom.last_error, null);
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('route 透传跳级 warning：没配 ACK 的切换器不会被标成等超时', async () => {
@@ -1488,7 +1493,7 @@ test('route 透传跳级 warning：没配 ACK 的切换器不会被标成等超�
     assert.equal(routed.payload.warning, 'unverified');
     assert.deepEqual(routed.payload.unacked, ['sw-noack']);
     assert.equal(routed.payload.steps[0].warning, 'unverified');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('route 多跳时取最严重的 warning，逐跳原因仍保留', async () => {
@@ -1533,7 +1538,7 @@ test('route 多跳时取最严重的 warning，逐跳原因仍保留', async () 
     assert.deepEqual(routed.payload.unacked, ['sw-a', 'sw-b']);
     assert.deepEqual(routed.payload.steps.map(step => step.warning), ['ack-timeout', 'unverified'],
         '逐跳原因必须原样保留，供现场定位是哪一台没回执');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('自定义切换器的在线状态与 custom 轮询同一口径', () => {
@@ -1652,7 +1657,7 @@ test('自定义切换器缺少切换命令时明确报 unknown-command', async (
     assert.equal(result.status, 400);
     assert.equal(result.payload.error, 'unknown-command');
     assert.equal(mqtt.calls.length, 0);
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('自定义矩阵按命令声明的 in/out 参数下发口位号', async () => {
@@ -1681,7 +1686,7 @@ test('自定义矩阵按命令声明的 in/out 参数下发口位号', async () 
         cmd: 'remote_control',
         data: {device_id: 'mx-1', ports: {in2: 'out3'}}
     });
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('commands only apply to matching device types', async () => {
@@ -5399,7 +5404,7 @@ test('ACK 帧与回读帧同毫秒到达：状态帧仍要能用来比对，不�
     assert.deepEqual(ports, {in: 'ant4'});
     assert.ok(portReads >= 1, '同毫秒状态帧要被真的读出来');
     assert.ok(elapsed < 900, '不能等下一拍心跳，实际 ' + elapsed + 'ms');
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('route 的每跳 verified 按实际回读结果返回，不写死 false', async () => {
@@ -5442,7 +5447,7 @@ test('route 的每跳 verified 按实际回读结果返回，不写死 false', a
     assert.equal(result.payload.steps.length, 1);
     assert.equal(result.payload.steps[0].verified, true, '回读命中时这一跳必须是 verified');
     assert.equal(result.payload.steps[0].readback_probe.hit, true);
-    customRegistry.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
 });
 
 test('命令后第一帧（早于 ACK 记账）也要参与比对，不等下一拍心跳', async () => {
