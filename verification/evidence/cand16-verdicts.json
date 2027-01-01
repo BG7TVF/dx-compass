@@ -1,0 +1,136 @@
+[
+ {
+  "name": "1A 同毫秒首帧即确认（<900ms，不必等下一拍心跳）",
+  "ok": true,
+  "detail": {
+   "frames": [
+    {
+     "target": "ant-g2",
+     "verifiedAt": 365,
+     "stepVerified": false,
+     "probes": 1
+    },
+    {
+     "target": "ant-g1",
+     "verifiedAt": 355,
+     "stepVerified": false,
+     "probes": 1
+    }
+   ]
+  }
+ },
+ {
+  "name": "1B 无 ACK 设备首帧也 <900ms 确认",
+  "ok": true,
+  "detail": {
+   "noAck": [
+    {
+     "target": "ant-g2",
+     "verifiedAt": 217
+    },
+    {
+     "target": "ant-g1",
+     "verifiedAt": 365
+    }
+   ]
+  }
+ },
+ {
+  "name": "3A 已回执+不一致 → 天线区「已回执·未回读（回读位置仍为 ant1）」",
+  "ok": true,
+  "detail": {
+   "text": "已回执·未回读（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "3B 电台卡同一句",
+  "ok": true,
+  "detail": {
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "3C 已回执档不出现「已发送，设备未回执」",
+  "ok": true,
+  "detail": {
+   "wrong": 0
+  }
+ },
+ {
+  "name": "3D 保持黄色、不出绿色",
+  "ok": true,
+  "detail": {
+   "cls": "op-bottom-note op-antswitch-pending"
+  }
+ },
+ {
+  "name": "3E 未回执+不一致 → 「已发送，设备未回执（回读位置仍为 ant1）」",
+  "ok": true,
+  "detail": {
+   "text": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "3F 电台卡同一句",
+  "ok": true,
+  "detail": {
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "3G 未回执档不出现「已回执·未回读」",
+  "ok": false,
+  "detail": {
+   "wrong": 41
+  }
+ },
+ {
+  "name": "R1 版本位 main/op-page 2.4.49、i18n 2.4.49、op.css 1.6.12",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "R2 band-mismatch 黄色 12 秒不被顶掉",
+  "ok": true,
+  "detail": {
+   "first": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "last": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ },
+ {
+  "name": "R3 正常换口绿色 ≤1.5 秒",
+  "ok": true,
+  "detail": {
+   "greenAt": 62,
+   "text": "设备已回执，切换成功"
+  }
+ },
+ {
+  "name": "R4 型号链路命中即 verified",
+  "ok": true,
+  "detail": {
+   "step": {
+    "device_id": "sw-m",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": true,
+    "readback_probe": {
+     "probes": 0,
+     "since": 0,
+     "last_at": 1798840853086,
+     "last_at_iso": "2027-01-01T22:00:53.086Z",
+     "last_error": null,
+     "cached": false,
+     "last_values": {
+      "in": "ant2"
+     },
+     "last_ms": 0,
+     "source": "model",
+     "hit": true,
+     "window_ms": 8000
+    }
+   }
+  }
+ }
+]
