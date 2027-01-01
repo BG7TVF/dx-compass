@@ -327,6 +327,7 @@ function buildLinkNote({freqKhz}) {
     };
     return new Function(
         't', 'radioOf', 'stationSeatKey', 'currentSeat', 'bandOfKhz', 'deviceLabel',
+        'seatOwnership', 'antSwitchMismatch',
         `${source}\nreturn linkNoteText;`
     )(
         key => key,
@@ -334,7 +335,10 @@ function buildLinkNote({freqKhz}) {
         () => 'S1',
         () => 'S1',
         bandOfKhz,
-        label => label
+        label => label,
+        // 这条用例只验波段结论；天线切换未回执的覆盖在 OP 提示用例里。
+        () => null,
+        () => null
     );
 }
 
