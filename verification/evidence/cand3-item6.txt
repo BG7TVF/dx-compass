@@ -1,0 +1,4 @@
+create 201 ""
+status {"state":"awaiting","online":true,"last_report":"2027-01-01T19:07:24.838Z","age_ms":487,"error":null}
+switch {"state":"waiting","online":true,"verified":false,"acked":false,"last_readback":"2027-01-01T19:07:24.838Z"}
+VERDICT 6d 心跳已到却仍标「等待首次上报」 FAIL（矛盾仍在） {"online":true,"state":"awaiting","last_report":"2027-01-01T19:07:24.838Z"}

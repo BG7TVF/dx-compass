@@ -1,0 +1,331 @@
+{
+  "results": [
+    {
+      "name": "8e-1 入口引用新版本位（main 2.4.41 / i18n 2.4.32 / op.css 1.6.10 / devices.css 2.1.3）",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "8e-2 main.mjs 内 page import 提升到 op-page 2.4.41 / devices-page 2.4.16",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "8e-3 新版本位后面确实是新内容",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "8e-4 旧版本位 URL 取不到旧内容（服务端返回当前实现）",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "7c-1 未选中时面板写明删除入口在选中后出现",
+      "ok": true,
+      "detail": {
+        "text": "选中画布上的设备进行编辑。删除入口在选中设备后出现的属性面板底部；多选时也可以直接按 Delete。"
+      }
+    },
+    {
+      "name": "7d-1 完全重叠的两张卡再点一次会循环选中下层",
+      "ok": true,
+      "detail": {
+        "picked": [
+          "ant-ov2",
+          "ant-ov1",
+          "ant-ov2"
+        ]
+      }
+    },
+    {
+      "name": "8c-1 端口拖拽命中并建立连线",
+      "ok": true,
+      "detail": {
+        "link": {
+          "link_id": "rf:ant-drag:in~matrix-drag:out1",
+          "a_device": "ant-drag",
+          "a_port": "in",
+          "b_device": "matrix-drag",
+          "b_port": "out1",
+          "created_ts": "2027-01-01T19:49:00.101Z"
+        }
+      }
+    },
+    {
+      "name": "8c-2 右侧面板不裁切端口热区",
+      "ok": true,
+      "detail": {
+        "worst": 0,
+        "padLeft": "16px",
+        "padRight": "16px"
+      }
+    },
+    {
+      "name": "8d-1 有选择→确认框→成功 toast→设备消失",
+      "ok": true,
+      "detail": {
+        "modal": "确定删除设备「待删天线」吗？",
+        "delToast": "设备已删除"
+      }
+    },
+    {
+      "name": "8a-1 预设默认勾选 ACK",
+      "ok": true,
+      "detail": {
+        "checked": true
+      }
+    },
+    {
+      "name": "OP-0 席位 1 列出可达天线（含 ACK-only 链路上的天线）",
+      "ok": true,
+      "detail": {
+        "ids": [
+          "ant-20",
+          "ant-40x",
+          "ant-6",
+          "ant-c5"
+        ]
+      }
+    },
+    {
+      "name": "3b-1 切换成功后没有残留的红字",
+      "ok": true,
+      "detail": {
+        "note": "指令已发送"
+      }
+    },
+    {
+      "name": "6a 20m 时「天线」字段显示当前波段上的天线",
+      "ok": true,
+      "detail": {
+        "antField": {
+          "text": "天线20m Yagi",
+          "title": ""
+        }
+      }
+    },
+    {
+      "name": "7a-1 当前接通的按钮带 is-current 描边 + aria-pressed=true",
+      "ok": false,
+      "detail": {
+        "current": [
+          {
+            "id": "ant-20",
+            "text": "20m Yagi",
+            "current": true,
+            "pressed": "true",
+            "cls": "op-antswitch-btn occupied is-current"
+          },
+          {
+            "id": "ant-c5",
+            "text": "C5 20m antenna",
+            "current": true,
+            "pressed": "true",
+            "cls": "op-antswitch-btn occupied is-current"
+          }
+        ]
+      }
+    },
+    {
+      "name": "7a-2 选中用强调色描边而不是红色",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "7b-1 波段拦截是黄色提示且写明未下发",
+      "ok": false,
+      "detail": {
+        "note": "指令发送失败 · 该天线不支持 20m，可用 6m",
+        "cls": "op-bottom-note bad"
+      }
+    },
+    {
+      "name": "7b-2 不再写「指令发送失败」",
+      "ok": false,
+      "detail": {
+        "note": "指令发送失败 · 该天线不支持 20m，可用 6m"
+      }
+    },
+    {
+      "name": "7b-3 服务端按 band-mismatch 拒绝（400）",
+      "ok": false,
+      "detail": {
+        "responses": [
+          {
+            "device": "ant-6",
+            "status": 409
+          },
+          {
+            "device": "ant-c5",
+            "status": 409
+          },
+          {
+            "device": "ant-20",
+            "status": 502
+          }
+        ]
+      }
+    },
+    {
+      "name": "3a-1 黄/红提示 30 秒后自动撤掉",
+      "ok": false,
+      "detail": {
+        "note": "未在 40s 内消失"
+      }
+    },
+    {
+      "name": "4a-1 ACK-only 路线常驻显示「已回执·未回读」",
+      "ok": true,
+      "detail": {
+        "samples": [
+          {
+            "note": "已回执·未回读：设备确认收到命令，口位还没有回读",
+            "cls": "op-bottom-note op-antswitch-pending"
+          },
+          {
+            "note": "已回执·未回读：设备确认收到命令，口位还没有回读",
+            "cls": "op-bottom-note op-antswitch-pending"
+          },
+          {
+            "note": "已回执·未回读：设备确认收到命令，口位还没有回读",
+            "cls": "op-bottom-note op-antswitch-pending"
+          },
+          {
+            "note": "已回执·未回读：设备确认收到命令，口位还没有回读",
+            "cls": "op-bottom-note op-antswitch-pending"
+          }
+        ]
+      }
+    },
+    {
+      "name": "4a-2 服务端口径一致（state=acked、verified=false）",
+      "ok": true,
+      "detail": {
+        "state": "acked",
+        "verified": false
+      }
+    },
+    {
+      "name": "3c-1 设备不可达时给出红色失败提示",
+      "ok": true,
+      "detail": {
+        "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+        "cls": "op-bottom-note bad"
+      }
+    },
+    {
+      "name": "3c-2 新的回读确认后旧红字立即撤掉（不用等 30 秒）",
+      "ok": true,
+      "detail": {
+        "cleared": {
+          "note": "",
+          "cls": "op-bottom-note"
+        }
+      }
+    },
+    {
+      "name": "4b 回读确认后不再显示「已回执·未回读」",
+      "ok": true,
+      "detail": {
+        "mxState": "manual",
+        "unconfirmed": false
+      }
+    },
+    {
+      "name": "6b 表外频率时「天线」为 -- 并说明原因",
+      "ok": false,
+      "detail": {
+        "oobCell": {
+          "text": "天线--",
+          "title": ""
+        }
+      }
+    },
+    {
+      "name": "6c 当前波段没有覆盖天线时「天线」为 -- 并给原因",
+      "ok": false,
+      "detail": {
+        "mismatchCell": {
+          "text": "天线C5M 20m",
+          "title": ""
+        }
+      }
+    },
+    {
+      "name": "5a 有电台但未填席位号时天线卡仍显示",
+      "ok": true,
+      "detail": {
+        "unbound": {
+          "exists": true,
+          "text": "电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线",
+          "hidden": false,
+          "cardHidden": false
+        }
+      }
+    },
+    {
+      "name": "5b 卡内写清缺的那一步（选席位 + 计算机名/型号）",
+      "ok": true,
+      "detail": {
+        "text": "电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线"
+      }
+    },
+    {
+      "name": "5c-1 席位下拉不再写「自动新建席位 / 自动绑定」",
+      "ok": true,
+      "detail": {
+        "options": [
+          "未绑定（OP 不显示，请选定席位号）",
+          "席位 1",
+          "席位 2",
+          "席位 3",
+          "席位 4",
+          "席位 5",
+          "席位 6",
+          "席位 7",
+          "席位 8",
+          "席位 9",
+          "席位 10",
+          "席位 11"
+        ]
+      }
+    },
+    {
+      "name": "5c-2 日志软件说明不再承诺自动绑定席位",
+      "ok": true,
+      "detail": {
+        "snippet": "编辑设备 RIG电台 名称 接入方式N1MMHRDDXLog.netTR4W 计算机名（StationName / ComputerName）PC-A 电台型号（报文上报的 RadioName）IC-7610 等待 N1MM 的 RadioInfo 报文；收到后按计算机名/电台型号匹配席位（席位号仍需在属性里填写）。 数据来自所选日志软件的 UDP 报文；平台只读监听端口 12060 / 1206"
+      }
+    },
+    {
+      "name": "X 全站无模块/脚本错误",
+      "ok": true,
+      "detail": {
+        "errors": [
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ]
+}
