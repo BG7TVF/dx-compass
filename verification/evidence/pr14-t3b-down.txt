@@ -1,9 +1,0 @@
-
-==== T3b 新建 sw-down（端口无人监听） ====
-save 201 true
-radio 201 {"ok":true,"created":true,"device":{"id":"radio-8","name":"Radio 8","type":"radio","parent_id":null,"bands":[],"install_
-link 201
-ant80 201
-link2 201
-route 502 elapsed_ms 10 {"ok":false,"command_id":"cmd-myd7yaqv-10","error":"transport-connect","failed_device_id":"sw-down","applied":[]}
-switch view {"state":"waiting","commanded":null,"online":false}

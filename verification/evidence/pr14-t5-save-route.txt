@@ -1,8 +1,0 @@
-
-==== T5 save(201) -> route(202) ====
-save 201 created true
-radio/ant 201 201
-link1 201
-link2 201
-route 202 {"ok":true,"command_id":"cmd-myd7yawz-12","target_antenna_id":"ant-30","steps":[{"device_id":"sw-save","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["sw-save"]}
-switch view {"state":"unverified","commanded":{"in":"ant1"},"configured":true,"protocol":"mqtt","online":true}
