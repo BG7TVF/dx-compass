@@ -1324,3 +1324,14 @@ test('acked + 口位不一致：先写回读位置，且提示不被同一笔命
     assert.doesNotMatch(op, /sw\.acked === true && info && info\.acked === true/);
     assert.match(op, /const ids = info && Array\.isArray\(info\.route_ids\)/);
 });
+
+test('切换提示按 acked 分档：已回执与未回执都说清回读位置', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const i18n = read('public', 'js', 'i18n.js');
+    // 两档文案：已回执 → 「已回执·未回读（回读位置仍为 X）」；未回执 → 「已发送，设备未回执…」。
+    assert.match(i18n, /'op\.antswitch\.ackedMismatch': '已回执·未回读（回读位置仍为 \{pos\}）'/);
+    assert.match(i18n, /'op\.antswitch\.unackedMismatch': '已发送，设备未回执（回读位置仍为 \{pos\}）'/);
+    const uses = op.match(/antSwitchAcked\s*\n?\s*\? t\('op\.antswitch\.ackedMismatch'/g) || [];
+    const other = op.match(/antSwitch\.acked\s*\n?\s*\? t\('op\.antswitch\.ackedMismatch'/g) || [];
+    assert.ok(uses.length + other.length >= 3, '三处提示都要区分 acked 前缀，实际 ' + uses.length + other.length);
+});
