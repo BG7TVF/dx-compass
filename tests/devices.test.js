@@ -2669,6 +2669,19 @@ test('天线切换：物理可达忽略切换器指向，接通归属只看那�
         }}
     });
     assert.equal(verified.by_seat['OP-A'].ant_switch.acked, false);
+    /* 设备页已经写「回读已确认」（switchView.verified，含命令后收到心跳的等价确认）时，
+     * OP 不能再挂着「已回执·未回读」：verifiedSwitches 一进来，两个标记都清掉。 */
+    const readback = ownership.project({
+        devices: fx.devices, links: fx.links, radioStates: fx.radioStates, now: fx.now,
+        intentSelections: {'matrix-1': {in1: 'out4', in2: 'out5'}},
+        deviceStates: {'matrix-1': {
+            switch: {state: 'unverified', acked: true, acked_ms: fx.now.getTime()},
+            last_command_ms: fx.now.getTime()
+        }},
+        verifiedSwitches: {'matrix-1': true}
+    });
+    assert.equal(readback.by_seat['OP-A'].ant_switch.unconfirmed, false);
+    assert.equal(readback.by_seat['OP-A'].ant_switch.acked, false);
 
     // 席位没绑到电台节点：投影给不出结论，ant_switch 为 null 而不是空清单。
     const unbound = ownership.project({

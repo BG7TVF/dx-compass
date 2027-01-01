@@ -144,6 +144,28 @@ test('有心跳但已超过 stale 窗口：归通信中断，不再显示等待�
     assert.ok(snap.status['sw-1'].last_report);
 });
 
+test('心跳已过期：切换器的旧 online 标记不能让它继续显示在线', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    const stale = now.getTime() - 120000;
+    /* broker 断了 120 秒：state.online 是当初下发成功时写的旧标记，没有时间戳，
+     * 过去它让画布卡片一直显示「在线」，而属性面板（customs）已经写「离线·数据已过期」。 */
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'verified', ports: {in: 'ant1'}, online: true, last_readback_ms: stale},
+        last_command_ms: stale,
+        custom: {online: false, stale: true, values: {}, last_report_ms: stale},
+        last_report_ms: stale
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.status['sw-1'].online, false);
+    assert.equal(snap.switches['sw-1'].online, false);
+    assert.equal(snap.status['sw-1'].state, 'offline');
+    // 画布卡片与属性面板读的是同一份 status/customs，不能再出现「在线 · 离线」。
+    assert.equal(snap.customs['sw-1'].online, false);
+});
+
 test('存储层读出的切换器接入配置在这份测试里可用（防止用例走空数据）', () => {
     const device = storage.devices.toDevice(switchRow());
     assert.equal(device.type, 'switch');
