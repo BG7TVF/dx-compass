@@ -231,6 +231,35 @@ test('mqtt adapter publishes, caches and reads state topics', async () => {
     assert.equal(client.ended, true);
 });
 
+test('mqtt read consumes each frame once so a dead broker cannot look online', async () => {
+    const client = fakeMqttClient();
+    const adapter = mqtt.createMqttAdapter({connect: () => client});
+    const connection = {host: 'broker.local', port: 1883};
+    const topic = 'switch/device/s1/heartbeat';
+    // 先建好连接（缓存监听在 clientFor 里挂上），再让设备上报一帧。
+    await adapter.probe(connection);
+    client.emit('message', topic, Buffer.from('{"data":{"out_count":5}}'));
+
+    const first = await adapter.read(connection, {topic, since: 0});
+    assert.equal(first.ok, true);
+    assert.equal(first.cached, true);
+    assert.ok(first.at > 0, '缓存帧必须带上它真正到达的时间');
+
+    /* 同一帧不能反复当成新上报：broker 断开后缓存里只剩这一帧，
+     * since 必须让它过期（过去写死 since:0，设备永远在线）。 */
+    const reused = await adapter.read(connection, {topic, since: first.at, timeoutMs: 80});
+    assert.equal(reused.error, 'transport-timeout');
+
+    const waiting = adapter.read(connection, {topic, since: first.at, timeoutMs: 200});
+    setTimeout(() => client.emit('message', topic, Buffer.from('{"data":{"out_count":5,"position":2}}')), 10);
+    const fresh = await waiting;
+    assert.equal(fresh.ok, true);
+    assert.equal(fresh.cached, undefined);
+    assert.ok(fresh.at >= first.at);
+
+    adapter.closeAll();
+});
+
 /* ------------------------------------------------------------------ 串口 */
 
 function fakeSerialModule(options) {

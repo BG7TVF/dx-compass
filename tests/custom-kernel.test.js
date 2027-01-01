@@ -409,7 +409,7 @@ test('switch heartbeat parses position/switching/out_count/ports', async () => {
     const raw = JSON.stringify({
         cmd: 'heartbeat',
         // 现场心跳只有这些字段：没有 rf_detected/tx_active/temperature_c。
-        // 缺字段按兜底（false/0）处理，不能让整次读取失败。
+        // 缺的字段按「设备没报」跳过，不写值也不让整次读取失败。
         data: {device_id: 'switch-1', device_class: 'switch', state: 'idle', position: 5,
             ports: {in: 'ant5'}, switching: false, out_count: 5},
         result: 'ok',
@@ -431,10 +431,40 @@ test('switch heartbeat parses position/switching/out_count/ports', async () => {
     assert.equal(read.values.switching, false);
     assert.equal(read.values.out_count, 5);
     assert.deepEqual(read.values.ports, {in: 'ant5'});
-    // 设备没报的字段走兜底，不当故障。
-    assert.equal(read.values.rf_detected, false);
-    assert.equal(read.values.tx_active, false);
+    // 设备没报的字段不能按 0/false 写回：那是「不知道」，不是「没有」。
+    assert.equal(read.values.rf_detected, undefined);
+    assert.equal(read.values.tx_active, undefined);
+    assert.deepEqual(read.absent.sort(), ['rf_detected', 'temperature', 'tx_active']);
     registry.resetForTests();
+});
+
+test('an ack-only frame never overwrites the last real readings', async () => {
+    let frame = JSON.stringify({
+        cmd: 'heartbeat',
+        data: {state: 'idle', out_count: 5, position: 5, temperature_c: 31.5},
+        result: 'ok'
+    });
+    registry.setAdapters({mqtt: fakeAdapter(() => ({ok: true, raw: frame}))});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-2'});
+    const device = deviceOf('switch-2', 'switch', preset.value);
+
+    const first = await kernel.read({device});
+    assert.equal(first.ok, true, first.error);
+    assert.equal(first.values.position, 5);
+    assert.equal(first.values.out_count, 5);
+    assert.equal(first.values.temperature, 31.5);
+
+    /* 设备收到命令后只在 heartbeat 上回一条 data.ack_msg_id：这一帧没有任何
+     * 状态字段。过去每个字段都会走 Number(undefined) → 0，出口数/口位/温度
+     * 被一条回执清零，界面还写着「回读已确认」。 */
+    frame = JSON.stringify({cmd: 'heartbeat', data: {ack_msg_id: 'switch-2-abc'}, result: 'ok'});
+    const second = await kernel.read({device, values: first.values});
+    assert.equal(second.ok, true, second.error);
+    assert.deepEqual(second.values, {}, '回执帧不能写任何状态字段');
+    assert.ok(second.absent.includes('position') && second.absent.includes('temperature'));
 });
 
 test('MQTT 订阅 heartbeat 后既能收 ack，也能被轮询缓存命中', async () => {
@@ -667,6 +697,32 @@ test('polling skips report-only devices and keeps old values while offline', asy
     await poll.pollCustoms(global, [reporting], new Date(start.getTime() + 2000));
     await poll.pollCustoms(global, [reporting], new Date(start.getTime() + 3000));
     assert.equal(global.get('deviceRuntime').r1.custom.online, false, '连续三次失败判离线');
+});
+
+test('polling uses the frame time, not the poll time, for presence', async () => {
+    const global = makeContext();
+    const start = new Date('2026-05-01T00:00:00.000Z');
+    // 适配器每次都报「这一帧是 start 时刻到的」：等价于 broker 断开后只剩一条旧缓存。
+    const mqtt = fakeAdapter(() => ({ok: true, raw: '{"data":{"swr":1}}', at: start.getTime()}));
+    registry.setAdapters({mqtt});
+    const device = deviceOf('r4', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 200},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'lwt', stale_ms: 15000}
+    });
+
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 1000));
+    const freshEntry = global.get('deviceRuntime').r4;
+    assert.equal(freshEntry.custom.online, true);
+    assert.equal(freshEntry.custom.last_report_ms, start.getTime(),
+        '最近上报必须是帧时间，不能用本次轮询时间冒充');
+
+    /* 60 秒后同一帧还在缓存里：不能靠「又轮询了一次」续命。 */
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 60000));
+    const staleEntry = global.get('deviceRuntime').r4;
+    assert.equal(staleEntry.custom.online, false, '超过 presence.stale_ms 的旧帧判离线');
+    assert.equal(staleEntry.custom.last_report_ms, start.getTime(), '最近上报不会往前跳');
+    assert.equal(staleEntry.custom.stale, true);
 });
 
 test('polling honours the per-device interval', async () => {
