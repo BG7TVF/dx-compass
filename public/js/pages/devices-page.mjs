@@ -27,7 +27,7 @@ import {
     previewDrafts,
     saveDraftBatch,
     sendDeviceCommand
-} from '../../shared/data/devices.mjs';
+} from '../../shared/data/devices.mjs?v=2.4.1';
 import {getSeatIdentities} from '../../shared/data/station.mjs';
 /*
  * 字段分组语义与取值域的唯一真值源（docs/device-field-matrix.md §2 §3 §7.1）。
