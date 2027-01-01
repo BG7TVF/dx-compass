@@ -1925,6 +1925,35 @@ export function createOpPage(ctx) {
      * 「已回执·未回读」在同一个刷新周期内消失，不用等 3 秒轮询。 */
     let deviceFollowUpTimer = null;
 
+    /* 切换命令之后回读随时可能命中：按 400ms 连刷几轮（最多约 8 秒），
+     * 一落定就停，绿色提示不必等下一轮 3 秒快照轮询。
+     * 命令刚发出时快照可能还停在上一轮的「已确认」，不能因为这一刻
+     * unconfirmed=false 就停——必须见过「未回读」再转成确认才算落定。 */
+    let switchFollowTimer = null;
+
+    function scheduleSwitchFollowUp() {
+        if (switchFollowTimer) clearInterval(switchFollowTimer);
+        let left = 20;
+        let sawPending = false;
+        const tick = () => {
+            if (!state.active || left <= 0) {
+                clearInterval(switchFollowTimer);
+                switchFollowTimer = null;
+                return;
+            }
+            left -= 1;
+            void loadDevices().then(() => {
+                if (antSwitchUnconfirmed) sawPending = true;
+                if (sawPending && !antSwitchUnconfirmed && switchFollowTimer) {
+                    clearInterval(switchFollowTimer);
+                    switchFollowTimer = null;
+                }
+            });
+        };
+        switchFollowTimer = setInterval(tick, 400);
+        tick();
+    }
+
     function scheduleDeviceFollowUp() {
         if (deviceFollowUpTimer) clearTimeout(deviceFollowUpTimer);
         let rounds = 0;
@@ -2066,7 +2095,11 @@ export function createOpPage(ctx) {
         const at = Number(antSwitchNotice.at);
         if (!Number.isFinite(at)) return false;
         const switches = (deviceSnapshot() || {}).switches || {};
-        return Object.keys(switches).some(id => {
+        /* 只让这条走线上的切换器顶掉提示：别的切换器（或别的席位）的状态变化
+         * 不能把「波段拦截」这类本设备的结论提前抹掉。 */
+        const ids = info && Array.isArray(info.route_ids) && info.route_ids.length
+            ? info.route_ids.map(String) : Object.keys(switches);
+        return ids.some(id => {
             const sw = switches[id] || {};
             // 设备按 ACK 确认过命令，比「没有口位可回读」更强；ACK 没有时间戳，
             // 只要当前仍是已回执就认为这条提示已经被后续成功取代。
@@ -3185,6 +3218,12 @@ export function createOpPage(ctx) {
             ? rotorTurningText(body.azimuth)
             : body.command === 'stop' ? t('op.device.rotator.stopping') : '';
         if (turning) markRotorPending(device.id, turning);
+        /* 切换命令的回执可能要等设备回读（心跳周期长的设备要几秒）：
+         * 发出那一刻就开始补刷，回读一命中界面立刻变绿，不用等 202 落地，
+         * 也不用等下一轮 3 秒快照。 */
+        const switchCommand = (body.command === 'select' || body.command === 'route') &&
+            !!(card && card.closest && card.closest('.op-antswitch'));
+        if (switchCommand) scheduleSwitchFollowUp();
         try {
             const result = await sendDeviceCommand(device.id, body, {seat: seat || commandSeat()});
             const ok = !!result && result.ok !== false;
@@ -3235,16 +3274,33 @@ export function createOpPage(ctx) {
                 hideMapFlag();
                 if (state.map) state.map.clearTarget();
             }
-            /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
-             * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
-             * 不能当成失败弹红字或回滚链路；有 ACK 的走绿色成功态。 */
-            if (result && result.ack !== false) clearStaleAntSwitchNotice();
-            deviceFeedback(feedbackHost(card, device), true, done,
-                result && result.ack === false ? 'warn'
-                    : (result && result.ack === true ? 'good' : ''));
-            if (notifySuccess) opToast(done);
+            /* 切换命令的说法以回读为准：设备只回执、口位没跟上时，
+             * 「指令已发送」不能盖掉真实的「未回执（回读位置仍为 X）」。 */
             if (refresh) await loadDevices();
-            scheduleDeviceFollowUp();
+            if (switchCommand) {
+                const mismatch = antSwitchMismatch();
+                const warn = antSwitchUnconfirmed || !!mismatch;
+                antSwitchNotice = {
+                    text: mismatch
+                        ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+                        : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
+                            : t('op.device.commandConfirmed')),
+                    level: warn ? 'warn' : 'good',
+                    at: Date.now()
+                };
+                paintAntSwitchNote();
+            } else {
+                /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
+                 * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
+                 * 不能当成失败弹红字或回滚链路；有 ACK 的走绿色成功态。 */
+                if (result && result.ack !== false) clearStaleAntSwitchNotice();
+                deviceFeedback(feedbackHost(card, device), true, done,
+                    result && result.ack === false ? 'warn'
+                        : (result && result.ack === true ? 'good' : ''));
+            }
+            if (notifySuccess) opToast(done);
+            if (switchCommand) scheduleSwitchFollowUp();
+            else scheduleDeviceFollowUp();
             return true;
         } catch (error) {
             /* transport 层在客户端超时/中止时抛 TimeoutError / AbortError。
