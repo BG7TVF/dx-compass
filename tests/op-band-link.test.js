@@ -313,3 +313,57 @@ test('波段提示：频率表外时联动文案说明「不在已知波段内�
     assert.ok(band.indexOf('bandOfKhz(freqKhz)') < band.indexOf('lastQsoFor('),
         'QSO 波段只能在没有频率时兜底，不能替电台报一个波段');
 });
+
+/* ---------------- 结论栏随当前频率收敛（ISSUE-15-1 / 15-2） ---------------- */
+
+/** 抽出页面真实的 linkNoteText，注入最小依赖跑。 */
+function buildLinkNote({freqKhz}) {
+    const source = fnSource(page, 'function linkNoteText(entry) {', '\n    function stationMetaCell');
+    const radioOf = () => (freqKhz === undefined ? undefined : {freqKhz});
+    // 波段表用服务端那一张（linkNoteText 的分支只关心空/非空，表本身另有对账用例）。
+    const bandOfKhz = freq => {
+        const band = require('../lib/radio/bands.js').bandOf(freq);
+        return band ? String(band).toUpperCase() : '';
+    };
+    return new Function(
+        't', 'radioOf', 'stationSeatKey', 'currentSeat', 'bandOfKhz', 'deviceLabel',
+        `${source}\nreturn linkNoteText;`
+    )(
+        key => key,
+        radioOf,
+        () => 'S1',
+        () => 'S1',
+        bandOfKhz,
+        label => label
+    );
+}
+
+const STALE_20M = {
+    seat: 'S1',
+    enabled: true,
+    last: {reason: 'single-band', band: '20m', antenna_name: '20m Yagi'}
+};
+
+test('结论栏：QSY 20m → 21.470（表外）后不再沿用旧波段结论', () => {
+    // 表内：旧结论照常显示（single-band 20M → 20m Yagi），确认不是把结论栏整体关掉。
+    assert.equal(buildLinkNote({freqKhz: 14020})(STALE_20M),
+        'single-band 20M → 20m Yagi');
+
+    // 表外：last 里还是 20m 的结论，但当前频率已经出了已知波段，必须改口。
+    assert.equal(buildLinkNote({freqKhz: 21470})(STALE_20M), 'op.station.outOfBand',
+        '表外频率要压过 last 里的旧结论');
+    assert.equal(buildLinkNote({freqKhz: 5300})(STALE_20M), 'op.station.outOfBand');
+});
+
+test('结论栏：频率 0 / 无读数按未上报处理，显示等待判定而不是表外', () => {
+    const zero = buildLinkNote({freqKhz: 0});
+    const missing = buildLinkNote({freqKhz: undefined});
+    assert.equal(zero(STALE_20M), 'op.station.linkWaiting',
+        '0 不是表外频率，而是没读数：不猜表外、也不沿用旧结论');
+    assert.equal(missing(STALE_20M), 'op.station.linkWaiting');
+    assert.equal(zero({seat: 'S1', enabled: true, last: null}), 'op.station.linkWaiting');
+    // 关掉开关时结论栏仍然是"已关闭"，不受频率影响。
+    assert.equal(zero({seat: 'S1', enabled: false, last: null}), 'op.station.linkOff');
+    assert.equal(buildLinkNote({freqKhz: 21470})({seat: 'S1', enabled: false, last: null}),
+        'op.station.linkOff');
+});
