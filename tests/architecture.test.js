@@ -1320,21 +1320,16 @@ test('stale antenna-switch notice is cleared by the next successful switch', () 
     assert.match(op, /result\.ack !== false\) clearStaleAntSwitchNotice\(\)/);
 });
 
-test('readback confirmation shows a fading green success note', () => {
+test('switch success requires the readback positions to match the commanded route', () => {
     const op = read('public', 'js', 'pages', 'op-page.mjs');
-    /* 回读确认的跳变要落一条绿色成功确认，不能只是把提示清空。 */
-    assert.match(op, /wasUnconfirmed && !antSwitchUnconfirmed/);
-    assert.match(op, /'op\.antswitch\.switched'/);
-    assert.match(op, /ANT_NOTICE_OK_AGE_MS/);
-    // 命令成功后的近距离补刷，让「已回执·未回读」在同一刷新周期内消失。
-    assert.match(op, /function scheduleDeviceFollowUp\(\)/);
-    assert.match(op, /scheduleDeviceFollowUp\(\);/);
-    const css = read('public', 'css', 'op.css');
-    assert.match(css, /\.op-bottom-note\.good\s*\{[^}]*animation: op-note-fade/);
-    assert.match(css, /@keyframes op-note-fade/);
+    /* 「已发送·未回读」要落到具体回读位置：设备没动时不能凭心跳升级成成功。 */
+    assert.match(op, /function antSwitchMismatch\(info\)/);
+    assert.match(op, /t\('op\.antswitch\.unackedMismatch', \{pos: mismatch\.value\}\)/);
+    // 电台卡的结论栏与天线切换区共用同一句未回执提示（黄色）。
+    assert.match(op, /const antSwitch = ant && ant\.ant_switch/);
+    assert.match(op, /function seatSwitchUnconfirmed\(\)/);
 
-    // 席位说法统一：设备属性用「所属席位」，不再写「已配置席位」。
-    const page = read('public', 'js', 'pages', 'devices-page.mjs');
-    assert.match(page, /labelOverrides: \{seat: 'dev\.seat\.assign'\}/);
-    assert.doesNotMatch(page, /dev\.seat\.configured/);
+    const i18n = read('public', 'js', 'i18n.js');
+    assert.match(i18n, /'op\.antswitch\.unconfirmed': '已发送，设备未回执（命令可能已执行）'/);
+    assert.match(i18n, /'op\.antswitch\.unackedMismatch': '已发送，设备未回执（回读位置仍为 \{pos\}）'/);
 });

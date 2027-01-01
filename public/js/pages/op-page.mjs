@@ -2084,12 +2084,37 @@ export function createOpPage(ctx) {
         paintAntSwitchNote();
     }
 
+    /** 本席位这条走线上，是否有切换器的回读口位与本次目标不一致。
+     * 只用于把「已发送未回执」写得更具体（回读位置仍为 X），不作为成功依据。 */
+    function antSwitchMismatch(info) {
+        const seat = info || (seatOwnership() || {}).view;
+        const ant = seat && seat.ant_switch;
+        if (!ant) return null;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        const ids = Array.isArray(ant.route_ids) && ant.route_ids.length
+            ? ant.route_ids : Object.keys(switches);
+        for (const id of ids) {
+            const sw = switches[id] || {};
+            const commanded = sw.commanded && typeof sw.commanded === 'object' ? sw.commanded : null;
+            const ports = sw.ports && typeof sw.ports === 'object' ? sw.ports : null;
+            if (!commanded || !ports) continue;
+            for (const key of Object.keys(commanded)) {
+                if (String(ports[key]) === String(commanded[key])) continue;
+                return {port: key, value: String(ports[key])};
+            }
+        }
+        return null;
+    }
+
     function paintAntSwitchNote() {
         const note = $('#opAntSwitchNote');
         if (!note) return;
         if (noticeExpired()) antSwitchNotice = null;
+        const mismatch = antSwitchMismatch();
         const pending = {
-            text: antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed'),
+            text: antSwitchAcked ? t('op.antswitch.acked')
+                : (mismatch ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+                    : t('op.antswitch.unconfirmed')),
             level: 'pending'
         };
         const show = antSwitchNotice || (antSwitchUnconfirmed ? pending : null);
@@ -2332,7 +2357,23 @@ export function createOpPage(ctx) {
         return 'warn';
     }
 
+    function seatSwitchUnconfirmed() {
+        const view = (seatOwnership() || {}).view;
+        return !!(view && view.ant_switch && view.ant_switch.unconfirmed);
+    }
+
     function linkNoteText(entry) {
+        /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
+         * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
+        const ant = (seatOwnership() || {}).view;
+        const antSwitch = ant && ant.ant_switch;
+        if (antSwitch && antSwitch.unconfirmed) {
+            if (antSwitch.acked) return t('op.antswitch.acked');
+            const mismatch = antSwitchMismatch(antSwitch);
+            return mismatch
+                ? t('op.antswitch.unackedMismatch', {pos: mismatch.value})
+                : t('op.antswitch.unconfirmed');
+        }
         if (!entry) return t('op.station.linkOff');
         if (!entry.enabled) return t('op.station.linkOff');
         const radio = radioOf(stationSeatKey() || currentSeat());
@@ -2481,7 +2522,9 @@ export function createOpPage(ctx) {
                     antenna.count ? '' : 'none', t('op.station.reachableHint')) +
                 stationMetaCell(t('op.station.heartbeat'), heartbeat.text, heartbeat.cls, '') +
             '</div>' +
-            '<div class="op-station-note ' + (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '') +
+            '<div class="op-station-note ' + (seatSwitchUnconfirmed()
+                ? 'warn'
+                : (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '')) +
             '" id="opStationNote">' + esc(seatKnown
                 ? linkNoteText(entry)
                 : t('op.station.linkUnbound')) + '</div>';

@@ -89,7 +89,7 @@ test('没配 ACK 也没有回读：停在线·未回读，不退回等待上报'
     assert.equal(snap.status['sw-1'].state, 'unverified');
 });
 
-test('下发之后设备报回心跳：仍然是已切换的证据（不回退）', () => {
+test('命令后只收到心跳、口位没回读：不得升级为已回读（防假成功）', () => {
     const now = new Date('2026-03-01T12:00:00.000Z');
     const globalCtx = makeContext();
     const rows = [switchRow()];
@@ -100,13 +100,46 @@ test('下发之后设备报回心跳：仍然是已切换的证据（不回退�
     }, now);
 
     const snap = service.snapshot(globalCtx, rows, now);
-    assert.equal(snap.switches['sw-1'].state, 'verified');
-    assert.equal(snap.switches['sw-1'].verified, true);
-    // 心跳只证明「设备在动」，口位没有回读仍然是 null。
+    /* 心跳只证明「设备在说话」：没有口位回读时不能判成已切换，
+     * 否则设备从没 ACK、口位也没动，OP 仍会弹绿色「已切换到 …」。 */
+    assert.equal(snap.switches['sw-1'].verified, false);
+    assert.equal(snap.switches['sw-1'].state, 'unverified');
     assert.equal(snap.switches['sw-1'].ports, null);
-    assert.equal(snap.status['sw-1'].state, 'online');
+    assert.equal(snap.status['sw-1'].state, 'unverified');
     // 只下发过的通路仍然进「意图」口径，界面能看到操作员要求的是哪一口。
     assert.deepEqual(snap.controls['sw-1'].commanded_ports, {in: 'ant1'});
+});
+
+test('命令后回读口位与目标一致：升级为已切换', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'unverified', commanded: {in: 'ant1'}, ports: {in: 'ant1'}, online: true},
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {}, last_report_ms: now.getTime()}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].verified, true);
+    assert.equal(snap.switches['sw-1'].state, 'verified');
+});
+
+test('命令后回读口位仍是旧值：保持未确认，不判成功', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'unverified', commanded: {in: 'ant1'}, ports: {in: 'ant3'}, online: true},
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {}, last_report_ms: now.getTime()}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].verified, false);
+    assert.equal(snap.switches['sw-1'].state, 'unverified');
+    // 口位仍是旧值，界面据此写「回读位置仍为 ant3」，不能弹绿色成功。
+    assert.deepEqual(snap.switches['sw-1'].ports, {in: 'ant3'});
 });
 
 test('从未下发过命令、心跳刚到的切换器：在线·未回读，不再说等待首次上报', () => {
