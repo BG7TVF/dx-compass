@@ -3321,13 +3321,24 @@ export function createOpPage(ctx) {
             if (switchCommand) {
                 const mismatch = antSwitchMismatch();
                 const warn = antSwitchUnconfirmed || !!mismatch;
+                /* 成功回执带上目标天线名：只写「切换成功」看不出切到哪一支。 */
+                const antennaId = (result && (result.target_antenna_id || result.antenna_id))
+                    || body.target_antenna_id || body.antenna_id || '';
+                const antennaName = (() => {
+                    const snap = deviceSnapshot();
+                    const list = snap && Array.isArray(snap.devices) ? snap.devices : [];
+                    const found = list.find(item => String(item.id) === String(antennaId));
+                    return found && found.name ? found.name : '';
+                })();
                 antSwitchNotice = {
                     text: mismatch
                         ? (antSwitchAcked
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : t('op.device.commandConfirmed')),
+                            : (antennaName
+                                ? t('op.device.commandConfirmedSwitch', {ant: antennaName})
+                                : t('op.device.commandConfirmed'))),
                     level: warn ? 'warn' : 'good',
                     at: Date.now()
                 };

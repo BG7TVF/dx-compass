@@ -7284,6 +7284,8 @@ const OP_I18N = {
         'op.device.ready': '驱动已就绪',
         'op.device.commandSent': '指令已发送',
         'op.device.commandConfirmed': '设备已回执，切换成功',
+        /* 切换成功的回执要把天线名一起说出来：只写「切换成功」看不出切到哪。 */
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
         'op.device.commandUnacked': '已发送，设备未回执',
         'op.device.manualDone': '已记录，手动设备会照此执行',
         'op.device.commandFailed': '指令发送失败',
@@ -8135,6 +8137,7 @@ const OP_I18N = {
         'op.device.ready': 'Driver ready',
         'op.device.commandSent': 'Command sent',
         'op.device.commandConfirmed': 'Device acknowledged — switch confirmed',
+        'op.device.commandConfirmedSwitch': 'Switched to {ant} (device acknowledged)',
         'op.device.commandUnacked': 'Sent, no acknowledgement from the device',
         'op.device.manualDone': 'Recorded — the manual device will follow this',
         'op.device.commandFailed': 'Command failed',
