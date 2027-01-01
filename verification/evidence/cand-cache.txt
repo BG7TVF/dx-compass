@@ -1,0 +1,14 @@
+入口 op.css PASS css/op.css?v=1.6.9
+入口 devices.css PASS css/devices.css?v=2.1.2
+入口 i18n-gap PASS js/i18n-gap.js?v=2.4.29
+入口 i18n.js PASS js/i18n.js?v=2.4.30
+入口 main.mjs PASS js/main.mjs?v=2.4.39
+main.mjs 引用 op-page PASS from './pages/op-page.mjs?v=2.4.39'
+main.mjs 引用 devices-page PASS from './pages/devices-page.mjs?v=2.4.14'
+op-page 引用 settings-model 无版本位 有（无 ?v=）
+GET op-page 旧 2.4.38 200 cache-control= public, max-age=0 etag= W/"30c37-1a2d2846e 含新内容
+GET op-page 新 2.4.39 200 cache-control= public, max-age=0 etag= W/"30c37-1a2d2846e 含新内容
+GET op.css 旧 1.6.8 200 cache-control= public, max-age=0 etag= W/"13749-1a2d2846e bytes=74982
+GET i18n 旧 2.4.29 200 cache-control= public, max-age=0 etag= W/"c327a-1a2d2846e 含新内容
+旧 settings-model（无 bandOfKhz）时： {"menuPresent":true,"opButton":true,"qsoRows":0}
+控制台问题： ["pageerror: The requested module '../settings-model.mjs' does not provide an export named 'bandOfKhz'"]
