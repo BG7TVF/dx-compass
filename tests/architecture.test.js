@@ -1307,3 +1307,15 @@ test('switch presence and ACK markers keep one shared source of truth', () => {
     assert.match(page, /const status = deviceStatus\(device\.id\);/);
     assert.match(page, /const covered = status\.state === 'online'/);
 });
+
+test('stale antenna-switch notice is cleared by the next successful switch', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 联动切换的继电器矩阵只有 unverified、没有 ports，unconfirmed 恒真；
+     * 旧提示的作废条件不能再依赖它，只看提示之后有没有新的回读/回执。 */
+    assert.match(op, /function noticeSuperseded\(info\)/);
+    assert.match(op, /antSwitchNotice\.level === 'ok' \|\| antSwitchNotice\.level === 'good'/);
+    assert.doesNotMatch(op, /info\.unconfirmed === true \|\| !Array\.isArray\(info\.routed\)/);
+    // 202 且 ack 正常的成功下发即刻撤掉上一次的红/黄提示。
+    assert.match(op, /function clearStaleAntSwitchNotice\(\)/);
+    assert.match(op, /result\.ack !== false\) clearStaleAntSwitchNotice\(\)/);
+});
