@@ -2015,6 +2015,22 @@ export function createOpPage(ctx) {
         return seatOwnership();
     }
 
+    /* 切换器反馈是一条常驻行：快照刷新会重建 #opAntSwitch，
+     * 提示必须写进没被替换的 #opAntSwitchNote，并在重绘后按状态恢复。 */
+    let antSwitchNotice = null;
+    let antSwitchUnconfirmed = false;
+
+    function paintAntSwitchNote() {
+        const note = $('#opAntSwitchNote');
+        if (!note) return;
+        const show = antSwitchNotice || (antSwitchUnconfirmed
+            ? {text: t('op.antswitch.unconfirmed'), level: 'pending'} : null);
+        note.textContent = show ? show.text : '';
+        note.classList.toggle('op-antswitch-pending',
+            !!show && (show.level === 'warn' || show.level === 'pending'));
+        note.classList.toggle('bad', !!show && show.level === 'bad');
+    }
+
     function renderAntSwitch() {
         const host = $('#opAntSwitch');
         if (!host) return;
@@ -2023,6 +2039,8 @@ export function createOpPage(ctx) {
             if (note) {
                 note.textContent = '';
                 note.classList.remove('op-antswitch-pending');
+                note.classList.remove('bad');
+                antSwitchNotice = null;
             }
             host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
         };
@@ -2058,11 +2076,10 @@ export function createOpPage(ctx) {
         // 外壳带 .op-device，让既有的 deviceFeedback 能找到这条反馈栏。
         host.innerHTML = '<div class="op-antswitch-track op-device">' + chips +
             '<span class="op-device-result"></span></div>';
-        // 接通只来自下发的命令、硬件还没回读证实：标题旁一个弱标记，不改按钮主色。
-        if (note) {
-            note.textContent = info.unconfirmed ? t('op.antswitch.unconfirmed') : '';
-            note.classList.toggle('op-antswitch-pending', !!info.unconfirmed);
-        }
+        /* 接通只来自下发的命令、硬件还没回读证实：标题旁一个弱标记，不改按钮主色。
+         * 有本席位的操作回执时优先显示回执，避免两条提示互相覆盖。 */
+        antSwitchUnconfirmed = !!info.unconfirmed;
+        paintAntSwitchNote();
     }
 
     /* 视频监控：显示本席位当前接通天线所绑定的摄像头（antenna.config.camera）。
@@ -2919,6 +2936,15 @@ export function createOpPage(ctx) {
 
     function deviceFeedback(target, ok, text, level) {
         const message = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
+        /* 天线切换的反馈行在快照重绘时会被重建：改写到常驻的标题旁提示，
+         * 由 renderAntSwitch 在重绘后按 antSwitchNotice 恢复，避免只闪一下。 */
+        const antSwitch = target && target.closest ? target.closest('.op-antswitch') : null;
+        if (antSwitch) {
+            antSwitchNotice = {text: message, level: ok ? (level === 'warn' ? 'warn' : 'ok') : 'bad'};
+            paintAntSwitchNote();
+            if (!ok) opToast(message);
+            return;
+        }
         /* target 可能是按钮、chip，也可能就是卡片本身（功放面板没有
          * .op-device 外壳），两种都要找得到反馈行。 */
         const card = target && target.closest ? target.closest('.op-device') : null;
