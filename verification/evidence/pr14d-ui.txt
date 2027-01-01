@@ -1,0 +1,40 @@
+前置 sw-ack ack {"topic":"heartbeat","match":"msg_id","timeout_ms":15000}
+前置 ant-del 已建
+
+== A. OP 点天线（sw-noack，未配 ACK） ==
+seats [{"value":"S1","text":"席位 1"},{"value":"S2","text":"席位 2"},{"value":"S3","text":"席位 3"},{"value":"S5","text":"席位 5"},{"value":"S6","text":"席位 6"},{"value":"S7","text":"席位 7"},{"value":"S8","text":"席位 8"},{"value":"S9","text":"席位 9"}]
+commands [{"status":202,"ack":false,"warning":"ack-timeout"}]
+note {"text":"已发送，设备未回执","color":"rgb(241, 196, 15)"} chip op-antswitch-btn free toasts []
+VERDICT A1 常驻黄色未回执 PASS
+VERDICT A2 不弹红/不回滚 PASS
+
+== B. 自定义接入区 ACK 勾选 ==
+勾选框存在 true 初始勾选 true
+VERDICT B1 有 ACK 勾选框且默认勾选 PASS
+取消后勾选态 false
+save [{"status":200,"action":"save","id":"sw-ack","accessHasAck":true,"ack":false}]
+db {"hasAckKey":true,"ack":false}
+VERDICT B2 取消勾选 → ack:false 持久化 PASS
+db after re-save {"hasAckKey":true,"ack":false}
+VERDICT B3 再保存仍关闭 PASS
+save [{"status":200,"action":"save","id":"sw-ack","accessHasAck":true,"ack":true}] db {"hasAckKey":true,"ack":{"topic":"heartbeat","match":"msg_id","timeout_ms":15000}}
+VERDICT B4 重新勾选可恢复 PASS（timeout_ms=15000）
+
+== D. 画布连线热区与落空提示 ==
+rf port {"box":{"w":12,"h":12},"inset":"-6px","afterW":"20px","afterH":"20px","cursor":"crosshair"}
+VERDICT D1 热区扩大（::after 外扩） PASS
+drag from {"x":402,"y":594,"device":"sw-ack","port":"in","host":"sw-ack"}
+drop toast {"text":"松开在另一个方形射频口上才能连线；拖到空白处不会创建。","shown":true}
+VERDICT D2 落空提示 PASS
+self-drop toast {"text":"松开在另一个方形射频口上才能连线；拖到空白处不会创建。","shown":true}
+VERDICT D3 自连提示 PASS
+
+== C. 删除设备完成提示 ==
+delete toast {"text":"设备已删除","shown":true}
+VERDICT C 删除完成提示 PASS
+
+== E. 断 broker 文案指向 MQTT ==
+transport-connect 文案 连接设备或 MQTT 代理失败
+VERDICT E 文案含 MQTT PASS
+
+errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]

@@ -1,0 +1,23 @@
+
+==== I1b-0 清理上一轮遗留 ====
+delete 200
+
+==== I1b-a 首次创建（带 ack:null = 现场关闭 ACK） ====
+create http 201 created true resp ack false
+db {"hasAckKey":true,"ack":false,"ackType":"boolean"}
+VERDICT 关闭状态落库为 false PASS
+
+==== I1b-b 第二次：普通保存（表单不带 ack）→ 必须仍关闭 ====
+save http 200 resp ack false
+db {"hasAckKey":true,"ack":false,"ackType":"boolean"}
+VERDICT I1b-b PASS（仍关闭）
+
+==== I1b-c 第三次、第四次：连续普通保存 → 仍关闭 ====
+round 3 http 200 ack false PASS
+round 4 http 200 ack false PASS
+
+==== I1b-d 重新显式开启（ack:{...}）→ 再关闭 → 再普通保存 ====
+re-enable 200 {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+re-disable 200 false
+plain save after disable 200 false
+VERDICT I1b-d PASS
