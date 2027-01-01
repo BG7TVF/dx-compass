@@ -1464,7 +1464,7 @@ test('自定义切换器的在线状态与 custom 轮询同一口径', () => {
     assert.equal(snap.status['sw-live'].last_report, now.toISOString());
 });
 
-test('切换器投影用心跳做回读：不再「从未上报」，心跳到达后转 verified', () => {
+test('切换器投影用心跳做回读时间：心跳本身不升级 verified', () => {
     const now = new Date('2026-03-01T12:00:00.000Z');
     const nowMs = now.getTime();
     const rows = [customSwitchRow('sw-hb', {
@@ -1488,14 +1488,15 @@ test('切换器投影用心跳做回读：不再「从未上报」，心跳到�
     const view = snap.switches['sw-hb'];
     assert.equal(view.last_readback, heartbeat, '心跳就是回读时间');
     assert.equal(view.age_ms, 2600);
-    assert.equal(view.verified, true, '心跳晚于下发 = 设备回报了这一档');
-    assert.equal(view.state, 'verified');
+    /* 心跳不带口位：设备可能根本没动，不能凭它判成已切换（否则假成功）。 */
+    assert.equal(view.verified, false, '没有口位回读时心跳不等于切换成功');
+    assert.equal(view.state, 'unverified');
     assert.equal(view.online, true);
     const status = snap.status['sw-hb'];
     assert.equal(status.last_report, heartbeat);
     assert.equal(status.age_ms, 2600);
-    assert.equal(status.state, 'online');
-    assert.equal(status.switch_state, 'verified');
+    assert.equal(status.state, 'unverified');
+    assert.equal(status.switch_state, 'unverified');
 
     // 心跳早于最近一次下发：旧心跳不能替新命令作证，仍是「已发送未回执」。
     const before = makeContext();
