@@ -1222,10 +1222,17 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     // 必须先存进常驻状态，再在重绘后恢复到标题旁的 #opAntSwitchNote。
     assert.match(op, /let antSwitchNotice = null;/);
     assert.match(op, /function paintAntSwitchNote\(\)/);
-    assert.match(op, /antSwitchNotice = \{text: message, level: ok \? \(level === 'warn' \? 'warn' : 'ok'\) : 'bad'\}/);
+    assert.match(op, /antSwitchNotice = \{[\s\S]{0,160}level: ok \? \(level === 'warn' \? 'warn' : 'ok'\) : 'bad'/);
     assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,400}paintAntSwitchNote\(\);/);
     assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
         '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
+    /* 旧的失败/未验证提示要有作废条件：通路已被回读确认、或超过提示寿命，
+     * 否则 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。 */
+    assert.match(op, /function noticeSuperseded\(info\)/);
+    assert.match(op, /function noticeExpired\(\)/);
+    /* 设备已回执但未回读：常驻提示必须写成「已回执·未回读」，不能只是一闪的反馈。 */
+    assert.match(op, /antSwitchAcked = !!\(info\.unconfirmed && info\.acked\)/);
+    assert.match(op, /t\('op\.antswitch\.acked'\)/);
 
     // 标题旁提示与 .op-bottom-note 同元素，必须用更高特异性压过灰色。
     const css = read('public', 'css', 'op.css');
