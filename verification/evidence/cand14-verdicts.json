@@ -1,0 +1,212 @@
+[
+ {
+  "name": "1A custom 换口 1 秒内 verified",
+  "ok": true,
+  "detail": {
+   "verifiedAt": 280
+  }
+ },
+ {
+  "name": "1B 绿色 ≤1.5 秒",
+  "ok": true,
+  "detail": {
+   "greenAt": 328,
+   "text": "设备已回执，切换成功"
+  }
+ },
+ {
+  "name": "1C route 202 steps[0].readback_probe.source=custom 且六项齐全",
+  "ok": false,
+  "detail": {
+   "step0": {
+    "device_id": "sw-g",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 0,
+     "since": 0,
+     "last_at": null,
+     "last_at_iso": null,
+     "last_error": null,
+     "cached": false,
+     "last_values": {},
+     "last_ms": 0,
+     "source": "custom",
+     "hit": true,
+     "window_ms": 8000
+    }
+   }
+  }
+ },
+ {
+  "name": "1D route 202 顶层 readback_probe 与 steps 一致",
+  "ok": false,
+  "detail": {
+   "probe": {
+    "probes": 0,
+    "since": 0,
+    "last_at": null,
+    "last_at_iso": null,
+    "last_error": null,
+    "cached": false,
+    "last_values": {},
+    "last_ms": 0,
+    "source": "custom",
+    "hit": true,
+    "window_ms": 8000
+   }
+  }
+ },
+ {
+  "name": "3A 快照 readback_probe 六项齐全且与 202 同源",
+  "ok": false,
+  "detail": {
+   "snap": {
+    "probes": 0,
+    "since": 0,
+    "last_at": null,
+    "last_at_iso": null,
+    "last_error": null,
+    "cached": false,
+    "last_values": {},
+    "last_ms": 0,
+    "source": "custom",
+    "hit": true,
+    "at": 1798838883456
+   },
+   "step": {
+    "probes": 0,
+    "since": 0,
+    "last_at": null,
+    "last_at_iso": null,
+    "last_error": null,
+    "cached": false,
+    "last_values": {},
+    "last_ms": 0,
+    "source": "custom",
+    "hit": true,
+    "window_ms": 8000
+   }
+  }
+ },
+ {
+  "name": "2A 型号链路 route 202 带 source=model 诊断",
+  "ok": true,
+  "detail": {
+   "step": {
+    "device_id": "sw-m",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 1,
+     "since": 1798838884678,
+     "last_at": 1798838884679,
+     "last_at_iso": "2027-01-01T21:28:04.679Z",
+     "last_error": null,
+     "cached": false,
+     "last_values": {
+      "in": "ant2"
+     },
+     "last_ms": 0,
+     "source": "model",
+     "hit": true,
+     "window_ms": 8000
+    }
+   }
+  }
+ },
+ {
+  "name": "2B 型号链路命中即 confirmed（verified=true, state=verified）",
+  "ok": false,
+  "detail": {
+   "stepVerified": false,
+   "view": {
+    "state": "verified",
+    "verified": true,
+    "ports": {
+     "in": "ant2"
+    }
+   }
+  }
+ },
+ {
+  "name": "2C 型号链路确认不依赖全局轮询（2 秒窗口内）",
+  "ok": true,
+  "detail": {
+   "probes": 1
+  }
+ },
+ {
+  "name": "2D 无回读链路写 skipped=no-readback",
+  "ok": true,
+  "detail": {
+   "step": {
+    "device_id": "matrix-r",
+    "port": "in1",
+    "outlet": "out2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 0,
+     "since": 0,
+     "last_at": null,
+     "last_at_iso": null,
+     "last_error": null,
+     "cached": false,
+     "last_values": {},
+     "last_ms": 0,
+     "source": "model",
+     "skipped": "no-readback",
+     "window_ms": 8000
+    }
+   }
+  }
+ },
+ {
+  "name": "2E 无回读链路不误判成功（verified≠true）",
+  "ok": true,
+  "detail": {
+   "verified": false,
+   "view": {
+    "state": "unverified",
+    "verified": false
+   }
+  }
+ },
+ {
+  "name": "R1 版本位 main/op-page 2.4.47、i18n 2.4.36、op.css 1.6.12",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "R2 band-mismatch 黄色且 12 秒不被顶掉",
+  "ok": true,
+  "detail": {
+   "first": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "last": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ },
+ {
+  "name": "R3 静默设备不出绿、保留未回执黄字",
+  "ok": false,
+  "detail": {
+   "green": 60,
+   "last": {
+    "text": "",
+    "cls": "op-bottom-note"
+   }
+  }
+ },
+ {
+  "name": "R4 电台卡与天线区同一句",
+  "ok": false,
+  "detail": {
+   "ant": "",
+   "station": "频率联动已关闭"
+  }
+ }
+]
