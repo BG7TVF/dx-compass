@@ -205,3 +205,37 @@ test('存储层读出的切换器接入配置在这份测试里可用（防止�
     assert.equal(device.access_method, 'custom');
     assert.equal(device.access_json.protocol, 'mqtt');
 });
+
+test('commanded.in=ant4 + 回读 ports.in=ant4：1–2 秒内 verified（dx-json 轮询字段）', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    /* dx-json 切换器没有 state.ports 通道，口位在轮询字段里：
+     * 命令记录 {in:'ant4'}，设备回报 {in:'ant4'}，必须判成已切换。 */
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'pending', commanded: {in: 'ant4'}, ports: null, acked: true, acked_ms: now.getTime()},
+        last_command_ms: now.getTime() - 1500,
+        custom: {online: true, values: {position: 4, ports: {in: 'ant4'}}, last_report_ms: now.getTime() - 1200}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].verified, true);
+    assert.equal(snap.switches['sw-1'].state, 'verified');
+    assert.deepEqual(snap.switches['sw-1'].ports, {in: 'ant4'});
+    assert.equal(snap.status['sw-1'].online, true);
+});
+
+test('口位字面不同（ant4 / ANT04 / 4）也按同一口比对', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'pending', commanded: {in: 'ant4'}, ports: null},
+        last_command_ms: now.getTime() - 1500,
+        custom: {online: true, values: {ports: {in: '4'}}, last_report_ms: now.getTime() - 900}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.switches['sw-1'].verified, true);
+    assert.equal(snap.switches['sw-1'].state, 'verified');
+});
