@@ -1,0 +1,11 @@
+卡片数 50 冲突 []
+VERDICT 6a 画布上不再有「等待上报 + 最近上报」并存 PASS {"conflict":[]}
+sw-c4-never {"key":"sw-c4-never","text":"在线·未回读 最近上报 03:18:07","dot":"dev-dot dev-dot-unverified"}
+sw-c4-stale {"key":"sw-c4-stale","text":"通信中断（设备通信失败） 最近上报 03:17:23","dot":"dev-dot dev-dot-offline"}
+VERDICT 6b 从未下发但心跳刚到：在线·未回读 + 最近上报 PASS {"text":"在线·未回读 最近上报 03:18:07"}
+VERDICT 6c 有上报但过期：通信中断 + 最近上报，不再说等待 PASS {"text":"通信中断（设备通信失败） 最近上报 03:17:23"}
+控制区 通信中断（设备通信失败） · 离线 · 数据已过期 · 最近错误：transport-error · state=ok ports={"in":"ant1"} · 切换状态 尚未回读 · 最后回读 2027-01-01T19:17:23.363Z · 回读已过期 · 映射来源 未配置 · 端口映射 · ant1: 未配置 — · ant2: 未配置 — · ant3: 未配置 — · ant4: 
+VERDICT 6d 属性面板同口径（通信中断） PASS {"panel":"通信中断（设备通信失败） · 离线 · 数据已过期 · 最近错误：transport-error · state=ok ports={\"in\":\"ant1\"} · 切换状态 尚未回读 · 最后回读 2027-01-01T19:17:23.3"}
+
+SUMMARY [{"name":"6a 画布上不再有「等待上报 + 最近上报」并存","ok":true},{"name":"6b 从未下发但心跳刚到：在线·未回读 + 最近上报","ok":true},{"name":"6c 有上报但过期：通信中断 + 最近上报，不再说等待","ok":true},{"name":"6d 属性面板同口径（通信中断）","ok":true}]
+FAILED none
