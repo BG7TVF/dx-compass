@@ -1,0 +1,141 @@
+{
+  "results": [
+    {
+      "name": "3a 11 种语言的席位下拉都不再写「自动新建/自动绑定」",
+      "ok": true,
+      "detail": {
+        "count": 11,
+        "bad": []
+      }
+    },
+    {
+      "name": "3b 9 种外语都指向「OP 不显示 + 选席位号」口径",
+      "ok": true,
+      "detail": {
+        "withOp": 11
+      }
+    },
+    {
+      "name": "1a 断电后点天线出现红色失败提示",
+      "ok": true,
+      "detail": {
+        "note": "指令发送失败 · 连接设备或 MQTT 代理失败",
+        "cls": "op-bottom-note bad",
+        "bad": true
+      }
+    },
+    {
+      "name": "1b 恢复后联动确实执行（20m→40m，202）",
+      "ok": false,
+      "detail": {
+        "last": {
+          "ts": "2027-01-01T19:59:39.677Z",
+          "band": "20m",
+          "antenna_id": "ant-20",
+          "antenna_name": "20m Yagi",
+          "reason": "single-band",
+          "status": 202
+        }
+      }
+    },
+    {
+      "name": "1c 联动成功后旧红字在 12 秒内消失",
+      "ok": true,
+      "detail": {
+        "deltaMs": 1,
+        "finalNote": {
+          "t": 15307,
+          "note": "通路命令已下发，设备尚未回读证实",
+          "bad": false
+        }
+      }
+    },
+    {
+      "name": "1d 撤除后不再残留失败文案",
+      "ok": true,
+      "detail": {
+        "note": "通路命令已下发，设备尚未回读证实",
+        "cls": "op-bottom-note op-antswitch-pending",
+        "bad": false
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "t": 1024,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 2043,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 3063,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 4084,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 5103,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 6129,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 7151,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 8172,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 9192,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 10213,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 11233,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 12251,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 13269,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 14288,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    },
+    {
+      "t": 15307,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "bad": false
+    }
+  ],
+  "errors": []
+}
