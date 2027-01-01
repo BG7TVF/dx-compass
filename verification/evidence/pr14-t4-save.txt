@@ -1,0 +1,17 @@
+
+==== T4a 设备页普通保存（表单不带 ack）：ACK 必须保留 ====
+before ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+save http 200 created false
+after  ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1500}
+
+==== T4b 显式 ack:null（预设切换器）：预期关闭 ACK ====
+save http 200
+after  ack undefined
+
+==== T4c 非预设自定义切换器：ack:null 是否关闭 ====
+create http 201 {"ok":true,"created":true,"device":{"id":"sw-custom","name":"自定义 MQTT","type":"switch","parent_id":null,"bands":[],"install_offset_deg":0,"access_mode":"auto","
+created ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1200}
+omit save http 200
+omit  ack {"topic":"heartbeat","match":"msg_id","timeout_ms":1200}
+null save http 200
+null  ack undefined

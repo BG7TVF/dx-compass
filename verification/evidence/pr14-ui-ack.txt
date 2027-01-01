@@ -1,0 +1,10 @@
+== 前置：把该切换器设为「已显式关闭 ACK」 ==
+close http 200 db {"hasAckKey":false}
+== 打开设备页并选中该切换器 ==
+预设选择框 dx-json-switch 页面上的 ack 控件 []
+== 不做任何修改，直接保存（预期 200/201） ==
+save error body {"ok":false,"error":"invalid-command-param","detail":"select.outlet 需要 range"}
+save requests [{"action":"save","accessHasAck":false,"status":400,"error":"invalid-command-param","detail":"select.outlet 需要 range"}]
+errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+保存后 db {"hasAckKey":false}
+VERDICT 界面再保存后仍关闭 BLOCKED（界面保存被 400 invalid-command-param 拦住，ACK 语义无法从界面复验；接口路径见 pr14-issue1 的 I1-c/I1-d）

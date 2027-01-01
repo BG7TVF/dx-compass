@@ -1,0 +1,12 @@
+
+==== I5-a 设备（预设默认 ack 15000）状态 ====
+switch-1 ack {"topic":"heartbeat","match":"msg_id","timeout_ms":15000}
+switch-1 view {"state":"unverified","commanded":{"in":"ant1"},"online":true}
+
+==== I5-b 直接调接口：服务端 202 的实际耗时（浏览器默认超时是 15000ms） ====
+route http 202 elapsed_ms 15011 {"ok":true,"command_id":"cmd-myd805ui-1a","target_antenna_id":"ant-40","steps":[{"device_id":"switch-1","port":"in","outlet":"ant1","status":202}],"preempted":[],"ack":false,"warning":"ack-timeout","unacked":["switch-1"]}
+VERDICT 服务端仍在 ack 超时后才应答 PASS（15011ms ≥ 15000ms）
+
+==== I5-c 浏览器中止后，服务端是否已提交切换 ====
+switch-1 view {"state":"unverified","commanded":{"in":"ant1"},"online":true}
+VERDICT 切换已提交 PASS（commanded.in=ant1）

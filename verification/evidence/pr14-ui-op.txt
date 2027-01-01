@@ -1,0 +1,64 @@
+chips before [{"id":"ant-10","text":"40m Dipole","cls":"op-antswitch-btn free"},{"id":"ant-20","text":"20m Yagi","cls":"op-antswitch-btn free"}]
+samples [
+ {
+  "at_ms": 226,
+  "note": {
+   "text": "通路命令已下发，设备尚未回读证实",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "color": "rgb(241, 196, 15)"
+  },
+  "inner": "",
+  "chip": "op-antswitch-btn free"
+ },
+ {
+  "at_ms": 1029,
+  "note": {
+   "text": "通路命令已下发，设备尚未回读证实",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "color": "rgb(241, 196, 15)"
+  },
+  "inner": "",
+  "chip": "op-antswitch-btn free"
+ },
+ {
+  "at_ms": 2531,
+  "note": {
+   "text": "已发送，设备未回执",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "color": "rgb(241, 196, 15)"
+  },
+  "inner": "",
+  "chip": "op-antswitch-btn free"
+ },
+ {
+  "at_ms": 4032,
+  "note": {
+   "text": "已发送，设备未回执",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "color": "rgb(241, 196, 15)"
+  },
+  "inner": "",
+  "chip": "op-antswitch-btn free"
+ },
+ {
+  "at_ms": 6034,
+  "note": {
+   "text": "已发送，设备未回执",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "color": "rgb(241, 196, 15)"
+  },
+  "inner": "",
+  "chip": "op-antswitch-btn free"
+ }
+]
+note timeline [{"at":1798821640606,"text":"通路命令已下发，设备尚未回读证实","cls":"op-bottom-note op-antswitch-pending","color":"rgb(241, 196, 15)"},{"at":1798821642140,"text":"已发送，设备未回执","cls":"op-bottom-note op-antswitch-pending","color":"rgb(241, 196, 15)"}]
+inner feedback texts [""]
+toasts []
+commands [{"status":202,"body":"{\"ok\":true,\"command_id\":\"cmd-myd7ykzb-16\",\"target_antenna_id\":\"ant-20\",\"steps\":[{\"device_id\":\"sw-ack\",\"port\":\"in\",\"outlet\":\"ant1\",\"status\":202}],\"preempted\":[],\"ack\":false,\"warning\":\"ack-timeout\",\"unacked\":[\"sw-ack\"]}"}]
+http >=400 [{"status":400,"url":"http://127.0.0.1:57581/api/analysis/paths?hours=2"}]
+errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+VERDICT 常驻可见(6s 后仍有文本) PASS
+VERDICT 颜色为黄 PASS
+VERDICT 类名含 pending PASS
+VERDICT 不弹红字 PASS
+VERDICT 天线 chip 未回滚 PASS

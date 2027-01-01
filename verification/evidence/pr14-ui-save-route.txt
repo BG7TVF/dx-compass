@@ -1,0 +1,23 @@
+== 清理上一轮留下的设备 ==
+delete switch-1 404
+delete radio-3 404
+delete ant-40 404
+== 界面登录 + 设备页新建自定义 MQTT 切换器 ==
+saves [{"status":200,"action":"preview"},{"status":201,"action":"save-batch","id":{"draft-1":"switch-1"}}]
+VERDICT 界面保存 201 PASS newId=switch-1
+== 用 API 补电台/天线/连线（界面拖线不在本用例范围）==
+radio 201 ant 201
+link 201
+link 201
+== OP 页点天线（预期 202 + 黄色未回执）==
+attempt 1 command calls 1
+command calls [{"url":"http://127.0.0.1:57581/api/devices/ant-40/command","body":"{\"command\":\"route\",\"device_id\":\"ant-40\"}","status":null}]
+chip before op-antswitch-btn free after op-antswitch-btn free
+note {"text":"指令发送失败","cls":"op-bottom-note bad","color":"rgb(231, 76, 60)"}
+toasts ["指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败","指令发送失败"]
+errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+VERDICT route 202 FAIL (null)
+VERDICT 未回执 ack:false FAIL
+VERDICT 黄色常驻提示 FAIL
+VERDICT 不弹红字 FAIL
+VERDICT 天线 chip 未回滚 PASS
