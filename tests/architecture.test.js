@@ -1267,4 +1267,27 @@ test('device page exposes an ACK switch and gives RF-link/delete feedback', () =
     assert.match(page, /t\('dev\.deleteDone'\)/);
     const css = read('public', 'css', 'devices.css');
     assert.match(css, /\.dev-rf-port::after\s*\{[^}]*inset:\s*-6px/);
+    });
+
+test('OP antenna field and canvas keep band, overlap and selection affordances', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 表外波段或当前波段没有覆盖天线时，「天线」字段一律置 --，
+     * 不能把切换器上停着的上一副当成当前读数。 */
+    assert.match(op, /function stationAntennaRead\(view\)/);
+    assert.match(op, /if \(!band\) \{\s*return \{text: '--', cls: 'none', title: t\('op\.station\.outOfBand'\)/);
+    assert.match(op, /\.includes\(band\)/);
+    /* 当前接通的天线用强调色描边表达，不再只靠红色（会和失败红撞色）。 */
+    assert.match(op, /op-antswitch-btn ' \+ cls \+[\s\S]{0,160}is-current/);
+    /* 波段拦截是提示，不是红色的「指令发送失败」。 */
+    assert.match(op, /result\.error === 'band-mismatch'/);
+    assert.match(op, /blocked \? t\('op\.device\.bandBlocked'\)/);
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /\.op-antswitch-btn\.is-current\s*\{[^}]*outline: 2px solid var\(--accent\)/);
+
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 完全重叠的两张卡：再点一次循环到下层，下层不再永远点不中。
+    assert.match(page, /function nodesAt\(event\)/);
+    assert.match(page, /pick = stack\[\(index \+ 1\) % stack\.length\]/);
+    // 没有选中时也说清删除入口在哪，不再只在选中后才凭空出现。
+    assert.match(page, /dev\.inspector\.deleteHint/);
 });

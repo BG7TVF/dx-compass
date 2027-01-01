@@ -495,6 +495,13 @@ body[data-theme="light"] {
 .op-antswitch-btn.free { background: var(--green); color: var(--op-on-green); }
 .op-antswitch-btn.occupied { background: var(--red); color: var(--op-on-red); }
 .op-antswitch-btn.preempted { background: var(--yellow); color: var(--op-on-yellow); }
+/* 当前接通的那一路：席位色仍是红/黄/绿，另加一圈强调色描边。
+ * 只靠红色表达「选中」会和失败红撞在一起，操作员分不清是接通了还是报错了。 */
+.op-antswitch-btn.is-current {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    font-weight: 700;
+}
 .op-antswitch-btn:hover { filter: brightness(1.12); }
 .op-antswitch-btn:active { transform: translateY(1px); }
 .op-antswitch .op-device-result { grid-column: 1 / -1; }

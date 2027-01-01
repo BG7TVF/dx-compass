@@ -3271,8 +3271,10 @@ export function createDevicesPage(ctx) {
                 return;
             }
             formBox.innerHTML = selectedKeys.size > 1
-                ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>`
-                : `<p class="dev-empty">${t('dev.inspector.none')}</p>`;
+                ? `<p class="dev-empty">${t('dev.inspector.multi', {n: selectedKeys.size})}</p>` +
+                    `<p class="dev-note">${t('dev.inspector.deleteHint')}</p>`
+                : `<p class="dev-empty">${t('dev.inspector.none')}</p>` +
+                    `<p class="dev-note">${t('dev.inspector.deleteHint')}</p>`;
             formSignature = null;
             clearPendingForm();
             renderControl();
@@ -4270,6 +4272,24 @@ export function createDevicesPage(ctx) {
         return best;
     }
 
+    /* 落点下的全部卡片，上层的排在前面。两张卡完全重叠时，上层那张会吃掉
+     * 所有指针事件，下层永远点不中；已经选中上层时再点一次就轮到下一张。 */
+    function nodesAt(event) {
+        const canvas = $('#devCanvas');
+        if (!canvas || !event) return [];
+        const rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / zoom;
+        const y = (event.clientY - rect.top) / zoom;
+        const hits = [];
+        for (const node of canvasNodes()) {
+            const {x: left, y: top} = node.layout;
+            if (x < left || x > left + NODE_W || y < top || y > top + NODE_H) continue;
+            hits.push(node.key);
+        }
+        // canvasNodes 的顺序 = DOM 顺序 = 绘制顺序，后出现的在上层。
+        return hits.reverse();
+    }
+
     function beginRfWire(portEl, event) {        const deviceId = portEl.dataset.rfDevice;
         const port = portEl.dataset.rfPort;
         const point = rfPortPoint(deviceId, port);
@@ -4628,8 +4648,16 @@ export function createDevicesPage(ctx) {
                 selectNode(key, true);
                 return;
             }
-            if (!selectedKeys.has(key)) selectNode(key, false);
-            if (selectedKeys.has(key)) beginDrag(key, event);
+            /* 完全重叠的两张卡：点一次选上层，再点一次循环到下层，
+             * 否则下面那张只能靠先拖开上层才点得到。 */
+            const stack = nodesAt(event);
+            let pick = key;
+            if (stack.length > 1 && selectedKeys.size === 1 && selectedKeys.has(key)) {
+                const index = stack.indexOf(key);
+                pick = stack[(index + 1) % stack.length] || key;
+            }
+            if (!selectedKeys.has(pick)) selectNode(pick, false);
+            if (selectedKeys.has(pick)) beginDrag(pick, event);
         });
         $('#devNodes').addEventListener('keydown', event => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
