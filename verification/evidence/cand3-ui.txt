@@ -1,0 +1,70 @@
+
+==== 7 版本位 ====
+GET /js/main.mjs?v=2.4.40 200 8879
+GET /js/pages/spot-page.mjs?v=2.4.40 200 27460
+GET /js/pages/settings-page.mjs?v=2.4.40 200 105694
+GET /js/pages/devices-page.mjs?v=2.4.15 200 221563
+GET /js/i18n.js?v=2.4.31 200 700493
+GET /css/devices.css?v=2.1.3 200 20782
+GET /index.html 200 63168
+VERDICT 7a 入口版本位 PASS {"main":true}
+VERDICT 7b main.mjs 内 page import 全部提升 PASS {"bare":false}
+VERDICT 7c 新内容确实在对应版本位后面 PASS {}
+VERDICT 7e 旧位 URL 取不到旧内容（返回的是当前实现） PASS {}
+VERDICT 7d 旧位不再被入口引用 PASS {"stale":["2.4.39","2.4.14","2.4.30","2.1.2"]}
+
+==== 夹具 ====
+matrix-drag 201
+ant-drag 201
+ant-drag2 201
+ant-del 201
+zoom 100%
+
+==== 6 设备卡片状态文案 ====
+[{"key":"sw-ack","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-10","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-5","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-noack","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-70","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-4","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-a1","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-a2","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-40","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-2","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-data","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-15","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-16","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-3","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-root","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-30","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-6","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-down","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-80","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-7","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-save","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-90","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-8","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-off","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-91","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-9","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-hb","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-95","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-10","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-hb2","text":"等待首次上报 最近上报 02:59:00","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-96","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-11","text":"操作员未绑定 从未上报","dot":"dev-dot dev-dot-unbound"},{"key":"sw-dec","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-97","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-1","text":"在线 最近上报 03:04:47","dot":"dev-dot dev-dot-online"},{"key":"matrix-1","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-20","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-6","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-40x","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-preset","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"radio-ack","text":"在线 最近上报 03:04:47","dot":"dev-dot dev-dot-online"},{"key":"sw-ackonly","text":"在线·未回读 从未上报","dot":"dev-dot dev-dot-unverified"},{"key":"ant-acksum","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"sw-preset2","text":"在线 最近上报 03:05:12","dot":"dev-dot dev-dot-online"},{"key":"matrix-drag","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"},{"key":"ant-drag","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-drag2","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"},{"key":"ant-del","text":"无状态源 从未上报 空闲","dot":"dev-dot dev-dot-no-source"}]
+VERDICT 6a 「等待上报/等待首次上报」不再与「最近上报」并存 FAIL {"conflict":[{"key":"sw-ack","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-noack","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-a1","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-a2","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-data","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-root","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-save","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-off","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-hb","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-hb2","text":"等待首次上报 最近上报 02:59:00","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-dec","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"}]}
+VERDICT 6b 未上报设备用「等待首次上报」且上报位为「从未」 FAIL {"awaiting":[{"key":"sw-ack","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-noack","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-a1","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-a2","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-data","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-root","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-down","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-save","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-off","text":"等待首次上报 最近上报 03:05:10","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-hb","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-hb2","text":"等待首次上报 最近上报 02:59:00","dot":"dev-dot dev-dot-awaiting"},{"key":"sw-dec","text":"等待首次上报 最近上报 03:05:14","dot":"dev-dot dev-dot-awaiting"},{"key":"matrix-1","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"},{"key":"matrix-drag","text":"等待首次上报 从未上报","dot":"dev-dot dev-dot-awaiting"}]}
+sw-hb 面板 {"panel":"编辑设备 CX切换器 名称 接入方式不接入（仅登记）原厂协议自定义设备 输出端口数 协议定义 协议Modbus TCPModbus RTU（串口/串口服务器）串口服务器透传MQTTHTTP / REST私有 TCP私有 UDP 官方协议预设 （不使用预设） dx-json-switch ACK 地址MQTT 端口主题前缀用户名密码 / 令牌轮询间隔（毫秒） 最少必填：地址 + 端口（Modbus 还需从站号）；示例：Modbus TCP 192.168.1.50:502，从站号 1 高级设置 客户端 ID状态主题在","hbStatus":{"status":{"state":"awaiting","online":true,"last_report":"2027-01-01T19:05:14.822Z","age_ms":1830,"error":null},"switches":{"model":"","brand":"","protocol":"mqtt","readback":false,"protocol_verified":true,"control":true,"supported":true,"configured":true,"state":"waiting","verified":false,"acked":false,"stale":false,"online":true,"ports":null,"commanded":null,"antenna_bands":{"source":"topology","bands":["10m"],"antennas":[{"id":"ant-95","name":"95m","bands":["10m"]}],"ports":{"ant1":{"source":"topology","bands":["10m"],"antennas":[{"id":"ant-95","name":"95m","bands":["10m"]}]},"ant2":{"source":"none","bands":[],"antennas":[]},"ant3":{"source":"none","bands":[],"antennas":[]},"ant4":{"source":"none","bands":[],"antennas":[]},"ant5":{"source":"none","bands":[],"antennas":[]}},"conflicts":[]},"port_mapping":{"ant1":{"source":"topology","bands":["10m"],"antennas":[{"id":"ant-95","name":"95m","bands":["10m"]}]},"ant2":{"source":"none","bands":[],"antennas":[]},"ant3":{"source":"none","bands":[],"antennas":[]},"ant4":{"source":"none","bands":[],"antennas":[]},"ant5":{"source":"none","bands":[],"antennas":[]}},"conflicts":[],"antennas":[{"id":"ant-95","name":"95m","bands":["10m"]}],"bands":["10m"],"error":null,"last_readback":"2027-01-01T19:05:14.822Z","age_ms":1830}}}
+VERDICT 6c 同一台设备不会同时说「等待首次上报」与「在线/最近上报」 FAIL {"state":"awaiting","online":true}
+
+==== 2 新建 dx-json-switch 预设的 ACK 默认 ====
+access methods ["none","vendor","custom"]
+protocols ["modbus-tcp","modbus-rtu","serial-server","mqtt","http","tcp","udp"]
+presets ["","dx-json-switch"]
+ack toggle {"before":false,"after":{"checked":true,"hidden":""}}
+VERDICT 2a 新建预设默认勾选 ACK PASS {"after":{"checked":true,"hidden":""}}
+sw-preset2 ack toggle {"checked":false,"hidden":"{\"topic\":\"heartbeat\",\"match\":\"msg_id\",\"timeout_ms\":15000}"}
+VERDICT 2b 显式关过的仍保持关闭（复选框不勾、spec 仍回填） PASS {"ackOff":{"checked":false,"hidden":"{\"topic\":\"heartbeat\",\"match\":\"msg_id\",\"timeout_ms\":15000}"}}
+
+==== 4 端口拖拽（100% 缩放） ====
+拖拽几何 {"wrap":{"left":218,"top":144,"right":1238,"bottom":910},"padding":"16px","ports":[{"device":"matrix-drag","port":"in1","x":418,"y":1029,"w":12,"h":12,"right":424,"bottom":1035},{"device":"matrix-drag","port":"out1","x":383.328125,"y":945,"w":12,"h":12,"right":389.328125,"bottom":951},{"device":"matrix-drag","port":"out2","x":452.65625,"y":945,"w":12,"h":12,"right":458.65625,"bottom":951},{"device":"ant-drag","port":"in","x":418,"y":1149,"w":12,"h":12,"right":424,"bottom":1155},{"device":"ant-drag2","port":"in","x":418,"y":1269,"w":12,"h":12,"right":424,"bottom":1275}]}
+drag1 {"drag":true,"links":1,"link":{"link_id":"rf:ant-drag:in~matrix-drag:out1","a_device":"ant-drag","a_port":"in","b_device":"matrix-drag","b_port":"out1","created_ts":"2027-01-01T19:05:21.445Z"}}
+VERDICT 4a 100% 缩放下端口拖拽命中并建立连线 PASS {"link":{"link_id":"rf:ant-drag:in~matrix-drag:out1","a_device":"ant-drag","a_port":"in","b_device":"matrix-drag","b_port":"out1","created_ts":"2027-01-01T19:05:21.445Z"},"drag":"dragged"}
+drag2 {"drag":true,"link":{"link_id":"rf:ant-drag2:in~matrix-drag:out2","a_device":"ant-drag2","a_port":"in","b_device":"matrix-drag","b_port":"out2","created_ts":"2027-01-01T19:05:23.827Z"}}
+VERDICT 4b 起点偏移 7px 仍命中（最近端口兜底） PASS {"link":{"link_id":"rf:ant-drag2:in~matrix-drag:out2","a_device":"ant-drag2","a_port":"in","b_device":"matrix-drag","b_port":"out2","created_ts":"2027-01-01T19:05:23.827Z"}}
+落空 toast "松开在另一个方形射频口上才能连线；拖到空白处不会创建。"
+VERDICT 4c 落空仍有提示 PASS {"dropToast":"松开在另一个方形射频口上才能连线；拖到空白处不会创建。"}
+裁切检查 {"worst":{"id":"sw-save:in","over":3265},"paddingLeft":"16px","paddingRight":"16px"}
+VERDICT 4d 端口热区不被滚动切口裁掉 PASS {"worst":{"id":"sw-save:in","over":3265},"paddingLeft":"16px","paddingRight":"16px"}
+
+==== 5 删除设备 ====
+确认框 {"hasDelete":true,"modal":{"open":true,"text":"确定删除设备「待删天线」吗？"}}
+删除 toast {"deleteToast":"设备已删除","antDelGone":true}
+VERDICT 5a 有选择→确认框→成功 toast PASS {"modal":"确定删除设备「待删天线」吗？","deleteToast":"设备已删除","gone":true}
+无选择状态 {"deleteButton":false,"inspector":"选中画布上的设备进行编辑。"}
+无选择 toast "请先在画布上选中要删除的设备。"
+VERDICT 5b 无选择→提示「请先选中设备」而不是静默 PASS {"noneState":{"deleteButton":false,"inspector":"选中画布上的设备进行编辑。"},"noneToast":"请先在画布上选中要删除的设备。"}
+
+==== 1 OP 天线与回执状态 ====
+OP 天线按钮 [{"id":"ant-20","text":"20m Yagi","disabled":false},{"id":"ant-40x","text":"40m Dipole","disabled":false},{"id":"ant-6","text":"6m Yagi","disabled":false},{"id":"ant-acksum","text":"ACK 天线","disabled":false},{"id":"ant-preset","text":"Preset 天线","disabled":false}]
+VERDICT 1a OP 列出可达天线且按钮全部可点 PASS {"count":5}
+点天线反馈 {"opFeedback":{"toast":null,"inline":"","note":"指令已发送"},"posts":1,"commandResponses":[{"url":"http://127.0.0.1:57581/api/devices/ant-acksum/command","status":202}],"state":"acked","acked":true}
+VERDICT 1b ACK-only 切换器不阻塞点天线 PASS {"posts":1,"commandResponses":[{"url":"http://127.0.0.1:57581/api/devices/ant-acksum/command","status":202}],"opFeedback":{"toast":null,"inline":"","note":"指令已发送"}}
+sw-ackonly 控制区 在线·未回读 · 在线 · selected_out=1 · 切换状态 已回执·未回读 · 已下发 in→ant1 · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 租约 S1
+VERDICT 1c 设备页显示「已回执·未回读」 PASS {"switchText":"在线·未回读 · 在线 · selected_out=1 · 切换状态 已回执·未回读 · 已下发 in→ant1 · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 租约 S1"}
+
+浏览器 console error ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+VERDICT X 全站无模块/脚本错误 PASS {"errors":["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]}
+
+SUMMARY [{"name":"7a 入口版本位","ok":true},{"name":"7b main.mjs 内 page import 全部提升","ok":true},{"name":"7c 新内容确实在对应版本位后面","ok":true},{"name":"7e 旧位 URL 取不到旧内容（返回的是当前实现）","ok":true},{"name":"7d 旧位不再被入口引用","ok":true},{"name":"6a 「等待上报/等待首次上报」不再与「最近上报」并存","ok":false},{"name":"6b 未上报设备用「等待首次上报」且上报位为「从未」","ok":false},{"name":"6c 同一台设备不会同时说「等待首次上报」与「在线/最近上报」","ok":false},{"name":"2a 新建预设默认勾选 ACK","ok":true},{"name":"2b 显式关过的仍保持关闭（复选框不勾、spec 仍回填）","ok":true},{"name":"4a 100% 缩放下端口拖拽命中并建立连线","ok":true},{"name":"4b 起点偏移 7px 仍命中（最近端口兜底）","ok":true},{"name":"4c 落空仍有提示","ok":true},{"name":"4d 端口热区不被滚动切口裁掉","ok":true},{"name":"5a 有选择→确认框→成功 toast","ok":true},{"name":"5b 无选择→提示「请先选中设备」而不是静默","ok":true},{"name":"1a OP 列出可达天线且按钮全部可点","ok":true},{"name":"1b ACK-only 切换器不阻塞点天线","ok":true},{"name":"1c 设备页显示「已回执·未回读」","ok":true},{"name":"X 全站无模块/脚本错误","ok":true}]
+FAILED 6a 「等待上报/等待首次上报」不再与「最近上报」并存 | 6b 未上报设备用「等待首次上报」且上报位为「从未」 | 6c 同一台设备不会同时说「等待首次上报」与「在线/最近上报」

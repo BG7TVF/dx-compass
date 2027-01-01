@@ -1,0 +1,5 @@
+form text: 编辑设备 CX 切换器 名称 接入方式 不接入（仅登记） 原厂协议 自定义设备 输出端口数 协议定义 协议 Modbus TCP Modbus RTU（串口/串口服务器） 串口服务器透传 MQTT HTTP / REST 私有 TCP 私有 UDP 官方协议预设 （不使用预设） dx-json-switch ACK 地址 MQTT 端口 主题前缀 用户名 密码 / 令牌 轮询间隔（毫秒） 最少必填：地址 + 端口（Modbus 还需从站号）；示例：Modbus TCP 192.168.1.50:502，从站号 1 高级设置 字段表 id 类型 倍率 可写 状态主题 JSON 路径 命令主题 bool u8 u16 i16 u32 i32 f32 string enum bits json 可写 × bool u8 u16 i16 u32 i32 f32 string enum bits json 可写 × bool u8 u16 i16 u32 i32 f32 string enum bits json 可写 × 添加字段 命令表 set pulse hold 发射互锁 × set pulse hold 发射互锁 × 添加命令 高级设置 测试连接 保存 删除设备
+text 含「从未上报」: false 含时间戳/相对时间: true
+VERDICT U1 PASS
+card text: CX sw-hb 在线 最近上报 02:08:35
+VERDICT U2 卡片不再显示未上报 PASS

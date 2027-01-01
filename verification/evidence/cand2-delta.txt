@@ -1,0 +1,10 @@
+GET /js/settings-model.mjs?v=2.4.1 200 bandOfKhz= true cache-control= public, max-age=0
+GET /js/settings-model.mjs 200 bandOfKhz= true cache-control= public, max-age=0
+settings-model 请求过的 URL ["?v=2.4.1"]
+模块错误 []
+SPOT {"exists":true,"text":"—0 Leaflet | © AutoNavi 高德地图📡在设置中配置呼号—0 Leaflet📡在设置中配置呼号—0"}
+QSO {"exists":true,"text":"— 频率 --.-- 对方呼号 — 信号报告 --/-- 交换信息 — 频段 — 模式 — 距今 --:--:-- Le"}
+OP {"exists":true,"text":"席位 席位 1 01 OP BG7TV PC-A · Radio 1 塔 对手情报 最近 30 分钟无对手 SPOT 实"}
+BandStats {"exists":true,"text":"波段统计 UTC 18:41:13Z 总 QSO 速率 近 6 小时 各波段 QSO 速率 近 6 小时 各波段 QSO"}
+Settings {"myCall":true,"myCallValue":"","grid":""}
+全部错误 ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
