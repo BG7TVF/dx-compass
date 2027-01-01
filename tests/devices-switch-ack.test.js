@@ -109,6 +109,41 @@ test('下发之后设备报回心跳：仍然是已切换的证据（不回退�
     assert.deepEqual(snap.controls['sw-1'].commanded_ports, {in: 'ant1'});
 });
 
+test('从未下发过命令、心跳刚到的切换器：在线·未回读，不再说等待首次上报', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    // 只上报、没下发：entry 里没有 switch 子状态，走的是早退分支。
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        last_report_ms: now.getTime(),
+        custom: {online: true, values: {}, last_report_ms: now.getTime()}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.status['sw-1'].online, true);
+    assert.equal(snap.status['sw-1'].state, 'unverified');
+    assert.notEqual(snap.status['sw-1'].state, 'awaiting');
+    // 还没下发过任何命令：切换状态仍然是「尚未回读」，不是「已回执」。
+    assert.equal(snap.switches['sw-1'].state, 'waiting');
+    assert.equal(snap.switches['sw-1'].acked, false);
+});
+
+test('有心跳但已超过 stale 窗口：归通信中断，不再显示等待首次上报', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    const stale = now.getTime() - 11000;
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        last_report_ms: stale,
+        custom: {online: false, values: {}, last_report_ms: stale}
+    }, now);
+
+    const snap = service.snapshot(globalCtx, rows, now);
+    assert.equal(snap.status['sw-1'].state, 'offline');
+    assert.equal(snap.status['sw-1'].online, false);
+    assert.ok(snap.status['sw-1'].last_report);
+});
+
 test('存储层读出的切换器接入配置在这份测试里可用（防止用例走空数据）', () => {
     const device = storage.devices.toDevice(switchRow());
     assert.equal(device.type, 'switch');
