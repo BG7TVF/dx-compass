@@ -1369,3 +1369,9 @@ test('切换提示按 acked 分档：已回执与未回执都说清回读位置'
     const other = op.match(/antSwitch\.acked\s*\n?\s*\? t\('op\.antswitch\.ackedMismatch'/g) || [];
     assert.ok(uses.length + other.length >= 3, '三处提示都要区分 acked 前缀，实际 ' + uses.length + other.length);
 });
+
+test('当前 acked/mismatch 现算文案优先于上一轮 pending 提示', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    assert.match(op, /const stale = antSwitchNotice && antSwitchNotice\.level === 'pending' \? live : null;/);
+    assert.match(op, /const show = stale \|\| antSwitchNotice \|\| live;/);
+});

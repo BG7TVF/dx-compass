@@ -2153,7 +2153,13 @@ export function createOpPage(ctx) {
                 : (antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed')),
             level: mismatch ? 'warn' : 'pending'
         };
-        const show = antSwitchNotice || (antSwitchUnconfirmed ? pending : null);
+        /* 按当前 acked/mismatch 现算的文案优先于上一轮留下的 pending 提示：
+         * 同一台设备「先已回执、后一次命令丢 ACK」时，旧提示会挂满 6 秒，
+         * 把这次真实的未回执状态盖住。bad/warn/good 结论仍按原优先级保留
+         * （波段拦截、回读位置不一致这类原因不能被普通状态顶掉）。 */
+        const live = antSwitchUnconfirmed ? pending : null;
+        const stale = antSwitchNotice && antSwitchNotice.level === 'pending' ? live : null;
+        const show = stale || antSwitchNotice || live;
         note.textContent = show ? show.text : '';
         note.classList.toggle('op-antswitch-pending',
             !!show && (show.level === 'warn' || show.level === 'pending'));
