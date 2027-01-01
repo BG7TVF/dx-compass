@@ -1384,6 +1384,17 @@ test('命令后心跳带回匹配口位：202 在 2 秒内返回且已 verified�
     assert.equal(view.verified, true, '心跳命中后应判成已验证');
     assert.ok(elapsed < 2500, '应在 2 秒左右完成确认（实际 ' + elapsed + 'ms）');
     assert.deepEqual(view.ports, {in: 'ant4'});
+    /* 响应里带探针诊断：现场能直接看到「探了几次、since 走到哪、读到的帧是哪一刻」，
+     * 不必再靠猜判断回读路径到底有没有在跑。 */
+    const probe = result.payload.readback_probe;
+    assert.ok(probe, '202 必须带回 readback_probe 诊断');
+    /* 无 ACK 设备的 202 早于回读命中，诊断要看命中后的快照。 */
+    const persisted = service.snapshot(globalCtx, rows, new Date()).switches['sw-fast'].readback_probe;
+    assert.ok(persisted, '快照里也要能看到最近一次回读探针');
+    assert.ok(persisted.probes >= 1, '窗口内至少要探过一帧，实际 ' + persisted.probes);
+    assert.equal(persisted.hit, true, '命中要能看出来');
+    assert.ok(Number(persisted.last_at) > 0 && Number.isFinite(Number(persisted.since)),
+        '命中时要带回帧时间与 since');
     customRegistry.resetForTests();
 });
 

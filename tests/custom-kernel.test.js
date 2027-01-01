@@ -801,6 +801,34 @@ test('poll deadline follows the device interval and never exceeds the cap', () =
     assert.ok(poll.pollTimeoutOf(slow) < 30000, '单台超时永远短于它自己的轮询周期');
 });
 
+test('a slow poll cannot roll back a newer frame already recorded', async () => {
+    const global = makeContext();
+    const frameNew = Date.now();
+    const frameOld = frameNew - 5000;
+    /* 轮询本轮开始时的快照是旧口位；读到的又是更旧的一帧：
+     * 合并必须以当前运行态为准，并且不许用旧帧把 ant4 退回 ant3。 */
+    global.set('deviceRuntime', {
+        sw: {custom: {values: {ports: {in: 'ant4'}}, last_frame_ms: frameNew, last_report_ms: frameNew}}
+    });
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read() {
+            return {ok: true, raw: '{"data":{"ports":{"in":"ant3"}}}', at: frameOld};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const device = deviceOf('sw', 'switch', {
+        protocol: 'mqtt', connection: {host: 'h'},
+        fields: [{id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}]
+    });
+    await poll.pollCustoms(global, [device], new Date(frameNew + 100));
+    const entry = global.get('deviceRuntime').sw;
+    assert.deepEqual(entry.custom.values.ports, {in: 'ant4'}, '旧帧不能把已确认的新口位覆盖回去');
+    assert.equal(entry.custom.last_frame_ms, frameNew, '帧时间也不许回退');
+});
+
 test('a read budget caps the adapter timeout from the connection item', async () => {
     const seen = [];
     registry.setAdapters({mqtt: {
