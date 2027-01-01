@@ -602,6 +602,10 @@ test('flow registers device routes and startup schema migration', () => {
     assert.ok(poll, 'device poll node exists');
     assert.match(poll.func, /dx\.devices\.pollRotators/);
     assert.match(poll.func, /dx\.devices\.pollAmps/);
+    /* 一台设备超时不能把其它设备排队：四类轮询各自独立跑，不能串行 await。 */
+    assert.match(poll.func, /await Promise\.all\(jobs\.map/, 'device polls must run independently');
+    assert.doesNotMatch(poll.func, /await dx\.devices\.pollRotators[\s\S]*const customs = await dx\.devices\.pollCustoms/,
+        'a slow rotator/custom poll must not hold up the rest');
 
     assert.match(byName('Run tower watchdog').func, /dx\.devices\.towerWatchdog/);
     assert.match(byName('Run tower release on start').func, /dx\.devices\.towerReleaseAll/);
