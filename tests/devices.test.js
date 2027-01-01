@@ -5336,3 +5336,89 @@ test('频率联动不替人工确认：链路上是手动切换器时联动不�
     assert.deepEqual(routed.ownership.by_seat['OP-A'].ant_switch.routed, ['ant-40']);
     commands.resetForTests();
 });
+
+test('ACK 帧与回读帧同毫秒到达：状态帧仍要能用来比对，不能等下一拍心跳', async () => {
+    fakeTransports();
+    /* 现场复现：设备在同一毫秒里先回 ACK（只有 ack_msg_id），紧接着再报 ports。
+     * 探针按 ACK 帧把 since 推到 T 之后，严格「> since」会把同毫秒的 ports 帧
+     * 判成旧帧丢掉，于是只能等下一拍心跳（现场偶发多等 4.55 秒）。
+     * 这里把两帧的 at 钉成同一个值：只有给了容差才读得到状态帧。 */
+    let ackAt = 0;
+    let portReads = 0;
+    customRegistry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async subscribe() { return () => {}; },
+        async read(connection, spec) {
+            if (!ackAt) {
+                ackAt = Date.now();
+                return {ok: true, raw: JSON.stringify({data: {ack_msg_id: 'm-1'}}), at: ackAt};
+            }
+            if (Number(spec.since) < ackAt) {
+                portReads += 1;
+                return {ok: true, raw: JSON.stringify({data: {ports: {in: 'ant4'}}}), at: ackAt};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        close() {}
+    }});
+    const device = storage.devices.toDevice(customSwitchRow('sw-same-ms', {
+        protocol: 'mqtt',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'},
+        fields: [
+            {id: 'ant', data_type: 'u8', writable: true},
+            {id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}
+        ],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}]
+    }, {out_count: 5}));
+    const started = Date.now();
+    const ports = await commands.waitSwitchReadback(makeContext(), device, {in: 'ant4'}, 900, {probes: 0});
+    const elapsed = Date.now() - started;
+    assert.ok(ports, '同毫秒的状态帧必须能用于比对，实际等了 ' + elapsed + 'ms');
+    assert.deepEqual(ports, {in: 'ant4'});
+    assert.ok(portReads >= 1, '同毫秒状态帧要被真的读出来');
+    assert.ok(elapsed < 900, '不能等下一拍心跳，实际 ' + elapsed + 'ms');
+    customRegistry.resetForTests();
+});
+
+test('route 的每跳 verified 按实际回读结果返回，不写死 false', async () => {
+    fakeTransports();
+    const preset = customPresets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: '10.10.100.123', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    /* 保留预设的 ACK 等待：这一跳会等回读，verified 必须是回读的结果。 */
+    customRegistry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection, spec) {
+            const at = Date.now();
+            if (at > (Number(spec.since) || 0) + 1) {
+                return {ok: true, raw: JSON.stringify({data: {ports: {in: 'ant1'}}}), at};
+            }
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        close() {}
+    }});
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({
+        radioStates: {'OP-A': {ts: now.toISOString(), freqKhz: 14020, computerName: 'pc-a', radioName: 'IC-7610'}}
+    });
+    const rows = [
+        deviceRow({id: 'radio-1', type: 'radio', bands: '',
+            config_json: JSON.stringify({computer: 'PC-A', model: 'IC-7610'})}),
+        customSwitchRow('sw-1', preset.value, {out_count: 5}),
+        deviceRow({id: 'ant-20', type: 'antenna', bands: '20m'}),
+        deviceRow({id: 'ant-15', type: 'antenna', bands: '15m'}),
+        rfRow('radio-1', 'out', 'sw-1', 'in'),
+        rfRow('sw-1', 'ant1', 'ant-20', 'in'),
+        rfRow('sw-1', 'ant2', 'ant-15', 'in')
+    ];
+    const result = await service.handleCommand(globalCtx, rows, 'ant-20',
+        {command: 'route'}, {'X-DX-Seat': 'OP-A'}, now);
+    assert.equal(result.status, 202, JSON.stringify(result.payload));
+    assert.equal(result.payload.steps.length, 1);
+    assert.equal(result.payload.steps[0].verified, true, '回读命中时这一跳必须是 verified');
+    assert.equal(result.payload.steps[0].readback_probe.hit, true);
+    customRegistry.resetForTests();
+});
