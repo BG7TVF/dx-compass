@@ -742,6 +742,90 @@ test('polling honours the per-device interval', async () => {
     assert.equal(mqtt.calls.length, 2);
 });
 
+test('a stalled device cannot delay the other devices in the same poll', async () => {
+    const global = makeContext();
+    let stalled = 0;
+    /* 适配器故意不守 timeoutMs：模拟一条真的没有响应的链路，
+     * 轮询必须靠自己的兜底超时放掉它，而不是让后面排队的设备一起等。 */
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection) {
+            if (connection.host === 'dead') {
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                stalled += 1;
+                return {ok: false, error: 'transport-timeout'};
+            }
+            return {ok: true, raw: '{"data":{"swr":2}}'};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const dead = [];
+    for (let index = 0; index < 9; index += 1) {
+        dead.push(deviceOf('dead-' + index, 'swr', {
+            protocol: 'mqtt', connection: {host: 'dead', poll_interval_ms: 500},
+            fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+            presence: {mode: 'poll'}
+        }));
+    }
+    const healthy = deviceOf('alive', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 5000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'poll'}
+    });
+    const started = Date.now();
+    const pending = poll.pollCustoms(global, dead.concat([healthy]), new Date(started));
+    // 正常设备不该排在 9 台死设备后面：远早于它们的 3 秒挂起就要有读数。
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.equal(global.get('deviceRuntime').alive.custom.values.swr, 2,
+        '一台设备超时不能把其它设备的口位/读数一起推迟');
+    const result = await pending;
+    assert.equal(result.polled, 1);
+    assert.equal(result.errors.length, 9);
+    assert.equal(stalled, 0, '兜底超时先放掉槽位，不等适配器自己醒来');
+    assert.ok(Date.now() - started < 1200, '整轮不能等适配器自己醒来');
+});
+
+test('poll deadline follows the device interval and never exceeds the cap', () => {
+    const fast = deviceOf('fast', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 500},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    const slow = deviceOf('slow', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 30000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    assert.equal(poll.pollTimeoutOf(fast), poll.MIN_POLL_TIMEOUT_MS);
+    assert.equal(poll.pollTimeoutOf(slow), poll.MAX_POLL_TIMEOUT_MS);
+    assert.ok(poll.pollTimeoutOf(slow) < 30000, '单台超时永远短于它自己的轮询周期');
+});
+
+test('a read budget caps the adapter timeout from the connection item', async () => {
+    const seen = [];
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection, spec) {
+            seen.push(spec.timeoutMs);
+            await new Promise(resolve => setTimeout(resolve, Math.min(Number(spec.timeoutMs) || 0, 200)));
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const device = deviceOf('budget', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', timeout_ms: 15000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    const started = Date.now();
+    const result = await kernel.read({device, values: {}, timeoutMs: 400});
+    assert.equal(result.ok, false);
+    assert.ok(seen.length >= 1 && seen[0] <= 400,
+        '调用方给了 400ms 预算，不能按连接项的 15 秒去等，实际 ' + seen[0]);
+    assert.ok(Date.now() - started < 1200, '一次读的时间要落在预算内');
+});
+
 /* -------------------------------------------------------------- service */
 
 test('custom actions run through the command channel and reject out-of-range ports', async () => {
