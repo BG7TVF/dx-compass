@@ -28,7 +28,7 @@ import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.35';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
-    saveRotatorPreset} from '../../shared/data/devices.mjs';
+    saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
