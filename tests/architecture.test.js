@@ -1202,3 +1202,142 @@ test('OP 地图走在线瓦片，图源可切换且仍锁死在单个世界', ()
         offline(read('public', 'js', 'i18n-gap.js')), 11,
         'settings.field.tiles.option.offline 必须覆盖 11 种语言');
 });
+
+test('device-page error map keeps ACK fallbacks wired', () => {
+    const devices = read('public', 'js', 'pages', 'devices-page.mjs');
+    // ack 超时现在按「已下发未验证」返回 202，但设备页仍要认得这两个码，
+    // 避免将来从别的路径冒出来时只显示通用错误。
+    assert.match(devices, /'ack-timeout': 'dev\.error\.ack-timeout'/);
+    assert.match(devices, /'ack-id-missing': 'dev\.error\.ack-id-missing'/);
+    const i18n = read('public', 'js', 'i18n.js') + read('public', 'js', 'i18n-gap.js');
+    for (const key of ['dev.error.ack-timeout', 'dev.error.ack-id-missing']) {
+        assert.equal((i18n.match(new RegExp("['\"]" + key.replace(/\./g, '\\.') + "['\"]\\s*:", 'g')) || []).length,
+            11, key + ' 必须覆盖 11 种语言');
+    }
+});
+
+test('antenna-switch feedback survives snapshot redraw and keeps its colour', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    // 反馈不能写进会被 renderAntSwitch 重建的 .op-device-result：
+    // 必须先存进常驻状态，再在重绘后恢复到标题旁的 #opAntSwitchNote。
+    assert.match(op, /let antSwitchNotice = null;/);
+    assert.match(op, /function paintAntSwitchNote\(\)/);
+    assert.match(op, /antSwitchNotice = \{[\s\S]{0,220}level: ok \? \(level === 'warn' \? 'warn' : \(level === 'good' \? 'good' : 'ok'\)\) : 'bad'/);
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,900}paintAntSwitchNote\(\);/);
+    assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
+        '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
+    /* 旧的失败/未验证提示要有作废条件：通路已被回读确认、或超过提示寿命，
+     * 否则 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。 */
+    assert.match(op, /function noticeSuperseded\(info\)/);
+    assert.match(op, /function noticeExpired\(\)/);
+    /* 设备已回执但未回读：常驻提示必须写成「已回执·未回读」，不能只是一闪的反馈。 */
+    assert.match(op, /antSwitchAcked = !!\(info\.unconfirmed && info\.acked\)/);
+    assert.match(op, /t\('op\.antswitch\.acked'\)/);
+
+    // 标题旁提示与 .op-bottom-note 同元素，必须用更高特异性压过灰色。
+    const css = read('public', 'css', 'op.css');
+    assert.match(css, /\.op-bottom-note\.op-antswitch-pending\s*\{[^}]*color: var\(--yellow\)/);
+    assert.match(css, /\.op-bottom-note\.bad\s*\{[^}]*color: var\(--red\)/);
+});
+
+test('preset command rows keep clamp and preset identity when the form saves', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 界面没有 clamp 编辑入口：必须用隐藏字段把 preset 命令的 transform/preset 原样带回，
+    // 否则保存已存在的预设切换器会 400（select.outlet 需要 range）。
+    assert.match(page, /name="cmd_transforms"/);
+    assert.match(page, /name="cmd_preset"/);
+    assert.match(page, /binding\.transform = transform/);
+    assert.match(page, /command\.preset = true/);
+});
+
+test('OP treats a client-side command timeout as sent-but-unacknowledged', () => {
+    const page = read('public', 'js', 'pages', 'op-page.mjs');
+    assert.match(page, /error\.name === 'TimeoutError' \|\| error\.name === 'AbortError'/);
+    assert.match(page, /t\('op\.device\.commandUnacked'\), 'warn'/);
+});
+
+test('device page exposes an ACK switch and gives RF-link/delete feedback', () => {
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // MQTT 自定义设备必须有显式 ACK 开关（勾选沿用原配置，取消写 ack:false）。
+    assert.match(page, /name="custom_ack"/);
+    assert.match(page, /name="custom_ack_json"/);
+    assert.match(page, /access\.ack = false/);
+    // 连线落在空白/同端口要提示；删除成功要有 toast（确认框原本已存在）。
+    assert.match(page, /t\('dev\.rf\.dropHint'\)/);
+    assert.match(page, /t\('dev\.deleteDone'\)/);
+    const css = read('public', 'css', 'devices.css');
+    assert.match(css, /\.dev-rf-port::after\s*\{[^}]*inset:\s*-6px/);
+});
+
+test('switch presence and ACK markers keep one shared source of truth', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 有 ACK 的成功回执用绿色成功态文案；天线切换标题旁也必须能落成 good，不再只是灰字。 */
+    assert.match(op, /'op\.device\.commandConfirmed'/);
+    assert.match(op, /level === 'good' \? 'good' : 'ok'/);
+    assert.match(op, /classList\.toggle\('good'/);
+
+    const page = read('public', 'js', 'pages', 'devices-page.mjs');
+    // 画布卡片和属性面板读同一份 status；状态行已有结论时不再并排补「在线/离线」。
+    assert.match(page, /const status = deviceStatus\(device\.id\);/);
+    assert.match(page, /const covered = status\.state === 'online'/);
+});
+
+test('stale antenna-switch notice is cleared by the next successful switch', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 联动切换的继电器矩阵只有 unverified、没有 ports，unconfirmed 恒真；
+     * 旧提示的作废条件不能再依赖它，只看提示之后有没有新的回读/回执。 */
+    assert.match(op, /function noticeSuperseded\(info\)/);
+    assert.match(op, /antSwitchNotice\.level === 'ok' \|\| antSwitchNotice\.level === 'good'/);
+    assert.doesNotMatch(op, /info\.unconfirmed === true \|\| !Array\.isArray\(info\.routed\)/);
+    // 202 且 ack 正常的成功下发即刻撤掉上一次的红/黄提示。
+    assert.match(op, /function clearStaleAntSwitchNotice\(\)/);
+    assert.match(op, /result\.ack !== false\) clearStaleAntSwitchNotice\(\)/);
+});
+
+test('switch success requires the readback positions to match the commanded route', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 「已发送·未回读」要落到具体回读位置：设备没动时不能凭心跳升级成成功。 */
+    assert.match(op, /function antSwitchMismatch\(info\)/);
+    assert.match(op, /t\('op\.antswitch\.unackedMismatch', \{pos: mismatch\.value\}\)/);
+    // 电台卡的结论栏与天线切换区共用同一句未回执提示（黄色）；
+    // 电台卡传的是 ant_switch 投影，比对函数要认这种入参。
+    assert.match(op, /const antSwitch = ant && ant\.ant_switch/);
+    assert.match(op, /antSwitchMismatch\(antSwitch\)/);
+    assert.match(op, /source\.ant_switch \|\| \(Array\.isArray\(source\.route_ids\)/);
+    assert.match(op, /function seatSwitchUnconfirmed\(\)/);
+
+    const i18n = read('public', 'js', 'i18n.js');
+    assert.match(i18n, /'op\.antswitch\.unconfirmed': '已发送，设备未回执（命令可能已执行）'/);
+    assert.match(i18n, /'op\.antswitch\.unackedMismatch': '已发送，设备未回执（回读位置仍为 \{pos\}）'/);
+});
+
+test('acked + 口位不一致：先写回读位置，且提示不被同一笔命令的 ACK 顶掉', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    /* 回读到了但位置不对，比「已回执·未回读」更具体：两处（天线区、电台卡）都要先说位置。 */
+    const pendingBlock = op.slice(op.indexOf('function paintAntSwitchNote()'));
+    assert.ok(pendingBlock.indexOf("t('op.antswitch.unackedMismatch'") <
+        pendingBlock.indexOf("t('op.antswitch.acked')"), '天线区 mismatch 要排在 acked 前面');
+    const linkBlock = op.slice(op.indexOf('function linkNoteText(entry)'));
+    assert.ok(linkBlock.indexOf("t('op.antswitch.unackedMismatch'") <
+        linkBlock.indexOf("t('op.antswitch.acked')"), '电台卡同样以 mismatch 优先');
+    /* 只有「后续的新回读结果」能覆盖这条原因，同一笔命令的 ACK 不算新结果。 */
+    assert.doesNotMatch(op, /sw\.acked === true && info && info\.acked === true/);
+    assert.match(op, /const ids = info && Array\.isArray\(info\.route_ids\)/);
+});
+
+test('切换提示按 acked 分档：已回执与未回执都说清回读位置', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    const i18n = read('public', 'js', 'i18n.js');
+    // 两档文案：已回执 → 「已回执·未回读（回读位置仍为 X）」；未回执 → 「已发送，设备未回执…」。
+    assert.match(i18n, /'op\.antswitch\.ackedMismatch': '已回执·未回读（回读位置仍为 \{pos\}）'/);
+    assert.match(i18n, /'op\.antswitch\.unackedMismatch': '已发送，设备未回执（回读位置仍为 \{pos\}）'/);
+    const uses = op.match(/antSwitchAcked\s*\n?\s*\? t\('op\.antswitch\.ackedMismatch'/g) || [];
+    const other = op.match(/antSwitch\.acked\s*\n?\s*\? t\('op\.antswitch\.ackedMismatch'/g) || [];
+    assert.ok(uses.length + other.length >= 3, '三处提示都要区分 acked 前缀，实际 ' + uses.length + other.length);
+});
+
+test('当前 acked/mismatch 现算文案优先于上一轮 pending 提示', () => {
+    const op = read('public', 'js', 'pages', 'op-page.mjs');
+    assert.match(op, /const stale = antSwitchNotice && antSwitchNotice\.level === 'pending' \? live : null;/);
+    assert.match(op, /const show = stale \|\| antSwitchNotice \|\| live;/);
+});

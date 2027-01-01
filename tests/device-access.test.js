@@ -721,6 +721,156 @@ test('a failed enumeration keeps the previous port list and says why', async () 
     assert.deepEqual(recovered.serial_ports.map(p => p.path), ['COM1']);
 });
 
+test('ACK settings survive an edit that omits them; explicit null disables them', () => {
+    const definition = {
+        protocol: 'mqtt',
+        connection: {host: 'h', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}],
+        ack: {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000}
+    };
+    const existing = {
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(definition)
+    };
+    const submitAccess = extra => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, definition, {ack: undefined}, extra || {})
+    }, {devices: [], existing, serialAvailable: true});
+
+    // 设备页表单没有 ack 编辑项：回传里缺这个键时必须沿用库里那份。
+    const omitted = submitAccess();
+    assert.equal(omitted.ok, true, omitted.error);
+    assert.deepEqual(omitted.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
+    // 显式 ack:null = 现场设备不回执，明确关闭等待；持久化为 false 便于后续保存区分。
+    const disabled = submitAccess({ack: null});
+    assert.equal(disabled.ok, true, disabled.error);
+    assert.equal(disabled.access_json.ack, false);
+});
+
+test('preset devices honour explicit ack:null and only fill ACK when omitted', () => {
+    const base = {
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'h', topic_prefix: 'test/switch'}
+    };
+    const submitPreset = extra => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, base, extra || {})
+    }, {devices: [], existing: null, serialAvailable: true});
+
+    // 没提交 ack：套预设默认值（15s 等 heartbeat）。
+    const omitted = submitPreset();
+    assert.equal(omitted.ok, true, omitted.error);
+    assert.deepEqual(omitted.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
+    // 显式 ack:null：现场设备不回执，必须保持关闭，不能被预设填回。
+    const disabled = submitPreset({ack: null});
+    assert.equal(disabled.ok, true, disabled.error);
+    assert.equal(disabled.access_json.ack, false);
+
+    // 界面只勾 ACK（true）：套协议默认 heartbeat/msg_id/15s。
+    const enabled = submitPreset({ack: true});
+    assert.equal(enabled.ok, true, enabled.error);
+    assert.deepEqual(enabled.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 15000});
+
+    // 关闭过 ACK 的设备，后续普通保存（表单仍不带 ack）也要保持关闭。
+    const existingNull = {
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(Object.assign({}, base, {
+            fields: omitted.access_json.fields,
+            commands: omitted.access_json.commands,
+            ack: false
+        }))
+    };
+    const stillOff = access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({}, base)
+    }, {devices: [], existing: existingNull, serialAvailable: true});
+    assert.equal(stillOff.ok, true, stillOff.error);
+    assert.equal(stillOff.access_json.ack, false);
+});
+
+test('re-enabling ACK restores the previous spec instead of the 15s default', () => {
+    const definition = {
+        protocol: 'mqtt',
+        connection: {host: 'h', topic_prefix: 'test/switch'},
+        fields: [{id: 'ant', data_type: 'u8', writable: true}],
+        commands: [{id: 'select', bindings: [{field: 'ant', arg: 'outlet'}]}],
+        // 现场把回执超时调到 1500ms 的那份配置。
+        ack: {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500}
+    };
+    const submit = (existing, extra) => access.normalizeAccess({
+        id: 'x', type: 'switch', access_method: 'custom', config: {out_count: 5},
+        access: Object.assign({protocol: 'mqtt', connection: definition.connection}, extra || {})
+    }, {devices: [], existing, serialAvailable: true});
+    const row = accessJson => ({
+        id: 'x', type: 'switch', access_method: 'custom',
+        access_json: JSON.stringify(accessJson)
+    });
+
+    // 关闭 ACK：ack 落 false，原来那份 spec 存进 ack_off 供恢复。
+    const off = submit(row(definition), {ack: false});
+    assert.equal(off.ok, true, off.error);
+    assert.equal(off.access_json.ack, false);
+    assert.deepEqual(off.access_json.ack_off,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+
+    // 重新勾选（界面提交 ack:true）：恢复 1500ms，不能退回预设默认 15000ms。
+    const on = submit(row(off.access_json), {ack: true});
+    assert.equal(on.ok, true, on.error);
+    assert.deepEqual(on.access_json.ack,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+
+    // 客户端自带的 ack_off 一律忽略，只认服务端存过的那份。
+    const forged = submit(row(off.access_json), {
+        ack: false,
+        ack_off: {topic: 'evil', match: 'msg_id', timeout_ms: 200}
+    });
+    assert.equal(forged.ok, true, forged.error);
+    assert.deepEqual(forged.access_json.ack_off,
+        {topic: 'heartbeat', match: 'msg_id', timeout_ms: 1500});
+});
+
+test('explicit ACK off survives repeated real save round-trips', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const ctx = makeContext();
+    const connection = {host: '10.10.100.123', topic_prefix: 'test/switch'};
+    const created = service.handle(ctx, [], {
+        action: 'save',
+        device: {
+            id: 'sw-ack-save', name: 'SW', type: 'switch', access_method: 'custom',
+            config: {out_count: 5},
+            access: {protocol: 'mqtt', preset: 'dx-json-switch', connection, ack: null}
+        }
+    }, now);
+    assert.equal(created.status, 201, JSON.stringify(created.payload));
+    assert.equal(created.payload.device.access.ack, false, '关闭状态要落库为 false');
+
+    // 模拟数据库行，再走一次普通保存（界面表单不会带 ack）。
+    const stored = {
+        kind: 'device', id: 'sw-ack-save', name: 'SW', type: 'switch', parent_id: null,
+        access_method: 'custom', access_mode: 'auto',
+        access_json: JSON.stringify(created.payload.device.access),
+        config_json: JSON.stringify(created.payload.device.config),
+        created_ts: now.toISOString(), updated_ts: now.toISOString()
+    };
+    const again = service.handle(ctx, [stored], {
+        action: 'save',
+        device: {
+            id: 'sw-ack-save', name: 'SW', type: 'switch', access_method: 'custom',
+            config: {out_count: 5},
+            access: {protocol: 'mqtt', preset: 'dx-json-switch', connection}
+        }
+    }, now);
+    assert.equal(again.status, 200, JSON.stringify(again.payload));
+    assert.equal(again.payload.device.access.ack, false,
+        '普通保存不能把显式关闭的 ACK 又填回 15000ms');
+});
+
 test('credentials survive a save that omits or blanks them', () => {
     const existing = {
         id: 'x', type: 'swr', access_method: 'custom',

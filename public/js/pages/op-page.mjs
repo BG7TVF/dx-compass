@@ -10,7 +10,7 @@
  * trivial per-radio rates over the same QSO rows.
  */
 import {$, cssVar, escapeHtml as esc} from '../ui.mjs';
-import {CONTEST_CATEGORIES, bandLabel, dbRowToQso} from '../settings-model.mjs';
+import {CONTEST_CATEGORIES, bandLabel, bandOfKhz, dbRowToQso} from '../settings-model.mjs?v=2.4.1';
 import {fetchQsos, fetchQsoCount, isPlaceholderQso} from '../../shared/data/qsos.mjs';
 import {fetchSpots} from '../../shared/data/spots.mjs';
 import {getPropSnapshot, selectForecast} from '../../shared/data/propagation.mjs';
@@ -21,14 +21,14 @@ import {getStationState} from '../../shared/data/station.mjs';
 import {drawBars, perMinute} from '../../bigscreen/wall-charts.mjs';
 import {fetchAdvice} from '../../shared/data/advice.mjs';
 import {createOpponentRenderer} from '../../shared/opponents/opponents.mjs';
-import {bandConditionCells, spaceWeatherCells, bandOf} from '../../bigscreen/wall-cards.mjs';
+import {bandConditionCells, spaceWeatherCells} from '../../bigscreen/wall-cards.mjs';
 import {bearing} from '../../shared/geo/coordinates.mjs';
 import {gridToLatLon} from '../../shared/geo/maidenhead.mjs';
 import {createOpMap, OP_MAP_SOURCES} from '../op/op-map.mjs?v=2.4.35';
 /* 标记生命周期与 SPOT 页、大屏同一份实现：改设置里的存活时长，这张地图必须跟着变。 */
 import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-life.mjs';
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
-    saveRotatorPreset} from '../../shared/data/devices.mjs';
+    saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
@@ -746,12 +746,18 @@ export function createOpPage(ctx) {
         return {workable: 3, marginal: 2, unworkable: 1}[value] || 0;
     }
 
+    /* 本席位当前波段：电台报了频率就按频率判（与服务端 lib/radio/bands.js
+     * 同一张 kHz 表，频率联动、天线切换与 route 的波段校验用的也是它），
+     * 表外频率返回空串——绝不编一个相邻波段出来。电台没报频率时才看服务端
+     * 投影，最后才退回最近一条 QSO 的波段（纯日志站点没有实时电台数据）。 */
     function currentBand() {
-        const key = currentSeat();
-        const radio = radioOf(key);
-        const band = radio && radio.freqKhz ? bandOf(radio.freqKhz) : '';
-        if (band) return band.toLowerCase();
-        const latest = lastQsoFor(key);
+        const radio = radioOf(currentSeat());
+        const freqKhz = Number(radio && radio.freqKhz);
+        if (Number.isFinite(freqKhz) && freqKhz > 0) return bandOfKhz(freqKhz).toLowerCase();
+        const hit = seatOwnership();
+        const projected = hit && hit.view && hit.view.band ? String(hit.view.band) : '';
+        if (projected) return projected.toLowerCase();
+        const latest = lastQsoFor(currentSeat());
         return latest ? bandKey(latest.band || bandLabel(latest.freqKhz)).toLowerCase() : '';
     }
 
@@ -766,7 +772,7 @@ export function createOpPage(ctx) {
     }
 
     /* Band-occupancy strip: one cell per HF band.
-     *   occupied  — a seat's radio is on this band (bandOf(freqKhz)).
+     *   occupied  — a seat's radio is on this band (bandOfKhz(freqKhz)).
      *   preempted — a seat claimed a frequency on this band while its radio is
      *               still elsewhere; only meaningful with an active switcher.
      *   free      — neither. The operator callsign stacks under the band so the
@@ -783,7 +789,7 @@ export function createOpPage(ctx) {
             const radio = radios()[key] || {};
             const freq = Number(radio.freqKhz);
             if (!Number.isFinite(freq) || freq <= 0) continue;
-            const band = bandOf(freq);
+            const band = bandOfKhz(freq);
             if (!HF_BANDS.includes(band)) continue;
             const list = occupied.get(band) || [];
             const call = String(radio.opCall || '').trim();
@@ -795,11 +801,11 @@ export function createOpPage(ctx) {
             for (const claim of frequencyClaims()) {
                 const freq = Number(claim && claim.freqKhz);
                 if (!Number.isFinite(freq) || freq <= 0) continue;
-                const band = bandOf(freq);
+                const band = bandOfKhz(freq);
                 if (!HF_BANDS.includes(band)) continue;
                 const seatRadio = radioOf(claim.seat) || {};
                 const seatFreq = Number(seatRadio.freqKhz);
-                const seatBand = Number.isFinite(seatFreq) && seatFreq > 0 ? bandOf(seatFreq) : '';
+                const seatBand = Number.isFinite(seatFreq) && seatFreq > 0 ? bandOfKhz(seatFreq) : '';
                 if (seatBand === band) continue; // radio already here → occupied, not pre-empted
                 const list = preempted.get(band) || [];
                 const call = String(claim.operator || seatRadio.opCall || '').trim();
@@ -1191,9 +1197,9 @@ export function createOpPage(ctx) {
 
     /* SPOT rows carry no seat field, so a seat owns the spots its own radio
      * could have produced: same band, same mode family. Both sides are read
-     * with the same ruler (wall bandOf over kHz, one mode vocabulary), so the
-     * labels can never disagree across a case or a VHF boundary. A side that
-     * cannot be determined widens the match instead of hiding data. */
+     * with the same ruler (the shared kHz band table, one mode vocabulary), so
+     * the labels can never disagree across a case or a VHF boundary. A side
+     * that cannot be determined widens the match instead of hiding data. */
     function modeFamily(value) {
         const mode = String(value || '').trim().toUpperCase();
         if (!mode) return '';
@@ -1219,11 +1225,11 @@ export function createOpPage(ctx) {
         /* No radio state for this seat yet: the whole station's spots stay on
          * the map rather than an empty one. */
         if (!freq) return live;
-        const band = bandOf(freq);
+        const band = bandOfKhz(freq);
         const mode = modeFamily(radio.mode);
         return live.filter(spot => {
             const spotFreq = Number(spot.freq);
-            if (!spotFreq || bandOf(spotFreq) !== band) return false;
+            if (!spotFreq || bandOfKhz(spotFreq) !== band) return false;
             const spotMode = modeFamily(spot.mode) || modeFamily(spot.comment);
             return !mode || !spotMode || spotMode === mode;
         });
@@ -1915,6 +1921,50 @@ export function createOpPage(ctx) {
     /* 设备快照按到达顺序取用：慢链路上先发的轮询可能后到，旧快照覆盖新快照会
      * 让刚按下的塔/旋转器状态又退回上一步。只认最后一次发出的请求。 */
     let deviceLoadSeq = 0;
+    /* 回读通常比 202 晚到一点：命令成功后再补两次近距离刷新，
+     * 「已回执·未回读」在同一个刷新周期内消失，不用等 3 秒轮询。 */
+    let deviceFollowUpTimer = null;
+
+    /* 切换命令之后回读随时可能命中：按 400ms 连刷几轮（最多约 8 秒），
+     * 一落定就停，绿色提示不必等下一轮 3 秒快照轮询。
+     * 命令刚发出时快照可能还停在上一轮的「已确认」，不能因为这一刻
+     * unconfirmed=false 就停——必须见过「未回读」再转成确认才算落定。 */
+    let switchFollowTimer = null;
+
+    function scheduleSwitchFollowUp() {
+        if (switchFollowTimer) clearInterval(switchFollowTimer);
+        let left = 20;
+        let sawPending = false;
+        const tick = () => {
+            if (!state.active || left <= 0) {
+                clearInterval(switchFollowTimer);
+                switchFollowTimer = null;
+                return;
+            }
+            left -= 1;
+            void loadDevices().then(() => {
+                if (antSwitchUnconfirmed) sawPending = true;
+                if (sawPending && !antSwitchUnconfirmed && switchFollowTimer) {
+                    clearInterval(switchFollowTimer);
+                    switchFollowTimer = null;
+                }
+            });
+        };
+        switchFollowTimer = setInterval(tick, 400);
+        tick();
+    }
+
+    function scheduleDeviceFollowUp() {
+        if (deviceFollowUpTimer) clearTimeout(deviceFollowUpTimer);
+        let rounds = 0;
+        const step = () => {
+            if (!state.active) return;
+            void loadDevices();
+            rounds += 1;
+            if (rounds < 2) deviceFollowUpTimer = setTimeout(step, 700);
+        };
+        deviceFollowUpTimer = setTimeout(step, 350);
+    }
 
     async function loadDevices() {
         const seq = ++deviceLoadSeq;
@@ -1984,7 +2034,8 @@ export function createOpPage(ctx) {
             const radio = radioOf(key);
             return '<div class="op-radio-card ' + radioTheme(key) + '"><b>' +
                 esc(radioName(key)) + '</b><span>' +
-                esc(radio && radio.freqKhz ? bandOf(radio.freqKhz) + ' ' + mini(radio.mode) : t('op.radio.waiting')) +
+                esc(radio && radio.freqKhz ? (bandOfKhz(radio.freqKhz) || '--') + ' ' + mini(radio.mode)
+                    : t('op.radio.waiting')) +
                 '</span>' + claimControls(key, radio) + '</div>';
         }).join('');
         const recent = [...state.qsos.values()].slice(-6).reverse().map(qso =>
@@ -2015,6 +2066,107 @@ export function createOpPage(ctx) {
         return seatOwnership();
     }
 
+    /* 切换器反馈是一条常驻行：快照刷新会重建 #opAntSwitch，
+     * 提示必须写进没被替换的 #opAntSwitchNote，并在重绘后按状态恢复。 */
+    let antSwitchNotice = null;
+    let antSwitchUnconfirmed = false;
+    let antSwitchAcked = false;
+    /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
+     * 免得 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。
+     * 回读确认后的绿色成功提示只留几秒（CSS 同步淡出），不占着标题行。 */
+    const ANT_NOTICE_MAX_AGE_MS = 30000;
+    const ANT_NOTICE_OK_AGE_MS = 6000;
+
+    function noticeExpired() {
+        if (!antSwitchNotice || !Number.isFinite(antSwitchNotice.at)) return false;
+        const max = antSwitchNotice.level === 'good' ? ANT_NOTICE_OK_AGE_MS : ANT_NOTICE_MAX_AGE_MS;
+        return Date.now() - antSwitchNotice.at > max;
+    }
+
+    /** 提示之后只要有一次成功（回读前进或下发被接受），旧的失败/未验证提示就让位。
+     *
+     * 不能再拿 `unconfirmed === false` 当条件：联动切换走的继电器矩阵只回
+     * unverified、永远没有 ports，`unconfirmed` 恒为 true，红字就会一直挂到过期。
+     * 这里只比较时间——失败当次刷新时 last_readback 还停在提示之前，不会被抹掉。 */
+    function noticeSuperseded(info) {
+        if (!antSwitchNotice || antSwitchNotice.level === 'ok' || antSwitchNotice.level === 'good') {
+            return false;
+        }
+        const at = Number(antSwitchNotice.at);
+        if (!Number.isFinite(at)) return false;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        /* 只让这条走线上的切换器顶掉提示：别的切换器（或别的席位）的状态变化
+         * 不能把「波段拦截」这类本设备的结论提前抹掉。 */
+        const ids = info && Array.isArray(info.route_ids) && info.route_ids.length
+            ? info.route_ids.map(String) : Object.keys(switches);
+        return ids.some(id => {
+            const sw = switches[id] || {};
+            /* 只让「后续的新回读结果」覆盖：同一笔命令的 ACK 不构成新结果，
+             * 否则 acked 会把这次命令自己的口位不一致提示顶掉。 */
+            const ts = Date.parse(String(sw.last_readback || ''));
+            return Number.isFinite(ts) && ts > at;
+        });
+    }
+
+    /** 本次下发已被设备接受（202 且 ack 正常）：撤掉上一次留下的红/黄提示。 */
+    function clearStaleAntSwitchNotice() {
+        if (!antSwitchNotice) return;
+        if (antSwitchNotice.level !== 'bad' && antSwitchNotice.level !== 'warn') return;
+        antSwitchNotice = null;
+        paintAntSwitchNote();
+    }
+
+    /** 本席位这条走线上，是否有切换器的回读口位与本次目标不一致。
+     * 只用于把「已发送未回执」写得更具体（回读位置仍为 X），不作为成功依据。 */
+    function antSwitchMismatch(info) {
+        /* 允许传整席位视图，也允许直接传 ant_switch 投影（电台卡那边拿到的是后者）。 */
+        const source = info || (seatOwnership() || {}).view;
+        const ant = source && (source.ant_switch || (Array.isArray(source.route_ids) ? source : null));
+        if (!ant) return null;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        const ids = Array.isArray(ant.route_ids) && ant.route_ids.length
+            ? ant.route_ids : Object.keys(switches);
+        for (const id of ids) {
+            const sw = switches[id] || {};
+            const commanded = sw.commanded && typeof sw.commanded === 'object' ? sw.commanded : null;
+            const ports = sw.ports && typeof sw.ports === 'object' ? sw.ports : null;
+            if (!commanded || !ports) continue;
+            for (const key of Object.keys(commanded)) {
+                if (String(ports[key]) === String(commanded[key])) continue;
+                return {port: key, value: String(ports[key])};
+            }
+        }
+        return null;
+    }
+
+    function paintAntSwitchNote() {
+        const note = $('#opAntSwitchNote');
+        if (!note) return;
+        if (noticeExpired()) antSwitchNotice = null;
+        const mismatch = antSwitchMismatch();
+        const pending = {
+            /* 口位不一致优先于「已回执」：回读是有的，只是位置不对。 */
+            text: mismatch
+                ? (antSwitchAcked
+                    ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                    : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
+                : (antSwitchAcked ? t('op.antswitch.acked') : t('op.antswitch.unconfirmed')),
+            level: mismatch ? 'warn' : 'pending'
+        };
+        /* 按当前 acked/mismatch 现算的文案优先于上一轮留下的 pending 提示：
+         * 同一台设备「先已回执、后一次命令丢 ACK」时，旧提示会挂满 6 秒，
+         * 把这次真实的未回执状态盖住。bad/warn/good 结论仍按原优先级保留
+         * （波段拦截、回读位置不一致这类原因不能被普通状态顶掉）。 */
+        const live = antSwitchUnconfirmed ? pending : null;
+        const stale = antSwitchNotice && antSwitchNotice.level === 'pending' ? live : null;
+        const show = stale || antSwitchNotice || live;
+        note.textContent = show ? show.text : '';
+        note.classList.toggle('op-antswitch-pending',
+            !!show && (show.level === 'warn' || show.level === 'pending'));
+        note.classList.toggle('bad', !!show && show.level === 'bad');
+        note.classList.toggle('good', !!show && show.level === 'good');
+    }
+
     function renderAntSwitch() {
         const host = $('#opAntSwitch');
         if (!host) return;
@@ -2023,7 +2175,12 @@ export function createOpPage(ctx) {
             if (note) {
                 note.textContent = '';
                 note.classList.remove('op-antswitch-pending');
+                note.classList.remove('bad');
+                note.classList.remove('good');
+                antSwitchNotice = null;
             }
+            antSwitchUnconfirmed = false;
+            antSwitchAcked = false;
             host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
         };
         const snapshot = deviceSnapshot();
@@ -2036,13 +2193,25 @@ export function createOpPage(ctx) {
         /* 没有投影 = 本席位没有绑定电台 / 没有 RF 连线：不列天线，
          * 更不能把所有天线都摆出来让未绑定席位操作（那等于自动认领）。 */
         if (!info || !Array.isArray(info.reachable)) {
-            antEmpty('op.antswitch.unknown');
+            /* 建了电台节点却没在属性里填席位号时，seat_plan 只剩占位席，
+             * OP 既没有席位也画不出走线。这不是链路缺陷，界面必须说清缺哪一步。 */
+            const radios = (Array.isArray(snapshot.devices) ? snapshot.devices : [])
+                .filter(device => device.type === 'radio');
+            const bound = radios.filter(device => String((device.config || {}).seat || '').trim() !== '');
+            antEmpty(radios.length && !bound.length ? 'op.antswitch.unbound' : 'op.antswitch.unknown');
             return;
         }
         if (!info.reachable.length) {
-            antEmpty('op.antswitch.none');
+            /* 席位绑了电台号，但实时报文还没匹配上（计算机名/电台型号对不上）：
+             * 这时没有波段就算不出可达天线，提示必须指向缺的那一项。 */
+            const unmatched = !!hit && Array.isArray(hit.view.keys) && !hit.view.keys.length;
+            antEmpty(unmatched ? 'op.antswitch.unmatched' : 'op.antswitch.none');
             return;
         }
+        /* 记下上一轮是否还在等待回读，用来识别「本轮刚刚确认」的跳变。 */
+        const wasUnconfirmed = antSwitchUnconfirmed;
+        /* 新一轮快照已回读确认通路：上一轮的失败/未验证提示作废。 */
+        if (noticeSuperseded(info)) antSwitchNotice = null;
         const antennas = new Map(((snapshot.ownership || {}).antennas || [])
             .map(item => [String(item.id), item]));
         const chips = info.reachable.map(id => {
@@ -2058,11 +2227,23 @@ export function createOpPage(ctx) {
         // 外壳带 .op-device，让既有的 deviceFeedback 能找到这条反馈栏。
         host.innerHTML = '<div class="op-antswitch-track op-device">' + chips +
             '<span class="op-device-result"></span></div>';
-        // 接通只来自下发的命令、硬件还没回读证实：标题旁一个弱标记，不改按钮主色。
-        if (note) {
-            note.textContent = info.unconfirmed ? t('op.antswitch.unconfirmed') : '';
-            note.classList.toggle('op-antswitch-pending', !!info.unconfirmed);
+        /* 接通只来自下发的命令、硬件还没回读证实：标题旁一个弱标记，不改按钮主色。
+         * 有本席位的操作回执时优先显示回执，避免两条提示互相覆盖；
+         * 设备已按 msg_id 回执（acked）时这条提示会明确写成「已回执·未回读」。 */
+        antSwitchUnconfirmed = !!info.unconfirmed;
+        antSwitchAcked = !!(info.unconfirmed && info.acked);
+        /* 上一轮还在「未回读」，这一轮设备已经回读确认：给一条绿色成功确认，
+         * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。 */
+        if (wasUnconfirmed && !antSwitchUnconfirmed && routed.size) {
+            const first = routed.values().next().value;
+            const antenna = antennas.get(String(first)) || {};
+            antSwitchNotice = {
+                text: t('op.antswitch.switched', {name: deviceLabel(antenna.name || first)}),
+                level: 'good',
+                at: Date.now()
+            };
         }
+        paintAntSwitchNote();
     }
 
     /* 视频监控：显示本席位当前接通天线所绑定的摄像头（antenna.config.camera）。
@@ -2212,9 +2393,39 @@ export function createOpPage(ctx) {
         return 'warn';
     }
 
+    function seatSwitchUnconfirmed() {
+        const view = (seatOwnership() || {}).view;
+        return !!(view && view.ant_switch && view.ant_switch.unconfirmed);
+    }
+
     function linkNoteText(entry) {
+        /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
+         * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
+        const ant = (seatOwnership() || {}).view;
+        const antSwitch = ant && ant.ant_switch;
+        if (antSwitch && antSwitch.unconfirmed) {
+            /* 回读到了但位置不对，比「已回执」更具体：先说清回读位置是哪个口。 */
+            const mismatch = antSwitchMismatch(antSwitch);
+            /* 「未回执」与「已回执」只决定前缀：两种都必须说清回读位置。 */
+            if (mismatch) {
+                return antSwitch.acked
+                    ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                    : t('op.antswitch.unackedMismatch', {pos: mismatch.value});
+            }
+            if (antSwitch.acked) return t('op.antswitch.acked');
+            return t('op.antswitch.unconfirmed');
+        }
         if (!entry) return t('op.station.linkOff');
         if (!entry.enabled) return t('op.station.linkOff');
+        const radio = radioOf(stationSeatKey() || currentSeat());
+        const freqKhz = Number(radio && radio.freqKhz);
+        const reported = Number.isFinite(freqKhz) && freqKhz > 0;
+        /* 表外频率优先于任何旧结论：QSY 出已知波段后，last 里上一个波段的
+         * 结论已经失效，不能继续挂在结论栏上。 */
+        if (reported && !bandOfKhz(freqKhz)) return t('op.station.outOfBand');
+        /* 0 / 无读数按"未上报"处理（徽标此时也是 --）：没有当前频率就没有
+         * 判定依据，结论栏说还没有判定结果，不猜表外、也不沿用旧结论。 */
+        if (!reported) return t('op.station.linkWaiting');
         const last = entry.last;
         if (!last || !last.reason) return t('op.station.linkWaiting');
         const key = 'op.station.reason.' + last.reason;
@@ -2292,10 +2503,14 @@ export function createOpPage(ctx) {
         const seatHit = antSwitchSeatHit();
         const seat = currentSeat();
         const seatView = seatHit ? seatHit.view : null;
-        const band = currentBand() || (radio && radio.freqKhz ? bandOf(radio.freqKhz) : '');
         const transmitting = !!(radio && radio.isTransmitting);
         const freqKhz = radio ? Number(radio.txFreqKhz || radio.freqKhz) : NaN;
         const hasFreq = Number.isFinite(freqKhz) && freqKhz > 0;
+        /* 波段与频率必须来自同一次判定：电台报了频率但落在表外（VHF 以上、
+         * 波段与波段之间）时宁可不写波段，也不能挂一个与频率对不上的名字。 */
+        const band = currentBand();
+        const bandTitle = band ? t('op.station.band')
+            : (hasFreq ? t('op.station.outOfBand') : t('op.station.band'));
         const sendFreqKhz = radio && radio.isSplit ? Number(radio.freqKhz) : NaN;
         const antenna = stationAntennaRead(seatView);
         const heartbeat = stationHeartbeat(seatView, radio);
@@ -2303,7 +2518,7 @@ export function createOpPage(ctx) {
         const seatKnown = Boolean(stationSeatKey());
         host.innerHTML =
             '<div class="op-station-read ' + radioTheme(seat) + (transmitting ? ' tx' : '') + '">' +
-                '<span class="op-station-band" title="' + esc(t('op.station.band')) + '">' +
+                '<span class="op-station-band" title="' + esc(bandTitle) + '">' +
                     esc(band ? String(band).toUpperCase() : '--') + '</span>' +
                 '<span class="op-station-hz" title="' +
                     esc(hasFreq ? t('op.station.freq') + ' · ' + freqKhz + ' kHz' : t('op.station.freq')) + '">' +
@@ -2331,7 +2546,9 @@ export function createOpPage(ctx) {
                     antenna.count ? '' : 'none', t('op.station.reachableHint')) +
                 stationMetaCell(t('op.station.heartbeat'), heartbeat.text, heartbeat.cls, '') +
             '</div>' +
-            '<div class="op-station-note ' + (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '') +
+            '<div class="op-station-note ' + (seatSwitchUnconfirmed()
+                ? 'warn'
+                : (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '')) +
             '" id="opStationNote">' + esc(seatKnown
                 ? linkNoteText(entry)
                 : t('op.station.linkUnbound')) + '</div>';
@@ -2344,6 +2561,15 @@ export function createOpPage(ctx) {
         }
     }
 
+    /* 开关是谁打开的：操作员名跟席位铭牌同源（席位计划里的 operator），
+     * 与服务端 tick 用的席视图是同一份数据。这里曾经按 QSO 页的站态去取
+     * （本页 state 并没有那个键），于是每次点击都在发请求之前抛 TypeError，
+     * 被下面的 catch 当成保存失败：勾选立刻弹回、服务端永远收不到开关。 */
+    function bandLinkOperator(seat) {
+        const choice = seatChoices().find(item => item.value === String(seat));
+        return (choice && choice.operator) || '';
+    }
+
     async function applyBandLink(want) {
         const seat = stationSeatKey();
         const host = $('#opStationBody');
@@ -2353,8 +2579,7 @@ export function createOpPage(ctx) {
         if (toggle.parentElement) toggle.parentElement.dataset.busy = '1';
         let ok = false;
         try {
-            const result = await setBandLink(seat, want,
-                {operator: state.station.operators[state.station.op] || ''});
+            const result = await setBandLink(seat, want, {operator: bandLinkOperator(seat)});
             ok = !!result && result.ok !== false;
         } catch (error) {
             ok = false;
@@ -2605,12 +2830,19 @@ export function createOpPage(ctx) {
         const reachable = info && Array.isArray(info.reachable) ? info.reachable : null;
         const chain = view && Array.isArray(view.chain) ? view.chain : [];
         const onChain = type => chain.some(item => item.type === type);
+        /* 有电台节点但一台都没填席位号时，投影给不出可达天线（reachable 为空）。
+         * 那张卡必须照常出现并写明缺哪一步，否则 OP 上只剩「0 个按钮」，
+         * 操作员无从判断是没天线还是没绑定。 */
+        const radios = Array.isArray(snapshot.devices)
+            ? snapshot.devices.filter(device => device.type === 'radio') : [];
+        const unboundOnly = radios.length > 0 &&
+            !radios.some(device => String((device.config || {}).seat || '').trim() !== '');
         return {
             rotator: true,
             tower: onChain('tower'),
             amp: true,
             camera: true,
-            antswitch: !!(reachable && reachable.length),
+            antswitch: !!(reachable && reachable.length) || unboundOnly,
             station: true
         };
     }
@@ -2800,7 +3032,7 @@ export function createOpPage(ctx) {
         const rawFrequency = ampValue(amp && amp.work_freq);
         /* 0 Hz means "not tuned", so it gets no readout rather than 0.000. */
         const frequency = rawFrequency !== null && rawFrequency > 0 ? rawFrequency : null;
-        const band = (amp && amp.band) || (frequency === null ? '' : bandOf(frequency / 1000));
+        const band = (amp && amp.band) || (frequency === null ? '' : bandOfKhz(frequency / 1000));
         const flags = [];
         if (transmitting) flags.push('<span class="op-amp-chip tx">TX</span>');
         const pa = ampPaChip(amp);
@@ -2917,8 +3149,21 @@ export function createOpPage(ctx) {
         }, 6000);
     }
 
-    function deviceFeedback(target, ok, text) {
+    function deviceFeedback(target, ok, text, level) {
         const message = text || (ok ? t('op.device.commandSent') : t('op.device.commandFailed'));
+        /* 天线切换的反馈行在快照重绘时会被重建：改写到常驻的标题旁提示，
+         * 由 renderAntSwitch 在重绘后按 antSwitchNotice 恢复，避免只闪一下。 */
+        const antSwitch = target && target.closest ? target.closest('.op-antswitch') : null;
+        if (antSwitch) {
+            antSwitchNotice = {
+                text: message,
+                level: ok ? (level === 'warn' ? 'warn' : (level === 'good' ? 'good' : 'ok')) : 'bad',
+                at: Date.now()
+            };
+            paintAntSwitchNote();
+            if (!ok) opToast(message);
+            return;
+        }
         /* target 可能是按钮、chip，也可能就是卡片本身（功放面板没有
          * .op-device 外壳），两种都要找得到反馈行。 */
         const card = target && target.closest ? target.closest('.op-device') : null;
@@ -2927,6 +3172,10 @@ export function createOpPage(ctx) {
         if (note) {
             note.textContent = message;
             note.classList.toggle('bad', !ok);
+            // 已下发但没回执：黄色提示，不按失败处理（不弹红、不重拉快照）。
+            note.classList.toggle('warn', ok && level === 'warn');
+            // 设备已回执：明确的成功态，不再是一行灰字。
+            note.classList.toggle('good', ok && level === 'good');
         }
         if (!ok) opToast(message);
     }
@@ -2982,6 +3231,12 @@ export function createOpPage(ctx) {
             ? rotorTurningText(body.azimuth)
             : body.command === 'stop' ? t('op.device.rotator.stopping') : '';
         if (turning) markRotorPending(device.id, turning);
+        /* 切换命令的回执可能要等设备回读（心跳周期长的设备要几秒）：
+         * 发出那一刻就开始补刷，回读一命中界面立刻变绿，不用等 202 落地，
+         * 也不用等下一轮 3 秒快照。 */
+        const switchCommand = (body.command === 'select' || body.command === 'route') &&
+            !!(card && card.closest && card.closest('.op-antswitch'));
+        if (switchCommand) scheduleSwitchFollowUp();
         try {
             const result = await sendDeviceCommand(device.id, body, {seat: seat || commandSeat()});
             const ok = !!result && result.ok !== false;
@@ -2998,7 +3253,11 @@ export function createOpPage(ctx) {
              * 文案必须分开，否则操作员会一直盯着界面等设备回报。 */
             const done = !ok ? t('op.device.commandFailed')
                 : (action ? action + ' · ' : '') +
-                    t(result.manual ? 'op.device.manualDone' : 'op.device.commandSent');
+                    t(result.ack === false
+                        ? 'op.device.commandUnacked'
+                        : (result.manual ? 'op.device.manualDone'
+                            : (result.ack === true ? 'op.device.commandConfirmed'
+                                : 'op.device.commandSent')));
             if (!ok) {
                 /* 失败先回滚：本地不做任何 route/chain 的乐观修改，界面完全以
                  * 服务端快照为准。重新拉一次快照，把失败期间可能被别的席位
@@ -3028,13 +3287,45 @@ export function createOpPage(ctx) {
                 hideMapFlag();
                 if (state.map) state.map.clearTarget();
             }
-            /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
-             * 内联那行随即被清掉。 */
-            deviceFeedback(feedbackHost(card, device), true, done);
-            if (notifySuccess) opToast(done);
+            /* 切换命令的说法以回读为准：设备只回执、口位没跟上时，
+             * 「指令已发送」不能盖掉真实的「未回执（回读位置仍为 X）」。 */
             if (refresh) await loadDevices();
+            if (switchCommand) {
+                const mismatch = antSwitchMismatch();
+                const warn = antSwitchUnconfirmed || !!mismatch;
+                antSwitchNotice = {
+                    text: mismatch
+                        ? (antSwitchAcked
+                            ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
+                            : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
+                        : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
+                            : t('op.device.commandConfirmed')),
+                    level: warn ? 'warn' : 'good',
+                    at: Date.now()
+                };
+                paintAntSwitchNote();
+            } else {
+                /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
+                 * 内联那行随即被清掉。设备没回 ACK 只是未验证，按黄色提示写，
+                 * 不能当成失败弹红字或回滚链路；有 ACK 的走绿色成功态。 */
+                if (result && result.ack !== false) clearStaleAntSwitchNotice();
+                deviceFeedback(feedbackHost(card, device), true, done,
+                    result && result.ack === false ? 'warn'
+                        : (result && result.ack === true ? 'good' : ''));
+            }
+            if (notifySuccess) opToast(done);
+            if (switchCommand) scheduleSwitchFollowUp();
+            else scheduleDeviceFollowUp();
             return true;
         } catch (error) {
+            /* transport 层在客户端超时/中止时抛 TimeoutError / AbortError。
+             * 请求可能已经到达服务端并执行，不能按「指令发送失败」回滚；
+             * 按未回执提示，保留当前界面等下一次快照对账。 */
+            if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+                deviceFeedback(feedbackHost(card, device), true,
+                    t('op.device.commandUnacked'), 'warn');
+                return false;
+            }
             const message = t('op.device.commandFailed') + errorNote(null, error);
             if (refresh) {
                 try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }

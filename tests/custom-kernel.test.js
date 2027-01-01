@@ -16,6 +16,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
 
 const expr = require('../lib/devices/custom/expr.js');
 const templates = require('../lib/devices/custom/templates.js');
@@ -24,6 +25,7 @@ const modbus = require('../lib/devices/custom/modbus.js');
 const schema = require('../lib/devices/custom/schema.js');
 const presets = require('../lib/devices/custom/presets/index.js');
 const kernel = require('../lib/devices/custom/index.js');
+const mqtt = require('../lib/devices/custom/mqtt.js');
 const registry = require('../lib/devices/custom/registry.js');
 const poll = require('../lib/devices/custom/poll.js');
 const ack = require('../lib/devices/custom/ack.js');
@@ -162,6 +164,20 @@ test('field conversion covers scale, offset, enum and bits', () => {
     assert.equal(convert.encode({id: 'on', data_type: 'bool'}, 'false'), 0);
     assert.equal(convert.packBits([{index: 0, on: true}, {index: 3, on: true}]), 9);
     assert.equal(convert.clamp(120, [0, 100]), 100);
+});
+
+test('field conversion keeps string, enum and json values intact', () => {
+    /* 心跳里的 `data.state: "idle"` 是字符串：走数值路径会被 Number('idle') 兜成 0，
+     * 界面上就成了「状态 0」，看起来像设备报了故障。 */
+    assert.equal(convert.decode({id: 'state', data_type: 'string'}, 'idle'), 'idle');
+    assert.equal(convert.decode({id: 'state', data_type: 'string'}, 'switching'), 'switching');
+    // enum 按表翻译，缺表时保留原数值（不猜）。
+    assert.equal(convert.decode({id: 'state', data_type: 'enum', enum: {0: 'idle', 1: 'busy'}}, 1), 'busy');
+    assert.equal(convert.decode({id: 'state', data_type: 'enum'}, 1), 1);
+    // json（如 ports 映射）原样返回对象，不能被当成 0。
+    const ports = {in: 'ant3'};
+    assert.equal(convert.decode({id: 'ports', data_type: 'json'}, ports), ports);
+    assert.deepEqual(convert.decode({id: 'ports', data_type: 'json'}, ports), {in: 'ant3'});
 });
 
 test('command bindings resolve constants, args, transforms and scripts', () => {
@@ -322,6 +338,267 @@ test('the kernel turns a custom action into an MQTT publish', async () => {
         'access-not-custom');
 });
 
+test('preset relative topics expand with the connection prefix', async () => {
+    const mqtt = {
+        calls: [],
+        topics: [],
+        reads: [],
+        handler: null,
+        async subscribe(connection, topic, handler) {
+            this.topics.push(topic);
+            this.handler = handler;
+            return () => {};
+        },
+        async send(connection, request) {
+            this.calls.push({connection, request});
+            // 协议 §4.10：设备在 heartbeat 上回 ack，关联 id 放在 data.ack_msg_id。
+            const parsed = JSON.parse(request.payload);
+            if (this.handler) {
+                this.handler(JSON.stringify({msg_id: 'sw-a-ack-1', cmd: 'remote_control',
+                    result: 'ok', data: {ack_msg_id: parsed.msg_id, seq: 1}}));
+            }
+            return {ok: true};
+        },
+        async read(connection, spec) {
+            this.reads.push(spec);
+            return {ok: true, raw: '{"data":{"position":3}}'};
+        },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test'}
+    }, {deviceId: 'sw-1'});
+    assert.equal(preset.ok, true, preset.error);
+    const device = deviceOf('sw-1', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.ack, true);
+    assert.equal(mqtt.calls[0].request.topic, 'test/command');
+    // 相对段 heartbeat 必须展开成 <topic_prefix>/heartbeat，否则 ack 永远等不到。
+    assert.equal(mqtt.topics[0], 'test/heartbeat');
+    const payload = JSON.parse(mqtt.calls[0].request.payload);
+    assert.deepEqual(payload.data.ports, {in: 'ant3'});
+    assert.ok(payload.msg_id);
+
+    const read = await kernel.read({device});
+    assert.equal(mqtt.reads[0].topic, 'test/heartbeat');
+    assert.equal(read.values.position, 3);
+
+    // 带斜杠的绝对主题原样使用，不被前缀改写。
+    assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'other/cmd'), 'other/cmd');
+    assert.equal(kernel.resolveTopic({topic_prefix: 'test'}, 'sw-1', 'status'), 'test/status');
+    registry.resetForTests();
+});
+
+test('ACK msg_id recognises ack_msg_id in data and on the root', () => {
+    // 协议正文：data.ack_msg_id；现场设备：根上的 ack_msg_id。两处都必须认。
+    assert.equal(ack.msgIdOf({data: {ack_msg_id: 'dxc-1', seq: 42}}), 'dxc-1');
+    assert.equal(ack.msgIdOf({ack_msg_id: 'switch-1-myd7ttcb'}), 'switch-1-myd7ttcb');
+    assert.equal(ack.msgIdOf({ackMsgId: 'dxc-2'}), 'dxc-2');
+    // ack 帧自己的 msg_id 不能盖过关联字段，否则永远匹配不到待确认项。
+    assert.equal(ack.msgIdOf({msg_id: 'sw-a-ack-1', data: {ack_msg_id: 'dxc-3'}}), 'dxc-3');
+    // 老的回显形态保持兼容。
+    assert.equal(ack.msgIdOf({msg_id: 'dxc-4'}), 'dxc-4');
+    assert.equal(ack.msgIdOf('dxc-5'), 'dxc-5');
+});
+
+test('switch heartbeat parses position/switching/out_count/ports', async () => {
+    const raw = JSON.stringify({
+        cmd: 'heartbeat',
+        // 现场心跳只有这些字段：没有 rf_detected/tx_active/temperature_c。
+        // 缺的字段按「设备没报」跳过，不写值也不让整次读取失败。
+        data: {device_id: 'switch-1', device_class: 'switch', state: 'idle', position: 5,
+            ports: {in: 'ant5'}, switching: false, out_count: 5},
+        result: 'ok',
+        ack_msg_id: 'switch-1-myd7ttcb'
+    });
+    registry.setAdapters({mqtt: fakeAdapter({ok: true, raw})});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-1'});
+    assert.equal(preset.ok, true, preset.error);
+    const device = deviceOf('switch-1', 'switch', preset.value);
+
+    const read = await kernel.read({device});
+    assert.equal(read.ok, true, read.error);
+    // data.state 是字符串："idle" 不能被 Number() 兜成 0。
+    assert.equal(read.values.state, 'idle');
+    assert.equal(read.values.position, 5);
+    assert.equal(read.values.switching, false);
+    assert.equal(read.values.out_count, 5);
+    assert.deepEqual(read.values.ports, {in: 'ant5'});
+    // 设备没报的字段不能按 0/false 写回：那是「不知道」，不是「没有」。
+    assert.equal(read.values.rf_detected, undefined);
+    assert.equal(read.values.tx_active, undefined);
+    assert.deepEqual(read.absent.sort(), ['rf_detected', 'temperature', 'tx_active']);
+    registry.resetForTests();
+});
+
+test('an ack-only frame never overwrites the last real readings', async () => {
+    let frame = JSON.stringify({
+        cmd: 'heartbeat',
+        data: {state: 'idle', out_count: 5, position: 5, temperature_c: 31.5},
+        result: 'ok'
+    });
+    registry.setAdapters({mqtt: fakeAdapter(() => ({ok: true, raw: frame}))});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-2'});
+    const device = deviceOf('switch-2', 'switch', preset.value);
+
+    const first = await kernel.read({device});
+    assert.equal(first.ok, true, first.error);
+    assert.equal(first.values.position, 5);
+    assert.equal(first.values.out_count, 5);
+    assert.equal(first.values.temperature, 31.5);
+
+    /* 设备收到命令后只在 heartbeat 上回一条 data.ack_msg_id：这一帧没有任何
+     * 状态字段。过去每个字段都会走 Number(undefined) → 0，出口数/口位/温度
+     * 被一条回执清零，界面还写着「回读已确认」。 */
+    frame = JSON.stringify({cmd: 'heartbeat', data: {ack_msg_id: 'switch-2-abc'}, result: 'ok'});
+    const second = await kernel.read({device, values: first.values});
+    assert.equal(second.ok, true, second.error);
+    assert.deepEqual(second.values, {}, '回执帧不能写任何状态字段');
+    assert.ok(second.absent.includes('position') && second.absent.includes('temperature'));
+});
+
+test('MQTT 订阅 heartbeat 后既能收 ack，也能被轮询缓存命中', async () => {
+    const client = new EventEmitter();
+    client.subscribed = [];
+    client.published = [];
+    client.subscribe = (topic, options, callback) => {
+        client.subscribed.push(topic);
+        if (callback) callback(null);
+    };
+    client.publish = (topic, payload, options, callback) => {
+        client.published.push({topic, payload});
+        if (callback) callback(null);
+        // 设备收到命令后在 heartbeat 上回状态 + ack（协议 §4.10 的 data.ack_msg_id）。
+        const sent = JSON.parse(payload);
+        setTimeout(() => client.emit('message', 'test/switch/heartbeat', Buffer.from(JSON.stringify({
+            cmd: 'heartbeat',
+            data: {device_id: 'switch-int', device_class: 'switch', position: 5,
+                ports: {in: 'ant5'}, switching: false, out_count: 5,
+                ack_msg_id: sent.msg_id},
+            result: 'ok'
+        }))), 5);
+    };
+    client.end = () => {};
+    setTimeout(() => client.emit('connect'), 0);
+
+    const adapter = mqtt.createMqttAdapter({connect: () => client});
+    registry.setAdapters({mqtt: adapter});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'switch-int'});
+    const device = deviceOf('switch-int', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 5}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.ack, true, '必须认 data.ack_msg_id');
+    assert.equal(client.published[0].topic, 'test/switch/command');
+    assert.ok(client.subscribed.includes('test/switch/heartbeat'),
+        '平台必须真正订阅设备心跳主题');
+
+    // 同一帧已被全局 message 处理器缓存：poll 不必再等下一个心跳。
+    const read = await kernel.read({device});
+    assert.equal(read.ok, true, read.error);
+    assert.equal(read.values.position, 5);
+    assert.deepEqual(read.values.ports, {in: 'ant5'});
+    adapter.closeAll();
+    registry.resetForTests();
+});
+
+
+test('同一主题上 ACK 帧后到也不挤掉带 ports 的状态帧', async () => {
+    const client = new EventEmitter();
+    client.subscribed = [];
+    client.subscribe = (topic, options, callback) => { client.subscribed.push(topic); if (callback) callback(null); };
+    client.publish = (topic, payload, options, callback) => { if (callback) callback(null); };
+    client.end = () => {};
+    setTimeout(() => client.emit('connect'), 0);
+
+    const adapter = mqtt.createMqttAdapter({connect: () => client});
+    const connection = {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'};
+    const topic = 'test/switch/heartbeat';
+    // 先把连接建起来（message 监听在 clientFor 里挂），再让设备说话。
+    assert.equal((await adapter.probe(connection)).ok, true);
+    // 同毫秒：先状态帧（带 ports），紧接着只带 ack_msg_id 的回执帧。
+    const at = Date.now();
+    client.emit('message', topic, Buffer.from(JSON.stringify({data: {ports: {in: 'ant4'}}})));
+    client.emit('message', topic, Buffer.from(JSON.stringify({data: {ack_msg_id: 'm-1'}})));
+
+    /* 只保留最后一条时，这里拿到的是 ack-only 帧 → 无 ports → absent，
+     * 回读只能等下一拍心跳。按主题留多帧后必须挑到带 ports 的那一条。 */
+    const read = await adapter.read(connection, {topic, since: at - 5, path: 'data.ports', timeoutMs: 200});
+    assert.equal(read.ok, true, read.error);
+    assert.deepEqual(JSON.parse(read.raw).data.ports, {in: 'ant4'});
+
+    // since 语义不变：消费过的那一帧（含同毫秒的两条）不能再当新上报。
+    const again = await adapter.read(connection, {topic, since: read.at, path: 'data.ports', timeoutMs: 120});
+    assert.equal(again.ok, false);
+    assert.equal(again.error, 'transport-timeout');
+    adapter.closeAll();
+});
+
+test('missing ACK is reported as delivered-unverified, not as a send failure', async () => {
+    const mqtt = {
+        calls: [],
+        async subscribe() { return () => {}; },
+        async send(connection, request) {
+            this.calls.push({connection, request});
+            return {ok: true};
+        },
+        async read() { return {ok: false}; },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-9'});
+    assert.equal(preset.ok, true, preset.error);
+    // 现场设备不回 heartbeat：把等待压到 20ms，验证「已发出但无回执」的语义。
+    preset.value.ack.timeout_ms = 20;
+    const device = deviceOf('sw-9', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, true, sent.error);
+    assert.equal(sent.dispatched, true);
+    assert.equal(sent.ack, false);
+    assert.equal(sent.warning, 'ack-timeout');
+    assert.equal(mqtt.calls.length, 1);
+    assert.equal(mqtt.calls[0].request.topic, 'test/switch/command');
+    registry.resetForTests();
+});
+
+test('publish failure stays a hard error even when ACK is configured', async () => {
+    const mqtt = {
+        async subscribe() { return () => {}; },
+        async send() { return {ok: false, error: 'transport-connect'}; },
+        async read() { return {ok: false}; },
+        close() {}
+    };
+    registry.setAdapters({mqtt});
+    const preset = presets.apply({
+        protocol: 'mqtt', preset: 'dx-json-switch',
+        connection: {host: 'broker.local', port: 1883, topic_prefix: 'test/switch'}
+    }, {deviceId: 'sw-10'});
+    preset.value.ack.timeout_ms = 20;
+    const device = deviceOf('sw-10', 'switch', preset.value);
+
+    const sent = await kernel.execute({device, action: 'select', args: {outlet: 3}});
+    assert.equal(sent.ok, false);
+    assert.equal(sent.error, 'transport-connect');
+    registry.resetForTests();
+});
+
 test('the kernel writes Modbus registers with the configured byte order', async () => {
     const tcp = fakeAdapter(() => ({ok: true, bytes: modbus.mbap(Buffer.from([16, 0, 0, 0, 2]), 1, 1)}));
     registry.setAdapters({tcp});
@@ -454,6 +731,32 @@ test('polling skips report-only devices and keeps old values while offline', asy
     assert.equal(global.get('deviceRuntime').r1.custom.online, false, '连续三次失败判离线');
 });
 
+test('polling uses the frame time, not the poll time, for presence', async () => {
+    const global = makeContext();
+    const start = new Date('2026-05-01T00:00:00.000Z');
+    // 适配器每次都报「这一帧是 start 时刻到的」：等价于 broker 断开后只剩一条旧缓存。
+    const mqtt = fakeAdapter(() => ({ok: true, raw: '{"data":{"swr":1}}', at: start.getTime()}));
+    registry.setAdapters({mqtt});
+    const device = deviceOf('r4', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 200},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'lwt', stale_ms: 15000}
+    });
+
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 1000));
+    const freshEntry = global.get('deviceRuntime').r4;
+    assert.equal(freshEntry.custom.online, true);
+    assert.equal(freshEntry.custom.last_report_ms, start.getTime(),
+        '最近上报必须是帧时间，不能用本次轮询时间冒充');
+
+    /* 60 秒后同一帧还在缓存里：不能靠「又轮询了一次」续命。 */
+    await poll.pollCustoms(global, [device], new Date(start.getTime() + 60000));
+    const staleEntry = global.get('deviceRuntime').r4;
+    assert.equal(staleEntry.custom.online, false, '超过 presence.stale_ms 的旧帧判离线');
+    assert.equal(staleEntry.custom.last_report_ms, start.getTime(), '最近上报不会往前跳');
+    assert.equal(staleEntry.custom.stale, true);
+});
+
 test('polling honours the per-device interval', async () => {
     const global = makeContext();
     const mqtt = fakeAdapter({ok: true, raw: '{"data":{"swr":1}}'});
@@ -469,6 +772,118 @@ test('polling honours the per-device interval', async () => {
     assert.equal(mqtt.calls.length, 1, '间隔未到就不读');
     await poll.pollCustoms(global, [device], new Date(start.getTime() + 6000));
     assert.equal(mqtt.calls.length, 2);
+});
+
+test('a stalled device cannot delay the other devices in the same poll', async () => {
+    const global = makeContext();
+    let stalled = 0;
+    /* 适配器故意不守 timeoutMs：模拟一条真的没有响应的链路，
+     * 轮询必须靠自己的兜底超时放掉它，而不是让后面排队的设备一起等。 */
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection) {
+            if (connection.host === 'dead') {
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                stalled += 1;
+                return {ok: false, error: 'transport-timeout'};
+            }
+            return {ok: true, raw: '{"data":{"swr":2}}'};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const dead = [];
+    for (let index = 0; index < 9; index += 1) {
+        dead.push(deviceOf('dead-' + index, 'swr', {
+            protocol: 'mqtt', connection: {host: 'dead', poll_interval_ms: 500},
+            fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+            presence: {mode: 'poll'}
+        }));
+    }
+    const healthy = deviceOf('alive', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 5000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}],
+        presence: {mode: 'poll'}
+    });
+    const started = Date.now();
+    const pending = poll.pollCustoms(global, dead.concat([healthy]), new Date(started));
+    // 正常设备不该排在 9 台死设备后面：远早于它们的 3 秒挂起就要有读数。
+    await new Promise(resolve => setTimeout(resolve, 400));
+    assert.equal(global.get('deviceRuntime').alive.custom.values.swr, 2,
+        '一台设备超时不能把其它设备的口位/读数一起推迟');
+    const result = await pending;
+    assert.equal(result.polled, 1);
+    assert.equal(result.errors.length, 9);
+    assert.equal(stalled, 0, '兜底超时先放掉槽位，不等适配器自己醒来');
+    assert.ok(Date.now() - started < 1200, '整轮不能等适配器自己醒来');
+});
+
+test('poll deadline follows the device interval and never exceeds the cap', () => {
+    const fast = deviceOf('fast', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 500},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    const slow = deviceOf('slow', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', poll_interval_ms: 30000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    assert.equal(poll.pollTimeoutOf(fast), poll.MIN_POLL_TIMEOUT_MS);
+    assert.equal(poll.pollTimeoutOf(slow), poll.MAX_POLL_TIMEOUT_MS);
+    assert.ok(poll.pollTimeoutOf(slow) < 30000, '单台超时永远短于它自己的轮询周期');
+});
+
+test('a slow poll cannot roll back a newer frame already recorded', async () => {
+    const global = makeContext();
+    const frameNew = Date.now();
+    const frameOld = frameNew - 5000;
+    /* 轮询本轮开始时的快照是旧口位；读到的又是更旧的一帧：
+     * 合并必须以当前运行态为准，并且不许用旧帧把 ant4 退回 ant3。 */
+    global.set('deviceRuntime', {
+        sw: {custom: {values: {ports: {in: 'ant4'}}, last_frame_ms: frameNew, last_report_ms: frameNew}}
+    });
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read() {
+            return {ok: true, raw: '{"data":{"ports":{"in":"ant3"}}}', at: frameOld};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const device = deviceOf('sw', 'switch', {
+        protocol: 'mqtt', connection: {host: 'h'},
+        fields: [{id: 'ports', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}}]
+    });
+    await poll.pollCustoms(global, [device], new Date(frameNew + 100));
+    const entry = global.get('deviceRuntime').sw;
+    assert.deepEqual(entry.custom.values.ports, {in: 'ant4'}, '旧帧不能把已确认的新口位覆盖回去');
+    assert.equal(entry.custom.last_frame_ms, frameNew, '帧时间也不许回退');
+});
+
+test('a read budget caps the adapter timeout from the connection item', async () => {
+    const seen = [];
+    registry.setAdapters({mqtt: {
+        async send() { return {ok: true}; },
+        async read(connection, spec) {
+            seen.push(spec.timeoutMs);
+            await new Promise(resolve => setTimeout(resolve, Math.min(Number(spec.timeoutMs) || 0, 200)));
+            return {ok: false, error: 'transport-timeout'};
+        },
+        async subscribe() { return () => {}; },
+        async probe() { return {ok: true}; },
+        close() {}, closeAll() {}
+    }});
+    const device = deviceOf('budget', 'swr', {
+        protocol: 'mqtt', connection: {host: 'h', timeout_ms: 15000},
+        fields: [{id: 'swr', data_type: 'f32', read: {state_topic: 'heartbeat', json_path: 'data.swr'}}]
+    });
+    const started = Date.now();
+    const result = await kernel.read({device, values: {}, timeoutMs: 400});
+    assert.equal(result.ok, false);
+    assert.ok(seen.length >= 1 && seen[0] <= 400,
+        '调用方给了 400ms 预算，不能按连接项的 15 秒去等，实际 ' + seen[0]);
+    assert.ok(Date.now() - started < 1200, '一次读的时间要落在预算内');
 });
 
 /* -------------------------------------------------------------- service */
