@@ -1336,3 +1336,117 @@ test('原天线只取「已回读确认」的那一副，未回读期间不把�
     /* 保鲜逻辑与分档键未变。 */
     assert.match(op, /nextSuccessNotice\(antSwitchNotice, \{/);
 });
+
+/* ---------------- 联动结论行：{原天线} → {目标天线}（现场 5 副天线名） ---------------- */
+
+test('结论行写成「原 → 目标」：不重复波段、不带 reason 字样、无来源时降级', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {'op.station.linkSwitchTo': '切换到 {ant}'};
+    const t = (key, params) => (dict[key] || key).replace('{ant}', (params && params.ant) || '');
+    /* 现场实际的五副天线名（v0.4.30 只读取证）。 */
+    const FIELD = ['10M 5EL', '15M 4EL', '80M V', '40M 2EL', '20M 3EL'];
+
+    const line = notice.linkSwitchLine(t, {
+        reason: 'single-band', band: '80m',
+        antenna_name: '80M V', from_antenna_name: '40M 2EL'
+    });
+    assert.equal(line, '40M 2EL → 80M V');
+    /* 波段不许再拼一次（现场原写法是「切到单频段天线 80M → 80M V」）。 */
+    assert.ok(!line.includes('80M → 80M'), '波段重复：' + line);
+    assert.ok(!line.includes('切到单频段天线'), 'reason 不进主句：' + line);
+    assert.ok(!/\b80M\b.*\b80m\b/i.test(line));
+
+    /* 五副天线两两组合都只出现一次波段前缀。 */
+    for (const from of FIELD) {
+        for (const to of FIELD) {
+            const text = notice.linkSwitchLine(t, {reason: 'preferred',
+                antenna_name: to, from_antenna_name: from});
+            if (from === to) {
+                assert.equal(text, '切换到 ' + to, 'from===to 不许写成 A → A');
+                continue;
+            }
+            assert.equal(text, from + ' → ' + to);
+            const band = to.split(' ')[0];
+            assert.equal(text.split(band).length - 1, 1, '目标波段只能出现一次：' + text);
+        }
+    }
+
+    /* 降级一：原天线未知（首次 / 页面刚开）。 */
+    assert.equal(notice.linkSwitchLine(t, {reason: 'only', antenna_name: '80M V'}),
+        '切换到 80M V');
+    /* 降级二：只有 id 没有名字时也按 id 降级，不编造名字。 */
+    assert.equal(notice.linkSwitchLine(t, {reason: 'single-band', antenna_id: 'ant-80'}),
+        '切换到 ant-80');
+    /* 目标都没有：返回空串，由调用方回落到 reason 文案。 */
+    assert.equal(notice.linkSwitchLine(t, {reason: 'single-band'}), '');
+
+    /* 三类原因都走同一句格式。 */
+    for (const reason of ['single-band', 'only', 'preferred']) {
+        assert.equal(notice.linkSwitchLine(t, {reason, antenna_name: '80M V',
+            from_antenna_name: '20M 3EL'}), '20M 3EL → 80M V');
+    }
+});
+
+test('结论行的原天线由服务端给出：从 routed_by 反查，切完立刻写进 last', async () => {
+    const bandLink = require('../lib/devices/band-link.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const state = {seats: {S1: {enabled: true, operator: 'BG7TVF'}}};
+    const antennas = [
+        /* 席位此刻接在 40M 2EL 上（routed_by 来自 ownership 投影）。 */
+        {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+        {id: 'ant-80', name: '80M V', bands: ['80m'], routed_by: []}
+    ];
+    const routed = [];
+    const result = await bandLink.tick({
+        now, state,
+        seats: [{seat: 'S1', band: '80m', online: true,
+            reachable: ['ant-40', 'ant-80']}],
+        antennas,
+        route: async request => {
+            routed.push(request);
+            return {status: 200, payload: {ok: true}, sql: [], broadcast: null};
+        }
+    });
+    assert.equal(routed.length, 1, '换波段必须真的下发一次');
+    assert.equal(routed[0].antenna_id, 'ant-80');
+    const last = state.seats.S1.last;
+    assert.equal(last.reason, 'single-band');
+    assert.equal(last.antenna_name, '80M V', '目标天线名');
+    assert.equal(last.from_antenna_name, '40M 2EL', '原天线必须记进 last，结论行才画得出 A → B');
+    assert.equal(last.from_antenna_id, 'ant-40');
+
+    /* 已经在本波段天线上（already）：来源与目标同一副，不许留成 A → A 的原料。 */
+    const state2 = {seats: {S1: {enabled: true}}};
+    await bandLink.tick({
+        now, state: state2,
+        seats: [{seat: 'S1', band: '80m', online: true, reachable: ['ant-80']}],
+        antennas: [{id: 'ant-80', name: '80M V', bands: ['80m'], routed_by: ['S1']}],
+        route: async () => ({status: 200, payload: {ok: true}})
+    });
+    const last2 = state2.seats.S1.last;
+    assert.equal(last2.reason, 'already');
+    assert.equal(last2.from_antenna_name, '', '目标自己不算来源');
+
+    /* 下发失败/未回执分支也要保留原天线（结论行会从「切换」变成黄字，但仍要一致）。 */
+    const state3 = {seats: {S1: {enabled: true}}};
+    await bandLink.tick({
+        now, state: state3,
+        seats: [{seat: 'S1', band: '15m', online: true, reachable: ['ant-40', 'ant-15']}],
+        antennas: [
+            {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+            {id: 'ant-15', name: '15M 4EL', bands: ['15m'], routed_by: []}
+        ],
+        route: async () => ({status: 500, payload: {ok: false, error: 'boom'}})
+    });
+    assert.equal(state3.seats.S1.last.reason, 'route-failed');
+    assert.equal(state3.seats.S1.last.from_antenna_name, '40M 2EL');
+
+    /* 结论行的文案拼装只有一个入口：页面不许自己再拼 band / reason。 */
+    const op = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    assert.match(op, /const line = linkSwitchLine\(t, \{/);
+    assert.ok(!op.includes("reason + band + ' → ' + antenna"), '旧写法必须删掉');
+    /* reason 只进 tooltip。 */
+    assert.match(op, /function linkNoteTitle\(entry\)/);
+    assert.match(op, /title="' \+ esc\(linkNoteTitle\(entry\)\)/);
+});

@@ -7219,6 +7219,8 @@ const OP_I18N = {
         'op.station.reason.already': '已接在本频段天线上',
         'op.station.reason.occupied': '该频段天线正被其它席位占用',
         'op.station.reason.single-band': '切到单频段天线',
+        /* 结论行的主句只写「原天线 → 目标天线」，这句只用于「原天线未知」的降级。 */
+        'op.station.linkSwitchTo': '切换到 {ant}',
         'op.station.reason.only': '该频段只有这一副天线',
         'op.station.reason.preferred': '按优先天线切换',
         'op.station.reason.ambiguous': '候选天线多副且未设优先天线',
@@ -8079,6 +8081,7 @@ const OP_I18N = {
         'op.station.reason.already': 'Already on an antenna for this band',
         'op.station.reason.occupied': "Another seat holds that band's antennas",
         'op.station.reason.single-band': 'Switched to the single-band antenna',
+        'op.station.linkSwitchTo': 'Switched to {ant}',
         'op.station.reason.only': 'Only one antenna for that band',
         'op.station.reason.preferred': 'Switched by preferred antenna',
         'op.station.reason.ambiguous': 'Several candidates, none marked preferred',

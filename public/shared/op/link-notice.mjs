@@ -84,6 +84,25 @@ export function successText(t, info) {
         {ant: to});
 }
 
+/** 结论行里「真的切了天线」的三类原因。 */
+export const LINK_SWITCH_REASONS = ['single-band', 'only', 'preferred'];
+
+/**
+ * 切换结论行：`{原天线} → {目标天线}`。
+ *
+ * 目标天线名本身已含波段（现场就是「80M V」），过去还在前面拼一次 `band`，
+ * 于是出现「切到单频段天线 80M → 80M V」：波段重复、而且完全没有原天线。
+ * 原天线未知（首次、刚开页面、上一条没留来源）时降级成「切换到 {目标}」，
+ * 不编造来源；来源与目标同一副也不写「A → A」。
+ */
+export function linkSwitchLine(t, last) {
+    const source = last || {};
+    const to = String(source.antenna_name || source.antenna_id || '');
+    const from = String(source.from_antenna_name || source.from_antenna_id || '');
+    if (from && to && from !== to) return from + ' → ' + to;
+    return to ? t('op.station.linkSwitchTo', {ant: to}) : '';
+}
+
 /** 「设备已回执」档的保鲜期：这段时间内不许被「（回读已确认）」改写。
  *
  * 手动点击时 ACK 与回读确认几乎同时到（实测 0.36s 先出「（设备已回执）」、

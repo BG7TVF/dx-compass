@@ -32,7 +32,7 @@ import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, bandBlockedMessage,
     linkNoticeForMessage, nextSuccessNotice, rejectNotice,
-    successText} from '../../shared/op/link-notice.mjs?v=1.2.1';
+    linkSwitchLine, LINK_SWITCH_REASONS as LINK_SWITCH_REASONS_SHARED, successText} from '../../shared/op/link-notice.mjs?v=1.3.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -2528,6 +2528,18 @@ export function createOpPage(ctx) {
         noteLinkRejection(entry.last);
     }
 
+    /* 需要「原 → 目标」写法的结论：都是「真的切了天线」。 */
+    const LINK_SWITCH_REASONS = LINK_SWITCH_REASONS_SHARED;
+
+    /** 切换依据（single-band/only/preferred）只进 tooltip，不占主句。 */
+    function linkNoteTitle(entry) {
+        const last = entry && entry.last;
+        if (!last || !last.reason || !LINK_SWITCH_REASONS.includes(last.reason)) return '';
+        const key = 'op.station.reason.' + last.reason;
+        const label = t(key);
+        return label === key ? String(last.reason) : label;
+    }
+
     function linkNoteText(entry) {
         /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
          * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
@@ -2563,10 +2575,17 @@ export function createOpPage(ctx) {
         const reason = label === key ? last.reason : label;
         const band = last.band ? ' ' + String(last.band).toUpperCase() : '';
         const antenna = deviceLabel(last.antenna_name || last.antenna_id || '');
-        if (['single-band', 'only', 'preferred'].includes(last.reason)) {
-            return reason + band + ' → ' + antenna;
+        /* 切换结论只写「{原天线} → {目标天线}」：天线名本身已带波段（现场就是
+         * 「80M V」），再拼一次 band 就成了「80M → 80M V」这种重复；reason
+         * （切到单频段天线/优先天线…）也不进主句，改挂 tooltip 说明依据。 */
+        if (LINK_SWITCH_REASONS.includes(last.reason)) {
+            const line = linkSwitchLine(t, {
+                antenna_name: antenna,
+                from_antenna_name: deviceLabel(last.from_antenna_name || last.from_antenna_id || '')
+            });
+            return line || reason;
         }
-        if (last.reason === 'already') return reason + band + ' · ' + antenna;
+        if (last.reason === 'already') return reason + (antenna ? ' · ' + antenna : '');
         return reason + band + (antenna ? ' · ' + antenna : '');
     }
 
@@ -2699,7 +2718,8 @@ export function createOpPage(ctx) {
             '<div class="op-station-note ' + (seatSwitchUnconfirmed()
                 ? 'warn'
                 : (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '')) +
-            '" id="opStationNote">' + esc(seatKnown
+            '" id="opStationNote"' + (linkNoteTitle(entry)
+                ? ' title="' + esc(linkNoteTitle(entry)) + '"' : '') + '>' + esc(seatKnown
                 ? linkNoteText(entry)
                 : t('op.station.linkUnbound')) + '</div>';
         const card = host.closest('.op-station-card');
