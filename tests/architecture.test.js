@@ -1403,8 +1403,8 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
         '定义一次 + 快照确认与服务端推送各调用一次');
     assert.ok(!op.includes('op.antswitch.switched'), '旧的无回执后缀文案不能再回来');
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.53)/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.55)/);
     assert.match(html, /js\/i18n\.js\?v=2\.4\.52/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.54/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.55/);
 });

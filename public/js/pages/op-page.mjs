@@ -2218,6 +2218,9 @@ export function createOpPage(ctx) {
         note.textContent = show ? show.text : '';
         note.classList.toggle('op-antswitch-pending',
             !!show && (show.level === 'warn' || show.level === 'pending'));
+        /* warn 单独留一个类：联动拒绝/波段拦截这类「结论型黄字」要能被断言，
+         * 也让样式与 pending（过程状态）区分开。 */
+        note.classList.toggle('warn', !!show && show.level === 'warn');
         note.classList.toggle('bad', !!show && show.level === 'bad');
         note.classList.toggle('good', !!show && show.level === 'good');
     }
@@ -2227,6 +2230,18 @@ export function createOpPage(ctx) {
         if (!host) return;
         const note = $('#opAntSwitchNote');
         const antEmpty = key => {
+            antSwitchUnconfirmed = false;
+            antSwitchAcked = false;
+            host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
+            /* 该波段没有可用天线时，卡片会被换成一句空态；但「为什么不切」
+             * （联动拒绝 link / 波段拦截 band）必须留着——清掉它，操作员就只剩
+             * 一句「本波段无可用天线」，看不出是联动被拒还是自己没点。 */
+            const keepNotice = !!antSwitchNotice && (antSwitchNotice.kind === 'link'
+                || antSwitchNotice.kind === 'band');
+            if (keepNotice) {
+                paintAntSwitchNote();
+                return;
+            }
             if (note) {
                 note.textContent = '';
                 note.classList.remove('op-antswitch-pending');
@@ -2234,9 +2249,6 @@ export function createOpPage(ctx) {
                 note.classList.remove('good');
                 antSwitchNotice = null;
             }
-            antSwitchUnconfirmed = false;
-            antSwitchAcked = false;
-            host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
         };
         const snapshot = deviceSnapshot();
         if (!snapshot) {

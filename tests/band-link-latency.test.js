@@ -922,3 +922,47 @@ test('广播到达即渲染：报文→DOM 同一拍，不等快照也不留定�
         last: {band: '40m', reason: 'no-antenna', ts: '2026-03-01T12:00:00.000Z'}}).duplicated, true);
     assert.equal(seenKey, 'no-antenna|2026-03-01T12:00:00.000Z');
 });
+
+/* ---------------- 拒绝链路的「发出端」：判定 → 广播体 → WS 节点 ---------------- */
+
+test('拒绝轮广播真的接到 WS 节点上（flow 发出端不打折）', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const flow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'flow.json'), 'utf8'));
+    const node = flow.find(item => item.id === 'dxdev00000000b3');
+    assert.ok(node, 'band-link 执行节点必须在');
+    assert.equal(node.outputs, 2, 'band-link 节点必须有两个出口：审计 + 广播');
+    assert.ok(node.wires[1].includes('dxc000000000000e'), '第二个出口必须接到 WS 广播节点');
+    const ws = flow.find(item => item.id === 'dxc000000000000e');
+    assert.equal(ws.type, 'websocket out');
+    /* 广播体必须由 bandLinkTick 的返回值构造：拒绝轮（actions 为空）也一样。 */
+    assert.match(node.func, /const broadcast = result\.broadcast/);
+    assert.match(node.func, /return \[write, broadcast\];/);
+    /* 打点：拒绝轮也要在日志里看得见原因（现场靠这一行定位）。 */
+    assert.match(node.func, /item\.reason/);
+});
+
+test('版本位一条链：index.html → main.mjs → op-page.mjs 同版本', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.join(__dirname, '..');
+    const index = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
+    const main = fs.readFileSync(path.join(root, 'public', 'js', 'main.mjs'), 'utf8');
+    const mainPin = /js\/main\.mjs\?v=([\d.]+)/.exec(index);
+    const opPin = /pages\/op-page\.mjs\?v=([\d.]+)/.exec(main);
+    assert.ok(mainPin && opPin, 'index.html 与 main.mjs 的版本位都要在');
+    assert.equal(mainPin[1], opPin[1],
+        'main.mjs 与 op-page.mjs 必须同版本位，否则老浏览器只换掉其中一份');
+    /* 本版必须高于修 no-antenna 提示之前的 2.4.54，老缓存才会失效。 */
+    assert.ok(Number(opPin[1].split('.').pop()) >= 55, '版本位要升到含本次修复的一档');
+});
+
+test('波段无可用天线时，卡片空态不许把联动拒绝的黄字清掉', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const op = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    assert.match(op, /const keepNotice = !!antSwitchNotice && \(antSwitchNotice\.kind === 'link'/);
+    assert.match(op, /if \(keepNotice\) \{\s*paintAntSwitchNote\(\);\s*return;\s*\}/);
+    /* 清空提示只该发生在没有结论的时候。 */
+    assert.match(op, /antSwitchNotice = null;\s*\}\s*\};/);
+});
