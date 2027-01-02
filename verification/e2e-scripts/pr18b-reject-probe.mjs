@@ -1,0 +1,30 @@
+import {chromium} from 'playwright-core';
+import dgram from 'node:dgram';
+const BASE='http://127.0.0.1:57585';
+const r=await fetch(BASE+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:'admin',password:'DxE2ePass123'})});
+const sid=(r.headers.getSetCookie().find(i=>i.startsWith('dx_sid='))||'').split(';')[0].split('=')[1];
+const browser=await chromium.launch({executablePath:'/opt/google/chrome/chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+const ctx=await browser.newContext({viewport:{width:1600,height:950}});
+await ctx.addCookies([{name:'dx_sid',value:sid,domain:'127.0.0.1',path:'/'}]);
+const page=await ctx.newPage();
+await page.goto(BASE+'/',{waitUntil:'domcontentloaded'});
+await page.waitForSelector('#btnMenu',{timeout:30000});
+await page.waitForTimeout(1500);
+await page.click('#btnMenu'); await page.click('#btnOpView');
+await page.waitForSelector('[data-op-ant-route]',{timeout:30000});
+await page.selectOption('#opSeat','S1').catch(()=>{});
+await page.waitForTimeout(1500);
+const xml='<RadioInfo><StationName>PC-A</StationName><ComputerName>PC-A</ComputerName><RadioNr>1</RadioNr><RadioName>IC-7610</RadioName><Freq>50100</Freq><Mode>CW</Mode><OpCall>BG7TV</OpCall><IsTransmitting>False</IsTransmitting><IsSplit>False</IsSplit></RadioInfo>';
+const s=dgram.createSocket('udp4'); s.send(Buffer.from(xml),12060,'127.0.0.1',()=>s.close());
+const hits=[];
+for (let i=0;i<40;i+=1){await page.waitForTimeout(200);
+  const found=await page.evaluate(()=>{const out=[];document.querySelectorAll('body *').forEach(el=>{
+    if(el.children.length) return; const t=(el.textContent||'').replace(/\s+/g,' ').trim();
+    if(/没有可用天线|未下发/.test(t)) out.push({id:el.id,cls:String(el.className).slice(0,40),t:t.slice(0,60)});});
+    return out;});
+  if(found.length) hits.push({t:i*200,found:found.slice(0,2)});
+}
+console.log('HITS', JSON.stringify(hits.slice(0,3)));
+console.log('COUNT', hits.length);
+await page.screenshot({path:'/tmp/dx-e2e/evidence/pr18b-reject.png'});
+await browser.close();

@@ -1,0 +1,12 @@
+  duration_ms: 2.498464
+  type: 'test'
+  ...
+1..308
+# tests 308
+# suites 0
+# pass 308
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10877.216617
