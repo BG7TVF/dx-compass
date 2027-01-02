@@ -1,0 +1,38 @@
+{
+ "timeline": [
+  {
+   "t": 19,
+   "text": "",
+   "cls": "op-bottom-note"
+  },
+  {
+   "t": 40,
+   "text": "已切换到 ANT 20m（设备已回执）",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "t": 6079,
+   "text": "",
+   "cls": "op-bottom-note"
+  },
+  {
+   "t": 6460,
+   "text": "已切换到 ANT 20m（设备已回执）",
+   "cls": "op-bottom-note good"
+  }
+ ],
+ "frames": [
+  {
+   "t": 1798883691528,
+   "action": "switch-verified",
+   "antenna_id": "ant-20",
+   "acked": true
+  }
+ ],
+ "responses": [
+  {
+   "t": 1798883691531,
+   "status": 202
+  }
+ ]
+}

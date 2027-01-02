@@ -1,0 +1,27 @@
+
+==== 夹具 ====
+route ant-40 202
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.57","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.57","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.1.0"]
+
+==== 手动点击天线（20m → ant-20） ====
+手动时间轴 [{"t":19,"text":"","cls":"op-bottom-note"},{"t":360,"text":"已切换到 ANT 20m（设备已回执）","cls":"op-bottom-note good"}]
+命令响应 [{"t":1798883557612,"status":202,"target":"ant-20"}]
+VERDICT 1a 0.3–1.2s 内稳定停留在「设备已回执」 FAIL {"windowTexts":["","已切换到 ANT 20m（设备已回执）"]}
+VERDICT 1b 约 1.5s 后自然切到「回读已确认」 FAIL {"ackAt":360}
+VERDICT 1c 2 秒窗口内文本变化 ≤1 次 FAIL {"changesIn2s":2,"timeline":[{"t":19,"text":"","cls":"op-bottom-note"},{"t":360,"text":"已切换到 ANT 20m（设备已回执）","cls":"op-bottom-note good"}]}
+
+==== 联动换波段 ====
+同步 {"freq":7020,"name":"ANT 40m","publish":111,"verified":179,"greenAt":-36,"text":"已切换到 ANT 40m（回读已确认）","cls":"op-bottom-note good"}
+同步 {"freq":144200,"name":"ANT 2m","publish":104,"verified":177,"greenAt":-48,"text":"已切换到 ANT 2m（回读已确认）","cls":"op-bottom-note good"}
+同步 {"freq":21020,"name":"ANT 15m","publish":104,"verified":73,"greenAt":-17,"text":"已切换到 ANT 15m（回读已确认）","cls":"op-bottom-note good"}
+VERDICT 2a 报文→发布 ≤300ms PASS {"rows":[111,104,104]}
+VERDICT 2b 端到端 ≤1s PASS {"rows":[179,177,73]}
+VERDICT 2c 绿字与 verified 同步（≤200ms） PASS {"rows":[-36,-48,-17]}
+VERDICT 2d 联动文案为「回读已确认」且不出现「设备已回执」 PASS {"texts":["已切换到 ANT 40m（回读已确认）","已切换到 ANT 2m（回读已确认）","已切换到 ANT 15m（回读已确认）"]}
+
+==== no-antenna 拒绝 ====
+拒绝 toast 1 ["6M 该频段没有本席位可达的天线"]
+VERDICT 3a 拒绝仍只弹一次 toast PASS {"toasts":1}
+VERDICT 3b 拒绝黄字仍在 PASS {"text":"6M 该频段没有本席位可达的天线"}
+VERDICT 4 实际加载 main/op-page 均为 2.4.57 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.57","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.57","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.1.0"]}
+DONE 7/10

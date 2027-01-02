@@ -1,0 +1,167 @@
+{
+ "timeline": [
+  {
+   "t": 19,
+   "text": "",
+   "cls": "op-bottom-note"
+  },
+  {
+   "t": 360,
+   "text": "已切换到 ANT 20m（设备已回执）",
+   "cls": "op-bottom-note good"
+  }
+ ],
+ "windowTexts": [
+  "",
+  "已切换到 ANT 20m（设备已回执）"
+ ],
+ "changesIn2s": 2,
+ "cmdResponses": [
+  {
+   "t": 1798883557612,
+   "status": 202,
+   "target": "ant-20"
+  }
+ ],
+ "runs": [
+  {
+   "freq": 7020,
+   "name": "ANT 40m",
+   "publish": 111,
+   "verified": 179,
+   "greenAt": -36,
+   "text": "已切换到 ANT 40m（回读已确认）",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "freq": 144200,
+   "name": "ANT 2m",
+   "publish": 104,
+   "verified": 177,
+   "greenAt": -48,
+   "text": "已切换到 ANT 2m（回读已确认）",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "freq": 21020,
+   "name": "ANT 15m",
+   "publish": 104,
+   "verified": 73,
+   "greenAt": -17,
+   "text": "已切换到 ANT 15m（回读已确认）",
+   "cls": "op-bottom-note good"
+  }
+ ],
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.57",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.57",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.1.0"
+ ],
+ "verdicts": [
+  {
+   "name": "1a 0.3–1.2s 内稳定停留在「设备已回执」",
+   "ok": false,
+   "detail": {
+    "windowTexts": [
+     "",
+     "已切换到 ANT 20m（设备已回执）"
+    ]
+   }
+  },
+  {
+   "name": "1b 约 1.5s 后自然切到「回读已确认」",
+   "ok": false,
+   "detail": {
+    "ackAt": 360
+   }
+  },
+  {
+   "name": "1c 2 秒窗口内文本变化 ≤1 次",
+   "ok": false,
+   "detail": {
+    "changesIn2s": 2,
+    "timeline": [
+     {
+      "t": 19,
+      "text": "",
+      "cls": "op-bottom-note"
+     },
+     {
+      "t": 360,
+      "text": "已切换到 ANT 20m（设备已回执）",
+      "cls": "op-bottom-note good"
+     }
+    ]
+   }
+  },
+  {
+   "name": "2a 报文→发布 ≤300ms",
+   "ok": true,
+   "detail": {
+    "rows": [
+     111,
+     104,
+     104
+    ]
+   }
+  },
+  {
+   "name": "2b 端到端 ≤1s",
+   "ok": true,
+   "detail": {
+    "rows": [
+     179,
+     177,
+     73
+    ]
+   }
+  },
+  {
+   "name": "2c 绿字与 verified 同步（≤200ms）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     -36,
+     -48,
+     -17
+    ]
+   }
+  },
+  {
+   "name": "2d 联动文案为「回读已确认」且不出现「设备已回执」",
+   "ok": true,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（回读已确认）",
+     "已切换到 ANT 2m（回读已确认）",
+     "已切换到 ANT 15m（回读已确认）"
+    ]
+   }
+  },
+  {
+   "name": "3a 拒绝仍只弹一次 toast",
+   "ok": true,
+   "detail": {
+    "toasts": 1
+   }
+  },
+  {
+   "name": "3b 拒绝黄字仍在",
+   "ok": true,
+   "detail": {
+    "text": "6M 该频段没有本席位可达的天线"
+   }
+  },
+  {
+   "name": "4 实际加载 main/op-page 均为 2.4.57",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.57",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.57",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.1.0"
+    ]
+   }
+  }
+ ]
+}
