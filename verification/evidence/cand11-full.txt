@@ -1,0 +1,3 @@
+# tests 1096
+# pass 1096
+# fail 0
