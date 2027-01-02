@@ -1,0 +1,67 @@
+
+==== 7 缓存版本位 ====
+VERDICT 7a 入口引用新版本位（main 2.4.43 / i18n 2.4.34 / op.css 1.6.11） PASS {}
+VERDICT 7b main 内 import 提升到 op-page 2.4.43 / devices-page 2.4.17 PASS {}
+VERDICT 7c 新版本位后面是新内容 PASS {}
+VERDICT 7d 旧版本位 URL 取不到旧内容 PASS {}
+
+==== 夹具 ====
+matrix-drag 201
+ant-drag 201
+ant-del 201
+
+==== 1 断线后画布与属性面板都显示离线 ====
+sw-d6-long 卡片 {"foot":"\n                \n                通信中断（设备无响应（超时））\n                最近上报 04:02:24\n                \n            ","text":"CX D6 停报切换器 通信中断（设备无响应（超时）） 最近上报 04:02:24"}
+VERDICT 1a 画布卡片写离线/通信中断，不写在线 PASS {"cardView":{"foot":"\n                \n                通信中断（设备无响应（超时））\n                最近上报 04:02:24\n                \n            ","text":"CX D6 停报切换器 通信中断（设备无响应（超时）） 最近上报 04:02:24"}}
+面板 "编辑设备 CX切换器 名称 接入方式不接入（仅登记）原厂协议自定义设备 输出端口数 协议定义 协议Modbus TCPModbus RTU（串口/串口服务器）串口服务器透传MQTTHTTP / REST私有 TCP私有 UDP 官方协议预设 （不使用预设） dx-json-switch ACK 地址MQTT 端口主题前缀用户名密码 / 令牌轮询间隔（毫秒） 最少必填：地址 + 端口（Modbus 还需从站号）；示例：Modbus TCP"
+VERDICT 1b 属性面板同口径显示离线/通信中断 FAIL {"snippet":"编辑设备 CX切换器 名称 接入方式不接入（仅登记）原厂协议自定义设备 输出端口数 协议定义 协议Modbus TCPModbus RTU（串口/串口服务器）串口服务器透传MQTTHTTP / REST私有 TCP私有 UDP 官方协议预设 （不使用预设） dx-json-switch ACK 地址MQTT 端口主题前缀用户名密码 / 令牌轮询间隔（毫秒） "}
+
+==== 5 状态文案不重复 ====
+VERDICT 5a 不再出现「在线 · 在线」/「在线 · 离线」 PASS {"head":"编辑设备 CX切换器 名称 "}
+
+==== 7 预设 ACK 默认勾选 ====
+VERDICT 7e 新建预设默认勾选 ACK PASS {"checked":true}
+
+==== 7 拖动端口连线 ====
+VERDICT 7f 端口拖拽命中并建线 PASS {"link":{"link_id":"rf:ant-drag:in~matrix-drag:out1","a_device":"ant-drag","a_port":"in","b_device":"matrix-drag","b_port":"out1","created_ts":"2027-01-01T20:08:44.551Z"}}
+
+==== 7 删除设备 ====
+VERDICT 7g 有选择→确认框→toast→设备消失 PASS {"delToast":"设备已删除"}
+
+==== OP：席位 1（20m） ====
+VERDICT OP-0 席位 1 列出可达天线 PASS {"ids":["ant-20","ant-40x","ant-6","ant-d6"]}
+
+==== 3 选中天线底色 ====
+当前接通 [{"id":"ant-20","current":true,"pressed":"true","background":"rgb(0, 229, 255)"},{"id":"ant-d6","current":true,"pressed":"true","background":"rgb(0, 229, 255)"}]
+VERDICT 3a 选中底色是强调色而非 rgb(231,76,60) PASS {"current":[{"id":"ant-20","current":true,"pressed":"true","background":"rgb(0, 229, 255)"},{"id":"ant-d6","current":true,"pressed":"true","background":"rgb(0, 229, 255)"}]}
+
+==== 6 ACK + 回读成功 → 绿色成功态 ====
+ant-d6 {"status":202,"note":"指令已发送","cls":"op-bottom-note","inline":"","inlineClass":"op-device-result"}
+VERDICT 6a 服务端回执带 ack:true FAIL {}
+VERDICT 6b 界面写「设备已回执，切换成功」 FAIL {"note":"指令已发送","inline":""}
+VERDICT 6c 成功态是绿色（good） FAIL {"noteClass":"op-bottom-note","inlineClass":"op-device-result"}
+
+==== 2 回读确认后不再「已回执·未回读」 ====
+采样 [{"note":"","cls":"op-bottom-note"},{"note":"","cls":"op-bottom-note"},{"note":"","cls":"op-bottom-note"}]
+VERDICT 2a OP 不再显示「已回执·未回读」/「未回执」 PASS {"samples":[{"note":"","cls":"op-bottom-note"},{"note":"","cls":"op-bottom-note"},{"note":"","cls":"op-bottom-note"}]}
+VERDICT 2b 与设备页同口径（verified=true、unconfirmed=false） FAIL {"verified":false,"unconfirmed":true}
+VERDICT 2c 设备页写「回读已确认」 FAIL {"ctrl":"在线·未回读 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 已回执·未回读 · 已下发 in→ant1 · 最后回读 2027-01-01T20:08:45.419Z ·"}
+
+==== 4 band-mismatch 黄色提示 ====
+mismatch {"status":409,"error":"band-mismatch","note":"该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note op-antswitch-pending"}
+VERDICT 4a 服务端按 band-mismatch 拒绝（4xx） PASS {"status":409}
+VERDICT 4b 界面写黄色「该波段没有可用天线，未下发」 PASS {"note":"该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note op-antswitch-pending"}
+VERDICT 4c 不再出现「指令发送失败」 PASS {"note":"该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"}
+
+==== 7 表外频率「天线」-- ====
+表外 {"label":"天线","value":"--","title":"当前频率不在已知波段内"}
+VERDICT 7h 表外频率「天线」为 -- 且给原因 PASS {"antCell":{"label":"天线","value":"--","title":"当前频率不在已知波段内"}}
+
+==== 7 未绑席位提示 ====
+未绑席位 {"exists":true,"text":"电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线","hidden":false}
+VERDICT 7i 未绑席位时天线卡仍显示并说明缺哪一步 PASS {"unbound":{"exists":true,"text":"电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线","hidden":false}}
+console errors ["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 409 (Conflict)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+VERDICT X 无模块/脚本错误 PASS {"errors":["console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)","console: Failed to load resource: the server responded with a status of 400 (Bad Request)"]}
+
+SUMMARY {"total":24,"pass":18,"fail":6}
+FAILED 1b 属性面板同口径显示离线/通信中断 | 6a 服务端回执带 ack:true | 6b 界面写「设备已回执，切换成功」 | 6c 成功态是绿色（good） | 2b 与设备页同口径（verified=true、unconfirmed=false） | 2c 设备页写「回读已确认」

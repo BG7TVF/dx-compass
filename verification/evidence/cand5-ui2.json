@@ -1,0 +1,266 @@
+{
+  "results": [
+    {
+      "name": "7a-1 每个「当前接通」按钮都带 is-current 且 aria-pressed=true，含 ant-20",
+      "ok": true,
+      "detail": {
+        "currentChips": [
+          {
+            "id": "ant-20",
+            "current": true,
+            "pressed": "true",
+            "cls": "op-antswitch-btn occupied is-current"
+          }
+        ]
+      }
+    },
+    {
+      "name": "7a-2 选中态靠强调色描边，不靠红色背景",
+      "ok": false,
+      "detail": {
+        "outline": "rgb(0, 229, 255) solid 2px",
+        "outlineColor": "rgb(0, 229, 255)",
+        "background": "rgb(231, 76, 60)"
+      }
+    },
+    {
+      "name": "6b-1 表外频率时「天线」为 -- 且 title 说明原因",
+      "ok": true,
+      "detail": {
+        "oobCell": {
+          "label": "天线",
+          "value": "--",
+          "title": "当前频率不在已知波段内"
+        }
+      }
+    },
+    {
+      "name": "6c-1 当前波段没有覆盖天线时「天线」为 -- 且 title 说明原因",
+      "ok": true,
+      "detail": {
+        "mismatchCell": {
+          "label": "天线",
+          "value": "--",
+          "title": "该频段没有本席位可达的天线"
+        }
+      }
+    },
+    {
+      "name": "7b-1 服务端按 band-mismatch 拒绝",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "error": "band-mismatch"
+      }
+    },
+    {
+      "name": "7b-2 界面写黄色「该波段没有可用天线，未下发」",
+      "ok": false,
+      "detail": {
+        "note": "指令发送失败 · 该天线不支持 20m，可用 6m",
+        "cls": "op-bottom-note bad"
+      }
+    },
+    {
+      "name": "7b-3 界面不再写「指令发送失败」",
+      "ok": false,
+      "detail": {
+        "note": "指令发送失败 · 该天线不支持 20m，可用 6m"
+      }
+    },
+    {
+      "name": "3a-1 旧的红色失败提示在 30 秒左右自动撤掉",
+      "ok": true,
+      "detail": {
+        "transition": {
+          "t": 30084,
+          "note": "通路命令已下发，设备尚未回读证实",
+          "cls": "op-bottom-note op-antswitch-pending"
+        }
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "t": 1002,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 2004,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 3024,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 4026,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 5029,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 6032,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 7035,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 8037,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 9040,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 10042,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 11044,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 12046,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 13049,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 14051,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 15053,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 16055,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 17058,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 18060,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 19063,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 20065,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 21067,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 22069,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 23071,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 24073,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 25075,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 26077,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 27079,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 28081,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 29083,
+      "note": "指令发送失败 · 该天线不支持 20m，可用 6",
+      "cls": "op-bottom-note bad",
+      "bad": true
+    },
+    {
+      "t": 30084,
+      "note": "通路命令已下发，设备尚未回读证实",
+      "cls": "op-bottom-note op-antswitch-pending",
+      "bad": false
+    }
+  ],
+  "errors": []
+}

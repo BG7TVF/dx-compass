@@ -1,0 +1,227 @@
+[
+ {
+  "name": "1A1 verified 在回读帧到达后 ≤0.5s",
+  "ok": true,
+  "detail": {
+   "label": "换口+0.3s",
+   "verifiedAt": 328,
+   "greenAt": 370,
+   "greenText": "设备已回执，切换成功",
+   "frameOffset": 314,
+   "verifiedMinusFrame": 14,
+   "greenMinusVerified": 42,
+   "unconfirmedFlash": 0
+  }
+ },
+ {
+  "name": "1A2 绿色在 verified 后 ≤0.5s",
+  "ok": true,
+  "detail": {
+   "label": "换口+0.3s",
+   "verifiedAt": 328,
+   "greenAt": 370,
+   "greenText": "设备已回执，切换成功",
+   "frameOffset": 314,
+   "verifiedMinusFrame": 14,
+   "greenMinusVerified": 42,
+   "unconfirmedFlash": 0
+  }
+ },
+ {
+  "name": "1B1 点当前口 0.18s 级确认（≤500ms）",
+  "ok": true,
+  "detail": {
+   "label": "点当前口",
+   "verifiedAt": 25,
+   "greenAt": 64,
+   "greenText": "设备已回执，切换成功",
+   "frameOffset": -6,
+   "verifiedMinusFrame": 31,
+   "greenMinusVerified": 39,
+   "unconfirmedFlash": 0
+  }
+ },
+ {
+  "name": "1B2 点当前口不出现「未回执」回退",
+  "ok": true,
+  "detail": {
+   "flash": 0
+  }
+ },
+ {
+  "name": "1B3 点当前口出绿色提示",
+  "ok": true,
+  "detail": {
+   "label": "点当前口",
+   "verifiedAt": 25,
+   "greenAt": 64,
+   "greenText": "设备已回执，切换成功",
+   "frameOffset": -6,
+   "verifiedMinusFrame": 31,
+   "greenMinusVerified": 39,
+   "unconfirmedFlash": 0
+  }
+ },
+ {
+  "name": "3A 202 响应带 readback_probe 六项",
+  "ok": false,
+  "detail": {
+   "probe": null,
+   "keys": null
+  }
+ },
+ {
+  "name": "3B 快照 switches[id].readback_probe 带六项",
+  "ok": true,
+  "detail": {
+   "probe": {
+    "probes": 0,
+    "since": 0,
+    "last_at": null,
+    "last_at_iso": null,
+    "last_error": null,
+    "cached": false,
+    "last_values": {},
+    "last_ms": 0,
+    "hit": true,
+    "at": 1798838176109
+   }
+  }
+ },
+ {
+  "name": "3C probes 计数与 since/last_at 语义正确",
+  "ok": false,
+  "detail": {
+   "probes": 0,
+   "since": 0,
+   "last_at": null,
+   "cached": false,
+   "values": {}
+  }
+ },
+ {
+  "name": "3D 无 ACK 设备：快照里仍有探针诊断且已命中",
+  "ok": false,
+  "detail": {
+   "probe": {
+    "probes": 0,
+    "since": 0,
+    "last_at": null,
+    "last_at_iso": null,
+    "last_error": null,
+    "cached": false,
+    "last_values": {},
+    "last_ms": 0,
+    "hit": true,
+    "at": 1798838187640
+   }
+  }
+ },
+ {
+  "name": "2A 12 秒窗口内 last_report 单调递增、ports 不回退",
+  "ok": true,
+  "detail": {
+   "regress": 0,
+   "adoptedAt": 29,
+   "samples": 110,
+   "last": {
+    "t": 11900,
+    "port": "ant2",
+    "lastReport": 1798838213270,
+    "verified": true,
+    "probe": 0
+   }
+  }
+ },
+ {
+  "name": "2B 滞后设备最终落到新口位并 verified",
+  "ok": true,
+  "detail": {
+   "adoptedAt": 29
+  }
+ },
+ {
+  "name": "R1 版本位 main/op-page 2.4.47、i18n 2.4.36、op.css 1.6.12",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "R2 轮询隔离：有/无死设备 verified 差 ≤100ms",
+  "ok": true,
+  "detail": {
+   "cleanTiming": [
+    64,
+    64
+   ],
+   "deadTiming": [
+    98,
+    68
+   ],
+   "isoDelta": 19,
+   "deadStates": [
+    {
+     "id": "dead-g1",
+     "online": false,
+     "error": "transport-timeout"
+    },
+    {
+     "id": "dead-g2",
+     "online": false,
+     "error": "transport-timeout"
+    }
+   ]
+  }
+ },
+ {
+  "name": "R3 band-mismatch 黄色且 13 秒不被顶掉",
+  "ok": true,
+  "detail": {
+   "first": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "last": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ },
+ {
+  "name": "R4 静默设备不出绿",
+  "ok": true,
+  "detail": {
+   "green": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读"
+  }
+ },
+ {
+  "name": "R5 静默设备保留黄色未回执文案",
+  "ok": true,
+  "detail": {
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending"
+  }
+ },
+ {
+  "name": "R6 电台卡与天线区同一句",
+  "ok": true,
+  "detail": {
+   "ant": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+  }
+ },
+ {
+  "name": "R7 ACK-only 帧不清零读数",
+  "ok": true,
+  "detail": {
+   "before": {
+    "state": "idle",
+    "ports": {
+     "in": "ant1"
+    },
+    "selected_out": 2
+   },
+   "after": {
+    "state": "idle",
+    "ports": {
+     "in": "ant1"
+    },
+    "selected_out": 2
+   }
+  }
+ }
+]

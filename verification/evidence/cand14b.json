@@ -1,0 +1,325 @@
+{
+ "results": [
+  {
+   "name": "1C route steps[0].readback_probe 六项齐全 + source=custom",
+   "ok": true,
+   "detail": {
+    "probe": {
+     "probes": 1,
+     "since": 1798838947760,
+     "last_at": 1798838947760,
+     "last_at_iso": "2027-01-01T21:29:07.760Z",
+     "last_error": null,
+     "cached": true,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "window_ms": 8000
+    }
+   }
+  },
+  {
+   "name": "1D 探针确实跑过：probes≥1、since>0、last_values 是最近一帧",
+   "ok": true,
+   "detail": {
+    "probe": {
+     "probes": 1,
+     "since": 1798838947760,
+     "last_at": 1798838947760,
+     "last_at_iso": "2027-01-01T21:29:07.760Z",
+     "last_error": null,
+     "cached": true,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "window_ms": 8000
+    }
+   }
+  },
+  {
+   "name": "1E route 202 顶层 readback_probe 与 steps 同源",
+   "ok": true,
+   "detail": {
+    "probe": {
+     "probes": 1,
+     "since": 1798838947760,
+     "last_at": 1798838947760,
+     "last_at_iso": "2027-01-01T21:29:07.760Z",
+     "last_error": null,
+     "cached": true,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "window_ms": 8000
+    }
+   }
+  },
+  {
+   "name": "1F 命中即确认：state=verified（202 里 verified 字段恒 false 属旧实现）",
+   "ok": true,
+   "detail": {
+    "state": "verified",
+    "ports": "ant2",
+    "stepVerified": false
+   }
+  },
+  {
+   "name": "3A 快照 readback_probe 与 202 同源（source/probes 一致）",
+   "ok": true,
+   "detail": {
+    "snap": {
+     "probes": 2,
+     "since": 1798838948836,
+     "last_at": 1798838948836,
+     "last_at_iso": "2027-01-01T21:29:08.836Z",
+     "last_error": null,
+     "cached": false,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant2"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "hit": true,
+     "at": 1798838948837
+    },
+    "step": {
+     "probes": 1,
+     "since": 1798838947760,
+     "last_at": 1798838947760,
+     "last_at_iso": "2027-01-01T21:29:07.760Z",
+     "last_error": null,
+     "cached": true,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "window_ms": 8000
+    }
+   }
+  },
+  {
+   "name": "R3 静默设备不出绿",
+   "ok": true,
+   "detail": {
+    "green": 0,
+    "greenText": []
+   }
+  },
+  {
+   "name": "R4 保持黄色未回执文案",
+   "ok": false,
+   "detail": {
+    "last": "已回执·未回读：设备确认收到命令，口位还没有回读",
+    "cls": "op-bottom-note op-antswitch-pending"
+   }
+  },
+  {
+   "name": "R5 电台卡与天线区同一句",
+   "ok": true,
+   "detail": {
+    "ant": "已回执·未回读：设备确认收到命令，口位还没有回读",
+    "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+   }
+  }
+ ],
+ "route": {
+  "ok": true,
+  "command_id": "cmd-mydi9jvq-i",
+  "target_antenna_id": "ant-g2",
+  "steps": [
+   {
+    "device_id": "sw-g",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 1,
+     "since": 1798838947760,
+     "last_at": 1798838947760,
+     "last_at_iso": "2027-01-01T21:29:07.760Z",
+     "last_error": null,
+     "cached": true,
+     "last_values": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "last_ms": 0,
+     "source": "custom",
+     "window_ms": 8000
+    }
+   }
+  ],
+  "preempted": [],
+  "readback_probe": {
+   "probes": 1,
+   "since": 1798838947760,
+   "last_at": 1798838947760,
+   "last_at_iso": "2027-01-01T21:29:07.760Z",
+   "last_error": null,
+   "cached": true,
+   "last_values": {
+    "state": "idle",
+    "ports": {
+     "in": "ant1"
+    }
+   },
+   "last_ms": 0,
+   "source": "custom",
+   "window_ms": 8000
+  }
+ },
+ "snap": {
+  "probes": 2,
+  "since": 1798838948836,
+  "last_at": 1798838948836,
+  "last_at_iso": "2027-01-01T21:29:08.836Z",
+  "last_error": null,
+  "cached": false,
+  "last_values": {
+   "state": "idle",
+   "ports": {
+    "in": "ant2"
+   }
+  },
+  "last_ms": 0,
+  "source": "custom",
+  "hit": true,
+  "at": 1798838948837
+ },
+ "quiet": [
+  {
+   "t": 1,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false
+  },
+  {
+   "t": 502,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 1002,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 1503,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 2003,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 2504,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 3004,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 3504,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 4005,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 4505,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 5006,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 5506,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 6006,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 6507,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 7007,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 7507,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 8008,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 8508,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  }
+ ],
+ "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+}
