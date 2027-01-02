@@ -937,7 +937,8 @@ test('拒绝轮广播真的接到 WS 节点上（flow 发出端不打折）', ()
     assert.equal(ws.type, 'websocket out');
     /* 广播体必须由 bandLinkTick 的返回值构造：拒绝轮（actions 为空）也一样。 */
     assert.match(node.func, /const broadcast = result\.broadcast/);
-    assert.match(node.func, /return \[write, broadcast\];/);
+    /* 现场实测：只靠返回值分发时，无下发轮的第二出口没有帧；改成显式 node.send。 */
+    assert.match(node.func, /if \(broadcast\) node\.send\(\[null, broadcast\]\);/);
     /* 打点：拒绝轮也要在日志里看得见原因（现场靠这一行定位）。 */
     assert.match(node.func, /item\.reason/);
 });
@@ -965,4 +966,117 @@ test('波段无可用天线时，卡片空态不许把联动拒绝的黄字清�
     assert.match(op, /if \(keepNotice\) \{\s*paintAntSwitchNote\(\);\s*return;\s*\}/);
     /* 清空提示只该发生在没有结论的时候。 */
     assert.match(op, /antSwitchNotice = null;\s*\}\s*\};/);
+});
+
+/* ---------------- 发出端：真跑 b3 函数体，看第二出口有没有值 ---------------- */
+
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+
+/** 用桩把 flow 里的函数节点跑起来：真的执行 node.func，不是读代码推断。 */
+async function runFlowNode(id, msg, dx) {
+    const fs = require('fs');
+    const path = require('path');
+    const flow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'flow.json'), 'utf8'));
+    const node = flow.find(item => item.id === id);
+    assert.ok(node && node.func, id + ' 必须是函数节点');
+    const sent = [];
+    const logs = [];
+    const sandbox = {
+        node: {
+            send: payload => sent.push(payload),
+            log: text => logs.push(text),
+            warn: text => logs.push(text),
+            error: text => logs.push(String(text))
+        },
+        global: {
+            get: key => (key === 'dx' ? dx : undefined),
+            set: () => {}
+        },
+        RED: {util: {}},
+        env: {get: () => undefined},
+        context: {get: () => undefined, set: () => {}},
+        flow: {get: () => undefined, set: () => {}},
+        util: {},
+        STATUS: () => {}
+    };
+    const fn = new AsyncFunction('msg', 'node', 'global', 'RED', 'env', 'context', 'flow', 'util', 'STATUS',
+        node.func);
+    const returned = await fn(msg, sandbox.node, sandbox.global, sandbox.RED, sandbox.env,
+        sandbox.context, sandbox.flow, sandbox.util, sandbox.STATUS);
+    return {sent, logs, returned, node};
+}
+
+function fakeDx(tick) {
+    return {
+        ready: {whenReady: async () => {}},
+        devices: {
+            setBroadcastSink: () => {},
+            rememberSnapshotRows: () => {},
+            bandLinkTick: async () => tick
+        }
+    };
+}
+
+test('b3 真跑：无 action 但结论变了时，第二出口必须收到带 type/seat/last 的 payload', async () => {
+    const tick = {
+        actions: [], sql: [],
+        broadcast: {
+            type: 'devices', action: 'band-link-tick', switch_follow_up: false,
+            antenna_id: null, antenna_name: '', seat: 'S1',
+            last: {ts: '2026-03-01T12:00:00.000Z', band: '6m', reason: 'no-antenna', antenna_id: null}
+        }
+    };
+    const {sent, returned, node} = await runFlowNode('dxdev00000000b3', {payload: []}, fakeDx(tick));
+    assert.equal(sent.length, 1, '必须显式发一次广播，不能只靠返回值');
+    const [first, second] = sent[0];
+    assert.equal(first, null, '第一出口（审计）这轮没有 SQL');
+    assert.ok(second && second.payload, '第二出口必须带 payload');
+    assert.equal(second.payload.type, 'devices');
+    assert.equal(second.payload.seat, 'S1');
+    assert.equal(second.payload.last.reason, 'no-antenna');
+    assert.equal(second.payload.last.band, '6m');
+    assert.equal(second.payload.action, 'band-link-tick');
+    /* 返回值仍要给审计出口留位置，但不能再把广播塞回返回值（现场那条不生效）。 */
+    assert.ok(Array.isArray(returned));
+    assert.equal(returned[1], null, '广播已走 node.send，返回值第二口置空避免重复');
+    assert.equal(node.wires[1].includes('dxc000000000000e'), true, '第二出口必须接 WS 节点');
+});
+
+test('b3 真跑：真下发的轮次也不重复发两条（返回值不再带广播）', async () => {
+    const tick = {
+        actions: [{seat: 'S1', band: '20m', from: '15m', reason: 'band-change', executed: true, antenna_id: 'ant-20'}],
+        sql: ['UPDATE x'],
+        broadcast: {
+            type: 'devices', action: 'band-link-tick', switch_follow_up: true,
+            antenna_id: 'ant-20', antenna_name: 'ANT 20m', seat: 'S1', last: null
+        }
+    };
+    const {sent, returned} = await runFlowNode('dxdev00000000b3', {payload: []}, fakeDx(tick));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0][1].payload.switch_follow_up, true);
+    assert.equal(sent[0][1].payload.antenna_name, 'ANT 20m');
+    assert.equal(returned[0].topic, 'UPDATE x', '审计 SQL 仍从第一出口回去');
+});
+
+test('拒绝轮同时走 lib 广播出口（现场已验证能到浏览器的那条）', async () => {
+    const events = require('../lib/devices/events.js');
+    const seen = [];
+    events.setSink(payload => seen.push(payload));
+    commands.resetForTests();
+    commands.setTransports({select: async () => ({ok: true}), switchSelect: async () => ({ok: true})});
+    try {
+        const station = fakeStation();
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(21020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+        assert.ok(result.broadcast, '返回值里要有广播');
+        assert.equal(seen.length, 1, '无下发轮必须额外走一遍 lib 出口');
+        assert.equal(seen[0].action, 'band-link-tick');
+        assert.equal(seen[0].last.reason, 'no-antenna');
+        assert.equal(seen[0].seat, 'S1');
+    } finally {
+        commands.resetForTests();
+        events.resetForTests();
+    }
 });
