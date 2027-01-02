@@ -1,0 +1,40 @@
+
+==== 夹具：现场五副天线 ====
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.61","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.61","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"]
+
+==== 项 2a：首次切换（原天线未知） ====
+首次 {"station":{"text":"切换到 20M 3EL","cls":"op-station-note ok","title":"切到单频段天线"},"ant":{"text":"已切换到 20M 3EL（回读已确认）","cls":"op-bottom-note good","title":""}}
+VERDICT 2a 首次降级为「切换到 20M 3EL」 PASS {"text":"切换到 20M 3EL"}
+
+==== 项 1：换波段（40m → 80m） ====
+20m→40m {"text":"切换到 40M 2EL","cls":"op-station-note ok","title":"切到单频段天线"}
+40m→80m {"station":{"text":"切换到 80M V","cls":"op-station-note ok","title":"切到单频段天线"},"ant":{"text":"已从 40M 2EL 切换到 80M V（回读已确认）","cls":"op-bottom-note good","title":""}}
+VERDICT 1a 结论行 = 「40M 2EL → 80M V」 FAIL {"text":"切换到 80M V"}
+VERDICT 1b 波段只出现一次（无「80M → 80M V」） PASS {"count":1,"text":"切换到 80M V"}
+VERDICT 1c 不含 reason 字样 PASS {"text":"切换到 80M V"}
+VERDICT 1d reason 改挂 tooltip PASS {"title":"切到单频段天线"}
+
+==== 项 4：两行同屏 ====
+同屏 {"station":"切换到 80M V","ant":"已从 40M 2EL 切换到 80M V（回读已确认）"}
+VERDICT 4a 成功提示行写「已从 40M 2EL 切换到 80M V（回读已确认）」 PASS {"text":"已从 40M 2EL 切换到 80M V（回读已确认）"}
+VERDICT 4b 两行方向一致、不矛盾（同一对天线，结论行不带 reason） FAIL {"station":"切换到 80M V","ant":"已从 40M 2EL 切换到 80M V（回读已确认）"}
+VERDICT 4c 结论行不重复写「（回读已确认）」等回执字样 PASS {"text":"切换到 80M V"}
+
+==== 项 3：刷新后首切（原天线由服务端给） ====
+刷新后 {"station":{"text":"切换到 15M 4EL","cls":"op-station-note ok","title":"切到单频段天线"},"ant":{"text":"已从 80M V 切换到 15M 4EL（回读已确认）","cls":"op-bottom-note good","title":""}}
+VERDICT 3 刷新后首切写「80M V → 15M 4EL」 FAIL {"text":"切换到 15M 4EL","delta":true}
+
+==== 项 5a：整波段无候选（6m） ====
+拒绝 {"station":{"text":"该频段没有本席位可达的天线 6M","cls":"op-station-note warn","title":""},"ant":{"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn","title":""}}
+VERDICT 5a 拒绝仍写「6M 该频段没有本席位可达的天线」 FAIL {"station":"该频段没有本席位可达的天线 6M","ant":"6M 该频段没有本席位可达的天线"}
+
+==== 项 5b：发射中（tx-active） ====
+发射中 {"station":{"text":"发射中，联动重试已放弃 40M · 40M 2EL","cls":"op-station-note warn","title":""},"ant":{"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn","title":""}}
+VERDICT 5b 发射中口径仍是「正在发射…」且不含新结论行箭头 PASS {"text":"发射中，联动重试已放弃 40M · 40M 2EL"}
+
+==== 项 5c：占用口径文案（页面实载模块） ====
+reasons {"reasons":["no-antenna","occupied","ambiguous"],"switchReasons":["single-band","only","preferred"]}
+VERDICT 5c 拒绝/占用仍走 rejectNotice 的 reason 清单（占用/发射在列） FAIL {"reasons":["no-antenna","occupied","ambiguous"],"switchReasons":["single-band","only","preferred"]}
+VERDICT 6 实际加载 main/op-page 均为 2.4.61 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.61","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.61","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"]}
+VERDICT 7 linkSwitchLine 对 from===to 降级为「切换到 B」 PASS 
+DONE 9/14

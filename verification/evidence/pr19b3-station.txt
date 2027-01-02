@@ -1,0 +1,4 @@
+
+==== 切到 80m，20ms 采样 6 秒 ====
+STATION 时间轴 [{"t":10,"text":"切换到 15M 4EL"},{"t":130,"text":"已发送，设备未回执（回读位置仍为 ant4）"},{"t":250,"text":"切换到 20M 3EL"}]
+SNAPSHOT last {"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-02T11:12:56.876Z","last":{"ts":"2027-01-02T11:16:14.015Z","band":"20m","from":"15m","antenna_id":"ant-20","antenna_name":"20M 3EL","reason":"single-band","status":202}}

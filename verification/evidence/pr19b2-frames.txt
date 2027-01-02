@@ -1,0 +1,31 @@
+ANTENNAS []
+SEATS {"retry_delay_ms":10000,"retry_limit":5,"seats":{"S1":{"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-02T11:12:56.876Z","last":{"ts":"2027-01-02T11:14:51.440Z","band":"20m","from":"15m","antenna_id":"ant-20","antenna_name":"20M 3EL","reason":"single-band","status":202}}}}
+
+==== 切换 20m → 40m → 80m，抓 last 载荷 ====
+FRAMES [
+ {
+  "seat": "S1",
+  "last": {
+   "ts": "2027-01-02T11:15:49.928Z",
+   "band": "40m",
+   "reason": "single-band",
+   "antenna_id": "ant-40",
+   "antenna_name": "40M 2EL",
+   "from_antenna_id": "ant-20",
+   "from_antenna_name": "20M 3EL"
+  }
+ },
+ {
+  "seat": "S1",
+  "last": {
+   "ts": "2027-01-02T11:15:52.928Z",
+   "band": "80m",
+   "reason": "single-band",
+   "antenna_id": "ant-80",
+   "antenna_name": "80M V",
+   "from_antenna_id": "ant-40",
+   "from_antenna_name": "40M 2EL"
+  }
+ }
+]
+ANTENNAS_AFTER []

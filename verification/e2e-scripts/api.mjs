@@ -1,0 +1,38 @@
+// 隔离环境 E2E 公共工具。
+export const BASE = process.env.DX_E2E_BASE || 'http://127.0.0.1:57585';
+let cookie = '';
+
+export async function login(user = 'admin', password = 'DxE2ePass123') {
+    const res = await fetch(BASE + '/api/auth/login', {method: 'POST',
+        headers: {'content-type': 'application/json'}, body: JSON.stringify({username: user, password})});
+    const set = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+    cookie = (set.find(item => item.startsWith('dx_sid=')) || '').split(';')[0];
+    return {status: res.status, body: await res.json()};
+}
+
+export async function api(path, options) {
+    const opts = Object.assign({}, options || {});
+    opts.headers = Object.assign(cookie ? {cookie} : {}, {'content-type': 'application/json'}, opts.headers || {});
+    if (opts.body && typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
+    const res = await fetch(BASE + path, opts);
+    const text = await res.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch { body = {raw: text}; }
+    return {status: res.status, body};
+}
+
+export function saveDevice(device) {
+    return api('/api/devices', {method: 'POST', body: {action: 'save', device}});
+}
+
+export function saveLink(link) {
+    return api('/api/devices', {method: 'POST', body: {action: 'rf-link', link}});
+}
+
+export function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export function section(title) {
+    console.log('\n==== ' + title + ' ====');
+}

@@ -1,0 +1,172 @@
+{
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.61",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.61",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"
+ ],
+ "first": {
+  "station": {
+   "text": "切换到 20M 3EL",
+   "cls": "op-station-note ok",
+   "title": "切到单频段天线"
+  },
+  "ant": {
+   "text": "已切换到 20M 3EL（回读已确认）",
+   "cls": "op-bottom-note good",
+   "title": ""
+  }
+ },
+ "second": {
+  "text": "切换到 40M 2EL",
+  "cls": "op-station-note ok",
+  "title": "切到单频段天线"
+ },
+ "third": {
+  "station": {
+   "text": "切换到 80M V",
+   "cls": "op-station-note ok",
+   "title": "切到单频段天线"
+  },
+  "ant": {
+   "text": "已从 40M 2EL 切换到 80M V（回读已确认）",
+   "cls": "op-bottom-note good",
+   "title": ""
+  }
+ },
+ "afterReload": {
+  "station": {
+   "text": "切换到 15M 4EL",
+   "cls": "op-station-note ok",
+   "title": "切到单频段天线"
+  },
+  "ant": {
+   "text": "已从 80M V 切换到 15M 4EL（回读已确认）",
+   "cls": "op-bottom-note good",
+   "title": ""
+  }
+ },
+ "rejected": {
+  "text": "该频段没有本席位可达的天线 6M",
+  "cls": "op-station-note warn",
+  "title": ""
+ },
+ "tx": {
+  "text": "发射中，联动重试已放弃 40M · 40M 2EL",
+  "cls": "op-station-note warn",
+  "title": ""
+ },
+ "verdicts": [
+  {
+   "name": "2a 首次降级为「切换到 20M 3EL」",
+   "ok": true,
+   "detail": {
+    "text": "切换到 20M 3EL"
+   }
+  },
+  {
+   "name": "1a 结论行 = 「40M 2EL → 80M V」",
+   "ok": false,
+   "detail": {
+    "text": "切换到 80M V"
+   }
+  },
+  {
+   "name": "1b 波段只出现一次（无「80M → 80M V」）",
+   "ok": true,
+   "detail": {
+    "count": 1,
+    "text": "切换到 80M V"
+   }
+  },
+  {
+   "name": "1c 不含 reason 字样",
+   "ok": true,
+   "detail": {
+    "text": "切换到 80M V"
+   }
+  },
+  {
+   "name": "1d reason 改挂 tooltip",
+   "ok": true,
+   "detail": {
+    "title": "切到单频段天线"
+   }
+  },
+  {
+   "name": "4a 成功提示行写「已从 40M 2EL 切换到 80M V（回读已确认）」",
+   "ok": true,
+   "detail": {
+    "text": "已从 40M 2EL 切换到 80M V（回读已确认）"
+   }
+  },
+  {
+   "name": "4b 两行方向一致、不矛盾（同一对天线，结论行不带 reason）",
+   "ok": false,
+   "detail": {
+    "station": "切换到 80M V",
+    "ant": "已从 40M 2EL 切换到 80M V（回读已确认）"
+   }
+  },
+  {
+   "name": "4c 结论行不重复写「（回读已确认）」等回执字样",
+   "ok": true,
+   "detail": {
+    "text": "切换到 80M V"
+   }
+  },
+  {
+   "name": "3 刷新后首切写「80M V → 15M 4EL」",
+   "ok": false,
+   "detail": {
+    "text": "切换到 15M 4EL",
+    "delta": true
+   }
+  },
+  {
+   "name": "5a 拒绝仍写「6M 该频段没有本席位可达的天线」",
+   "ok": false,
+   "detail": {
+    "station": "该频段没有本席位可达的天线 6M",
+    "ant": "6M 该频段没有本席位可达的天线"
+   }
+  },
+  {
+   "name": "5b 发射中口径仍是「正在发射…」且不含新结论行箭头",
+   "ok": true,
+   "detail": {
+    "text": "发射中，联动重试已放弃 40M · 40M 2EL"
+   }
+  },
+  {
+   "name": "5c 拒绝/占用仍走 rejectNotice 的 reason 清单（占用/发射在列）",
+   "ok": false,
+   "detail": {
+    "reasons": [
+     "no-antenna",
+     "occupied",
+     "ambiguous"
+    ],
+    "switchReasons": [
+     "single-band",
+     "only",
+     "preferred"
+    ]
+   }
+  },
+  {
+   "name": "6 实际加载 main/op-page 均为 2.4.61",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.61",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.61",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"
+    ]
+   }
+  },
+  {
+   "name": "7 linkSwitchLine 对 from===to 降级为「切换到 B」",
+   "ok": true
+  }
+ ]
+}
