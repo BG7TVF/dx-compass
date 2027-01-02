@@ -1406,5 +1406,5 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
     assert.match(html, /js\/main\.mjs\?v=(2\.4\.53)/);
     assert.match(html, /js\/i18n\.js\?v=2\.4\.52/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.53/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.54/);
 });

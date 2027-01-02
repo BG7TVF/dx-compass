@@ -30,6 +30,8 @@ import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-l
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
     saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
+import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, linkNoticeForMessage,
+    rejectNotice} from '../../shared/op/link-notice.mjs?v=1.0.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -2164,14 +2166,18 @@ export function createOpPage(ctx) {
     /** 切换成功的绿字只落一处：按下发确认的那一刻写。
      * 来源可以是服务端主动推的 switch-verified（联动/手动的后台回读命中），
      * 也可以是快照里「未回读 → 已确认」的跳变；两条路径文案完全相同。 */
-    function announceSwitchSuccess(antennaId, acked) {
+    function announceSwitchSuccess(antennaId, acked, antennaName) {
         const id = String(antennaId || '');
-        if (!id) return;
+        const given = String(antennaName || '').trim();
+        if (!id && !given) return;
         const antennas = new Map((((deviceSnapshot() || {}).ownership || {}).antennas || [])
             .map(item => [String(item.id), item]));
         const antenna = antennas.get(id) || {};
+        /* 名字优先用广播/响应里带的：广播到达时页面可能还没有那一份快照，
+         * 等快照会把绿字拖到下一次 3 秒轮询。 */
+        const name = deviceLabel(given || antenna.name || id);
         antSwitchNotice = {
-            text: antSwitchSuccessText(deviceLabel(antenna.name || id), acked === true),
+            text: antSwitchSuccessText(name, acked === true),
             level: 'good',
             kind: 'switch',
             at: Date.now()
@@ -2459,26 +2465,29 @@ export function createOpPage(ctx) {
     /* 联动判出「不切」时界面本来不会有任何按钮变化，等于没有提示。
      * 拒绝类结论（无天线 / 被占用 / 候选不唯一）给一次可见提示：
      * 天线切换区写一行黄字，再弹一条 toast；同一条结论只提示一次。 */
-    const LINK_REJECT_REASONS = ['no-antenna', 'occupied', 'ambiguous'];
+    const LINK_REJECT_REASONS = LINK_REJECT_REASONS_SHARED;
     let lastLinkRejectKey = '';
+
+    /* 拒绝结论画在哪都一样：快照里发现的、广播里带上来的，走同一份文案与去重。
+     * 过去这条只从快照进，而现场该走线常年 unconfirmed，「过程状态」会把黄字顶掉，
+     * 表现就是「服务端记了 no-antenna，页面什么都没有」。 */
+    function noteLinkRejection(last) {
+        const notice = rejectNotice(t, last);
+        if (!notice) return false;
+        if (notice.key === lastLinkRejectKey) return false;
+        /* 只提示刚发生的结论：页面刷新时把上一条陈年结论再弹一次是噪音。 */
+        const at = Date.parse(String((last && last.ts) || ''));
+        if (!Number.isFinite(at) || Date.now() - at > 120000) return false;
+        lastLinkRejectKey = notice.key;
+        antSwitchNotice = {text: notice.text, level: notice.level, kind: notice.kind, at: Date.now()};
+        paintAntSwitchNote();
+        opToast(notice.text);
+        return true;
+    }
 
     function noteBandLinkRejection(entry) {
         if (!entry || entry.enabled !== true || !entry.last) return;
-        const reason = String(entry.last.reason || '');
-        if (!LINK_REJECT_REASONS.includes(reason)) return;
-        const key = reason + '|' + String(entry.last.ts || '');
-        if (key === lastLinkRejectKey) return;
-        /* 只提示刚发生的结论：页面刷新时把上一条陈年结论再弹一次是噪音。 */
-        const at = Date.parse(String(entry.last.ts || ''));
-        if (!Number.isFinite(at) || Date.now() - at > 120000) return;
-        lastLinkRejectKey = key;
-        const band = entry.last.band ? String(entry.last.band).toUpperCase() + ' ' : '';
-        const labelKey = 'op.station.reason.' + reason;
-        const label = t(labelKey);
-        const text = band + (label === labelKey ? reason : label);
-        antSwitchNotice = {text, level: 'warn', kind: 'link', at: Date.now()};
-        paintAntSwitchNote();
-        opToast(text);
+        noteLinkRejection(entry.last);
     }
 
     function linkNoteText(entry) {
@@ -2884,12 +2893,26 @@ export function createOpPage(ctx) {
     function handleDevices(message) {
         if (!state.active) return;
         const info = message && typeof message === 'object' ? message : null;
-        if (info && info.action === 'switch-verified' && info.antenna_id) {
-            announceSwitchSuccess(info.antenna_id, info.acked === true);
-            scheduleSwitchFollowUp();
+        /* 广播体里已经带着结论（天线名 / acked / 拒绝原因），收到就画：
+         * 过去这里只设一个 follow 标记，绿字与黄字都要等 3 秒快照才渲染出来
+         * （实测绿字比 verified 晚 2.5 秒、拒绝轮 6 秒内什么都没有）。 */
+        const decided = linkNoticeForMessage(t, info);
+        if (decided.notice) {
+            if (decided.notice.kind === 'switch') {
+                const antennaId = info && info.antenna_id ? String(info.antenna_id) : '';
+                announceSwitchSuccess(antennaId, info && info.acked === true,
+                    info && info.antenna_name);
+            } else {
+                antSwitchNotice = {text: decided.notice.text, level: decided.notice.level,
+                    kind: decided.notice.kind, at: Date.now()};
+                lastLinkRejectKey = decided.notice.key || lastLinkRejectKey;
+                paintAntSwitchNote();
+                opToast(decided.notice.text);
+            }
         }
-        if (info && info.action === 'band-link-tick' && info.switch_follow_up && info.antenna_id) {
-            bandLinkFollow = {antenna_id: String(info.antenna_id), at: Date.now()};
+        if (decided.followAntenna) {
+            const targetId = info && info.antenna_id ? String(info.antenna_id) : '';
+            if (targetId) bandLinkFollow = {antenna_id: targetId, at: Date.now()};
             scheduleSwitchFollowUp();
         }
         void loadDevices();
@@ -4093,8 +4116,19 @@ export function createOpPage(ctx) {
         if (station && station.score) state.stationScore = station.score;
     }
 
+    let lastStationBand = '';
+
     function handleStation() {
         if (!state.active) return;
+        /* 换波段的那一刻就主动补刷设备快照：联动下发、回读确认、拒绝结论都发生在
+         * 之后的一两秒里。只靠 3 秒一轮的 loadDevices，绿字/黄字会被拖到 2.5 秒外；
+         * radio 报文是页面本来就在吃的信号，不依赖 devices 广播是否到达。 */
+        const view = (seatOwnership() || {}).view || {};
+        const band = String(view.band || '');
+        if (band && band !== lastStationBand) {
+            if (lastStationBand) scheduleSwitchFollowUp();
+            lastStationBand = band;
+        }
         syncStationScore();
         // Score 落库会同步占位行；等异步写入完成后再读库计数。
         void loadQsoCount(300);

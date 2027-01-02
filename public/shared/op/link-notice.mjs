@@ -1,0 +1,64 @@
+/**
+ * 联动结论的渲染口径（纯函数，不碰 DOM）。
+ *
+ * 服务端在 `switch-verified` / `band-link-tick` 广播里直接带上结论需要的一切
+ * （目标天线名、acked、拒绝原因、波段），页面收到即可渲染提示，不必等下一次
+ * 3 秒快照——这正是「绿字比 verified 晚 2.5 秒」「拒绝轮页面什么都不显示」的根因。
+ * 抽成纯函数是为了能在浏览器/Node 里单独验：同一份口径，页面与用例都读它。
+ */
+
+/** 联动「不动手」且必须让操作员看见的结论。 */
+export const LINK_REJECT_REASONS = ['no-antenna', 'occupied', 'ambiguous'];
+
+function label(t, reason) {
+    const key = 'op.station.reason.' + reason;
+    const value = typeof t === 'function' ? t(key) : key;
+    return value === key ? String(reason || '') : value;
+}
+
+/** 拒绝结论 → 天线区黄字（带波段），不是拒绝就返回 null。 */
+export function rejectNotice(t, last) {
+    const reason = String((last && last.reason) || '');
+    if (!LINK_REJECT_REASONS.includes(reason)) return null;
+    /* 去重键跟结论时间走：同一条结论（含快照回放）只提示一次，不刷屏。 */
+    const band = last && last.band ? String(last.band).toUpperCase() + ' ' : '';
+    return {
+        text: band + label(t, reason),
+        level: 'warn',
+        kind: 'link',
+        key: reason + '|' + String((last && last.ts) || '')
+    };
+}
+
+/** 切换确认 → 绿字。acked=true 才写「设备已回执」，否则写「回读已确认」。 */
+export function successNotice(t, info) {
+    const source = info || {};
+    const name = String(source.antenna_name || source.antenna_id || '');
+    if (!name) return null;
+    const key = source.acked === true
+        ? 'op.device.commandConfirmedSwitch' : 'op.device.switchConfirmedReadback';
+    return {text: t(key, {ant: name}), level: 'good', kind: 'switch'};
+}
+
+/**
+ * 一条 WS 广播 → 该画什么。返回 `{notice, followAntenna, seat}`：
+ *   - `switch-verified`：立即出绿字（不等快照）；
+ *   - `band-link-tick` + 拒绝结论：立即出黄字；
+ *   - `band-link-tick` + 已下发：记下目标天线，供切换器高亮补刷。
+ */
+export function linkNoticeForMessage(t, message) {
+    const info = message && typeof message === 'object' ? message : {};
+    const out = {notice: null, followAntenna: '', seat: String(info.seat || '')};
+    if (info.action === 'switch-verified' && info.antenna_id) {
+        out.notice = successNotice(t, info);
+        out.followAntenna = String(info.antenna_name || info.antenna_id);
+        return out;
+    }
+    if (info.action === 'band-link-tick') {
+        if (info.switch_follow_up && info.antenna_id) {
+            out.followAntenna = String(info.antenna_name || info.antenna_id);
+        }
+        out.notice = rejectNotice(t, info.last);
+    }
+    return out;
+}

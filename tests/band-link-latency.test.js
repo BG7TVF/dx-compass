@@ -603,8 +603,8 @@ test('联动成功必出绿字：广播→补刷→同一句成功文案，三�
     assert.match(serviceSrc, /antenna_id: dispatched \? dispatched\.antenna_id : null/);
     // 页面：广播体透传进 OP 页，随即进入与手动点击同一套补刷。
     assert.match(main, /ctx\.op\.handleDevices\(message\)/);
-    assert.match(op, /info\.switch_follow_up && info\.antenna_id/);
-    assert.match(op, /bandLinkFollow = \{antenna_id: String\(info\.antenna_id\), at: Date\.now\(\)\}/);
+    assert.match(op, /const decided = linkNoticeForMessage\(t, info\);/);
+    assert.match(op, /bandLinkFollow = \{antenna_id: targetId, at: Date\.now\(\)\}/);
     assert.match(op, /scheduleSwitchFollowUp\(\);/);
     /* 快照跳变可能被跨过：兜底分支必须也在，且与手动共用 antSwitchSuccessText。 */
     assert.match(op, /const linkFollow = bandLinkFollow && Date\.now\(\) - bandLinkFollow\.at <= 20000/);
@@ -627,12 +627,13 @@ test('回读确认即广播 switch-verified：绿字不必等下一次快照或�
             switch: {state: 'pending', commanded: {in: 'ant3'}, ports: {}, acked: false, online: true}
         }, now);
         commands.trackRoute('ant-20', 'S1',
-            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}]);
+            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}], 'ANT 20m');
         commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant3'});
         assert.equal(seen.length, 1, '确认那一刻必须推一条');
         assert.equal(seen[0].action, 'switch-verified');
         assert.equal(seen[0].antenna_id, 'ant-20');
         assert.equal(seen[0].acked, false, '没收到 ACK 时口径必须是 false');
+        assert.equal(seen[0].antenna_name, 'ANT 20m', '广播要带天线名，页面不用先拉快照');
         const entry = runtime.stateOf(globalCtx, 'sw-1');
         assert.equal(entry.switch.state, 'verified');
         // 同一条 route 不会重复广播。
@@ -690,7 +691,7 @@ test('设备静默恢复后第一帧对上目标口位：轮询直接补确认�
             last_command_ms: now.getTime()
         }, now);
         commands.trackRoute('ant-20', 'S1',
-            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}]);
+            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}], 'ANT 20m');
         // 设备恢复：这一次轮询读回了新口位。
         customKernel.read = async () => ({ok: true, values: {ports: {in: 'ant3'}},
             absent: [], errors: [], at: Date.now()});
@@ -708,14 +709,14 @@ test('设备静默恢复后第一帧对上目标口位：轮询直接补确认�
 test('联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有', () => {
     const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     const op = read('public/js/pages/op-page.mjs');
-    assert.match(op, /const LINK_REJECT_REASONS = \['no-antenna', 'occupied', 'ambiguous'\]/);
+    assert.match(op, /import \{[^}]*LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED/);
     assert.match(op, /function noteBandLinkRejection\(entry\)/);
     assert.match(op, /const entry = bandLinkEntry\(\);\s*\n\s*\/\*[\s\S]{0,200}?\*\/\s*\n\s*noteBandLinkRejection\(entry\);/);
     assert.match(op, /opToast\(text\)/);
     /* 拒绝是结论，不能被「已发送，设备未回执」这条过程状态顶掉：
      * 现场这条走线常年 unconfirmed，缺了 keep 分支页面就什么都不显示。 */
     assert.match(op, /antSwitchNotice\.kind === 'link'/);
-    assert.match(op, /kind: 'link', at: Date\.now\(\)/);
+    assert.match(op, /antSwitchNotice = \{text: notice\.text, level: notice\.level, kind: notice\.kind, at: Date\.now\(\)\}/);
     const i18n = read('public/js/i18n.js');
     assert.match(i18n, /'op\.station\.reason\.no-antenna': '该频段没有本席位可达的天线'/);
     assert.match(i18n, /'op\.station\.reason\.no-antenna': 'No reachable antenna covers that band'/);
@@ -803,6 +804,9 @@ test('拒绝轮在真 tick 上也带广播（actions 为空也不许静默）', 
         assert.ok(result.broadcast, '拒绝轮必须有广播');
         assert.equal(result.broadcast.action, 'band-link-tick');
         assert.equal(result.broadcast.switch_follow_up, false);
+        assert.equal(result.broadcast.seat, 'S1');
+        assert.equal(result.broadcast.last.reason, 'no-antenna', '结论要随广播走，页面才画得出黄字');
+        assert.equal(result.broadcast.last.band, '15m');
     } finally {
         commands.resetForTests();
     }
@@ -818,4 +822,103 @@ test('联动相关用例跑完不留定时器与套接字', async () => {
     const live = process.getActiveResourcesInfo()
         .filter(item => item === 'Timeout' || item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
     assert.deepEqual(live, [], '不得残留定时器/套接字：' + live.join(','));
+});
+
+
+/* ---------------- 广播体 → 提示文案（页面与用例共用一份纯函数） ---------------- */
+
+test('link-notice：广播体直接给出绿字/黄字，页面不必等快照', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.station.reason.no-antenna': '该频段没有本席位可达的天线',
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）'
+    };
+    const t = (key, params) => (dict[key] || key).replace('{ant}', params && params.ant || '');
+
+    const verified = notice.linkNoticeForMessage(t, {
+        type: 'devices', action: 'switch-verified',
+        antenna_id: 'ant-20', antenna_name: 'ANT 40m', acked: false, seat: 'S1'
+    });
+    assert.equal(verified.notice.text, '已切换到 ANT 40m（回读已确认）');
+    assert.equal(verified.notice.level, 'good');
+    assert.equal(verified.followAntenna, 'ANT 40m');
+
+    const acked = notice.successNotice(t, {antenna_name: 'ANT 40m', acked: true});
+    assert.equal(acked.text, '已切换到 ANT 40m（设备已回执）', 'acked=true 才写「设备已回执」');
+
+    const rejected = notice.linkNoticeForMessage(t, {
+        type: 'devices', action: 'band-link-tick', seat: 'S1',
+        last: {band: '40m', reason: 'no-antenna', ts: '2026-03-01T12:00:00.000Z'}
+    });
+    assert.equal(rejected.notice.text, '40M 该频段没有本席位可达的天线');
+    assert.equal(rejected.notice.level, 'warn', '拒绝必须是黄字');
+    assert.equal(rejected.notice.key, 'no-antenna|2026-03-01T12:00:00.000Z', '同一结论只提示一次');
+    // 已切换成功的 tick 不带拒绝结论，不该冒黄字。
+    assert.equal(notice.linkNoticeForMessage(t, {action: 'band-link-tick',
+        last: {band: '40m', reason: 'already', ts: 'x'}}).notice, null);
+});
+
+test('OP 页的提示由广播体直接驱动，不再只靠 3 秒快照', () => {
+    const op = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    assert.match(op, /import \{[^}]*linkNoticeForMessage[^}]*\} from '\.\.\/\.\.\/shared\/op\/link-notice\.mjs/);
+    /* handleDevices 里必须当场画：绿字走 announceSwitchSuccess，黄字走 paint + toast。 */
+    assert.match(op, /const decided = linkNoticeForMessage\(t, info\);/);
+    assert.match(op, /if \(decided\.notice\) \{[\s\S]{0,600}?paintAntSwitchNote\(\);\s*opToast\(decided\.notice\.text\);/);
+    /* 换波段那一刻也要主动补刷：广播万一没到，也不能等 3 秒轮询。 */
+    assert.match(op, /if \(band && band !== lastStationBand\) \{[\s\S]{0,120}?scheduleSwitchFollowUp\(\);/);
+});
+
+test('广播到达即渲染：报文→DOM 同一拍，不等快照也不留定时器', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.station.reason.no-antenna': '该频段没有本席位可达的天线',
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）'
+    };
+    const t = (key, params) => (dict[key] || key).replace('{ant}', (params && params.ant) || '');
+    /* 最小 DOM：只放 op-page 真正写的两个节点（天线区 note 与 toast）。 */
+    const note = {textContent: '', className: 'op-bottom-note'};
+    const toast = {textContent: '', visible: false};
+    let seenKey = '';
+    /* 与 op-page.handleDevices 同一顺序：算结论 → 写 DOM → （拒绝时）toast。 */
+    function deliver(message) {
+        const started = process.hrtime.bigint();
+        const decided = notice.linkNoticeForMessage(t, message);
+        let duplicated = false;
+        if (decided.notice) {
+            note.textContent = decided.notice.text;
+            note.className = 'op-bottom-note ' + decided.notice.level;
+            if (decided.notice.kind === 'link') {
+                duplicated = decided.notice.key === seenKey;
+                if (!duplicated) {
+                    seenKey = decided.notice.key;
+                    toast.textContent = decided.notice.text;
+                    toast.visible = true;
+                }
+            }
+        }
+        const ms = Number(process.hrtime.bigint() - started) / 1e6;
+        return {ms, duplicated};
+    }
+
+    const verified = deliver({type: 'devices', action: 'switch-verified', antenna_id: 'ant-20',
+        antenna_name: 'ANT 40m', acked: false, seat: 'S1'});
+    assert.equal(note.textContent, '已切换到 ANT 40m（回读已确认）');
+    assert.match(note.className, /good/);
+    assert.ok(verified.ms < 20, '报文→DOM 必须在同一拍内完成，实际 ' + verified.ms.toFixed(1) + 'ms');
+
+    note.textContent = ''; note.className = 'op-bottom-note'; toast.visible = false;
+    const rejected = deliver({type: 'devices', action: 'band-link-tick', seat: 'S1',
+        last: {band: '40m', reason: 'no-antenna', ts: '2026-03-01T12:00:00.000Z'}});
+    assert.equal(note.textContent, '40M 该频段没有本席位可达的天线');
+    assert.match(note.className, /warn/);
+    assert.equal(toast.textContent, note.textContent, 'toast 与黄字同一句');
+    assert.equal(toast.visible, true);
+    assert.ok(rejected.ms < 20, '拒绝提示同样同一拍渲染，实际 ' + rejected.ms.toFixed(1) + 'ms');
+
+    assert.equal(deliver({type: 'devices', action: 'band-link-tick', seat: 'S1',
+        last: {band: '40m', reason: 'no-antenna', ts: '2026-03-01T12:00:00.000Z'}}).duplicated, true);
+    assert.equal(seenKey, 'no-antenna|2026-03-01T12:00:00.000Z');
 });
