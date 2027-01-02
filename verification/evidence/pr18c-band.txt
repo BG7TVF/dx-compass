@@ -1,0 +1,133 @@
+TAP version 13
+# Subtest: 频率联动：单轮判定到下发在毫秒级，不引入额外等待
+ok 1 - 频率联动：单轮判定到下发在毫秒级，不引入额外等待
+  ---
+  duration_ms: 5.588261
+  type: 'test'
+  ...
+# Subtest: 频率联动：同一波段只切一次，防抖重复触发不重复下发
+ok 2 - 频率联动：同一波段只切一次，防抖重复触发不重复下发
+  ---
+  duration_ms: 0.554378
+  type: 'test'
+  ...
+# Subtest: 频率联动：事件触发的 100ms 防抖小于 1 秒预算
+ok 3 - 频率联动：事件触发的 100ms 防抖小于 1 秒预算
+  ---
+  duration_ms: 3.049606
+  type: 'test'
+  ...
+# Subtest: Band link kick：窗口内连发只排一次判定，窗口 = 100ms
+ok 4 - Band link kick：窗口内连发只排一次判定，窗口 = 100ms
+  ---
+  duration_ms: 144.644734
+  type: 'test'
+  ...
+# Subtest: Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给读节点
+ok 5 - Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给读节点
+  ---
+  duration_ms: 6.500294
+  type: 'test'
+  ...
+# Subtest: Run band link：未命中时回填缓存，慢了才打分段诊断
+ok 6 - Run band link：未命中时回填缓存，慢了才打分段诊断
+  ---
+  duration_ms: 6.783223
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：命中复用到配置写入，写后立刻失效
+ok 7 - 设备快照缓存：命中复用到配置写入，写后立刻失效
+  ---
+  duration_ms: 2.004195
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：读在途时配置被改过，这批行不入缓存
+ok 8 - 设备快照缓存：读在途时配置被改过，这批行不入缓存
+  ---
+  duration_ms: 0.137902
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：TTL 只是外部改库的兜底
+ok 9 - 设备快照缓存：TTL 只是外部改库的兜底
+  ---
+  duration_ms: 0.349568
+  type: 'test'
+  ...
+# Subtest: 频率联动：事件触发与轮询同时到达时只下发一次 route
+ok 10 - 频率联动：事件触发与轮询同时到达时只下发一次 route
+  ---
+  duration_ms: 48.744441
+  type: 'test'
+  ...
+# Subtest: 频率联动：切换器慢（400ms 才回 202）时连续换波段，每次只下发一副天线
+ok 11 - 频率联动：切换器慢（400ms 才回 202）时连续换波段，每次只下发一副天线
+  ---
+  duration_ms: 1611.026777
+  type: 'test'
+  ...
+# Subtest: 联动下发不等 ACK：设备静默时命令立即返回，commanded 留着等回读
+not ok 12 - 联动下发不等 ACK：设备静默时命令立即返回，commanded 留着等回读
+  ---
+  duration_ms: 1502.427011
+  type: 'test'
+  location: '/workspace/dx-compass-a4emwlpd/tests/band-link-latency.test.js:413:1'
+  failureType: 'testCodeFailure'
+  error: '联动下发必须在 100ms 量级返回，实际 1501ms'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/workspace/dx-compass-a4emwlpd/tests/band-link-latency.test.js:434:16)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 联动下发成功:广播带 switch_follow_up 与目标天线，页面才认得出「未回读→已确认」
+ok 13 - 联动下发成功:广播带 switch_follow_up 与目标天线，页面才认得出「未回读→已确认」
+  ---
+  duration_ms: 1.533056
+  type: 'test'
+  ...
+# Subtest: 联动判出无天线：状态里写明 no-antenna，广播照样触发一次快照刷新
+ok 14 - 联动判出无天线：状态里写明 no-antenna，广播照样触发一次快照刷新
+  ---
+  duration_ms: 0.906435
+  type: 'test'
+  ...
+# Subtest: 联动成功必出绿字：广播→补刷→同一句成功文案，三处缺一不可
+ok 15 - 联动成功必出绿字：广播→补刷→同一句成功文案，三处缺一不可
+  ---
+  duration_ms: 7.566241
+  type: 'test'
+  ...
+# Subtest: 回读确认即广播 switch-verified：绿字不必等下一次快照或补刷
+ok 16 - 回读确认即广播 switch-verified：绿字不必等下一次快照或补刷
+  ---
+  duration_ms: 0.94977
+  type: 'test'
+  ...
+# Subtest: 多跳 route 只有每一跳都回读确认才广播，ACK 齐了才写「设备已回执」
+ok 17 - 多跳 route 只有每一跳都回读确认才广播，ACK 齐了才写「设备已回执」
+  ---
+  duration_ms: 0.422081
+  type: 'test'
+  ...
+# Subtest: 设备静默恢复后第一帧对上目标口位：轮询直接补确认并广播，不用再换一次波段
+ok 18 - 设备静默恢复后第一帧对上目标口位：轮询直接补确认并广播，不用再换一次波段
+  ---
+  duration_ms: 1.289919
+  type: 'test'
+  ...
+# Subtest: 联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有
+ok 19 - 联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有
+  ---
+  duration_ms: 6.734762
+  type: 'test'
+  ...
+# Subtest: 晚到的回读不冒充新结果：与当前目标口位对不上就不标 verified
+ok 20 - 晚到的回读不冒充新结果：与当前目标口位对不上就不标 verified
+  ---
+  duration_ms: 803.841748
+  type: 'test'
+  ...

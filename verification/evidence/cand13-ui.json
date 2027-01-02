@@ -1,0 +1,188 @@
+{
+ "swap": {
+  "label": "换口+0.3s",
+  "verifiedAt": 328,
+  "greenAt": 370,
+  "greenText": "设备已回执，切换成功",
+  "frameOffset": 314,
+  "verifiedMinusFrame": 14,
+  "greenMinusVerified": 42,
+  "unconfirmedFlash": 0
+ },
+ "same": {
+  "label": "点当前口",
+  "verifiedAt": 25,
+  "greenAt": 64,
+  "greenText": "设备已回执，切换成功",
+  "frameOffset": -6,
+  "verifiedMinusFrame": 31,
+  "greenMinusVerified": 39,
+  "unconfirmedFlash": 0
+ },
+ "rollback": [
+  {
+   "t": 29,
+   "port": "ant2",
+   "lastReport": 1798838204262,
+   "verified": true,
+   "probe": 0
+  },
+  {
+   "t": 2223,
+   "port": "ant2",
+   "lastReport": 1798838205837,
+   "verified": true,
+   "probe": 0
+  },
+  {
+   "t": 4402,
+   "port": "ant2",
+   "lastReport": 1798838207263,
+   "verified": true,
+   "probe": 0
+  },
+  {
+   "t": 6583,
+   "port": "ant2",
+   "lastReport": 1798838210266,
+   "verified": true,
+   "probe": 0
+  },
+  {
+   "t": 8750,
+   "port": "ant2",
+   "lastReport": 1798838210266,
+   "verified": true,
+   "probe": 0
+  },
+  {
+   "t": 10923,
+   "port": "ant2",
+   "lastReport": 1798838213270,
+   "verified": true,
+   "probe": 0
+  }
+ ],
+ "quiet": [
+  {
+   "t": 22,
+   "verifiedTarget": false,
+   "state": "pending",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 754,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 1503,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 2251,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 2978,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 3716,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 4470,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 5215,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 5950,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  },
+  {
+   "t": 6685,
+   "verifiedTarget": false,
+   "state": "acked",
+   "ports": "ant1",
+   "commanded": "ant2",
+   "unconfirmedNote": false,
+   "reliability": 0,
+   "text": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false
+  }
+ ]
+}

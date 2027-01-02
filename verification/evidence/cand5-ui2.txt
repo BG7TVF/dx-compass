@@ -1,0 +1,33 @@
+
+==== 夹具清理 ====
+radio-1 {"seat":1,"computer":"PC-A","model":"IC-7610"}
+matrix-1 matrix-1
+
+==== 7a 选中用强调色 ====
+7a 当前接通 {"view":[{"id":"ant-20","current":true,"pressed":"true","cls":"op-antswitch-btn occupied is-current"},{"id":"ant-40x","current":false,"pressed":"false","cls":"op-antswitch-btn free"},{"id":"ant-6","current":false,"pressed":"false","cls":"op-antswitch-btn free"}],"note":"指令已发送"}
+VERDICT 7a-1 每个「当前接通」按钮都带 is-current 且 aria-pressed=true，含 ant-20 PASS {"currentChips":[{"id":"ant-20","current":true,"pressed":"true","cls":"op-antswitch-btn occupied is-current"}]}
+7a 样式 {"outline":"rgb(0, 229, 255) solid 2px","outlineColor":"rgb(0, 229, 255)","background":"rgb(231, 76, 60)"}
+VERDICT 7a-2 选中态靠强调色描边，不靠红色背景 FAIL {"outline":"rgb(0, 229, 255) solid 2px","outlineColor":"rgb(0, 229, 255)","background":"rgb(231, 76, 60)"}
+
+==== 6b 表外频率时天线字段 ====
+6b 天线字段 {"cell":{"label":"天线","value":"--","title":"当前频率不在已知波段内"},"band":{"label":"电台","value":"Radio 1","title":"Radio 1"}}
+VERDICT 6b-1 表外频率时「天线」为 -- 且 title 说明原因 PASS {"oobCell":{"label":"天线","value":"--","title":"当前频率不在已知波段内"}}
+
+==== 6c 当前波段无覆盖天线 ====
+select 6m 202
+6c 天线字段 {"label":"天线","value":"--","title":"该频段没有本席位可达的天线"}
+VERDICT 6c-1 当前波段没有覆盖天线时「天线」为 -- 且 title 说明原因 PASS {"mismatchCell":{"label":"天线","value":"--","title":"该频段没有本席位可达的天线"}}
+
+==== 7b band-mismatch 的提示 ====
+7b 反馈 {"note":"指令发送失败 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note bad","commandLog":[{"device":"ant-6","status":409,"body":{"ok":false,"command_id":"cmd-mydesy07-k","duplicate":false,"band":"20m","antenna_bands":["6m"],"error":"band-mismatch"}}]}
+VERDICT 7b-1 服务端按 band-mismatch 拒绝 PASS {"status":409,"error":"band-mismatch"}
+VERDICT 7b-2 界面写黄色「该波段没有可用天线，未下发」 FAIL {"note":"指令发送失败 · 该天线不支持 20m，可用 6m","cls":"op-bottom-note bad"}
+VERDICT 7b-3 界面不再写「指令发送失败」 FAIL {"note":"指令发送失败 · 该天线不支持 20m，可用 6m"}
+
+==== 3a 提示 30 秒过期 ====
+3a 时间线 [{"t":25075,"note":"指令发送失败 · 该天线不支持 20m，可用 6","cls":"op-bottom-note bad","bad":true},{"t":26077,"note":"指令发送失败 · 该天线不支持 20m，可用 6","cls":"op-bottom-note bad","bad":true},{"t":27079,"note":"指令发送失败 · 该天线不支持 20m，可用 6","cls":"op-bottom-note bad","bad":true},{"t":28081,"note":"指令发送失败 · 该天线不支持 20m，可用 6","cls":"op-bottom-note bad","bad":true},{"t":29083,"note":"指令发送失败 · 该天线不支持 20m，可用 6","cls":"op-bottom-note bad","bad":true},{"t":30084,"note":"通路命令已下发，设备尚未回读证实","cls":"op-bottom-note op-antswitch-pending","bad":false}] transition {"t":30084,"note":"通路命令已下发，设备尚未回读证实","cls":"op-bottom-note op-antswitch-pending"}
+VERDICT 3a-1 旧的红色失败提示在 30 秒左右自动撤掉 PASS {"transition":{"t":30084,"note":"通路命令已下发，设备尚未回读证实","cls":"op-bottom-note op-antswitch-pending"}}
+console errors []
+
+SUMMARY {"total":8,"pass":5,"fail":3}
+FAILED 7a-2 选中态靠强调色描边，不靠红色背景 | 7b-2 界面写黄色「该波段没有可用天线，未下发」 | 7b-3 界面不再写「指令发送失败」

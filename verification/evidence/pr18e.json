@@ -1,0 +1,106 @@
+{
+ "runs": [
+  {
+   "freq": 7020,
+   "name": "ANT 40m",
+   "publish": 109,
+   "verified": 181,
+   "greenAt": -52,
+   "text": "已切换到 ANT 40m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  },
+  {
+   "freq": 144200,
+   "name": "ANT 2m",
+   "publish": 106,
+   "verified": 163,
+   "greenAt": -28,
+   "text": "已切换到 ANT 2m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  },
+  {
+   "freq": 21020,
+   "name": "ANT 15m",
+   "publish": 105,
+   "verified": 176,
+   "greenAt": -40,
+   "text": "已切换到 ANT 15m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  }
+ ],
+ "reject": {
+  "yellow": 0,
+  "toast": 0,
+  "distinct": []
+ },
+ "verdicts": [
+  {
+   "name": "A 报文→发布 ≈150ms（≤300ms 容差）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     109,
+     106,
+     105
+    ]
+   }
+  },
+  {
+   "name": "B 端到端（报文→verified）≤1 秒",
+   "ok": true,
+   "detail": {
+    "rows": [
+     181,
+     163,
+     176
+    ]
+   }
+  },
+  {
+   "name": "C 绿字与 verified 同时刻（≤200ms 差）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "verified": 181,
+      "greenDelta": -52
+     },
+     {
+      "verified": 163,
+      "greenDelta": -28
+     },
+     {
+      "verified": 176,
+      "greenDelta": -40
+     }
+    ]
+   }
+  },
+  {
+   "name": "D 绿字带「设备已回执」或按 acked 分档且与当前天线一致",
+   "ok": true,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（回读已确认）",
+     "已切换到 ANT 2m（回读已确认）",
+     "已切换到 ANT 15m（回读已确认）"
+    ]
+   }
+  },
+  {
+   "name": "E no-antenna 有黄字提示且不下发",
+   "ok": false,
+   "detail": {
+    "text": "",
+    "cmds": 0
+   }
+  },
+  {
+   "name": "F 有 toast 且不刷屏（同一结论提示不重复弹）",
+   "ok": false,
+   "detail": {
+    "distinct": []
+   }
+  }
+ ]
+}
