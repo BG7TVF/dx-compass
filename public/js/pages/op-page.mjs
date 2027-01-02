@@ -30,8 +30,8 @@ import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-l
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
     saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
-import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, linkNoticeForMessage,
-    nextSuccessNotice, rejectNotice} from '../../shared/op/link-notice.mjs?v=1.1.0';
+import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, bandBlockedMessage,
+    linkNoticeForMessage, nextSuccessNotice, rejectNotice} from '../../shared/op/link-notice.mjs?v=1.2.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -3421,9 +3421,13 @@ export function createOpPage(ctx) {
                 /* 波段拦截不是「指令发送失败」：服务端根本没下发，红色失败
                  * 文案会让操作员以为设备或链路坏了。按黄色拦截提示写清原因。 */
                 const blocked = !!result && result.error === 'band-mismatch';
+                /* 点的是一副具体天线时只说这副天线；整波段无候选才说全波段。 */
+                const blockedText = bandBlockedMessage(t, {
+                    antenna: !!device && device.type === 'antenna',
+                    note: errorNote(result)
+                });
                 deviceFeedback(feedbackHost(card, device), blocked,
-                    (blocked ? t('op.device.bandBlocked') : t('op.device.commandFailed')) +
-                        errorNote(result),
+                    blocked ? blockedText : t('op.device.commandFailed') + errorNote(result),
                     blocked ? 'warn' : '', blocked ? 'band' : '');
                 return false;
             }
@@ -3509,7 +3513,10 @@ export function createOpPage(ctx) {
                     try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
                 }
                 deviceFeedback(feedbackHost(card, device), true,
-                    t('op.device.bandBlocked') + errorNote(null, error), 'warn', 'band');
+                    bandBlockedMessage(t, {
+                        antenna: !!device && device.type === 'antenna',
+                        note: errorNote(null, error)
+                    }), 'warn', 'band');
                 return false;
             }
             const message = t('op.device.commandFailed') + errorNote(null, error);

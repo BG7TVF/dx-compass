@@ -1196,3 +1196,46 @@ test('OP 页手动成功文案也过保鲜：两处都走 nextSuccessNotice', ()
         'public', 'shared', 'op', 'link-notice.mjs'), 'utf8');
     assert.match(notice, /export const ACK_TIER_HOLD_MS = 1500;/);
 });
+
+/* ---------------- 波段拦截的两套文案：点某副天线 vs 整波段无候选 ---------------- */
+
+test('点不支持当前波段的天线：只说该天线，不带「该波段没有可用天线」', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.device.bandBlocked': '该波段没有可用天线，未下发',
+        'op.device.antennaBandBlocked': '该天线不支持当前波段，未下发',
+        'dev.error.band-mismatch': '该天线不支持 {band}，可用 {bands}'
+    };
+    const t = (key, params) => (dict[key] || key)
+        .replace('{band}', (params && params.band) || '')
+        .replace('{bands}', (params && params.bands) || '');
+    const note = ' · ' + t('dev.error.band-mismatch', {band: '6m', bands: '20m / 15m / 10m'});
+
+    const clicked = notice.bandBlockedMessage(t, {antenna: true, note});
+    assert.equal(clicked, '该天线不支持 6m，可用 20m / 15m / 10m');
+    assert.ok(!clicked.includes('该波段没有可用天线'), '点单一副天线时不能说整个波段没有天线');
+
+    // 服务端没带 band/bands 时给一句兜底，同样只针对这副天线。
+    assert.equal(notice.bandBlockedMessage(t, {antenna: true, note: ''}),
+        '该天线不支持当前波段，未下发');
+
+    // 整波段无候选（联动/没有具体天线）：才说全波段，且仍带原因。
+    const whole = notice.bandBlockedMessage(t, {antenna: false, note});
+    assert.equal(whole, '该波段没有可用天线，未下发 · 该天线不支持 6m，可用 20m / 15m / 10m');
+    assert.equal(notice.bandBlockedMessage(t, {antenna: false, note: ''}),
+        '该波段没有可用天线，未下发');
+});
+
+test('文案分流的两个键中英都齐，页面两处拦截都走 bandBlockedMessage', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const i18n = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'i18n.js'), 'utf8');
+    assert.match(i18n, /'op\.device\.bandBlocked': '该波段没有可用天线，未下发'/);
+    assert.match(i18n, /'op\.device\.antennaBandBlocked': '该天线不支持当前波段，未下发'/);
+    assert.match(i18n, /'op\.device\.bandBlocked': 'No usable antenna on this band — nothing was sent'/);
+    assert.match(i18n, /'op\.device\.antennaBandBlocked': 'That antenna does not cover this band — nothing was sent'/);
+    const op = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    assert.equal((op.match(/bandBlockedMessage\(t, \{/g) || []).length, 2,
+        '两处波段拦截都必须走分流函数，不能再自己拼 bandBlocked');
+    assert.ok(!op.includes("t('op.device.bandBlocked')"), '页面不许再直接拼「该波段没有可用天线」');
+});

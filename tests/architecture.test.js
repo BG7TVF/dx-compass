@@ -1285,7 +1285,9 @@ test('OP antenna field and canvas keep band, overlap and selection affordances',
     /* 波段拦截是提示，不是红色的「指令发送失败」：同步与 HTTP 异常两条路径都要拦住。 */
     assert.match(op, /result\.error === 'band-mismatch'/);
     assert.match(op, /body\.error === 'band-mismatch'/);
-    assert.match(op, /blocked \? t\('op\.device\.bandBlocked'\)/);
+    /* 点某副天线与整波段无候选要说两套话，统一由 bandBlockedMessage 分流。 */
+    assert.match(op, /bandBlockedMessage\(t, \{/);
+    assert.equal((op.match(/bandBlockedMessage\(t, \{/g) || []).length, 2);
     const css = read('public', 'css', 'op.css');
     assert.match(css, /\.op-antswitch-btn\.is-current\s*\{[^}]*background: var\(--accent\)/);
     assert.match(css, /\.op-device-result\.good\s*\{\s*color: var\(--green\)/);
@@ -1403,8 +1405,8 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
         '定义一次 + 快照确认与服务端推送各调用一次');
     assert.ok(!op.includes('op.antswitch.switched'), '旧的无回执后缀文案不能再回来');
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.57)/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.58)/);
     assert.match(html, /js\/i18n\.js\?v=2\.4\.52/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.57/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.58/);
 });

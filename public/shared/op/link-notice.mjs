@@ -82,3 +82,18 @@ export function nextSuccessNotice(prev, candidate) {
     if (prevAcked && !nextAcked && at >= prevAt && at - prevAt < ACK_TIER_HOLD_MS) return prev;
     return candidate;
 }
+
+/**
+ * 波段拦截的两种语义，不能混成一句：
+ *   - 操作员点了某一副天线 → 只说这副天线支不支持该波段；
+ *   - 没有候选天线（联动/整波段） → 才说「该波段没有可用天线」。
+ * 过去两者拼在一起（「该波段没有可用天线，未下发 · 该天线不支持 6m…」），
+ * 前半句否定整个波段、后半句只否定一副天线，读起来自相矛盾。
+ */
+export function bandBlockedMessage(t, opts) {
+    const note = String((opts && opts.note) || '').replace(/^\s*·\s*/, '').trim();
+    if (opts && opts.antenna === true) {
+        return note || t('op.device.antennaBandBlocked');
+    }
+    return t('op.device.bandBlocked') + (note ? ' · ' + note : '');
+}
