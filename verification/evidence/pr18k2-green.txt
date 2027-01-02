@@ -1,0 +1,5 @@
+
+==== 联动 2m（144200） ====
+同步 {"freq":144200,"name":"ANT 2m","publish":108,"verified":175,"greenAt":-45,"text":"已切换到 ANT 2m（回读已确认）"}
+同步 {"freq":21020,"name":"ANT 20/15/10","publish":106,"verified":165,"greenAt":-29,"text":"已切换到 ANT 20/15/10（回读已确认）"}
+DONE [{"freq":144200,"name":"ANT 2m","publish":108,"verified":175,"greenAt":-45,"text":"已切换到 ANT 2m（回读已确认）"},{"freq":21020,"name":"ANT 20/15/10","publish":106,"verified":165,"greenAt":-29,"text":"已切换到 ANT 20/15/10（回读已确认）"}]

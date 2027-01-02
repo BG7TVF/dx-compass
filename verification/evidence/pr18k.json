@@ -1,0 +1,146 @@
+{
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.58",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.58",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"
+ ],
+ "shown1": {
+  "t": 1798883927435,
+  "text": "该波段没有可用天线，未下发 · 该天线不支持 6m，可用 20m / 15m / 10m",
+  "cls": "op-bottom-note op-antswitch-pending warn"
+ },
+ "shown2": {
+  "t": 1798883929855,
+  "text": "6M 该频段没有本席位可达的天线",
+  "cls": "op-bottom-note op-antswitch-pending warn"
+ },
+ "timeline3": [
+  {
+   "t": 36,
+   "text": "已切换到 ANT 20/15/10（设备已回执）"
+  }
+ ],
+ "runs": [
+  {
+   "freq": 7020,
+   "name": "ANT 40m",
+   "publish": 65,
+   "verified": 181,
+   "greenAt": -57,
+   "text": "已切换到 ANT 40m（回读已确认）"
+  },
+  {
+   "freq": 432000,
+   "name": "ANT 2m",
+   "publish": null,
+   "verified": null,
+   "greenAt": null,
+   "text": null
+  },
+  {
+   "freq": 21020,
+   "name": "ANT 20/15/10",
+   "publish": 68,
+   "verified": 29,
+   "greenAt": -24,
+   "text": "已切换到 ANT 20/15/10（回读已确认）"
+  }
+ ],
+ "verdicts": [
+  {
+   "name": "1a 点天线文案含「该天线不支持 6m，可用 20m / 15m / 10m」",
+   "ok": true,
+   "detail": {
+    "text": "该波段没有可用天线，未下发 · 该天线不支持 6m，可用 20m / 15m / 10m"
+   }
+  },
+  {
+   "name": "1b 不含「该波段没有可用天线」",
+   "ok": false,
+   "detail": {
+    "text": "该波段没有可用天线，未下发 · 该天线不支持 6m，可用 20m / 15m / 10m"
+   }
+  },
+  {
+   "name": "1c 拦截未下发",
+   "ok": true,
+   "detail": {
+    "delta": 0
+   }
+  },
+  {
+   "name": "2a 联动整波段无候选文案仍为「…没有…天线」且不含「该天线不支持」",
+   "ok": true,
+   "detail": {
+    "text": "6M 该频段没有本席位可达的天线"
+   }
+  },
+  {
+   "name": "2b 拒绝仍只弹一次 toast",
+   "ok": true,
+   "detail": {
+    "toasts": 1
+   }
+  },
+  {
+   "name": "2c bandBlockedMessage 非天线分支仍返回「该波段没有可用天线，未下发」",
+   "ok": true
+  },
+  {
+   "name": "3 手动点击 2 秒内文案只出现一次且为「设备已回执」",
+   "ok": true,
+   "detail": {
+    "timeline3": [
+     {
+      "t": 36,
+      "text": "已切换到 ANT 20/15/10（设备已回执）"
+     }
+    ]
+   }
+  },
+  {
+   "name": "4a 报文→发布 ≤300ms",
+   "ok": false,
+   "detail": {
+    "rows": [
+     65,
+     null,
+     68
+    ]
+   }
+  },
+  {
+   "name": "4b 绿字与 verified 同步（≤200ms）",
+   "ok": false,
+   "detail": {
+    "rows": [
+     -57,
+     null,
+     -24
+    ]
+   }
+  },
+  {
+   "name": "4c 联动文案仍为「回读已确认」",
+   "ok": false,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（回读已确认）",
+     null,
+     "已切换到 ANT 20/15/10（回读已确认）"
+    ]
+   }
+  },
+  {
+   "name": "5 实际加载 main/op-page 均为 2.4.58",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.58",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.58",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"
+    ]
+   }
+  }
+ ]
+}
