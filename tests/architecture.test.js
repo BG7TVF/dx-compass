@@ -978,7 +978,9 @@ test('频率联动：电台卡片、服务端判定与轮询链路都在约定�
     const byId = new Map(flow.map(node => [node.id, node]));
     const poll = byId.get('dxdev00000000b0');
     assert.ok(poll, '频率联动要有自己的轮询 inject');
-    assert.equal(poll.repeat, '2');
+    /* 安全网从 2 秒压到 1 秒：现场换波段到下发必须 ≤1 秒，
+     * 主路径是 N1MM 报文触发的 Band link kick，轮询只兜底。 */
+    assert.equal(poll.repeat, '1');
     assert.equal(poll.once, true, '重启后第一轮不等频段变化');
     const run = byId.get('dxdev00000000b3');
     assert.match(run.func, /dx\.devices\.bandLinkTick\(global, msg\.payload, new Date\(\)\)/);

@@ -1712,7 +1712,8 @@
         "y": 140,
         "wires": [
             [
-                "dxc000000000000e"
+                "dxc000000000000e",
+                "dxdev00000000b9"
             ],
             [
                 "dxn1mm00000000b5"
@@ -6490,7 +6491,7 @@
                 "p": "payload"
             }
         ],
-        "repeat": "2",
+        "repeat": "1",
         "crontab": "",
         "once": true,
         "onceDelay": "6",
@@ -6499,6 +6500,25 @@
         "payloadType": "date",
         "x": 170,
         "y": 1160,
+        "wires": [
+            [
+                "dxdev00000000b1"
+            ]
+        ]
+    },
+    {
+        "id": "dxdev00000000b9",
+        "type": "function",
+        "z": "dxdev0000000000",
+        "name": "Band link kick",
+        "func": "// 频率联动的事件触发：N1MM 一报电台状态就立刻排一次联动判定，不再干等轮询；\n// 150ms 防抖把一次 QSY 的连发报文合并成一次，避免重复下发。\nconst key = 'band-link-kick';\nconst state = context.get(key) || {timer: false};\nif (!state.timer) {\n    state.timer = true;\n    context.set(key, state);\n    setTimeout(() => {\n        const cur = context.get(key) || {};\n        cur.timer = false;\n        context.set(key, cur);\n        node.send({payload: 'kick'});\n    }, 150);\n}\nreturn null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 1250,
         "wires": [
             [
                 "dxdev00000000b1"
