@@ -30,6 +30,8 @@ import {bornAtOf, dieAtOf, qsoTtlMs, ttlForMode} from '../../shared/map/marker-l
 import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
     saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
+import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, bandBlockedMessage,
+    linkNoticeForMessage, nextSuccessNotice, rejectNotice} from '../../shared/op/link-notice.mjs?v=1.2.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -2069,6 +2071,9 @@ export function createOpPage(ctx) {
     /* 切换器反馈是一条常驻行：快照刷新会重建 #opAntSwitch，
      * 提示必须写进没被替换的 #opAntSwitchNote，并在重绘后按状态恢复。 */
     let antSwitchNotice = null;
+    /* 联动下发的「补刷目标」：服务端广播里带 switch_follow_up + 目标天线，
+     * 记在这里供快照重绘识别「未回读 → 已确认」，成功提示与手动点天线同源。 */
+    let bandLinkFollow = null;
     let antSwitchUnconfirmed = false;
     let antSwitchAcked = false;
     /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
@@ -2139,11 +2144,49 @@ export function createOpPage(ctx) {
         return null;
     }
 
-    /** 切换成功的唯一文案：手动点天线与频率联动触发必须说同一句话。 */
-    function antSwitchSuccessText(antennaName) {
-        return antennaName
-            ? t('op.device.commandConfirmedSwitch', {ant: antennaName})
-            : t('op.device.commandConfirmed');
+    /** 切换成功的唯一文案：手动点天线与频率联动触发必须说同一句话。
+     * 口径按实际情况分档：设备按 msg_id 回执过才写「设备已回执」；
+     * 只有回读位置对上的（联动不停等 ACK 的常态）写「回读已确认」，
+     * 不能让界面写「已回执」而字段里 acked=false。 */
+    function antSwitchSuccessText(antennaName, acked) {
+        if (!antennaName) return t('op.device.commandConfirmed');
+        return t(acked === true ? 'op.device.commandConfirmedSwitch' : 'op.device.switchConfirmedReadback',
+            {ant: antennaName});
+    }
+
+    /** 本席位这条走线上，切换器是否都按 msg_id 回执过本次命令。 */
+    function routeSwitchAcked(info) {
+        const ids = info && Array.isArray(info.route_ids) ? info.route_ids.map(String) : [];
+        if (!ids.length) return false;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        const list = ids.map(id => switches[id]).filter(Boolean);
+        return list.length === ids.length && list.every(item => item.acked === true);
+    }
+
+    /** 切换成功的绿字只落一处：按下发确认的那一刻写。
+     * 来源可以是服务端主动推的 switch-verified（联动/手动的后台回读命中），
+     * 也可以是快照里「未回读 → 已确认」的跳变；两条路径文案完全相同。 */
+    function announceSwitchSuccess(antennaId, acked, antennaName) {
+        const id = String(antennaId || '');
+        const given = String(antennaName || '').trim();
+        if (!id && !given) return;
+        const antennas = new Map((((deviceSnapshot() || {}).ownership || {}).antennas || [])
+            .map(item => [String(item.id), item]));
+        const antenna = antennas.get(id) || {};
+        /* 名字优先用广播/响应里带的：广播到达时页面可能还没有那一份快照，
+         * 等快照会把绿字拖到下一次 3 秒轮询。 */
+        const name = deviceLabel(given || antenna.name || id);
+        /* 手动点击的 ACK 档先到、回读确认 0.1 秒后到：保鲜期内保持 ACK 档，
+         * 否则同一句话会「（设备已回执）」→「（回读已确认）」闪一下。 */
+        antSwitchNotice = nextSuccessNotice(antSwitchNotice, {
+            text: antSwitchSuccessText(name, acked === true),
+            level: 'good',
+            kind: 'switch',
+            acked: acked === true,
+            at: Date.now()
+        });
+        bandLinkFollow = null;
+        paintAntSwitchNote();
     }
 
     function paintAntSwitchNote() {
@@ -2166,14 +2209,21 @@ export function createOpPage(ctx) {
          * （波段拦截、回读位置不一致这类原因不能被普通状态顶掉）。 */
         const live = antSwitchUnconfirmed ? pending : null;
         /* pending 与 warn 都是「过程状态」，同一台设备的新结果必须能盖掉；
-         * 只有结论类（波段拦截 band、失败 bad、成功 good）保留优先级。 */
+         * 只有结论类（波段拦截 band、联动拒绝 link、失败 bad、成功 good）保留优先级。
+         * 联动拒绝（无天线/被占用/候选不唯一）必须留住：这条走线同时又是
+         * 「已发送，设备未回执」时，process 状态会把拒绝原因顶掉，现场表现
+         * 就是「日志里有 no-antenna，页面什么也没写」。 */
         const keep = antSwitchNotice && (antSwitchNotice.kind === 'band'
+            || antSwitchNotice.kind === 'link'
             || antSwitchNotice.level === 'bad' || antSwitchNotice.level === 'good');
         const stale = antSwitchNotice && !keep ? live : null;
         const show = stale || antSwitchNotice || live;
         note.textContent = show ? show.text : '';
         note.classList.toggle('op-antswitch-pending',
             !!show && (show.level === 'warn' || show.level === 'pending'));
+        /* warn 单独留一个类：联动拒绝/波段拦截这类「结论型黄字」要能被断言，
+         * 也让样式与 pending（过程状态）区分开。 */
+        note.classList.toggle('warn', !!show && show.level === 'warn');
         note.classList.toggle('bad', !!show && show.level === 'bad');
         note.classList.toggle('good', !!show && show.level === 'good');
     }
@@ -2183,6 +2233,18 @@ export function createOpPage(ctx) {
         if (!host) return;
         const note = $('#opAntSwitchNote');
         const antEmpty = key => {
+            antSwitchUnconfirmed = false;
+            antSwitchAcked = false;
+            host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
+            /* 该波段没有可用天线时，卡片会被换成一句空态；但「为什么不切」
+             * （联动拒绝 link / 波段拦截 band）必须留着——清掉它，操作员就只剩
+             * 一句「本波段无可用天线」，看不出是联动被拒还是自己没点。 */
+            const keepNotice = !!antSwitchNotice && (antSwitchNotice.kind === 'link'
+                || antSwitchNotice.kind === 'band');
+            if (keepNotice) {
+                paintAntSwitchNote();
+                return;
+            }
             if (note) {
                 note.textContent = '';
                 note.classList.remove('op-antswitch-pending');
@@ -2190,9 +2252,6 @@ export function createOpPage(ctx) {
                 note.classList.remove('good');
                 antSwitchNotice = null;
             }
-            antSwitchUnconfirmed = false;
-            antSwitchAcked = false;
-            host.innerHTML = '<div class="op-empty">' + esc(t(key)) + '</div>';
         };
         const snapshot = deviceSnapshot();
         if (!snapshot) {
@@ -2252,14 +2311,16 @@ export function createOpPage(ctx) {
         /* 上一轮还在「未回读」，这一轮设备已经回读确认：给一条绿色成功确认，
          * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。
          * 频率联动触发的切换也走这条快照确认，文案必须与手动点天线同一句。 */
-        if (wasUnconfirmed && !antSwitchUnconfirmed && routed.size) {
-            const first = routed.values().next().value;
-            const antenna = antennas.get(String(first)) || {};
-            antSwitchNotice = {
-                text: antSwitchSuccessText(deviceLabel(antenna.name || first)),
-                level: 'good',
-                at: Date.now()
-            };
+        const confirmedNow = wasUnconfirmed && !antSwitchUnconfirmed;
+        /* 联动另有一条兜底：快照可能直接跨过「未回读」那一刻（tick 广播后的那次
+         * 刷新已经带着回读结果），wasUnconfirmed 永远为 false，绿字就丢了。
+         * 服务端的 switch_follow_up 已经记下目标天线，这里对上号同样算切换成功。 */
+        const linkFollow = bandLinkFollow && Date.now() - bandLinkFollow.at <= 20000
+            && routed.has(bandLinkFollow.antenna_id) ? bandLinkFollow : null;
+        if ((confirmedNow || (linkFollow && !antSwitchUnconfirmed && !antSwitchNotice)) && routed.size) {
+            const first = routed.has(linkFollow ? linkFollow.antenna_id : '')
+                ? linkFollow.antenna_id : routed.values().next().value;
+            announceSwitchSuccess(first, routeSwitchAcked(info));
         }
         paintAntSwitchNote();
     }
@@ -2416,6 +2477,34 @@ export function createOpPage(ctx) {
         return !!(view && view.ant_switch && view.ant_switch.unconfirmed);
     }
 
+    /* 联动判出「不切」时界面本来不会有任何按钮变化，等于没有提示。
+     * 拒绝类结论（无天线 / 被占用 / 候选不唯一）给一次可见提示：
+     * 天线切换区写一行黄字，再弹一条 toast；同一条结论只提示一次。 */
+    const LINK_REJECT_REASONS = LINK_REJECT_REASONS_SHARED;
+    let lastLinkRejectKey = '';
+
+    /* 拒绝结论画在哪都一样：快照里发现的、广播里带上来的，走同一份文案与去重。
+     * 过去这条只从快照进，而现场该走线常年 unconfirmed，「过程状态」会把黄字顶掉，
+     * 表现就是「服务端记了 no-antenna，页面什么都没有」。 */
+    function noteLinkRejection(last) {
+        const notice = rejectNotice(t, last);
+        if (!notice) return false;
+        if (notice.key === lastLinkRejectKey) return false;
+        /* 只提示刚发生的结论：页面刷新时把上一条陈年结论再弹一次是噪音。 */
+        const at = Date.parse(String((last && last.ts) || ''));
+        if (!Number.isFinite(at) || Date.now() - at > 120000) return false;
+        lastLinkRejectKey = notice.key;
+        antSwitchNotice = {text: notice.text, level: notice.level, kind: notice.kind, at: Date.now()};
+        paintAntSwitchNote();
+        opToast(notice.text);
+        return true;
+    }
+
+    function noteBandLinkRejection(entry) {
+        if (!entry || entry.enabled !== true || !entry.last) return;
+        noteLinkRejection(entry.last);
+    }
+
     function linkNoteText(entry) {
         /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
          * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
@@ -2550,6 +2639,9 @@ export function createOpPage(ctx) {
         const antenna = stationAntennaRead(seatView);
         const heartbeat = stationHeartbeat(seatView, radio);
         const entry = bandLinkEntry();
+        /* 联动判出「不切」也要说出来：没有这条，无天线/被占用时按了换波段
+         * 界面上什么都不会变，操作员只能以为联动坏了。 */
+        noteBandLinkRejection(entry);
         const seatKnown = Boolean(stationSeatKey());
         host.innerHTML =
             '<div class="op-station-read ' + radioTheme(seat) + (transmitting ? ' tx' : '') + '">' +
@@ -2809,8 +2901,34 @@ export function createOpPage(ctx) {
         }
     }
 
-    function handleDevices() {
+    /* 联动下发之后没有 HTTP 响应可等：服务端在广播里带 switch_follow_up 与目标天线，
+     * 页面据此进入与手动点天线同一套「补刷 + 跳变识别」流程，成功提示才不会丢。
+     * 回读确认本身还有一条更早的推送：服务端在 markSwitchVerified 那一刻发
+     * switch-verified，绿字就绑在这一刻，不必等快照或补刷（现场曾晚 1.7–4 秒）。 */
+    function handleDevices(message) {
         if (!state.active) return;
+        const info = message && typeof message === 'object' ? message : null;
+        /* 广播体里已经带着结论（天线名 / acked / 拒绝原因），收到就画：
+         * 过去这里只设一个 follow 标记，绿字与黄字都要等 3 秒快照才渲染出来
+         * （实测绿字比 verified 晚 2.5 秒、拒绝轮 6 秒内什么都没有）。 */
+        const decided = linkNoticeForMessage(t, info);
+        if (decided.notice) {
+            if (decided.notice.kind === 'switch') {
+                const antennaId = info && info.antenna_id ? String(info.antenna_id) : '';
+                announceSwitchSuccess(antennaId, info && info.acked === true,
+                    info && info.antenna_name);
+            } else {
+                /* 拒绝只走这一处：key 比对与 120s 新鲜度都在 noteLinkRejection 里。
+                 * 两条通道（b3 的 node.send 与 lib 的 events.emit）会各发一帧、
+                 * 间隔毫秒级，直接在这里写 notice + opToast 会弹两次 toast。 */
+                noteLinkRejection(info && info.last);
+            }
+        }
+        if (decided.followAntenna) {
+            const targetId = info && info.antenna_id ? String(info.antenna_id) : '';
+            if (targetId) bandLinkFollow = {antenna_id: targetId, at: Date.now()};
+            scheduleSwitchFollowUp();
+        }
         void loadDevices();
     }
 
@@ -3217,6 +3335,20 @@ export function createOpPage(ctx) {
         if (!ok) opToast(message);
     }
 
+    /**
+     * 波段拦截的两种语义靠这条判定分流：点了具体某副天线，还是整波段无候选。
+     * 天线 chip 的点击处理器只给 `{id}`（设备对象不是快照里的完整设备，没有 type），
+     * 所以「没有 type 但命令/响应里的目标就是那副天线 id」同样算点了具体天线。
+     */
+    function isAntennaTarget(device, body) {
+        if (device && device.type === 'antenna') return true;
+        const id = device && device.id ? String(device.id) : '';
+        if (!id) return false;
+        const source = body && typeof body === 'object' ? body : {};
+        const target = String(source.antenna_id || source.target_antenna_id || source.device_id || '');
+        return !!target && target === id;
+    }
+
     function errorNote(result, error) {
         /* 服务端拒绝时把结构化字段填进文案：只印「设备被 {owner} 占用」等于没说，
          * 操作员要知道是哪一席占着；波段不匹配也要说清这副天线能打哪些波段，
@@ -3303,9 +3435,13 @@ export function createOpPage(ctx) {
                 /* 波段拦截不是「指令发送失败」：服务端根本没下发，红色失败
                  * 文案会让操作员以为设备或链路坏了。按黄色拦截提示写清原因。 */
                 const blocked = !!result && result.error === 'band-mismatch';
+                /* 点的是一副具体天线时只说这副天线；整波段无候选才说全波段。 */
+                const blockedText = bandBlockedMessage(t, {
+                    antenna: isAntennaTarget(device, body),
+                    note: errorNote(result)
+                });
                 deviceFeedback(feedbackHost(card, device), blocked,
-                    (blocked ? t('op.device.bandBlocked') : t('op.device.commandFailed')) +
-                        errorNote(result),
+                    blocked ? blockedText : t('op.device.commandFailed') + errorNote(result),
                     blocked ? 'warn' : '', blocked ? 'band' : '');
                 return false;
             }
@@ -3344,16 +3480,22 @@ export function createOpPage(ctx) {
                     const found = list.find(item => String(item.id) === String(antennaId));
                     return found && found.name ? found.name : '';
                 })();
-                antSwitchNotice = {
+                const ackedNow = !!(result && result.ack === true);
+                const candidate = {
                     text: mismatch
                         ? (antSwitchAcked
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : antSwitchSuccessText(antennaName)),
+                            : antSwitchSuccessText(antennaName, ackedNow)),
                     level: warn ? 'warn' : 'good',
+                    kind: warn ? 'process' : 'switch',
+                    acked: ackedNow,
                     at: Date.now()
                 };
+                /* 成功档也要过保鲜：随后的 switch-verified 推送带着 acked=false 时，
+                 * 不能把刚写下的「设备已回执」在 0.1 秒内改写成「回读已确认」。 */
+                antSwitchNotice = warn ? candidate : nextSuccessNotice(antSwitchNotice, candidate);
                 paintAntSwitchNote();
             } else {
                 /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，
@@ -3385,7 +3527,10 @@ export function createOpPage(ctx) {
                     try { await loadDevices(); } catch (e) { /* 拉取失败也要把原因写出来 */ }
                 }
                 deviceFeedback(feedbackHost(card, device), true,
-                    t('op.device.bandBlocked') + errorNote(null, error), 'warn', 'band');
+                    bandBlockedMessage(t, {
+                        antenna: isAntennaTarget(device, error && error.body),
+                        note: errorNote(null, error)
+                    }), 'warn', 'band');
                 return false;
             }
             const message = t('op.device.commandFailed') + errorNote(null, error);
@@ -4012,8 +4157,19 @@ export function createOpPage(ctx) {
         if (station && station.score) state.stationScore = station.score;
     }
 
+    let lastStationBand = '';
+
     function handleStation() {
         if (!state.active) return;
+        /* 换波段的那一刻就主动补刷设备快照：联动下发、回读确认、拒绝结论都发生在
+         * 之后的一两秒里。只靠 3 秒一轮的 loadDevices，绿字/黄字会被拖到 2.5 秒外；
+         * radio 报文是页面本来就在吃的信号，不依赖 devices 广播是否到达。 */
+        const view = (seatOwnership() || {}).view || {};
+        const band = String(view.band || '');
+        if (band && band !== lastStationBand) {
+            if (lastStationBand) scheduleSwitchFollowUp();
+            lastStationBand = band;
+        }
         syncStationScore();
         // Score 落库会同步占位行；等异步写入完成后再读库计数。
         void loadQsoCount(300);
@@ -4254,7 +4410,9 @@ export function createOpPage(ctx) {
             // 命令下发给天线设备本身：服务端沿 RF 连线自己反推链路上要拨哪几台
             // 切换器/矩阵，前端不需要知道端口名；成功后 loadDevices() 刷新，
             // 所有席位的按钮颜色都跟着快照走。
-            void runDeviceCommand(chip, {id: antennaId},
+            /* `type: 'antenna'` 必须带上：波段拦截的文案分流靠它区分
+             * 「点了某一副天线」与「整波段无候选」，只给 id 会恒走进后者。 */
+            void runDeviceCommand(chip, {id: antennaId, type: 'antenna'},
                 {command: 'route', device_id: antennaId});
         });
         /* 频率联动开关：勾选状态存服务端，按席位生效，换浏览器/关页面都继续联动。 */

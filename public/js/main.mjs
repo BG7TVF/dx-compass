@@ -11,7 +11,7 @@ import {createQsoPage} from './pages/qso-page.mjs?v=2.4.20';
 import {createRecordsPage} from './pages/records-page.mjs';
 import {createSettingsPage} from './pages/settings-page.mjs?v=2.4.40';
 import {createPropagationPage} from './pages/propagation-page.mjs';
-import {createOpPage} from './pages/op-page.mjs?v=2.4.52';
+import {createOpPage} from './pages/op-page.mjs?v=2.4.59';
 import {createDevicesPage} from './pages/devices-page.mjs?v=2.4.17';
 import {createOpCompetitionPage} from './pages/op-competition-page.mjs';
 import {createBandStatsPage} from './pages/band-stats-page.mjs';
@@ -122,7 +122,8 @@ async function start() {
                     break;
                 case 'devices':
                     if (ctx.qso.state.view === 'dev') void ctx.devices.refresh({force: true});
-                    ctx.op.handleDevices();
+                    /* 广播体透传：联动的 switch_follow_up/antenna_id 要靠它触发补刷。 */
+                    ctx.op.handleDevices(message);
                     break;
                 case 'loggerCoexist':
                     handleLoggerCoexist(message, ctx.t);

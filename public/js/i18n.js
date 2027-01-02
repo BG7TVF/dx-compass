@@ -7285,10 +7285,14 @@ const OP_I18N = {
         'op.device.commandConfirmed': '设备已回执，切换成功',
         /* 切换成功的回执要把天线名一起说出来：只写「切换成功」看不出切到哪。 */
         'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        /* 联动不等 ACK，设备只报回新口位：口径写「回读已确认」，
+         * 不能与字段 acked=false 打架。 */
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）',
         'op.device.commandUnacked': '已发送，设备未回执',
         'op.device.manualDone': '已记录，手动设备会照此执行',
         'op.device.commandFailed': '指令发送失败',
         'op.device.bandBlocked': '该波段没有可用天线，未下发',
+        'op.device.antennaBandBlocked': '该天线不支持当前波段，未下发',
         'op.device.remove': '移除',
         'op.device.antenna.ports': '天线端口',
         'op.device.tower.up': '上升',
@@ -8136,10 +8140,12 @@ const OP_I18N = {
         'op.device.commandSent': 'Command sent',
         'op.device.commandConfirmed': 'Device acknowledged — switch confirmed',
         'op.device.commandConfirmedSwitch': 'Switched to {ant} (device acknowledged)',
+        'op.device.switchConfirmedReadback': 'Switched to {ant} (readback confirmed)',
         'op.device.commandUnacked': 'Sent, no acknowledgement from the device',
         'op.device.manualDone': 'Recorded — the manual device will follow this',
         'op.device.commandFailed': 'Command failed',
         'op.device.bandBlocked': 'No usable antenna on this band — nothing was sent',
+        'op.device.antennaBandBlocked': 'That antenna does not cover this band — nothing was sent',
         'op.device.remove': 'Remove',
         'op.device.antenna.ports': 'Antenna ports',
         'op.device.tower.up': 'Up',
