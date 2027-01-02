@@ -978,7 +978,9 @@ test('频率联动：电台卡片、服务端判定与轮询链路都在约定�
     const byId = new Map(flow.map(node => [node.id, node]));
     const poll = byId.get('dxdev00000000b0');
     assert.ok(poll, '频率联动要有自己的轮询 inject');
-    assert.equal(poll.repeat, '2');
+    /* 安全网从 2 秒压到 1 秒：现场换波段到下发必须 ≤1 秒，
+     * 主路径是 N1MM 报文触发的 Band link kick，轮询只兜底。 */
+    assert.equal(poll.repeat, '1');
     assert.equal(poll.once, true, '重启后第一轮不等频段变化');
     const run = byId.get('dxdev00000000b3');
     assert.match(run.func, /dx\.devices\.bandLinkTick\(global, msg\.payload, new Date\(\)\)/);
@@ -1386,10 +1388,15 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
     const html = read('public', 'index.html');
     const main = read('public', 'js', 'main.mjs');
     assert.match(i18n, /'op\.device\.commandConfirmedSwitch': '已切换到 \{ant\}（设备已回执）'/);
-    assert.match(op, /t\('op\.device\.commandConfirmedSwitch', \{ant: antennaName\}\)/);
+    /* 手动点天线与频率联动触发必须共用同一句成功文案：两条路径都走这个助手，
+     * 任何一条自己写文案都会让「（设备已回执）」再次丢失。 */
+    assert.match(op, /function antSwitchSuccessText\(antennaName\) \{[\s\S]{0,200}?op\.device\.commandConfirmedSwitch', \{ant: antennaName\}\)/);
+    assert.equal((op.match(/antSwitchSuccessText\(/g) || []).length, 3,
+        '定义一次 + 手动下发与快照确认各调用一次');
+    assert.ok(!op.includes('op.antswitch.switched'), '旧的无回执后缀文案不能再回来');
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.51)/);
-    assert.match(html, /js\/i18n\.js\?v=2\.4\.50/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.52)/);
+    assert.match(html, /js\/i18n\.js\?v=2\.4\.51/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.51/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.52/);
 });

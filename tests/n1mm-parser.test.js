@@ -50,6 +50,62 @@ test('频率单位兼容 Hz / 10 Hz / kHz', () => {
     assert.equal(n1mm.toKhz('abc'), null);
 });
 
+test('VHF/UHF 频率按波段表消歧：kHz 与 Hz 写法都落成正确的 kHz', () => {
+    const {bandOf} = require('../lib/radio/bands.js');
+    /* 现场的 144200 是 kHz 写法（144.2MHz），旧口径按 10 Hz 除以 100 得到
+     * 1442kHz，波段表外 → 联动完全不触发；144200000（Hz）才碰巧正确。
+     * 归一必须让两种写法落成同一个 kHz 值。 */
+    const cases = [
+        ['50150', 50150, '6m'], ['50150000', 50150, '6m'], ['50.15', 50150, '6m'],
+        ['144200', 144200, '2m'], ['144200000', 144200, '2m'],
+        ['14420000', 144200, '2m'], ['144.2', 144200, '2m'],
+        ['430000', 430000, '70cm'], ['435000000', 435000, '70cm'], ['430.5', 430500, '70cm']
+    ];
+    for (const [raw, khz, band] of cases) {
+        assert.equal(n1mm.toKhz(raw), khz, raw + ' 的 kHz 值');
+        assert.equal(bandOf(n1mm.toKhz(raw)), band, raw + ' 的波段');
+    }
+    // 报文入口同样吃到这份归一：RadioInfo 写 kHz 的 144200 也要判成 2m。
+    const radio = n1mm.parseRadio({RadioInfo: {RadioNr: '1', Freq: '144200', mode: 'CW'}}, NOW);
+    assert.equal(radio.freqKhz, 144200);
+    assert.equal(bandOf(radio.freqKhz), '2m');
+    // contactinfo 的 rxfreq 走同一个归一：2m 的 QSO 不能被记成 1.4MHz。
+    const qso = n1mm.parseContact({contactinfo: {
+        id: '7', call: 'JA1XX', band: '144', mode: 'CW', rxfreq: '144200'
+    }}, NOW);
+    assert.equal(qso.freqKhz, 144200);
+    assert.equal(qso.band, '2m');
+});
+
+test('HF 频率的既有口径不变（消歧不回退旧行为）', () => {
+    const cases = [
+        ['14025000', 14025], ['1402500', 14025], ['14025', 14025], ['14.025', 14025],
+        ['3500', 3500], ['350000', 3500], ['7020', 7020], ['21013000', 21013],
+        ['28000', 28000], ['1810000', 18100], ['50150', 50150], ['50.15', 50150]
+    ];
+    for (const [raw, khz] of cases) assert.equal(n1mm.toKhz(raw), khz, raw);
+});
+
+test('HF 用 Hz 写法（低于 10MHz）也落成正确的 kHz', () => {
+    const {bandOf} = require('../lib/radio/bands.js');
+    /* 旧口径只看量级：7,020,000 落在「10 Hz」窗口被除以 100 变成 70200kHz，
+     * 表外波段 → 联动在 40m/80m 上根本不动手。归一后必须落回正确波段。 */
+    const cases = [
+        ['7020000', 7020, '40m'], ['7.02', 7020, '40m'],
+        ['3500000', 3500, '80m'], ['1820000', 1820, '160m']
+    ];
+    for (const [raw, khz, band] of cases) {
+        assert.equal(n1mm.toKhz(raw), khz, raw);
+        assert.equal(bandOf(n1mm.toKhz(raw)), band, raw + ' 的波段');
+    }
+    /* 5.33MHz 与 6m 的 53.3MHz 在「Hz / 10 Hz」两种解释下各自都落在波段内，
+     * 这种真歧义沿用旧口径（6m），不在本轮改动范围内。 */
+    assert.equal(n1mm.toKhz('5330000'), 53300);
+    // 表外频率仍按旧口径返回，不凭空造波段。
+    assert.equal(n1mm.toKhz('3000000'), 30000);
+    assert.equal(bandOf(n1mm.toKhz('3000000')), null);
+});
+
 test('大小写不一致的根节点仍能识别', () => {
     assert.equal(n1mm.routeContact({CONTACTINFO: {call: 'K1ABC'}}), 'contactinfo');
     const radio = n1mm.parseRadio({radioinfo: {radionr: '2', freq: '14025000',

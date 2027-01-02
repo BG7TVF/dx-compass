@@ -2139,6 +2139,13 @@ export function createOpPage(ctx) {
         return null;
     }
 
+    /** 切换成功的唯一文案：手动点天线与频率联动触发必须说同一句话。 */
+    function antSwitchSuccessText(antennaName) {
+        return antennaName
+            ? t('op.device.commandConfirmedSwitch', {ant: antennaName})
+            : t('op.device.commandConfirmed');
+    }
+
     function paintAntSwitchNote() {
         const note = $('#opAntSwitchNote');
         if (!note) return;
@@ -2243,12 +2250,13 @@ export function createOpPage(ctx) {
         antSwitchUnconfirmed = !!info.unconfirmed;
         antSwitchAcked = !!(info.unconfirmed && info.acked);
         /* 上一轮还在「未回读」，这一轮设备已经回读确认：给一条绿色成功确认，
-         * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。 */
+         * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。
+         * 频率联动触发的切换也走这条快照确认，文案必须与手动点天线同一句。 */
         if (wasUnconfirmed && !antSwitchUnconfirmed && routed.size) {
             const first = routed.values().next().value;
             const antenna = antennas.get(String(first)) || {};
             antSwitchNotice = {
-                text: t('op.antswitch.switched', {name: deviceLabel(antenna.name || first)}),
+                text: antSwitchSuccessText(deviceLabel(antenna.name || first)),
                 level: 'good',
                 at: Date.now()
             };
@@ -3342,9 +3350,7 @@ export function createOpPage(ctx) {
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : (antennaName
-                                ? t('op.device.commandConfirmedSwitch', {ant: antennaName})
-                                : t('op.device.commandConfirmed'))),
+                            : antSwitchSuccessText(antennaName)),
                     level: warn ? 'warn' : 'good',
                     at: Date.now()
                 };
