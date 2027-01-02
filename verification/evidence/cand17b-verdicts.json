@@ -1,0 +1,219 @@
+[
+ {
+  "name": "1A 同主题「状态帧→ack-only」三轮回读全部首轮命中",
+  "ok": false,
+  "detail": {
+   "rounds": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 233,
+     "lastReadback": "2027-01-01T22:40:49.803Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant2"
+      }
+     },
+     "verifiedAt": 232,
+     "lastReadback": "2027-01-01T22:40:50.938Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 228,
+     "lastReadback": "2027-01-01T22:40:52.070Z",
+     "stateAt": 1798843250907,
+     "ackAt": 1798843250937
+    }
+   ]
+  }
+ },
+ {
+  "name": "1B 每轮 1.5 秒内 verified（心跳周期 60 秒）",
+  "ok": true,
+  "detail": {
+   "rounds": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 233,
+     "lastReadback": "2027-01-01T22:40:49.803Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant2"
+      }
+     },
+     "verifiedAt": 232,
+     "lastReadback": "2027-01-01T22:40:50.938Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 228,
+     "lastReadback": "2027-01-01T22:40:52.070Z",
+     "stateAt": 1798843250907,
+     "ackAt": 1798843250937
+    }
+   ]
+  }
+ },
+ {
+  "name": "1C last_readback 取带口位的状态帧时间，不是后到的 ack-only 帧",
+  "ok": false,
+  "detail": {
+   "rounds": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 233,
+     "lastReadback": "2027-01-01T22:40:49.803Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant2"
+      }
+     },
+     "verifiedAt": 232,
+     "lastReadback": "2027-01-01T22:40:50.938Z",
+     "stateAt": 1798843249772,
+     "ackAt": 1798843249803
+    },
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "stepVerified": false,
+     "probes": 1,
+     "hit": false,
+     "source": "custom",
+     "lastValues": {
+      "state": "idle",
+      "ports": {
+       "in": "ant1"
+      }
+     },
+     "verifiedAt": 228,
+     "lastReadback": "2027-01-01T22:40:52.070Z",
+     "stateAt": 1798843250907,
+     "ackAt": 1798843250937
+    }
+   ]
+  }
+ },
+ {
+  "name": "1D 6 秒内 last_readback 不前进（旧帧不续命）",
+  "ok": true,
+  "detail": {
+   "unique": [
+    "2027-01-01T22:40:52.070Z"
+   ]
+  }
+ },
+ {
+  "name": "1E age_ms 随冻结时间增长",
+  "ok": true,
+  "detail": {
+   "first": 3276,
+   "last": 8869
+  }
+ },
+ {
+  "name": "1F ack-only 不清空既有口位",
+  "ok": false,
+  "detail": {}
+ },
+ {
+  "name": "1G 新帧到达后 last_readback 前进并采纳新口位",
+  "ok": false,
+  "detail": {
+   "before": "2027-01-01T22:40:52.070Z",
+   "after": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2"
+  }
+ }
+]

@@ -1,0 +1,1759 @@
+{
+ "acked": "已回执·未回读（回读位置仍为 ant1）",
+ "run": [
+  {
+   "t": 1,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 81,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 161,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 241,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 321,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 401,
+   "text": "已回执·未回读（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已回执·未回读（回读位置仍为 ant1）"
+  },
+  {
+   "t": 481,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 561,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 642,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 722,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 802,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 882,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 962,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1042,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1122,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1202,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1282,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1362,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1443,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1523,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1603,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1683,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1763,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1843,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 1923,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2003,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2083,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2163,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2243,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2323,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2404,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2484,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2564,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2644,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2724,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2804,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2884,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 2964,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3044,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3124,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3204,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3284,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3365,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3445,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3525,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3605,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3685,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3765,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3845,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 3925,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4005,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4085,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4165,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4246,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4326,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4406,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4486,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4566,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4646,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4726,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4806,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4886,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 4966,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5047,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5127,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5207,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5287,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5367,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5447,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5527,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5607,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5687,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5767,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5847,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 5927,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ ],
+ "okRun": [
+  {
+   "t": 1,
+   "text": "已发送，设备未回执（回读位置仍为 ant1）",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  },
+  {
+   "t": 81,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 161,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 241,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 321,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 401,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 481,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 561,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 641,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 722,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 802,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 882,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 962,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1042,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1122,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1202,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1282,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1362,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1442,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1522,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1602,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1682,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1763,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1843,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1923,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2003,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2083,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2163,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2243,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2323,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2403,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2483,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2563,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2644,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2724,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2804,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2884,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2964,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3044,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3124,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3204,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3284,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3364,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3444,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3526,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3606,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3686,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3766,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3846,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3926,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4006,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4086,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4167,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4247,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4327,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4407,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4487,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4567,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4647,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4727,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4807,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4887,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4967,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5048,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5128,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5208,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5288,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5368,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5448,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5528,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5608,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5688,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5768,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5848,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5929,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6009,
+   "text": "已切换到 G 20m B（设备已回执）",
+   "cls": "op-bottom-note good",
+   "green": true,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6089,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6169,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6249,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6329,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6409,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6489,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6569,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6649,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6729,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6809,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6890,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 6970,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7050,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7130,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7210,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7290,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7370,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7450,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7530,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7610,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7690,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7770,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7851,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 7931,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  }
+ ],
+ "bm": [
+  {
+   "t": 0,
+   "text": "",
+   "cls": "op-bottom-note",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 81,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 161,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 241,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 321,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 401,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 481,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 561,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 641,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 721,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 801,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 881,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 962,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1042,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1122,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1202,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1282,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1362,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1442,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1522,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1602,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1682,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1762,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1842,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 1923,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2003,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2083,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2163,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2243,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2323,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2403,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2483,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2565,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2647,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2727,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2810,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2890,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 2970,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3050,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3130,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3211,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3291,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3371,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3451,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3531,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3613,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3694,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3774,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3854,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 3934,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4016,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4096,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4176,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4256,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4336,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4416,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4502,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4582,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4662,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4743,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4823,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4903,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 4983,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5063,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5143,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5223,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5303,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5383,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5464,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5544,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5624,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5704,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5784,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5864,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  },
+  {
+   "t": 5944,
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending",
+   "green": false,
+   "station": "频率联动已关闭"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+
+==== 夹具 ====
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.55","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.55","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"]
+
+==== 绿字与 verified ====
+同步 {"freq":7020,"name":"ANT 40m","publish":108,"verified":139,"greenAt":-8,"text":"已切换到 ANT 40m（回读已确认）","greenCls":"op-bottom-note good"}
+同步 {"freq":144200,"name":"ANT 2m","publish":105,"verified":164,"greenAt":-28,"text":"已切换到 ANT 2m（回读已确认）","greenCls":"op-bottom-note good"}
+同步 {"freq":21020,"name":"ANT 15m","publish":106,"verified":159,"greenAt":-26,"text":"已切换到 ANT 15m（回读已确认）","greenCls":"op-bottom-note good"}
+VERDICT A 报文→发布 ≈150ms（≤300ms 容差） PASS {"rows":[108,105,106]}
+VERDICT B 端到端（报文→verified）≤1 秒 PASS {"rows":[139,164,159]}
+VERDICT C 绿字与 verified 同时刻（≤200ms 差） PASS {"rows":[{"verified":139,"greenDelta":-8},{"verified":164,"greenDelta":-28},{"verified":159,"greenDelta":-26}]}
+VERDICT D 绿字带「设备已回执」或按 acked 分档且与当前天线一致 PASS {"texts":["已切换到 ANT 40m（回读已确认）","已切换到 ANT 2m（回读已确认）","已切换到 ANT 15m（回读已确认）"]}
+
+==== no-antenna ====
+DOM 扫描 []
+拒绝 {"yellow":0,"toast":0,"toastShows":1,"distinct":[],"cmds":0,"warn":0}
+VERDICT E no-antenna 有黄字提示且不下发 FAIL {"text":"","cmds":0}
+VERDICT F 有 toast 且同一结论重复拒绝不重复弹 FAIL {"toastShows":1,"distinct":[]}
+VERDICT G 黄字带 warn 类 FAIL {"cls":""}
+VERDICT H 页面实际加载 main/op-page 均为 2.4.55 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.55","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.55","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"]}
+DONE 5/8

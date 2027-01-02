@@ -1,0 +1,11 @@
+
+==== 联动开关 ====
+on {"ok":true,"seat":"S1","enabled":true}
+联动勾选 true
+红字 {"note":"指令发送失败 · 连接设备或 MQTT 代理失败","cls":"op-bottom-note bad"}
+联动结果 {"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-01T19:54:33.148Z","last":{"ts":"2027-01-01T19:54:44.959Z","band":"40m","from":"20m","antenna_id":"ant-40x","antenna_name":"40m Dipole","reason":"single-band","status":202}}
+时间线 [{"t":1026,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":2052,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":3080,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":4100,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":5120,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":6142,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":7168,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":8187,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":9207,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":10229,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":11248,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true},{"t":12269,"note":"指令发送失败 · 连接设备或 MQTT 代理失败","bad":true}]
+VERDICT 联动确实执行 PASS {"reason":"single-band"}
+VERDICT 联动成功后旧红字立即撤掉（不等 30 秒） FAIL {"note":"指令发送失败 · 连接设备或 MQTT 代理失败","cls":"op-bottom-note bad","elapsed":12269}
+
+SUMMARY {"total":2,"pass":1,"fail":1}

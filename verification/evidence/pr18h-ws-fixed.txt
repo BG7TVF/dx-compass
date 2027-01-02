@@ -1,0 +1,24 @@
+
+==== 夹具 ====
+
+==== no-antenna（6m，无天线） ====
+帧(首次拒绝) 3 ["{\"t\":1798882384597,\"action\":\"band-link\",\"seat\":\"S1\",\"last\":null,\"updated_ts\":\"2027-01-02T09:33:04.594Z\"}","{\"t\":1798882385388,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:05.384Z\",\"band\":\"6m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:05.384Z\"}","{\"t\":1798882385388,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:05.384Z\",\"band\":\"6m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:05.384Z\"}"]
+帧(重复拒绝) 0 []
+黄字(首次) {"t":1798882389568,"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn"}
+黄字(重复) {"t":1798882394608,"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn"}
+toast(首次) 2 ["20M 候选天线多副且未设优先天线","6M 该频段没有本席位可达的天线"]
+toast(重复) 0 []
+downlink cmds 0 -> 0
+
+==== occupied（20m 天线被 S2 接通） ====
+route ant-20m as S2 -> 202 ""
+antennas []
+帧(occupied) 4 ["{\"t\":1798882404841,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:24.837Z\",\"band\":\"30m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:24.837Z\"}","{\"t\":1798882404843,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:24.837Z\",\"band\":\"30m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:24.837Z\"}","{\"t\":1798882407341,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:27.338Z\",\"band\":\"20m\",\"reason\":\"occupied\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:27.338Z\"}","{\"t\":1798882407341,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:27.338Z\",\"band\":\"20m\",\"reason\":\"occupied\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:27.338Z\"}"]
+黄字(occupied) {"t":1798882412208,"text":"20M 该频段天线正被其它席位占用","cls":"op-bottom-note op-antswitch-pending warn"}
+toast(occupied) 2 ["30M 该频段没有本席位可达的天线","20M 该频段天线正被其它席位占用"]
+
+==== ambiguous（20m 三副空闲单频天线、无优先） ====
+帧(ambiguous) 4 ["{\"t\":1798882414927,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:34.923Z\",\"band\":\"30m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:34.923Z\"}","{\"t\":1798882414933,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:34.923Z\",\"band\":\"30m\",\"reason\":\"no-antenna\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:34.923Z\"}","{\"t\":1798882417395,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:37.392Z\",\"band\":\"20m\",\"reason\":\"ambiguous\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:37.392Z\"}","{\"t\":1798882417395,\"action\":\"band-link-tick\",\"seat\":\"S1\",\"switch_follow_up\":false,\"antenna_id\":null,\"last\":{\"ts\":\"2027-01-02T09:33:37.392Z\",\"band\":\"20m\",\"reason\":\"ambiguous\",\"antenna_id\":null},\"updated_ts\":\"2027-01-02T09:33:37.392Z\"}"]
+黄字(ambiguous) {"t":1798882422288,"text":"20M 候选天线多副且未设优先天线","cls":"op-bottom-note op-antswitch-pending warn"}
+toast(ambiguous) 2 ["30M 该频段没有本席位可达的天线","20M 候选天线多副且未设优先天线"]
+DONE

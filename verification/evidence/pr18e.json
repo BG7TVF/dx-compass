@@ -1,0 +1,125 @@
+{
+ "runs": [
+  {
+   "freq": 7020,
+   "name": "ANT 40m",
+   "publish": 107,
+   "verified": 129,
+   "greenAt": 3,
+   "text": "已切换到 ANT 40m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  },
+  {
+   "freq": 144200,
+   "name": "ANT 2m",
+   "publish": 105,
+   "verified": 169,
+   "greenAt": -35,
+   "text": "已切换到 ANT 2m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  },
+  {
+   "freq": 21020,
+   "name": "ANT 15m",
+   "publish": 105,
+   "verified": 167,
+   "greenAt": -31,
+   "text": "已切换到 ANT 15m（回读已确认）",
+   "greenCls": "op-bottom-note good"
+  }
+ ],
+ "reject": {
+  "yellow": 0,
+  "toast": 0,
+  "distinct": []
+ },
+ "verdicts": [
+  {
+   "name": "A 报文→发布 ≈150ms（≤300ms 容差）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     107,
+     105,
+     105
+    ]
+   }
+  },
+  {
+   "name": "B 端到端（报文→verified）≤1 秒",
+   "ok": true,
+   "detail": {
+    "rows": [
+     129,
+     169,
+     167
+    ]
+   }
+  },
+  {
+   "name": "C 绿字与 verified 同时刻（≤200ms 差）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "verified": 129,
+      "greenDelta": 3
+     },
+     {
+      "verified": 169,
+      "greenDelta": -35
+     },
+     {
+      "verified": 167,
+      "greenDelta": -31
+     }
+    ]
+   }
+  },
+  {
+   "name": "D 绿字带「设备已回执」或按 acked 分档且与当前天线一致",
+   "ok": true,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（回读已确认）",
+     "已切换到 ANT 2m（回读已确认）",
+     "已切换到 ANT 15m（回读已确认）"
+    ]
+   }
+  },
+  {
+   "name": "E no-antenna 有黄字提示且不下发",
+   "ok": false,
+   "detail": {
+    "text": "",
+    "cmds": 0
+   }
+  },
+  {
+   "name": "F 有 toast 且同一结论重复拒绝不重复弹",
+   "ok": false,
+   "detail": {
+    "toastShows": 1,
+    "distinct": []
+   }
+  },
+  {
+   "name": "G 黄字带 warn 类",
+   "ok": false,
+   "detail": {
+    "cls": ""
+   }
+  },
+  {
+   "name": "H 页面实际加载 main/op-page 均为 2.4.55",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.55",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.55",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"
+    ]
+   }
+  }
+ ]
+}

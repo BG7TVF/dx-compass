@@ -1,0 +1,37 @@
+VERDICT R1 版本位 main/op-page 2.4.46、i18n 2.4.36、op.css 1.6.12 PASS {}
+VERDICT R2 新版本位后是本次改动 PASS {}
+
+==== 夹具 ====
+radio-f 201
+sw-f 201
+ant-f1 201
+ant-f2 201
+link radio-f -> sw-f 201
+link sw-f:ant1 -> ant-f1 201
+link sw-f:ant2 -> ant-f2 201
+
+==== 1 正常设备 1–2 秒确认 ====
+确认耗时 {"verifiedAt":2643,"greenAt":5572,"greenText":"已切换到 F 20m"}
+VERDICT 1a 点击后 1–2 秒内 verified FAIL {"verifiedAt":2643}
+VERDICT 1b 同步出绿色「已切换到 F 20m」 FAIL {"greenAt":5572,"greenText":"已切换到 F 20m"}
+VERDICT 1c 绿色保留约 6 秒后淡出 FAIL {"g3":{"t":3045,"text":"已切换到 F 20m","opacity":1},"last":{"t":3045,"text":"已切换到 F 20m","opacity":1}}
+
+==== 2 / 3 不匹配时黄字与括号文案 ====
+不匹配曲线 [{"t":0,"note":"","cls":"op-bottom-note","station":"频率联动已关闭"},{"t":1000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"},{"t":2000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"},{"t":3000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"},{"t":4000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"},{"t":5000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"},{"t":6000,"note":"指令已发送","cls":"op-bottom-note","station":"已回执·未回读：设备确认收到命令，口位还没有回读"}]
+两侧 {"ant":"指令已发送","station":"已回执·未回读：设备确认收到命令，口位还没有回读","cls":"op-station-note warn"}
+VERDICT 2a 不匹配不出绿色 PASS {"green":false}
+VERDICT 2b 黄字写明「回读位置仍为 …」 FAIL {"note":"指令已发送"}
+VERDICT 2c 同周期内保持黄色 pending 样式 FAIL {"cls":"op-bottom-note"}
+VERDICT 3a 电台卡与天线区括号文案一致 FAIL {"ant":"指令已发送","station":"已回执·未回读：设备确认收到命令，口位还没有回读"}
+
+==== 4 回归 ====
+VERDICT R3 band-mismatch 黄色、不写失败 FAIL {"note":"指令已发送"}
+VERDICT R4 继电器停掉后出现红色失败提示 PASS {"note":"指令发送失败 · 连接设备或 MQTT 代理失败","cls":"op-bottom-note bad"}
+VERDICT R5 成功切换后旧红字不再残留 PASS {"note":"指令已发送","cls":"op-bottom-note"}
+VERDICT R6 表外「天线」为 -- 且给原因 PASS {"oob":{"value":"--","title":"当前频率不在已知波段内"}}
+VERDICT R7 预设默认勾选 ACK PASS {"checked":true}
+VERDICT R8 70cm 保存成功、非法写法仍拒 PASS {"bad":"invalid-band"}
+VERDICT R9 回执帧不清零读数 PASS {"before":{"state":"idle","out_count":4,"position":2,"ports":{"in":"ant2"}},"after":{"state":"idle","out_count":4,"position":2,"ports":{"in":"ant2"}}}
+
+SUMMARY {"total":16,"pass":9,"fail":7}
+FAILED 1a 点击后 1–2 秒内 verified | 1b 同步出绿色「已切换到 F 20m」 | 1c 绿色保留约 6 秒后淡出 | 2b 黄字写明「回读位置仍为 …」 | 2c 同周期内保持黄色 pending 样式 | 3a 电台卡与天线区括号文案一致 | R3 band-mismatch 黄色、不写失败

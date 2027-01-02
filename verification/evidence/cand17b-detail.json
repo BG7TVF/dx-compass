@@ -1,0 +1,132 @@
+{
+ "rounds": [
+  {
+   "target": "ant-g2",
+   "status": 202,
+   "stepVerified": false,
+   "probes": 1,
+   "hit": false,
+   "source": "custom",
+   "lastValues": {
+    "state": "idle",
+    "ports": {
+     "in": "ant1"
+    }
+   },
+   "verifiedAt": 233,
+   "lastReadback": "2027-01-01T22:40:49.803Z",
+   "stateAt": 1798843249772,
+   "ackAt": 1798843249803
+  },
+  {
+   "target": "ant-g1",
+   "status": 202,
+   "stepVerified": false,
+   "probes": 1,
+   "hit": false,
+   "source": "custom",
+   "lastValues": {
+    "state": "idle",
+    "ports": {
+     "in": "ant2"
+    }
+   },
+   "verifiedAt": 232,
+   "lastReadback": "2027-01-01T22:40:50.938Z",
+   "stateAt": 1798843249772,
+   "ackAt": 1798843249803
+  },
+  {
+   "target": "ant-g2",
+   "status": 202,
+   "stepVerified": false,
+   "probes": 1,
+   "hit": false,
+   "source": "custom",
+   "lastValues": {
+    "state": "idle",
+    "ports": {
+     "in": "ant1"
+    }
+   },
+   "verifiedAt": 228,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "stateAt": 1798843250907,
+   "ackAt": 1798843250937
+  }
+ ],
+ "frozen": [
+  {
+   "t": 0,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 3276
+  },
+  {
+   "t": 500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 3786
+  },
+  {
+   "t": 1000,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 4295
+  },
+  {
+   "t": 1500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 4804
+  },
+  {
+   "t": 2000,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 5311
+  },
+  {
+   "t": 2500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 5819
+  },
+  {
+   "t": 3000,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 6328
+  },
+  {
+   "t": 3500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 6837
+  },
+  {
+   "t": 4000,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 7344
+  },
+  {
+   "t": 4500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 7853
+  },
+  {
+   "t": 5000,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 8362
+  },
+  {
+   "t": 5500,
+   "lastReadback": "2027-01-01T22:40:52.070Z",
+   "ports": "ant2",
+   "ageMs": 8869
+  }
+ ]
+}
