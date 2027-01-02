@@ -144,7 +144,13 @@ test('频率联动：事件触发与轮询同时到达时只下发一次 route',
     const selects = [];
     commands.resetForTests();
     commands.setTransports({
-        select: async item => { selects.push(item); return {ok: true}; },
+        /* 切换器慢一点（30ms 才回 202）：下发在途时再进来一轮判定，正是现场
+         * 偶尔看到「同一副天线连着被下发两次」的窗口。 */
+        select: async item => {
+            selects.push(item);
+            await new Promise(resolve => setTimeout(resolve, 30));
+            return {ok: true};
+        },
         switchSelect: async item => { selects.push(item); return {ok: true}; }
     });
     try {
@@ -161,10 +167,40 @@ test('频率联动：事件触发与轮询同时到达时只下发一次 route',
         const dispatched = first.actions.concat(second.actions).filter(item => item.executed);
         assert.equal(dispatched.length, 1, '只允许一轮真的动手');
         assert.equal(dispatched[0].antenna_id, 'ant-20');
-        // 后一轮必须读得出「已经在这个天线上」，而不是再发一次。
-        const idle = first.actions.concat(second.actions).filter(item => !item.executed);
-        assert.equal(idle.length, 1);
-        assert.equal(idle[0].reason, 'already');
+        // 后一轮要么排队后被丢掉，要么读得出「已经在这个天线上」，都不能再发一次。
+        assert.equal(second.actions.length, 0, '排队/已判定的那轮不得再产出动作');
+    } finally {
+        commands.resetForTests();
+    }
+});
+
+test('频率联动：切换器慢（400ms 才回 202）时连续换波段，每次只下发一副天线', async () => {
+    const selects = [];
+    commands.resetForTests();
+    commands.setTransports({
+        select: async item => {
+            selects.push(item);
+            await new Promise(resolve => setTimeout(resolve, 400));
+            return {ok: true};
+        },
+        switchSelect: async item => { selects.push(item); return {ok: true}; }
+    });
+    try {
+        const station = fakeStation();
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(14020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        await service.bandLinkTick(globalCtx, station.rows, station.now);
+        selects.length = 0;
+        const seen = [];
+        for (const freq of [7020, 14020, 7020]) {
+            globalCtx.set('radioStates', {'PC-A:1': station.radio(freq)});
+            const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+            seen.push(result.actions.map(item => item.antenna_id).join(',') || '-');
+        }
+        // 三次真实换波段 → 三次下发，顺序与电台一致，没有一次重复。
+        assert.equal(selects.length, 3, '实际下发 ' + selects.length + ' 次');
+        assert.deepEqual(seen, ['ant-40', 'ant-20', 'ant-40']);
     } finally {
         commands.resetForTests();
     }
