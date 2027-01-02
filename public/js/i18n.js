@@ -7288,6 +7288,10 @@ const OP_I18N = {
         /* 联动不等 ACK，设备只报回新口位：口径写「回读已确认」，
          * 不能与字段 acked=false 打架。 */
         'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）',
+        /* 知道原天线时写明「从哪副切到哪副」：只重复天线名里的波段/极化后缀，
+         * 操作员看不出这次换掉了什么。 */
+        'op.device.switchFromAcked': '已从 {from} 切换到 {to}（设备已回执）',
+        'op.device.switchFromReadback': '已从 {from} 切换到 {to}（回读已确认）',
         'op.device.commandUnacked': '已发送，设备未回执',
         'op.device.manualDone': '已记录，手动设备会照此执行',
         'op.device.commandFailed': '指令发送失败',
@@ -8141,6 +8145,8 @@ const OP_I18N = {
         'op.device.commandConfirmed': 'Device acknowledged — switch confirmed',
         'op.device.commandConfirmedSwitch': 'Switched to {ant} (device acknowledged)',
         'op.device.switchConfirmedReadback': 'Switched to {ant} (readback confirmed)',
+        'op.device.switchFromAcked': 'Switched to {to} from {from} (device acknowledged)',
+        'op.device.switchFromReadback': 'Switched to {to} from {from} (readback confirmed)',
         'op.device.commandUnacked': 'Sent, no acknowledgement from the device',
         'op.device.manualDone': 'Recorded — the manual device will follow this',
         'op.device.commandFailed': 'Command failed',

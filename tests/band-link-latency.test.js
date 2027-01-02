@@ -1281,3 +1281,58 @@ test('芯片路径只传 {id} 也必须走「该天线」分支（现场 46cf94b
     assert.match(source, /runDeviceCommand\(chip, \{id: antennaId, type: 'antenna'\}/);
     assert.equal((source.match(/antenna: isAntennaTarget\(/g) || []).length, 2);
 });
+
+/* ---------------- 成功提示：从哪副切到哪副（0.4.30 现场反馈） ---------------- */
+
+test('成功文案写成「已从 {原天线} 切换到 {目标天线}」，两种降级不编造来源', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.device.commandConfirmed': '设备已回执，切换成功',
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）',
+        'op.device.switchFromAcked': '已从 {from} 切换到 {to}（设备已回执）',
+        'op.device.switchFromReadback': '已从 {from} 切换到 {to}（回读已确认）'
+    };
+    const t = (key, params) => (dict[key] || key)
+        .replace('{ant}', (params && params.ant) || '')
+        .replace('{from}', (params && params.from) || '')
+        .replace('{to}', (params && params.to) || '');
+
+    /* 正常态：回读已确认（联动常态，acked=false）。 */
+    assert.equal(notice.successText(t, {from: 'ANT-20/15/10', to: '单波段天线80M', acked: false}),
+        '已从 ANT-20/15/10 切换到 单波段天线80M（回读已确认）');
+    /* 手动点击拿到 ACK：同一句结构，只换分档。 */
+    assert.equal(notice.successText(t, {from: 'ANT-20/15/10', to: '单波段天线80M', acked: true}),
+        '已从 ANT-20/15/10 切换到 单波段天线80M（设备已回执）');
+
+    /* 降级一：页面刚打开/首次切换，原天线未知。 */
+    assert.equal(notice.successText(t, {from: '', to: '单波段天线80M', acked: false}),
+        '已切换到 单波段天线80M（回读已确认）');
+    /* 降级二：来源与目标同一副（重复确认），不写成「已从 A 切到 A」。 */
+    assert.equal(notice.successText(t, {from: '单波段天线80M', to: '单波段天线80M', acked: false}),
+        '已切换到 单波段天线80M（回读已确认）');
+
+    /* 目标名缺失才落到最泛的一句，分档仍可区分。 */
+    assert.equal(notice.successText(t, {from: 'ANT-20', to: '', acked: true}), '设备已回执，切换成功');
+    /* 中英文都齐（无缺键）。 */
+    const i18n = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'js', 'i18n.js'), 'utf8');
+    assert.match(i18n, /'op\.device\.switchFromAcked': '已从 \{from\} 切换到 \{to\}（设备已回执）'/);
+    assert.match(i18n, /'op\.device\.switchFromReadback': '已从 \{from\} 切换到 \{to\}（回读已确认）'/);
+    assert.match(i18n, /'op\.device\.switchFromAcked': 'Switched to \{to\} from \{from\} \(device acknowledged\)'/);
+    assert.match(i18n, /'op\.device\.switchFromReadback': 'Switched to \{to\} from \{from\} \(readback confirmed\)'/);
+});
+
+test('原天线只取「已回读确认」的那一副，未回读期间不把目标当来源', () => {
+    const op = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    /* 成功文案只走统一入口，手动与联动共用。 */
+    assert.match(op, /return successText\(t, \{/);
+    assert.match(op, /function previousAntennaName\(targetName\) \{/);
+    /* 更新点必须在「未回读」判断之后：否则 routed 还是目标本身。 */
+    assert.match(op, /if \(!antSwitchUnconfirmed && routed\.size\) \{[\s\S]{0,800}?lastRoutedAntenna = \{id: String\(currentId\),/);
+    /* 两处成功提示都带原天线。 */
+    assert.match(op, /antSwitchSuccessText\(name, acked === true, previousAntennaName\(name\)\)/);
+    assert.match(op, /antSwitchSuccessText\(antennaName, ackedNow,\s*previousAntennaName\(deviceLabel\(antennaName\)\)\)/);
+    /* 保鲜逻辑与分档键未变。 */
+    assert.match(op, /nextSuccessNotice\(antSwitchNotice, \{/);
+});

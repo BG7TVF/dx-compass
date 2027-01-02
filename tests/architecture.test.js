@@ -1227,7 +1227,7 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     assert.match(op, /antSwitchNotice = \{[\s\S]{0,220}level: ok \? \(level === 'warn' \? 'warn' : \(level === 'good' \? 'good' : 'ok'\)\) : 'bad'/);
     /* 重绘后要恢复提示：innerHTML 之后到 paintAntSwitchNote 之间是「未回读/已确认」
      * 的判定块（含联动兜底分支），窗口按这段代码的长度给足。 */
-    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,1600}paintAntSwitchNote\(\);/);
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,2600}paintAntSwitchNote\(\);/);
     assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
         '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
     /* 旧的失败/未验证提示要有作废条件：通路已被回读确认、或超过提示寿命，
@@ -1397,7 +1397,9 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
     assert.match(i18n, /'op\.device\.switchConfirmedReadback': 'Switched to \{ant\} \(readback confirmed\)'/);
     /* 手动点天线、快照跳变、服务端 switch-verified 推送必须共用同一句成功文案：
      * 任何一条自己写文案都会让「（设备已回执 / 回读已确认）」再次丢失。 */
-    assert.match(op, /function antSwitchSuccessText\(antennaName, acked\) \{[\s\S]{0,300}?op\.device\.switchConfirmedReadback'/);
+    /* 文案拼装收敛到 link-notice 的 successText：本函数只把「原天线/目标天线」
+     * 与分档喂进去，自己不许再拼文案。 */
+    assert.match(op, /function antSwitchSuccessText\(antennaName, acked, fromName\) \{[\s\S]{0,400}?return successText\(t, \{/);
     assert.equal((op.match(/antSwitchSuccessText\(/g) || []).length, 3,
         '定义一次 + 绿字助手一次 + 手动下发一次，别处不许自己拼文案');
     /* 绿字只有一个落点：快照跳变与服务端 switch-verified 推送都走 announceSwitchSuccess。 */
@@ -1405,8 +1407,8 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
         '定义一次 + 快照确认与服务端推送各调用一次');
     assert.ok(!op.includes('op.antswitch.switched'), '旧的无回执后缀文案不能再回来');
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.59)/);
-    assert.match(html, /js\/i18n\.js\?v=2\.4\.52/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.60)/);
+    assert.match(html, /js\/i18n\.js\?v=2\.4\.60/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.59/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.60/);
 });
