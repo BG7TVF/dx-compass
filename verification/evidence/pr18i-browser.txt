@@ -1,0 +1,38 @@
+
+==== 夹具 ====
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.56","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.56","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"]
+
+==== no-antenna（6m，无天线） ====
+帧(首次) 2 [{"t":1798882817154,"seat":"S1","follow":false,"last":{"ts":"2027-01-02T09:40:17.151Z","band":"6m","reason":"no-antenna","antenna_id":null}},{"t":1798882817156,"seat":"S1","follow":false,"last":{"ts":"2027-01-02T09:40:17.151Z","band":"6m","reason":"no-antenna","antenna_id":null}}]
+帧(重复) 0
+黄字 {"t":1798882821699,"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn"}
+toast 1 ["6M 该频段没有本席位可达的天线"]
+toast(重复) 0[]
+cmds 1 -> 1
+VERDICT 1a 一次拒绝 → 两条通道各一帧（共 2 帧） PASS {"frames":2,"last":{"ts":"2027-01-02T09:40:17.151Z","band":"6m","reason":"no-antenna","antenna_id":null}}
+VERDICT 1b 一次拒绝 → #opToast 只弹 1 次 PASS {"toasts":1}
+VERDICT 1c 黄字仍在且文案不变（warn） PASS {"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn"}
+VERDICT 1d 间隔 5s 再拒同一结论 → 0 帧 0 toast PASS {"frames":0,"toasts":0}
+VERDICT 1e 拒绝不下发 PASS {"cmd":0}
+
+==== 绿字与 verified ====
+同步 {"freq":7020,"name":"ANT 40m","publish":105,"verified":166,"greenAt":-29,"text":"已切换到 ANT 40m（回读已确认）","cls":"op-bottom-note good"}
+同步 {"freq":144200,"name":"ANT 2m","publish":104,"verified":164,"greenAt":-31,"text":"已切换到 ANT 2m（回读已确认）","cls":"op-bottom-note good"}
+同步 {"freq":21020,"name":"ANT 15m","publish":41,"verified":162,"greenAt":-19,"text":"已切换到 ANT 15m（回读已确认）","cls":"op-bottom-note good"}
+VERDICT 2a 报文→发布 ≤300ms PASS {"rows":[105,104,41]}
+VERDICT 2b 端到端（报文→verified）≤1s PASS {"rows":[166,164,162]}
+VERDICT 2c 绿字与 verified 同步（≤200ms） PASS {"rows":[-29,-31,-19]}
+VERDICT 2d 绿字带当前天线名 PASS {"texts":["已切换到 ANT 40m（回读已确认）","已切换到 ANT 2m（回读已确认）","已切换到 ANT 15m（回读已确认）"]}
+
+==== occupied（20m 天线归 S2） ====
+route ant-20m as S2 -> 202
+帧(occupied) 2 [{"ts":"2027-01-02T09:40:50.437Z","band":"20m","reason":"occupied","antenna_id":null},{"ts":"2027-01-02T09:40:50.437Z","band":"20m","reason":"occupied","antenna_id":null}]
+toast(occupied) 1 ["20M 该频段天线正被其它席位占用"]
+VERDICT 3a occupied → 2 帧、1 次 toast、黄字 warn PASS {"frames":2,"toasts":1}
+
+==== ambiguous（20m 三副空闲单频、无优先） ====
+帧(ambiguous) 2 [{"ts":"2027-01-02T09:41:00.519Z","band":"20m","reason":"ambiguous","antenna_id":null},{"ts":"2027-01-02T09:41:00.519Z","band":"20m","reason":"ambiguous","antenna_id":null}]
+toast(ambiguous) 1 ["20M 候选天线多副且未设优先天线"]
+VERDICT 3b ambiguous → 2 帧、1 次 toast、黄字 warn PASS {"frames":2,"toasts":1}
+VERDICT 4 实际加载 main/op-page 均为 2.4.56 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.56","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.56","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"]}
+DONE 12/12

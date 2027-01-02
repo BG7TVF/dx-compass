@@ -1,0 +1,3471 @@
+{
+ "runs": [
+  {
+   "freq": 7020,
+   "name": "ANT 40m",
+   "publish": 105,
+   "verified": 166,
+   "greenAt": -29,
+   "text": "已切换到 ANT 40m（回读已确认）",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "freq": 144200,
+   "name": "ANT 2m",
+   "publish": 104,
+   "verified": 164,
+   "greenAt": -31,
+   "text": "已切换到 ANT 2m（回读已确认）",
+   "cls": "op-bottom-note good"
+  },
+  {
+   "freq": 21020,
+   "name": "ANT 15m",
+   "publish": 41,
+   "verified": 162,
+   "greenAt": -19,
+   "text": "已切换到 ANT 15m（回读已确认）",
+   "cls": "op-bottom-note good"
+  }
+ ],
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.56",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.56",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"
+ ],
+ "noAntenna": {
+  "first": {
+   "frames": [
+    {
+     "t": 1798882816705,
+     "action": "band-link",
+     "seat": "S1",
+     "last": null,
+     "updated_ts": "2027-01-02T09:40:16.703Z"
+    },
+    {
+     "t": 1798882817154,
+     "action": "band-link-tick",
+     "seat": "S1",
+     "switch_follow_up": false,
+     "antenna_id": null,
+     "last": {
+      "ts": "2027-01-02T09:40:17.151Z",
+      "band": "6m",
+      "reason": "no-antenna",
+      "antenna_id": null
+     },
+     "updated_ts": "2027-01-02T09:40:17.151Z"
+    },
+    {
+     "t": 1798882817156,
+     "action": "band-link-tick",
+     "seat": "S1",
+     "switch_follow_up": false,
+     "antenna_id": null,
+     "last": {
+      "ts": "2027-01-02T09:40:17.151Z",
+      "band": "6m",
+      "reason": "no-antenna",
+      "antenna_id": null
+     },
+     "updated_ts": "2027-01-02T09:40:17.151Z"
+    }
+   ],
+   "toasts": [
+    {
+     "t": 1798882817153,
+     "text": "6M 该频段没有本席位可达的天线"
+    }
+   ],
+   "notes": [
+    {
+     "t": 1798882816739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882816979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882817979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882818979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882819979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820020,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882820979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    }
+   ]
+  },
+  "second": {
+   "frames": [],
+   "toasts": [],
+   "notes": [
+    {
+     "t": 1798882821743,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821820,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882821979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882822979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882823979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882824979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825739,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825779,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825819,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825859,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825899,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825939,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882825979,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826019,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826059,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826099,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826139,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826179,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826219,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826259,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826299,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826339,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826379,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826419,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826459,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826499,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826539,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826579,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826619,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826659,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    },
+    {
+     "t": 1798882826699,
+     "text": "6M 该频段没有本席位可达的天线",
+     "cls": "op-bottom-note op-antswitch-pending warn"
+    }
+   ]
+  }
+ },
+ "occupied": {
+  "frames": [
+   {
+    "t": 1798882847940,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:47.936Z",
+     "band": "30m",
+     "reason": "no-antenna",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:47.936Z"
+   },
+   {
+    "t": 1798882847940,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:47.936Z",
+     "band": "30m",
+     "reason": "no-antenna",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:47.936Z"
+   },
+   {
+    "t": 1798882850439,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:50.437Z",
+     "band": "20m",
+     "reason": "occupied",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:50.437Z"
+   },
+   {
+    "t": 1798882850442,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:50.437Z",
+     "band": "20m",
+     "reason": "occupied",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:50.437Z"
+   }
+  ],
+  "toasts": [
+   {
+    "t": 1798882847939,
+    "text": "30M 该频段没有本席位可达的天线"
+   },
+   {
+    "t": 1798882850439,
+    "text": "20M 该频段天线正被其它席位占用"
+   }
+  ],
+  "notes": [
+   {
+    "t": 1798882847859,
+    "text": "已切换到 ANT 20m 矩阵（回读已确认）",
+    "cls": "op-bottom-note good"
+   },
+   {
+    "t": 1798882847899,
+    "text": "已切换到 ANT 20m 矩阵（回读已确认）",
+    "cls": "op-bottom-note good"
+   },
+   {
+    "t": 1798882847941,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882847979,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848019,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848142,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848339,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848419,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848459,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848499,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848544,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848579,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848619,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848659,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848699,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848739,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848779,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848819,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848859,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848899,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848941,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882848979,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849019,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849139,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849342,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849419,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849459,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849499,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849539,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849579,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849619,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849659,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849699,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849743,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849779,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849819,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849859,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849899,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849939,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882849979,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850019,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850139,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850342,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850419,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850459,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850499,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850539,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850579,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850619,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850659,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850699,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850739,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850779,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850819,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850859,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850899,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850939,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882850979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851059,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851099,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851139,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851179,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851219,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851259,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851299,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851339,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851379,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851419,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851459,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851499,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851539,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851579,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851619,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851659,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851699,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851739,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851779,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851819,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851859,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851899,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851939,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882851979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852059,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852099,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852139,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852179,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852219,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852259,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852299,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852339,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852379,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852419,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852459,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852499,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852539,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852579,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852619,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852659,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852699,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852739,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852779,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852819,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852859,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852899,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852939,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882852979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853059,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853099,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853139,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853179,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853219,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853259,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853299,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853339,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853379,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853419,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853459,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853499,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853539,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853579,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853619,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853659,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853699,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853739,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853779,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853819,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853859,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853899,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853939,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882853979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854059,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854099,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854139,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854179,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854219,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854259,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854299,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854339,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854379,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854419,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854459,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854499,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854539,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854579,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854619,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854659,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854699,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854739,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854779,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854819,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854859,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854899,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854939,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882854979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855059,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855099,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855139,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855179,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855219,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855259,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882855299,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   }
+  ]
+ },
+ "ambiguous": {
+  "frames": [
+   {
+    "t": 1798882858022,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:58.019Z",
+     "band": "30m",
+     "reason": "no-antenna",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:58.019Z"
+   },
+   {
+    "t": 1798882858022,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:40:58.019Z",
+     "band": "30m",
+     "reason": "no-antenna",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:40:58.019Z"
+   },
+   {
+    "t": 1798882860522,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:41:00.519Z",
+     "band": "20m",
+     "reason": "ambiguous",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:41:00.519Z"
+   },
+   {
+    "t": 1798882860524,
+    "action": "band-link-tick",
+    "seat": "S1",
+    "switch_follow_up": false,
+    "antenna_id": null,
+    "last": {
+     "ts": "2027-01-02T09:41:00.519Z",
+     "band": "20m",
+     "reason": "ambiguous",
+     "antenna_id": null
+    },
+    "updated_ts": "2027-01-02T09:41:00.519Z"
+   }
+  ],
+  "toasts": [
+   {
+    "t": 1798882858021,
+    "text": "30M 该频段没有本席位可达的天线"
+   },
+   {
+    "t": 1798882860521,
+    "text": "20M 候选天线多副且未设优先天线"
+   }
+  ],
+  "notes": [
+   {
+    "t": 1798882857945,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882857979,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858019,
+    "text": "20M 该频段天线正被其它席位占用",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858139,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858339,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858419,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858459,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858499,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858539,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858579,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858619,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858659,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858699,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858739,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858779,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858819,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858859,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858899,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858939,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882858979,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859019,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859139,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859339,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859419,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859459,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859499,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859539,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859579,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859619,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859659,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859699,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859739,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859779,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859819,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859859,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859899,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859939,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882859979,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860019,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860059,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860099,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860139,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860179,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860219,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860259,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860299,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860339,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860379,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860424,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860459,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860499,
+    "text": "30M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860540,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860579,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860619,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860659,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860699,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860739,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860779,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860819,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860859,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860899,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860939,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882860979,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861019,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861059,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861099,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861139,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861179,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861219,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861259,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861299,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861339,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861379,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861419,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861459,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861499,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861539,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861579,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861619,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861659,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861699,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861739,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861779,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861819,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861859,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861899,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861939,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882861979,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862019,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862059,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862099,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862139,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862179,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862219,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862259,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862299,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862339,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862379,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862419,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862459,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862499,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862539,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862579,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862619,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862659,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862699,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862739,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862779,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862819,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862859,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862899,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862939,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882862979,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863019,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863059,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863099,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863139,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863179,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863219,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863259,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863299,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863339,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863379,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863419,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863459,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863499,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863539,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863579,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863619,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863659,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863699,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863739,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863779,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863819,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863859,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863899,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863939,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882863979,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864019,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864059,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864099,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864139,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864179,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864219,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864259,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864299,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864339,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864379,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864419,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864459,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864499,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864539,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864579,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864619,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864659,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864699,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864739,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864779,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864819,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864859,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864899,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864939,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882864979,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865019,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865059,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865099,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865139,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865179,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865219,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865259,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865299,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865339,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   },
+   {
+    "t": 1798882865379,
+    "text": "20M 候选天线多副且未设优先天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   }
+  ]
+ },
+ "verdicts": [
+  {
+   "name": "1a 一次拒绝 → 两条通道各一帧（共 2 帧）",
+   "ok": true,
+   "detail": {
+    "frames": 2,
+    "last": {
+     "ts": "2027-01-02T09:40:17.151Z",
+     "band": "6m",
+     "reason": "no-antenna",
+     "antenna_id": null
+    }
+   }
+  },
+  {
+   "name": "1b 一次拒绝 → #opToast 只弹 1 次",
+   "ok": true,
+   "detail": {
+    "toasts": 1
+   }
+  },
+  {
+   "name": "1c 黄字仍在且文案不变（warn）",
+   "ok": true,
+   "detail": {
+    "text": "6M 该频段没有本席位可达的天线",
+    "cls": "op-bottom-note op-antswitch-pending warn"
+   }
+  },
+  {
+   "name": "1d 间隔 5s 再拒同一结论 → 0 帧 0 toast",
+   "ok": true,
+   "detail": {
+    "frames": 0,
+    "toasts": 0
+   }
+  },
+  {
+   "name": "1e 拒绝不下发",
+   "ok": true,
+   "detail": {
+    "cmd": 0
+   }
+  },
+  {
+   "name": "2a 报文→发布 ≤300ms",
+   "ok": true,
+   "detail": {
+    "rows": [
+     105,
+     104,
+     41
+    ]
+   }
+  },
+  {
+   "name": "2b 端到端（报文→verified）≤1s",
+   "ok": true,
+   "detail": {
+    "rows": [
+     166,
+     164,
+     162
+    ]
+   }
+  },
+  {
+   "name": "2c 绿字与 verified 同步（≤200ms）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     -29,
+     -31,
+     -19
+    ]
+   }
+  },
+  {
+   "name": "2d 绿字带当前天线名",
+   "ok": true,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（回读已确认）",
+     "已切换到 ANT 2m（回读已确认）",
+     "已切换到 ANT 15m（回读已确认）"
+    ]
+   }
+  },
+  {
+   "name": "3a occupied → 2 帧、1 次 toast、黄字 warn",
+   "ok": true,
+   "detail": {
+    "frames": 2,
+    "toasts": 1
+   }
+  },
+  {
+   "name": "3b ambiguous → 2 帧、1 次 toast、黄字 warn",
+   "ok": true,
+   "detail": {
+    "frames": 2,
+    "toasts": 1
+   }
+  },
+  {
+   "name": "4 实际加载 main/op-page 均为 2.4.56",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.56",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.56",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.0.0"
+    ]
+   }
+  }
+ ]
+}
