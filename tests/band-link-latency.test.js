@@ -416,11 +416,16 @@ test('联动下发不等 ACK：设备静默时命令立即返回，commanded 留
     const globalCtx = makeContext({});
     const {devices, sources, links, controlLinks} = service.splitRows(rows);
     const original = customKernel.execute;
-    /* 设备静默：ACK 永远等到超时才失败（现场 15 秒，这里按 300ms 等比缩放）。 */
+    const originalRead = customKernel.read;
+    /* 设备静默：ACK 永远等到超时才失败（现场 1.5 秒，这里按 300ms 等比缩放）。 */
     customKernel.execute = async () => {
         await new Promise(resolve => setTimeout(resolve, 300));
         return {ok: false, error: 'ack-timeout'};
     };
+    /* 后台回读也会探设备：这里一律回「读不到」，测试不去碰真实适配器
+     * （装了 mqtt 的环境里真连 broker 会留下 socket，进程退不出去）。 */
+    customKernel.read = async () => ({ok: false, values: {}, absent: [],
+        errors: [{error: 'transport-unavailable'}], at: null});
     const run = auto => {
         const started = Date.now();
         return commands.execute({
@@ -431,12 +436,13 @@ test('联动下发不等 ACK：设备静默时命令立即返回，commanded 留
     };
     try {
         const auto = await run(true);
-        assert.ok(auto.ms < 120, '联动下发必须在 100ms 量级返回，实际 ' + auto.ms + 'ms');
+        assert.ok(auto.ms <= 100, '联动下发必须在 100ms 内返回，实际 ' + auto.ms + 'ms');
         assert.equal(auto.result.payload.ok, true, '派发成功就是 accepted');
+        assert.equal(auto.result.payload.dispatched_background, true, '联动必须走后台派发分支');
         // 不写 ack:false：联动结果不该被记成 unacked，黄字由快照投影给出。
         assert.equal(auto.result.payload.ack, undefined);
         let entry = runtime.stateOf(globalCtx, 'sw-1');
-        assert.deepEqual(entry.switch.commanded, {in: 'ant3'});
+        assert.deepEqual(entry.switch.commanded, {in: 'ant3'}, 'commanded 要先写，ACK/回读后补');
         assert.notEqual(entry.switch.state, 'verified', '派发≠回读确认');
         // 后台 ACK 超时只留错误，不回滚 commanded：设备恢复后第一帧就能对号确认。
         await new Promise(resolve => setTimeout(resolve, 360));
@@ -452,6 +458,52 @@ test('联动下发不等 ACK：设备静默时命令立即返回，commanded 留
         assert.ok(manual.ms >= 250, '手动点击仍要等 ACK，实际 ' + manual.ms + 'ms');
     } finally {
         customKernel.execute = original;
+        customKernel.read = originalRead;
+    }
+});
+
+test('联动走型号链路（非 custom）同样不等 ACK：慢下发只在后台跑', async () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    /* 没有 access_json 的切换器 = 型号/继电器链路：下发走 switchSelect transport。
+     * 现场这条路要等设备 ACK（1.5 秒），联动必须派发即返回。 */
+    const row = {
+        kind: 'device', id: 'sw-model', name: 'switch-model', type: 'matrix', parent_id: null,
+        bands: '', install_offset_deg: 0, travel_timeout_sec: 0, notes: '',
+        access_mode: 'auto', access_method: 'vendor',
+        access_json: JSON.stringify({protocol: 'ag-tcp', connection: {host: '10.0.0.9', port: 9007}}),
+        config_json: JSON.stringify({brand: '4o3a', model: 'antenna-genius', in_count: 2, out_count: 8,
+            host: '10.0.0.9', port: 9007}),
+        created_ts: '2026-01-01T00:00:00.000Z', updated_ts: '2026-01-01T00:00:00.000Z'
+    };
+    const rows = [row];
+    const globalCtx = makeContext({});
+    const {devices, sources, links, controlLinks} = service.splitRows(rows);
+    const sent = [];
+    commands.resetForTests();
+    commands.setTransports({
+        switchSelect: async item => {
+            sent.push(item);
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            return {ok: true};
+        }
+    });
+    try {
+        const started = Date.now();
+        const result = await commands.execute({
+            global: globalCtx, devices, sources, links, controlLinks, deviceId: 'sw-model',
+            body: {command: 'select', port: 'in1', outlet: 'out3'},
+            auto: true, headers: {'x-dx-seat': 'S1'}, now
+        });
+        const ms = Date.now() - started;
+        assert.ok(ms <= 100, '型号链路联动也必须 ≤100ms 返回，实际 ' + ms + 'ms');
+        assert.equal(result.payload.ok, true);
+        assert.equal(result.payload.dispatched_background, true, '型号链路也必须走后台派发分支');
+        assert.equal(result.payload.ack, undefined, '联动不写 ack:false');
+        assert.equal(sent.length, 1, '下发本身仍要真的派发出去');
+        const entry = runtime.stateOf(globalCtx, 'sw-model');
+        assert.deepEqual(entry.switch.commanded, {in1: 'out3'}, 'commanded 先写');
+    } finally {
+        commands.resetForTests();
     }
 });
 
@@ -650,4 +702,78 @@ test('晚到的回读不冒充新结果：与当前目标口位对不上就不�
     entry = runtime.stateOf(globalCtx, 'sw-1');
     assert.equal(entry.switch.state, 'verified');
     assert.deepEqual(entry.switch.ports, {in: 'ant4'});
+});
+
+/* ---------------- tick → route：下发慢也不能拖住本轮判定 ---------------- */
+
+test('bandLinkTick 走 route 也不等下发：慢链路 1.5s，本轮判定仍需毫秒级返回', async () => {
+    commands.resetForTests();
+    const started = [];
+    const slow = async item => {
+        started.push(item);
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        return {ok: true};
+    };
+    commands.setTransports({select: slow, switchSelect: slow});
+    try {
+        const station = fakeStation();
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(14020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        const begin = Date.now();
+        const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+        const ms = Date.now() - begin;
+        assert.ok(ms <= 300, '本轮判定不能被下发拖住，实际 ' + ms + 'ms');
+        assert.equal(result.actions.length, 1);
+        assert.equal(result.actions[0].executed, true, '派发成功就是已执行');
+        assert.equal(started.length, 1, '下发本身仍要真的发出去');
+        assert.equal(result.broadcast.switch_follow_up, true, '广播照旧带目标天线');
+    } finally {
+        commands.resetForTests();
+    }
+});
+
+/* ---------------- 拒绝轮也要能被页面看见（广播不再只看 actions） ---------------- */
+
+test('拒绝轮没有 action 也广播：页面靠这次刷新去读 band_link.last 并弹提示', () => {
+    const before = {seats: {S1: {enabled: true, seen_band: '20m',
+        last: {ts: '2026-03-01T12:00:00.000Z', band: '20m', reason: 'already'}}}};
+    const marks = service.bandLinkSeatMarks(before);
+    // 原地改（bandLink.tick 的写法）：结论时间戳变了，但本轮没有产出 action。
+    const state = {seats: {S1: {enabled: true, seen_band: '40m',
+        last: {ts: '2026-03-01T12:00:05.000Z', band: '40m', reason: 'no-antenna'}}}};
+    assert.equal(service.bandLinkSeatMarksChanged(marks, state), true, '拒绝结论变了就要广播');
+    assert.equal(service.bandLinkSeatMarksChanged(marks, before), false, '没变化就不刷页面');
+});
+
+test('拒绝轮在真 tick 上也带广播（actions 为空也不许静默）', async () => {
+    commands.resetForTests();
+    commands.setTransports({select: async () => ({ok: true}), switchSelect: async () => ({ok: true})});
+    try {
+        const station = fakeStation();
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(21020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+        assert.equal(result.actions.length, 1);
+        assert.equal(result.actions[0].reason, 'no-antenna');
+        assert.ok(result.broadcast, '拒绝轮必须有广播');
+        assert.equal(result.broadcast.action, 'band-link-tick');
+        assert.equal(result.broadcast.switch_follow_up, false);
+    } finally {
+        commands.resetForTests();
+    }
+});
+
+/* ---------------- 收尾：不留定时器/套接字，进程要能自然退出 ---------------- */
+
+test('联动相关用例跑完不留定时器与套接字', async () => {
+    /* 前台回读等待在 race 落定后必须收手，后台等待的定时器一律 unref：
+     * 漏一个就会让 `node --test` 跑完不退出（EXIT=124）。 */
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const names = process._getActiveHandles()
+        .map(handle => (handle && handle.constructor ? handle.constructor.name : ''));
+    for (const bad of ['Timeout', 'TCPConnectWrap', 'TCPSocketWrap']) {
+        assert.ok(!names.includes(bad), '残留句柄 ' + bad + '（' + names.join(',') + '）');
+    }
 });
