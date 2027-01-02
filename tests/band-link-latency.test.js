@@ -22,6 +22,37 @@ const path = require('node:path');
 const bandLink = require('../lib/devices/band-link.js');
 const commands = require('../lib/devices/commands.js');
 const service = require('../lib/devices/service.js');
+const customRegistry = require('../lib/devices/custom/registry.js');
+
+/* 任何用例都不许真的去连 broker：后台回读会反复探设备，一旦落到默认 mqtt 实现，
+ * 就会建出真 socket 并每秒重连，`node --test` 再也退不出去（EXIT=124）。
+ * 与 tests/devices.test.js 同一套离线适配器护栏。 */
+function offlineMqtt() {
+    return {
+        async send() { return {ok: true}; },
+        async subscribe() { return () => {}; },
+        async read() { return {ok: false, errors: [{error: 'transport-offline'}], values: {}}; },
+        async probe() { return {ok: false, detail: 'offline'}; },
+        close() {},
+        closeAll() {}
+    };
+}
+
+test.beforeEach(() => {
+    customRegistry.setAdapters({mqtt: offlineMqtt()});
+});
+
+test.after(() => {
+    /* 后台回读等待最长 8 秒：用例结束后它还活着就会一直探设备（装了真适配器时
+     * 更会留 socket）。收尾先把它全部停掉，再交还适配器与 transports。 */
+    commands.abortPendingReadbacks();
+    commands.resetForTests();
+    customRegistry.resetForTests({mqtt: offlineMqtt()});
+    /* 护栏：结束后不得残留定时器与 TCP 句柄，否则进程无法自然退出。 */
+    const live = process.getActiveResourcesInfo()
+        .filter(item => item === 'Timeout' || item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
+    assert.deepEqual(live, [], '用例结束后不得残留定时器/套接字：' + live.join(','));
+});
 
 function makeContext(initial) {
     const store = Object.assign({}, initial || {});
@@ -457,6 +488,8 @@ test('联动下发不等 ACK：设备静默时命令立即返回，commanded 留
         const manual = await run(false);
         assert.ok(manual.ms >= 250, '手动点击仍要等 ACK，实际 ' + manual.ms + 'ms');
     } finally {
+        /* 先把后台回读收手，再撤桩：顺序反了，撤桩后的那几拍会打到真实适配器。 */
+        commands.abortPendingReadbacks();
         customKernel.execute = original;
         customKernel.read = originalRead;
     }
@@ -479,11 +512,14 @@ test('联动走型号链路（非 custom）同样不等 ACK：慢下发只在后
     const globalCtx = makeContext({});
     const {devices, sources, links, controlLinks} = service.splitRows(rows);
     const sent = [];
+    /* 用可控闸门模拟「下发很慢」：不留 1.5 秒定时器，收尾一放就干净退出。 */
+    let release = () => {};
+    const gate = new Promise(resolve => { release = resolve; });
     commands.resetForTests();
     commands.setTransports({
         switchSelect: async item => {
             sent.push(item);
-            await new Promise(resolve => setTimeout(resolve, 1500));
+            await gate;
             return {ok: true};
         }
     });
@@ -503,6 +539,9 @@ test('联动走型号链路（非 custom）同样不等 ACK：慢下发只在后
         const entry = runtime.stateOf(globalCtx, 'sw-model');
         assert.deepEqual(entry.switch.commanded, {in1: 'out3'}, 'commanded 先写');
     } finally {
+        // 放行后台派发，别把「慢链路」的定时器留给进程。
+        release();
+        await new Promise(resolve => setTimeout(resolve, 10));
         commands.resetForTests();
     }
 });
@@ -709,9 +748,11 @@ test('晚到的回读不冒充新结果：与当前目标口位对不上就不�
 test('bandLinkTick 走 route 也不等下发：慢链路 1.5s，本轮判定仍需毫秒级返回', async () => {
     commands.resetForTests();
     const started = [];
+    let release = () => {};
+    const gate = new Promise(resolve => { release = resolve; });
     const slow = async item => {
         started.push(item);
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        await gate;
         return {ok: true};
     };
     commands.setTransports({select: slow, switchSelect: slow});
@@ -729,6 +770,8 @@ test('bandLinkTick 走 route 也不等下发：慢链路 1.5s，本轮判定仍�
         assert.equal(started.length, 1, '下发本身仍要真的发出去');
         assert.equal(result.broadcast.switch_follow_up, true, '广播照旧带目标天线');
     } finally {
+        release();
+        await new Promise(resolve => setTimeout(resolve, 10));
         commands.resetForTests();
     }
 });
@@ -768,12 +811,11 @@ test('拒绝轮在真 tick 上也带广播（actions 为空也不许静默）', 
 /* ---------------- 收尾：不留定时器/套接字，进程要能自然退出 ---------------- */
 
 test('联动相关用例跑完不留定时器与套接字', async () => {
-    /* 前台回读等待在 race 落定后必须收手，后台等待的定时器一律 unref：
+    /* 前台回读等待在 race 落定后必须收手，后台等待必须能一次收掉：
      * 漏一个就会让 `node --test` 跑完不退出（EXIT=124）。 */
+    commands.abortPendingReadbacks();
     await new Promise(resolve => setTimeout(resolve, 250));
-    const names = process._getActiveHandles()
-        .map(handle => (handle && handle.constructor ? handle.constructor.name : ''));
-    for (const bad of ['Timeout', 'TCPConnectWrap', 'TCPSocketWrap']) {
-        assert.ok(!names.includes(bad), '残留句柄 ' + bad + '（' + names.join(',') + '）');
-    }
+    const live = process.getActiveResourcesInfo()
+        .filter(item => item === 'Timeout' || item === 'TCPConnectWrap' || item === 'TCPSocketWrap');
+    assert.deepEqual(live, [], '不得残留定时器/套接字：' + live.join(','));
 });
