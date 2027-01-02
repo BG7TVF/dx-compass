@@ -1225,7 +1225,9 @@ test('antenna-switch feedback survives snapshot redraw and keeps its colour', ()
     assert.match(op, /let antSwitchNotice = null;/);
     assert.match(op, /function paintAntSwitchNote\(\)/);
     assert.match(op, /antSwitchNotice = \{[\s\S]{0,220}level: ok \? \(level === 'warn' \? 'warn' : \(level === 'good' \? 'good' : 'ok'\)\) : 'bad'/);
-    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,900}paintAntSwitchNote\(\);/);
+    /* 重绘后要恢复提示：innerHTML 之后到 paintAntSwitchNote 之间是「未回读/已确认」
+     * 的判定块（含联动兜底分支），窗口按这段代码的长度给足。 */
+    assert.match(op, /host\.innerHTML = '<div class="op-antswitch-track op-device">'[\s\S]{0,1600}paintAntSwitchNote\(\);/);
     assert.doesNotMatch(op, /note\.textContent = info\.unconfirmed/,
         '重绘仍直接覆盖标题旁提示，未回执提示会在下一次快照刷新时消失');
     /* 旧的失败/未验证提示要有作废条件：通路已被回读确认、或超过提示寿命，

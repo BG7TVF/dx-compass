@@ -2069,6 +2069,9 @@ export function createOpPage(ctx) {
     /* 切换器反馈是一条常驻行：快照刷新会重建 #opAntSwitch，
      * 提示必须写进没被替换的 #opAntSwitchNote，并在重绘后按状态恢复。 */
     let antSwitchNotice = null;
+    /* 联动下发的「补刷目标」：服务端广播里带 switch_follow_up + 目标天线，
+     * 记在这里供快照重绘识别「未回读 → 已确认」，成功提示与手动点天线同源。 */
+    let bandLinkFollow = null;
     let antSwitchUnconfirmed = false;
     let antSwitchAcked = false;
     /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
@@ -2252,14 +2255,22 @@ export function createOpPage(ctx) {
         /* 上一轮还在「未回读」，这一轮设备已经回读确认：给一条绿色成功确认，
          * 别让操作员只看到提示凭空消失。名称取当前接通的这一路。
          * 频率联动触发的切换也走这条快照确认，文案必须与手动点天线同一句。 */
-        if (wasUnconfirmed && !antSwitchUnconfirmed && routed.size) {
-            const first = routed.values().next().value;
+        const confirmedNow = wasUnconfirmed && !antSwitchUnconfirmed;
+        /* 联动另有一条兜底：快照可能直接跨过「未回读」那一刻（tick 广播后的那次
+         * 刷新已经带着回读结果），wasUnconfirmed 永远为 false，绿字就丢了。
+         * 服务端的 switch_follow_up 已经记下目标天线，这里对上号同样算切换成功。 */
+        const linkFollow = bandLinkFollow && Date.now() - bandLinkFollow.at <= 20000
+            && routed.has(bandLinkFollow.antenna_id) ? bandLinkFollow : null;
+        if ((confirmedNow || (linkFollow && !antSwitchUnconfirmed && !antSwitchNotice)) && routed.size) {
+            const first = routed.has(linkFollow ? linkFollow.antenna_id : '')
+                ? linkFollow.antenna_id : routed.values().next().value;
             const antenna = antennas.get(String(first)) || {};
             antSwitchNotice = {
                 text: antSwitchSuccessText(deviceLabel(antenna.name || first)),
                 level: 'good',
                 at: Date.now()
             };
+            bandLinkFollow = null;
         }
         paintAntSwitchNote();
     }
@@ -2416,6 +2427,31 @@ export function createOpPage(ctx) {
         return !!(view && view.ant_switch && view.ant_switch.unconfirmed);
     }
 
+    /* 联动判出「不切」时界面本来不会有任何按钮变化，等于没有提示。
+     * 拒绝类结论（无天线 / 被占用 / 候选不唯一）给一次可见提示：
+     * 天线切换区写一行黄字，再弹一条 toast；同一条结论只提示一次。 */
+    const LINK_REJECT_REASONS = ['no-antenna', 'occupied', 'ambiguous'];
+    let lastLinkRejectKey = '';
+
+    function noteBandLinkRejection(entry) {
+        if (!entry || entry.enabled !== true || !entry.last) return;
+        const reason = String(entry.last.reason || '');
+        if (!LINK_REJECT_REASONS.includes(reason)) return;
+        const key = reason + '|' + String(entry.last.ts || '');
+        if (key === lastLinkRejectKey) return;
+        /* 只提示刚发生的结论：页面刷新时把上一条陈年结论再弹一次是噪音。 */
+        const at = Date.parse(String(entry.last.ts || ''));
+        if (!Number.isFinite(at) || Date.now() - at > 120000) return;
+        lastLinkRejectKey = key;
+        const band = entry.last.band ? String(entry.last.band).toUpperCase() + ' ' : '';
+        const labelKey = 'op.station.reason.' + reason;
+        const label = t(labelKey);
+        const text = band + (label === labelKey ? reason : label);
+        antSwitchNotice = {text, level: 'warn', kind: 'link', at: Date.now()};
+        paintAntSwitchNote();
+        opToast(text);
+    }
+
     function linkNoteText(entry) {
         /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
          * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
@@ -2550,6 +2586,9 @@ export function createOpPage(ctx) {
         const antenna = stationAntennaRead(seatView);
         const heartbeat = stationHeartbeat(seatView, radio);
         const entry = bandLinkEntry();
+        /* 联动判出「不切」也要说出来：没有这条，无天线/被占用时按了换波段
+         * 界面上什么都不会变，操作员只能以为联动坏了。 */
+        noteBandLinkRejection(entry);
         const seatKnown = Boolean(stationSeatKey());
         host.innerHTML =
             '<div class="op-station-read ' + radioTheme(seat) + (transmitting ? ' tx' : '') + '">' +
@@ -2809,8 +2848,15 @@ export function createOpPage(ctx) {
         }
     }
 
-    function handleDevices() {
+    /* 联动下发之后没有 HTTP 响应可等：服务端在广播里带 switch_follow_up 与目标天线，
+     * 页面据此进入与手动点天线同一套「补刷 + 跳变识别」流程，成功提示才不会丢。 */
+    function handleDevices(message) {
         if (!state.active) return;
+        const info = message && typeof message === 'object' ? message : null;
+        if (info && info.switch_follow_up && info.antenna_id) {
+            bandLinkFollow = {antenna_id: String(info.antenna_id), at: Date.now()};
+            scheduleSwitchFollowUp();
+        }
         void loadDevices();
     }
 

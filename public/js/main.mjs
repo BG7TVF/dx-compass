@@ -122,7 +122,8 @@ async function start() {
                     break;
                 case 'devices':
                     if (ctx.qso.state.view === 'dev') void ctx.devices.refresh({force: true});
-                    ctx.op.handleDevices();
+                    /* 广播体透传：联动的 switch_follow_up/antenna_id 要靠它触发补刷。 */
+                    ctx.op.handleDevices(message);
                     break;
                 case 'loggerCoexist':
                     handleLoggerCoexist(message, ctx.t);

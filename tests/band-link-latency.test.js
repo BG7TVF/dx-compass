@@ -385,3 +385,169 @@ test('频率联动：切换器慢（400ms 才回 202）时连续换波段，每�
         commands.resetForTests();
     }
 });
+
+/* ---------------- 联动下发不得被 ACK 等待拖住（现场 tick=15004ms） ---------------- */
+
+const runtime = require('../lib/devices/runtime.js');
+const customKernel = require('../lib/devices/custom/index.js');
+const customPresets = require('../lib/devices/custom/presets/index.js');
+
+/** 一台走自定义内核的切换器（预设 dx-json-switch，select 命令按 outlet 下发）。 */
+function customSwitchRow() {
+    const applied = customPresets.apply({preset: 'dx-json-switch'}, {deviceId: 'sw-1'});
+    return {
+        kind: 'device', id: 'sw-1', name: 'switch-1', type: 'switch', parent_id: null, bands: '',
+        install_offset_deg: 0, travel_timeout_sec: 0, notes: '',
+        access_mode: 'auto', access_method: 'custom',
+        access_json: JSON.stringify(applied.value),
+        config_json: JSON.stringify({in_count: 1, out_count: 8}),
+        created_ts: '2026-01-01T00:00:00.000Z', updated_ts: '2026-01-01T00:00:00.000Z'
+    };
+}
+
+test('联动下发不等 ACK：设备静默时命令立即返回，commanded 留着等回读', async () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow()];
+    const globalCtx = makeContext({});
+    const {devices, sources, links, controlLinks} = service.splitRows(rows);
+    const original = customKernel.execute;
+    /* 设备静默：ACK 永远等到超时才失败（现场 15 秒，这里按 300ms 等比缩放）。 */
+    customKernel.execute = async () => {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return {ok: false, error: 'ack-timeout'};
+    };
+    const run = auto => {
+        const started = Date.now();
+        return commands.execute({
+            global: globalCtx, devices, sources, links, controlLinks, deviceId: 'sw-1',
+            body: {command: 'select', port: 'in', outlet: 'ant3'},
+            auto, headers: {'x-dx-seat': 'S1'}, now
+        }).then(result => ({result, ms: Date.now() - started}));
+    };
+    try {
+        const auto = await run(true);
+        assert.ok(auto.ms < 120, '联动下发必须在 100ms 量级返回，实际 ' + auto.ms + 'ms');
+        assert.equal(auto.result.payload.ok, true, '派发成功就是 accepted');
+        // 不写 ack:false：联动结果不该被记成 unacked，黄字由快照投影给出。
+        assert.equal(auto.result.payload.ack, undefined);
+        let entry = runtime.stateOf(globalCtx, 'sw-1');
+        assert.deepEqual(entry.switch.commanded, {in: 'ant3'});
+        assert.notEqual(entry.switch.state, 'verified', '派发≠回读确认');
+        // 后台 ACK 超时只留错误，不回滚 commanded：设备恢复后第一帧就能对号确认。
+        await new Promise(resolve => setTimeout(resolve, 360));
+        entry = runtime.stateOf(globalCtx, 'sw-1');
+        assert.deepEqual(entry.switch.commanded, {in: 'ant3'}, '超时不能把目标口位撤掉');
+        assert.equal(entry.custom.last_error, 'ack-timeout');
+        const snap = service.snapshot(globalCtx, rows, now);
+        assert.equal(snap.switches['sw-1'].verified, false);
+        assert.equal(snap.switches['sw-1'].commanded.in, 'ant3', '黄字「回读位置」要读得到目标口位');
+
+        // 手动路径不变：仍然等 ACK（这里 300ms 没等到就按未回执收尾）。
+        const manual = await run(false);
+        assert.ok(manual.ms >= 250, '手动点击仍要等 ACK，实际 ' + manual.ms + 'ms');
+    } finally {
+        customKernel.execute = original;
+    }
+});
+
+test('联动下发成功:广播带 switch_follow_up 与目标天线，页面才认得出「未回读→已确认」', async () => {
+    const selects = [];
+    commands.resetForTests();
+    commands.setTransports({
+        select: async item => { selects.push(item); return {ok: true}; },
+        switchSelect: async item => { selects.push(item); return {ok: true}; }
+    });
+    try {
+        const station = fakeStation();
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(14020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+        assert.equal(selects.length, 1);
+        assert.equal(result.broadcast.switch_follow_up, true, '下发成功要通知页面补刷');
+        assert.equal(result.broadcast.antenna_id, 'ant-20', '绿字要能对上号');
+        assert.equal(result.broadcast.action, 'band-link-tick');
+    } finally {
+        commands.resetForTests();
+    }
+});
+
+test('联动判出无天线：状态里写明 no-antenna，广播照样触发一次快照刷新', async () => {
+    commands.resetForTests();
+    commands.setTransports({
+        select: async () => ({ok: true}),
+        switchSelect: async () => ({ok: true})
+    });
+    try {
+        const station = fakeStation();
+        // 15m：这副走线上没有 15m 天线 —— 联动不动手，但必须说得出原因。
+        const globalCtx = makeContext({radioStates: {'PC-A:1': station.radio(21020)}});
+        await service.handle(globalCtx, station.rows,
+            {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}, station.now);
+        const result = await service.bandLinkTick(globalCtx, station.rows, station.now);
+        assert.equal(result.actions.length, 1);
+        assert.equal(result.actions[0].reason, 'no-antenna');
+        assert.equal(result.actions[0].executed, false);
+        assert.equal(service.bandLink.readState(globalCtx).seats.S1.last.reason, 'no-antenna');
+        // 没有下发也要广播：页面靠这次刷新去读 last 并弹提示。
+        assert.ok(result.broadcast, '无天线也要让页面刷新');
+        assert.equal(result.broadcast.switch_follow_up, false);
+    } finally {
+        commands.resetForTests();
+    }
+});
+
+test('联动成功必出绿字：广播→补刷→同一句成功文案，三处缺一不可', () => {
+    const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const op = read('public/js/pages/op-page.mjs');
+    const main = read('public/js/main.mjs');
+    const serviceSrc = read('lib/devices/service.js');
+    // 服务端：联动下发成功时带 switch_follow_up + 目标天线。
+    assert.match(serviceSrc, /switch_follow_up: !!dispatched/);
+    assert.match(serviceSrc, /antenna_id: dispatched \? dispatched\.antenna_id : null/);
+    // 页面：广播体透传进 OP 页，随即进入与手动点击同一套补刷。
+    assert.match(main, /ctx\.op\.handleDevices\(message\)/);
+    assert.match(op, /info\.switch_follow_up && info\.antenna_id/);
+    assert.match(op, /bandLinkFollow = \{antenna_id: String\(info\.antenna_id\), at: Date\.now\(\)\}/);
+    assert.match(op, /scheduleSwitchFollowUp\(\);/);
+    /* 快照跳变可能被跨过：兜底分支必须也在，且与手动共用 antSwitchSuccessText。 */
+    assert.match(op, /const linkFollow = bandLinkFollow && Date\.now\(\) - bandLinkFollow\.at <= 20000/);
+    assert.match(op, /routed\.has\(bandLinkFollow\.antenna_id\)/);
+    assert.match(op, /text: antSwitchSuccessText\(deviceLabel\(antenna\.name \|\| first\)\)/);
+    const i18n = read('public/js/i18n.js');
+    assert.match(i18n, /'op\.device\.commandConfirmedSwitch': '已切换到 \{ant\}（设备已回执）'/);
+});
+
+test('联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有', () => {
+    const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const op = read('public/js/pages/op-page.mjs');
+    assert.match(op, /const LINK_REJECT_REASONS = \['no-antenna', 'occupied', 'ambiguous'\]/);
+    assert.match(op, /function noteBandLinkRejection\(entry\)/);
+    assert.match(op, /const entry = bandLinkEntry\(\);\s*\n\s*\/\*[\s\S]{0,200}?\*\/\s*\n\s*noteBandLinkRejection\(entry\);/);
+    assert.match(op, /opToast\(text\)/);
+    const i18n = read('public/js/i18n.js');
+    assert.match(i18n, /'op\.station\.reason\.no-antenna': '该频段没有本席位可达的天线'/);
+    assert.match(i18n, /'op\.station\.reason\.no-antenna': 'No reachable antenna covers that band'/);
+});
+
+test('晚到的回读不冒充新结果：与当前目标口位对不上就不标 verified', async () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow()];
+    const globalCtx = makeContext({});
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {state: 'unverified', commanded: {in: 'ant4'}, ports: {}, online: true}
+    }, now);
+    /* 上一轮（目标 ant3）的后台等待现在才命中：不能把这条旧回读当成 ant4 的确认。 */
+    commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant3'});
+    let entry = runtime.stateOf(globalCtx, 'sw-1');
+    assert.notEqual(entry.switch.state, 'verified');
+    assert.deepEqual(entry.switch.commanded, {in: 'ant4'});
+    const stale = service.snapshot(globalCtx, rows, now);
+    assert.equal(stale.switches['sw-1'].verified, false);
+
+    // 与目标一致的回读照常确认。
+    commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant4'});
+    entry = runtime.stateOf(globalCtx, 'sw-1');
+    assert.equal(entry.switch.state, 'verified');
+    assert.deepEqual(entry.switch.ports, {in: 'ant4'});
+});
