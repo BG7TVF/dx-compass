@@ -1,0 +1,21 @@
+
+==== 准备：联动开、20m、继电器在线 ====
+band-link {"ok":true,"seat":"S1","enabled":true}
+联动勾选 true
+
+==== 1 停继电器 → 红字 ====
+红字首现 {"at":303,"note":"指令发送失败 · 连接设备或 MQTT 代理失败"}
+故障持续 7 秒内的提示 [{"t":303,"note":"指令发送失败 · 连接设备或 MQTT 代理","bad":true},{"t":1509,"note":"指令发送失败 · 连接设备或 MQTT 代理","bad":true},{"t":2723,"note":"通路命令已下发，设备尚未回读证实","bad":false},{"t":3928,"note":"通路命令已下发，设备尚未回读证实","bad":false},{"t":5139,"note":"通路命令已下发，设备尚未回读证实","bad":false},{"t":6348,"note":"通路命令已下发，设备尚未回读证实","bad":false}]
+VERDICT 1a 故障时出现红色失败提示 PASS {"at":303,"note":"指令发送失败 · 连接设备或 MQTT 代理失败"}
+VERDICT 1b 故障未恢复时红字不会被别的心跳提前抹掉（3 秒后仍在） FAIL {"badSamplesAfter3s":0,"last":{"t":7252,"note":"通路命令已下发，设备尚未回读证实","bad":false}}
+
+==== 1c 恢复继电器 → 联动 20m→40m ====
+联动结果 {"ts":"2027-01-01T20:01:15.693Z","band":"40m","from":"20m","antenna_id":"ant-40x","antenna_name":"40m Dipole","reason":"single-band","status":202}
+时间线 [{"t":3827,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":5869,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":7910,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":9950,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":11995,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":14035,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":16075,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":18110,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":20152,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":22199,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":24239,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":26279,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"},{"t":28316,"bad":false,"note":"通路命令已下发，设备尚未回读证实","band":"40m"}]
+VERDICT 1c-1 联动确实把波段切到 40m 并下发成功（202） PASS {"last":{"ts":"2027-01-01T20:01:15.693Z","band":"40m","from":"20m","antenna_id":"ant-40x","antenna_name":"40m Dipole","reason":"single-band","status":202}}
+红字撤除耗时（相对联动成功）ms = 2
+VERDICT 1c-2 联动成功后旧红字在 12 秒内消失 PASS {"deltaMs":2}
+VERDICT 1c-3 最终不残留失败文案 PASS {"note":"通路命令已下发，设备尚未回读证实","cls":"op-bottom-note op-antswitch-pending","bad":false}
+
+SUMMARY {"total":5,"pass":4,"fail":1}
+FAILED 1b 故障未恢复时红字不会被别的心跳提前抹掉（3 秒后仍在）

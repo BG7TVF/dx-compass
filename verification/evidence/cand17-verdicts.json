@@ -1,0 +1,289 @@
+[
+ {
+  "name": "2A 入口版本位 i18n/main 2.4.50、op.css 1.6.13",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "2B main 引到 op-page 2.4.50，op-page 含新成功文案键",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "2C i18n 2.4.50 有「已切换到 {ant}（设备已回执）」与回退句",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "2D 旧缓存 URL 拿不到旧内容（返回当前版本字节）",
+  "ok": true,
+  "detail": {
+   "opPageSame": true,
+   "cssSame": true
+  }
+ },
+ {
+  "name": "1A 状态帧在前、ack-only 在后：首轮探针即命中",
+  "ok": false,
+  "detail": {
+   "probes": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "verifiedAt": 85,
+     "stepVerified": true,
+     "probe": {
+      "probes": 1,
+      "hit": true,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843150479,
+     "ackAt": 1798843150503,
+     "ports": "ant2"
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "verifiedAt": 102,
+     "stepVerified": false,
+     "probe": {
+      "probes": 1,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843151269,
+     "ackAt": 1798843151293,
+     "ports": "ant1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "1B 1.5 秒内 verified（不等下一拍 5 秒心跳）",
+  "ok": true,
+  "detail": {
+   "probes": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "verifiedAt": 85,
+     "stepVerified": true,
+     "probe": {
+      "probes": 1,
+      "hit": true,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843150479,
+     "ackAt": 1798843150503,
+     "ports": "ant2"
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "verifiedAt": 102,
+     "stepVerified": false,
+     "probe": {
+      "probes": 1,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843151269,
+     "ackAt": 1798843151293,
+     "ports": "ant1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "1C last_report 取状态帧时间、不被后到的 ack-only 帧顶替",
+  "ok": false,
+  "detail": {
+   "probes": [
+    {
+     "target": "ant-g2",
+     "status": 202,
+     "verifiedAt": 85,
+     "stepVerified": true,
+     "probe": {
+      "probes": 1,
+      "hit": true,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843150479,
+     "ackAt": 1798843150503,
+     "ports": "ant2"
+    },
+    {
+     "target": "ant-g1",
+     "status": 202,
+     "verifiedAt": 102,
+     "stepVerified": false,
+     "probe": {
+      "probes": 1,
+      "source": "custom",
+      "lastValues": {
+       "state": "idle",
+       "ports": {
+        "in": "ant2"
+       }
+      }
+     },
+     "stateAt": 1798843151269,
+     "ackAt": 1798843151293,
+     "ports": "ant1"
+    }
+   ]
+  }
+ },
+ {
+  "name": "1D 旧帧不续命：6 秒内 last_report 不前进",
+  "ok": true,
+  "detail": {
+   "reports": [
+    null
+   ]
+  }
+ },
+ {
+  "name": "1E ack-only 不清空既有口位读数",
+  "ok": true,
+  "detail": {
+   "ports": [
+    "ant1"
+   ]
+  }
+ },
+ {
+  "name": "1F 新帧到达后 last_report 才前进并采纳新口位",
+  "ok": false,
+  "detail": {
+   "ports": "ant1"
+  }
+ },
+ {
+  "name": "3A 绿色文案带天线名「已切换到 G 20m B（设备已回执）」",
+  "ok": true,
+  "detail": {
+   "green": {
+    "t": 82,
+    "text": "已切换到 G 20m B（设备已回执）",
+    "green": true,
+    "opacity": 1
+   }
+  }
+ },
+ {
+  "name": "3B 绿色 3 秒内出现且 ≤1.5 秒",
+  "ok": true,
+  "detail": {
+   "greenAt": 82
+  }
+ },
+ {
+  "name": "3C 绿色约 6 秒后淡出/撤除",
+  "ok": true,
+  "detail": {
+   "last": {
+    "t": 8977,
+    "text": "",
+    "green": false,
+    "opacity": 1
+   }
+  }
+ },
+ {
+  "name": "3D 回退句仍在（取不到天线名时用「设备已回执，切换成功」）",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "4A 已回执+不一致：两处都是「已回执·未回读（回读位置仍为 ant1）」",
+  "ok": true,
+  "detail": {
+   "last": {
+    "t": 8910,
+    "text": "已回执·未回读（回读位置仍为 ant1）",
+    "cls": "op-bottom-note op-antswitch-pending",
+    "green": false,
+    "station": "已回执·未回读（回读位置仍为 ant1）"
+   }
+  }
+ },
+ {
+  "name": "4B 已回执档不出现另一档文案",
+  "ok": true,
+  "detail": {
+   "wrong": 0
+  }
+ },
+ {
+  "name": "4C 未回执+不一致：两处都是「已发送，设备未回执（回读位置仍为 ant1）」",
+  "ok": true,
+  "detail": {
+   "last": {
+    "t": 7923,
+    "text": "已发送，设备未回执（回读位置仍为 ant1）",
+    "cls": "op-bottom-note op-antswitch-pending",
+    "green": false,
+    "station": "已发送，设备未回执（回读位置仍为 ant1）"
+   },
+   "leftover": 41
+  }
+ },
+ {
+  "name": "4D band-mismatch 黄色 8 秒不被顶掉",
+  "ok": true,
+  "detail": {
+   "first": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "last": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ },
+ {
+  "name": "4E 静默设备不出绿色、保持黄色未回执",
+  "ok": true,
+  "detail": {
+   "last": {
+    "t": 5906,
+    "text": "已回执·未回读（回读位置仍为 ant1）",
+    "cls": "op-bottom-note op-antswitch-pending",
+    "green": false,
+    "station": "已回执·未回读（回读位置仍为 ant1）"
+   }
+  }
+ },
+ {
+  "name": "4F 型号链路 steps[0].verified 与探针 source",
+  "ok": false,
+  "detail": {
+   "step": {}
+  }
+ }
+]

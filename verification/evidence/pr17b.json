@@ -1,0 +1,295 @@
+{
+ "matrix": [
+  {
+   "freq": 144200,
+   "dispatch": 157,
+   "targets": [
+    "ant4"
+   ],
+   "bands": [],
+   "expect": {
+    "band": "2m",
+    "target": "ant4"
+   }
+  },
+  {
+   "freq": 430000,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "70cm",
+    "target": "ant5"
+   }
+  },
+  {
+   "freq": 435000000,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "70cm",
+    "target": null
+   }
+  },
+  {
+   "freq": 14420000,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "2m",
+    "target": "ant4"
+   }
+  },
+  {
+   "freq": 14025000,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "20m",
+    "target": "ant1"
+   }
+  },
+  {
+   "freq": 14025,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "20m",
+    "target": null
+   }
+  },
+  {
+   "freq": 14.025,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "20m",
+    "target": null
+   }
+  },
+  {
+   "freq": 7020000,
+   "dispatch": null,
+   "targets": [],
+   "bands": [],
+   "expect": {
+    "band": "40m",
+    "target": "ant2"
+   }
+  }
+ ],
+ "slowRuns": [
+  {
+   "gap": 150,
+   "steps": [
+    7020,
+    21020,
+    144200
+   ],
+   "cmdCount": 1,
+   "targets": [
+    "ant4"
+   ],
+   "at": [
+    461
+   ],
+   "bands": [
+    "40m->2m"
+   ]
+  },
+  {
+   "gap": 400,
+   "steps": [
+    14020,
+    144200
+   ],
+   "cmdCount": 1,
+   "targets": [
+    "ant4"
+   ],
+   "at": [
+    558
+   ],
+   "bands": [
+    "20m->2m"
+   ]
+  }
+ ],
+ "latency": [
+  {
+   "freq": 7020,
+   "dispatch": null,
+   "cmdToVerified": null,
+   "cmdToGreen": null,
+   "expect": "ANT 40m",
+   "cmdCount": 0
+  },
+  {
+   "freq": 144200,
+   "dispatch": null,
+   "cmdToVerified": null,
+   "cmdToGreen": null,
+   "expect": "ANT 2m",
+   "cmdCount": 0
+  },
+  {
+   "freq": 14020,
+   "dispatch": null,
+   "cmdToVerified": null,
+   "cmdToGreen": null,
+   "expect": "ANT 20m",
+   "cmdCount": 0
+  }
+ ],
+ "verdicts": [
+  {
+   "name": "1A VHF/UHF 判成 2m/70cm 且触发联动",
+   "ok": false,
+   "detail": {
+    "rows": [
+     {
+      "freq": 144200,
+      "band": null,
+      "targets": [
+       "ant4"
+      ]
+     },
+     {
+      "freq": 430000,
+      "band": null,
+      "targets": []
+     },
+     {
+      "freq": 14420000,
+      "band": null,
+      "targets": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "1B 70cm 的 Hz 写法（435000000）判成 70cm 且不重复下发",
+   "ok": true,
+   "detail": {
+    "row": {
+     "freq": 435000000,
+     "band": null,
+     "targets": []
+    }
+   }
+  },
+  {
+   "name": "1C HF 旧口径行为不变（14025000→20m、7020000→40m、14025/14.025 不重复下发）",
+   "ok": false,
+   "detail": {
+    "rows": [
+     {
+      "freq": 14025000,
+      "band": null,
+      "targets": []
+     },
+     {
+      "freq": 14025,
+      "band": null,
+      "targets": []
+     },
+     {
+      "freq": 14.025,
+      "band": null,
+      "targets": []
+     },
+     {
+      "freq": 7020000,
+      "band": null,
+      "targets": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "3A 慢 202 连换不重复下发同一口",
+   "ok": true,
+   "detail": {
+    "rows": [
+     [
+      "ant4"
+     ],
+     [
+      "ant4"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "3B 下发顺序与波段顺序一致（末态为目标波段）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "targets": [
+       "ant4"
+      ],
+      "bands": [
+       "40m->2m"
+      ]
+     },
+     {
+      "targets": [
+       "ant4"
+      ],
+      "bands": [
+       "20m->2m"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "4A 换波段 → 下发 ≤1 秒",
+   "ok": false,
+   "detail": {
+    "rows": [
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "name": "4B 下发 → verified / 绿色 0.3–0.6 秒（±0.2 容差）",
+   "ok": false,
+   "detail": {
+    "rows": [
+     {
+      "verified": null,
+      "green": null
+     },
+     {
+      "verified": null,
+      "green": null
+     },
+     {
+      "verified": null,
+      "green": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "2A 联动成功提示与手动同一文案「已切换到 …（设备已回执）」",
+   "ok": false,
+   "detail": {
+    "texts": [
+     null,
+     null,
+     null
+    ]
+   }
+  }
+ ]
+}
