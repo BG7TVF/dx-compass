@@ -1,0 +1,67 @@
+{
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.59",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.59",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"
+ ],
+ "shown1": {
+  "t": 1798884348469,
+  "text": "该天线不支持 6m，可用 20m / 15m / 10m",
+  "cls": "op-bottom-note op-antswitch-pending warn"
+ },
+ "shown2": {
+  "t": 1798884352469,
+  "text": "6M 该频段没有本席位可达的天线",
+  "cls": "op-bottom-note op-antswitch-pending warn"
+ },
+ "verdicts": [
+  {
+   "name": "1a 只含「该天线不支持 6m，可用 20m / 15m / 10m」",
+   "ok": true,
+   "detail": {
+    "text": "该天线不支持 6m，可用 20m / 15m / 10m"
+   }
+  },
+  {
+   "name": "1b 不含「该波段没有可用天线」",
+   "ok": true,
+   "detail": {
+    "text": "该天线不支持 6m，可用 20m / 15m / 10m"
+   }
+  },
+  {
+   "name": "1c 拦截不下发",
+   "ok": true,
+   "detail": {
+    "delta": 0
+   }
+  },
+  {
+   "name": "2a 仍为「6M 该频段没有本席位可达的天线」且不含「该天线不支持」",
+   "ok": true,
+   "detail": {
+    "text": "6M 该频段没有本席位可达的天线"
+   }
+  },
+  {
+   "name": "2b 拒绝仍只弹一次 toast",
+   "ok": true,
+   "detail": {
+    "toasts": [
+     "6M 该频段没有本席位可达的天线"
+    ]
+   }
+  },
+  {
+   "name": "3 实际加载 main/op-page 均为 2.4.59",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.59",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.59",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"
+    ]
+   }
+  }
+ ]
+}

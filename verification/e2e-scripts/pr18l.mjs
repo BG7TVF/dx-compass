@@ -1,0 +1,147 @@
+// f3eb427：点天线文案分流复验（isAntennaTarget）+ 整波段文案 + 版本位 2.4.59。
+import fs from 'node:fs';
+import dgram from 'node:dgram';
+import {chromium} from 'playwright-core';
+import {createRequire} from 'node:module';
+import {BASE, login, api, saveDevice, saveLink, delay, section} from './api.mjs';
+
+const OUT = process.env.PR17_OUT || '/tmp/dx-e2e/evidence';
+const LOG = process.env.PR17_BROKER_LOG || '/tmp/dx-e2e/broker14.log';
+const BROKER = Number(process.env.PR17_BROKER_PORT || 18845);
+fs.mkdirSync(OUT, {recursive: true});
+const verdicts = [];
+const note = (name, ok, detail) => {
+    verdicts.push({name, ok: !!ok, detail});
+    console.log('VERDICT ' + name, ok ? 'PASS' : 'FAIL', detail === undefined ? '' : JSON.stringify(detail));
+};
+const lines = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
+const cmdLines = () => lines(LOG).filter(line => /CMD sw-g /.test(line));
+const sendRaw = freq => new Promise((resolve, reject) => {
+    const xml = '<RadioInfo><StationName>PC-A</StationName><ComputerName>PC-A</ComputerName>' +
+        '<RadioNr>1</RadioNr><RadioName>IC-7610</RadioName><Freq>' + String(freq) + '</Freq>' +
+        '<Mode>CW</Mode><OpCall>BG7TV</OpCall><IsTransmitting>False</IsTransmitting><IsSplit>False</IsSplit></RadioInfo>';
+    const socket = dgram.createSocket('udp4');
+    socket.send(Buffer.from(xml, 'utf8'), 12060, '127.0.0.1', error => {
+        socket.close(); if (error) reject(error); else resolve();
+    });
+});
+
+await login();
+section('夹具');
+await api('/api/devices', {method: 'POST', body: {action: 'band-link', seat: 'S1', enabled: false}});
+await saveDevice({id: 'radio-g', name: 'Radio G', type: 'radio', bands: '', access_method: 'n1mm',
+    config: {seat: '1', computer: 'PC-A', model: 'IC-7610'}, access: {}});
+await saveDevice({id: 'sw-g', name: 'G 切换器', type: 'switch', bands: '', access_method: 'custom',
+    config: {out_count: '6'}, access: {
+        protocol: 'mqtt',
+        connection: {host: '127.0.0.1', port: BROKER, topic_prefix: 'e2e/pv/sw-g',
+            poll_interval_ms: 400, timeout_ms: 900},
+        presence: {mode: 'lwt', stale_ms: 15000},
+        fields: [
+            {id: 'state', label: '状态', data_type: 'string', read: {state_topic: 'heartbeat', json_path: 'data.state'}},
+            {id: 'ports', label: '端口', data_type: 'json', read: {state_topic: 'heartbeat', json_path: 'data.ports'}},
+            {id: 'selected_out', label: '出口', data_type: 'u8', writable: true}
+        ],
+        commands: [{id: 'select', label: '选择', mode: 'set',
+            bindings: [{field: 'selected_out', arg: 'outlet', transform: {clamp: [1, 6]}}],
+            payload_template: '{"action":"select","ports":{"in":"ant{value}"}}', topic: 'command'}],
+        ack: {topic: 'heartbeat', match: 'msg_id', timeout_ms: 4000}
+    }});
+await saveDevice({id: 'ant-m', name: 'ANT 20/15/10', type: 'antenna', bands: '20m 15m 10m'});
+await saveDevice({id: 'ant-40', name: 'ANT 40m', type: 'antenna', bands: '40m'});
+await saveDevice({id: 'ant-2m', name: 'ANT 2m', type: 'antenna', bands: '2m'});
+await saveLink({a_device: 'radio-g', a_port: 'out', b_device: 'sw-g', b_port: 'in'});
+for (const [id, port] of [['ant-m', 'ant1'], ['ant-40', 'ant2'], ['ant-2m', 'ant3']]) {
+    await saveLink({a_device: 'sw-g', a_port: port, b_device: id, b_port: 'in'});
+}
+const require = createRequire(import.meta.url);
+const mqtt = require('mqtt').connect('mqtt://127.0.0.1:' + BROKER);
+await new Promise((resolve, reject) => { mqtt.once('connect', resolve); mqtt.once('error', reject); });
+const cargs = body => new Promise(resolve => mqtt.publish('e2e/pv/sw-g/control', JSON.stringify(body), () => resolve()));
+await cargs({in: 'ant1', interval_ms: 500, echo: true, ack: true, stuck: false, delay_ms: 0, align: true});
+await delay(1500);
+
+const loginRes = await fetch(BASE + '/api/auth/login', {method: 'POST',
+    headers: {'content-type': 'application/json'}, body: JSON.stringify({username: 'admin', password: 'DxE2ePass123'})});
+const sid = (loginRes.headers.getSetCookie().find(item => item.startsWith('dx_sid=')) || '').split(';')[0].split('=')[1];
+const browser = await chromium.launch({executablePath: '/opt/google/chrome/chrome', args: ['--no-sandbox', '--disable-dev-shm-usage']});
+const context = await browser.newContext({viewport: {width: 1600, height: 950}});
+await context.addCookies([{name: 'dx_sid', value: sid, domain: '127.0.0.1', path: '/'}]);
+const page = await context.newPage();
+await page.goto(BASE + '/', {waitUntil: 'domcontentloaded'});
+await page.waitForSelector('#btnMenu', {timeout: 30000});
+await page.waitForTimeout(1200);
+await page.click('#btnMenu');
+await page.click('#btnOpView');
+await page.waitForSelector('[data-op-ant-route]', {timeout: 30000});
+const seatSelect = await page.$('#opSeat');
+if (seatSelect && await seatSelect.isVisible()) await page.selectOption('#opSeat', 'S1').catch(() => null);
+await page.waitForTimeout(2500);
+const perf = await page.evaluate(() => performance.getEntriesByType('resource')
+    .map(item => item.name).filter(name => /main\.mjs|op-page\.mjs|link-notice/.test(name)));
+console.log('PERF', JSON.stringify(perf));
+await page.evaluate(() => {
+    window.__toastPaint = [];
+    window.__notes = [];
+    const text = el => (el ? String(el.textContent || '').replace(/\s+/g, ' ').trim() : '');
+    const insideToast = node => {
+        const el = node && node.nodeType === 3 ? node.parentElement : node;
+        if (!el) return false;
+        return el.id === 'opToast' || !!(el.closest && el.closest('#opToast'));
+    };
+    new MutationObserver(list => {
+        for (const record of list) {
+            if (record.type === 'attributes' || !insideToast(record.target)) continue;
+            const value = text(document.getElementById('opToast'));
+            if (value) window.__toastPaint.push({t: Date.now(), text: value});
+        }
+    }).observe(document.body, {childList: true, subtree: true, characterData: true});
+    setInterval(() => {
+        const el = document.querySelector('#opAntSwitchNote');
+        window.__notes.push({t: Date.now(), text: text(el), cls: el ? el.className : ''});
+    }, 20);
+});
+const noteAt = async since => (await page.evaluate(() => window.__notes || [])).filter(item => item.t >= since);
+const lastText = list => {
+    const hit = list.filter(item => item.text);
+    return hit.length ? hit[hit.length - 1] : {text: '', cls: ''};
+};
+
+/* ---------- 1. 点不支持当前波段的天线 ---------- */
+section('项 1：点天线（6m → ANT 20/15/10）');
+await sendRaw(50100);
+await delay(2500);
+const mark1 = Date.now();
+const cmd1 = cmdLines().length;
+await page.click('[data-op-ant-route="ant-m"]', {timeout: 15000});
+await delay(2000);
+const shown1 = lastText(await noteAt(mark1));
+console.log('文案(点天线) ' + JSON.stringify(shown1));
+note('1a 只含「该天线不支持 6m，可用 20m / 15m / 10m」',
+    /该天线不支持 6m，可用 20m \/ 15m \/ 10m/.test(shown1.text), {text: shown1.text});
+note('1b 不含「该波段没有可用天线」', !/该波段没有可用天线/.test(shown1.text), {text: shown1.text});
+note('1c 拦截不下发', cmdLines().length === cmd1, {delta: cmdLines().length - cmd1});
+
+/* ---------- 2. 整波段无候选（联动） ---------- */
+section('项 2：联动整波段无候选（6m）');
+const mark2 = Date.now();
+const toastBase = (await page.evaluate(() => window.__toastPaint || [])).length;
+await api('/api/devices', {method: 'POST', body: {action: 'band-link', seat: 'S1', enabled: true, operator: 'BG7TV'}});
+await delay(5000);
+const shown2 = lastText(await noteAt(mark2));
+const toasts2 = (await page.evaluate(() => window.__toastPaint || [])).slice(toastBase);
+console.log('文案(联动无候选) ' + JSON.stringify(shown2));
+note('2a 仍为「6M 该频段没有本席位可达的天线」且不含「该天线不支持」',
+    /6M 该频段没有本席位可达的天线/.test(shown2.text) && !/该天线不支持/.test(shown2.text), {text: shown2.text});
+note('2b 拒绝仍只弹一次 toast', toasts2.length === 1, {toasts: toasts2.map(item => item.text)});
+
+/* ---------- 3. 版本位 ---------- */
+note('3 实际加载 main/op-page 均为 2.4.59',
+    perf.some(name => /main\.mjs\?v=2\.4\.59/.test(name)) && perf.some(name => /op-page\.mjs\?v=2\.4\.59/.test(name)),
+    {perf});
+
+await page.screenshot({path: OUT + '/pr18l-op.png'});
+await browser.close();
+mqtt.end();
+fs.writeFileSync(OUT + '/pr18l.json', JSON.stringify({perf, shown1, shown2, verdicts}, null, 1));
+console.log('DONE ' + verdicts.filter(item => item.ok).length + '/' + verdicts.length);

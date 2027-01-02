@@ -1,0 +1,16 @@
+
+==== 夹具 ====
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.59","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.59","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"]
+
+==== 项 1：点天线（6m → ANT 20/15/10） ====
+文案(点天线) {"t":1798884348469,"text":"该天线不支持 6m，可用 20m / 15m / 10m","cls":"op-bottom-note op-antswitch-pending warn"}
+VERDICT 1a 只含「该天线不支持 6m，可用 20m / 15m / 10m」 PASS {"text":"该天线不支持 6m，可用 20m / 15m / 10m"}
+VERDICT 1b 不含「该波段没有可用天线」 PASS {"text":"该天线不支持 6m，可用 20m / 15m / 10m"}
+VERDICT 1c 拦截不下发 PASS {"delta":0}
+
+==== 项 2：联动整波段无候选（6m） ====
+文案(联动无候选) {"t":1798884352469,"text":"6M 该频段没有本席位可达的天线","cls":"op-bottom-note op-antswitch-pending warn"}
+VERDICT 2a 仍为「6M 该频段没有本席位可达的天线」且不含「该天线不支持」 PASS {"text":"6M 该频段没有本席位可达的天线"}
+VERDICT 2b 拒绝仍只弹一次 toast PASS {"toasts":["6M 该频段没有本席位可达的天线"]}
+VERDICT 3 实际加载 main/op-page 均为 2.4.59 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.59","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.59","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.0"]}
+DONE 6/6
