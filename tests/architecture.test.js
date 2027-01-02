@@ -1390,15 +1390,21 @@ test('切换成功文案带天线名，且资源版本位引用一致', () => {
     const html = read('public', 'index.html');
     const main = read('public', 'js', 'main.mjs');
     assert.match(i18n, /'op\.device\.commandConfirmedSwitch': '已切换到 \{ant\}（设备已回执）'/);
-    /* 手动点天线与频率联动触发必须共用同一句成功文案：两条路径都走这个助手，
-     * 任何一条自己写文案都会让「（设备已回执）」再次丢失。 */
-    assert.match(op, /function antSwitchSuccessText\(antennaName\) \{[\s\S]{0,200}?op\.device\.commandConfirmedSwitch', \{ant: antennaName\}\)/);
+    /* 口径分档：没收到 ACK 时不能写「设备已回执」，按回读事实写「回读已确认」。 */
+    assert.match(i18n, /'op\.device\.switchConfirmedReadback': '已切换到 \{ant\}（回读已确认）'/);
+    assert.match(i18n, /'op\.device\.switchConfirmedReadback': 'Switched to \{ant\} \(readback confirmed\)'/);
+    /* 手动点天线、快照跳变、服务端 switch-verified 推送必须共用同一句成功文案：
+     * 任何一条自己写文案都会让「（设备已回执 / 回读已确认）」再次丢失。 */
+    assert.match(op, /function antSwitchSuccessText\(antennaName, acked\) \{[\s\S]{0,300}?op\.device\.switchConfirmedReadback'/);
     assert.equal((op.match(/antSwitchSuccessText\(/g) || []).length, 3,
-        '定义一次 + 手动下发与快照确认各调用一次');
+        '定义一次 + 绿字助手一次 + 手动下发一次，别处不许自己拼文案');
+    /* 绿字只有一个落点：快照跳变与服务端 switch-verified 推送都走 announceSwitchSuccess。 */
+    assert.equal((op.match(/announceSwitchSuccess\(/g) || []).length, 3,
+        '定义一次 + 快照确认与服务端推送各调用一次');
     assert.ok(!op.includes('op.antswitch.switched'), '旧的无回执后缀文案不能再回来');
     // 本次改过的资源：op-page / main / i18n / op.css，版本位必须真的变了且引用处一致。
-    assert.match(html, /js\/main\.mjs\?v=(2\.4\.52)/);
-    assert.match(html, /js\/i18n\.js\?v=2\.4\.51/);
+    assert.match(html, /js\/main\.mjs\?v=(2\.4\.53)/);
+    assert.match(html, /js\/i18n\.js\?v=2\.4\.52/);
     assert.match(html, /css\/op\.css\?v=1\.6\.13/);
-    assert.match(main, /op-page\.mjs\?v=2\.4\.52/);
+    assert.match(main, /op-page\.mjs\?v=2\.4\.53/);
 });

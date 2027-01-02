@@ -196,10 +196,13 @@ test('Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给
 
 test('Run band link：未命中时回填缓存，慢了才打分段诊断', async () => {
     const calls = [];
+    const sinks = [];
     const runner = nodeRunner(flowFunc('Run band link'), {
         dx: {
             ready: {whenReady: async () => {}},
             devices: {
+                // 回读确认要能主动推一条：节点把 node.send 注册给 lib。
+                setBroadcastSink: fn => sinks.push(fn),
                 rememberSnapshotRows: (rows, generation) => calls.push({rows, generation}),
                 bandLinkTick: async () => ({actions: [], sql: [], broadcast: null})
             }
@@ -208,6 +211,7 @@ test('Run band link：未命中时回填缓存，慢了才打分段诊断', asyn
     const rows = [{kind: 'device', id: 'dev-1'}];
     const out = await runner.run({payload: rows, dx_cache: 'miss', dx_snapshot_gen: 3});
     assert.deepEqual(calls, [{rows, generation: 3}], '未命中才回填');
+    assert.equal(sinks.length, 1, '广播出口要交出去，确认那一刻页面才收得到');
     assert.equal(out.length, 2);
     assert.equal(out[0], null, '没有审计 SQL 就不写');
     assert.equal(out[1], null, '没有动作就不广播');
@@ -218,6 +222,7 @@ test('Run band link：未命中时回填缓存，慢了才打分段诊断', asyn
         dx: {
             ready: {whenReady: async () => {}},
             devices: {
+                setBroadcastSink: () => {},
                 rememberSnapshotRows: () => {},
                 bandLinkTick: async () => ({actions: [], sql: [], broadcast: null})
             }
@@ -513,9 +518,100 @@ test('联动成功必出绿字：广播→补刷→同一句成功文案，三�
     /* 快照跳变可能被跨过：兜底分支必须也在，且与手动共用 antSwitchSuccessText。 */
     assert.match(op, /const linkFollow = bandLinkFollow && Date\.now\(\) - bandLinkFollow\.at <= 20000/);
     assert.match(op, /routed\.has\(bandLinkFollow\.antenna_id\)/);
-    assert.match(op, /text: antSwitchSuccessText\(deviceLabel\(antenna\.name \|\| first\)\)/);
+    assert.match(op, /announceSwitchSuccess\(first, routeSwitchAcked\(info\)\)/);
     const i18n = read('public/js/i18n.js');
     assert.match(i18n, /'op\.device\.commandConfirmedSwitch': '已切换到 \{ant\}（设备已回执）'/);
+});
+
+/* ---------------- 绿字绑在 verified 那一刻：服务端主动推，不等快照 ---------------- */
+
+test('回读确认即广播 switch-verified：绿字不必等下一次快照或补刷', () => {
+    const events = require('../lib/devices/events.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({});
+    const seen = [];
+    events.setSink(payload => seen.push(payload));
+    try {
+        runtime.updateEntry(globalCtx, 'sw-1', {
+            switch: {state: 'pending', commanded: {in: 'ant3'}, ports: {}, acked: false, online: true}
+        }, now);
+        commands.trackRoute('ant-20', 'S1',
+            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}]);
+        commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant3'});
+        assert.equal(seen.length, 1, '确认那一刻必须推一条');
+        assert.equal(seen[0].action, 'switch-verified');
+        assert.equal(seen[0].antenna_id, 'ant-20');
+        assert.equal(seen[0].acked, false, '没收到 ACK 时口径必须是 false');
+        const entry = runtime.stateOf(globalCtx, 'sw-1');
+        assert.equal(entry.switch.state, 'verified');
+        // 同一条 route 不会重复广播。
+        commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant3'});
+        assert.equal(seen.length, 1);
+    } finally {
+        commands.resetForTests();
+        events.resetForTests();
+    }
+});
+
+test('多跳 route 只有每一跳都回读确认才广播，ACK 齐了才写「设备已回执」', () => {
+    const events = require('../lib/devices/events.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({});
+    const seen = [];
+    events.setSink(payload => seen.push(payload));
+    try {
+        for (const [id, outlets] of [['sw-1', {in: 'ant3'}], ['sw-2', {in: 'ant1'}]]) {
+            runtime.updateEntry(globalCtx, id, {
+                switch: {state: 'pending', commanded: outlets, ports: {}, acked: true, online: true}
+            }, now);
+        }
+        commands.trackRoute('ant-7', 'S1', [
+            {device_id: 'sw-1', port: 'in', outlet: 'ant3'},
+            {device_id: 'sw-2', port: 'in', outlet: 'ant1'}
+        ]);
+        commands.markSwitchVerified(globalCtx, 'sw-1', {in: 'ant3'});
+        assert.equal(seen.length, 0, '只确认了第一跳，不能说整条链路已切好');
+        commands.markSwitchVerified(globalCtx, 'sw-2', {in: 'ant1'});
+        assert.equal(seen.length, 1);
+        assert.equal(seen[0].antenna_id, 'ant-7');
+        assert.equal(seen[0].acked, true, '两跳都 ACK 过，文案才写「设备已回执」');
+    } finally {
+        commands.resetForTests();
+        events.resetForTests();
+    }
+});
+
+/* ---------------- 静默恢复：轮询帧对上目标口位就自动补确认 ---------------- */
+
+test('设备静默恢复后第一帧对上目标口位：轮询直接补确认并广播，不用再换一次波段', async () => {
+    const events = require('../lib/devices/events.js');
+    const customPoll = require('../lib/devices/custom/poll.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const rows = [customSwitchRow()];
+    const {devices} = service.splitRows(rows);
+    const globalCtx = makeContext({});
+    const seen = [];
+    events.setSink(payload => seen.push(payload));
+    const original = customKernel.read;
+    try {
+        runtime.updateEntry(globalCtx, 'sw-1', {
+            switch: {state: 'unverified', commanded: {in: 'ant3'}, ports: {}, acked: false, online: true},
+            last_command_ms: now.getTime()
+        }, now);
+        commands.trackRoute('ant-20', 'S1',
+            [{device_id: 'sw-1', port: 'in', outlet: 'ant3'}]);
+        // 设备恢复：这一次轮询读回了新口位。
+        customKernel.read = async () => ({ok: true, values: {ports: {in: 'ant3'}},
+            absent: [], errors: [], at: Date.now()});
+        await customPoll.pollCustoms(globalCtx, devices, new Date(now.getTime() + 12000));
+        const entry = runtime.stateOf(globalCtx, 'sw-1');
+        assert.equal(entry.switch.state, 'verified', '恢复后的第一帧就该落成已确认');
+        assert.equal(seen.length, 1);
+        assert.equal(seen[0].action, 'switch-verified');
+    } finally {
+        customKernel.read = original;
+        events.resetForTests();
+    }
 });
 
 test('联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有', () => {
@@ -525,6 +621,10 @@ test('联动无天线的提示必须可见：电台卡渲染时就走提示，�
     assert.match(op, /function noteBandLinkRejection\(entry\)/);
     assert.match(op, /const entry = bandLinkEntry\(\);\s*\n\s*\/\*[\s\S]{0,200}?\*\/\s*\n\s*noteBandLinkRejection\(entry\);/);
     assert.match(op, /opToast\(text\)/);
+    /* 拒绝是结论，不能被「已发送，设备未回执」这条过程状态顶掉：
+     * 现场这条走线常年 unconfirmed，缺了 keep 分支页面就什么都不显示。 */
+    assert.match(op, /antSwitchNotice\.kind === 'link'/);
+    assert.match(op, /kind: 'link', at: Date\.now\(\)/);
     const i18n = read('public/js/i18n.js');
     assert.match(i18n, /'op\.station\.reason\.no-antenna': '该频段没有本席位可达的天线'/);
     assert.match(i18n, /'op\.station\.reason\.no-antenna': 'No reachable antenna covers that band'/);

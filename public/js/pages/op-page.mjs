@@ -2142,11 +2142,42 @@ export function createOpPage(ctx) {
         return null;
     }
 
-    /** 切换成功的唯一文案：手动点天线与频率联动触发必须说同一句话。 */
-    function antSwitchSuccessText(antennaName) {
-        return antennaName
-            ? t('op.device.commandConfirmedSwitch', {ant: antennaName})
-            : t('op.device.commandConfirmed');
+    /** 切换成功的唯一文案：手动点天线与频率联动触发必须说同一句话。
+     * 口径按实际情况分档：设备按 msg_id 回执过才写「设备已回执」；
+     * 只有回读位置对上的（联动不停等 ACK 的常态）写「回读已确认」，
+     * 不能让界面写「已回执」而字段里 acked=false。 */
+    function antSwitchSuccessText(antennaName, acked) {
+        if (!antennaName) return t('op.device.commandConfirmed');
+        return t(acked === true ? 'op.device.commandConfirmedSwitch' : 'op.device.switchConfirmedReadback',
+            {ant: antennaName});
+    }
+
+    /** 本席位这条走线上，切换器是否都按 msg_id 回执过本次命令。 */
+    function routeSwitchAcked(info) {
+        const ids = info && Array.isArray(info.route_ids) ? info.route_ids.map(String) : [];
+        if (!ids.length) return false;
+        const switches = (deviceSnapshot() || {}).switches || {};
+        const list = ids.map(id => switches[id]).filter(Boolean);
+        return list.length === ids.length && list.every(item => item.acked === true);
+    }
+
+    /** 切换成功的绿字只落一处：按下发确认的那一刻写。
+     * 来源可以是服务端主动推的 switch-verified（联动/手动的后台回读命中），
+     * 也可以是快照里「未回读 → 已确认」的跳变；两条路径文案完全相同。 */
+    function announceSwitchSuccess(antennaId, acked) {
+        const id = String(antennaId || '');
+        if (!id) return;
+        const antennas = new Map((((deviceSnapshot() || {}).ownership || {}).antennas || [])
+            .map(item => [String(item.id), item]));
+        const antenna = antennas.get(id) || {};
+        antSwitchNotice = {
+            text: antSwitchSuccessText(deviceLabel(antenna.name || id), acked === true),
+            level: 'good',
+            kind: 'switch',
+            at: Date.now()
+        };
+        bandLinkFollow = null;
+        paintAntSwitchNote();
     }
 
     function paintAntSwitchNote() {
@@ -2169,8 +2200,12 @@ export function createOpPage(ctx) {
          * （波段拦截、回读位置不一致这类原因不能被普通状态顶掉）。 */
         const live = antSwitchUnconfirmed ? pending : null;
         /* pending 与 warn 都是「过程状态」，同一台设备的新结果必须能盖掉；
-         * 只有结论类（波段拦截 band、失败 bad、成功 good）保留优先级。 */
+         * 只有结论类（波段拦截 band、联动拒绝 link、失败 bad、成功 good）保留优先级。
+         * 联动拒绝（无天线/被占用/候选不唯一）必须留住：这条走线同时又是
+         * 「已发送，设备未回执」时，process 状态会把拒绝原因顶掉，现场表现
+         * 就是「日志里有 no-antenna，页面什么也没写」。 */
         const keep = antSwitchNotice && (antSwitchNotice.kind === 'band'
+            || antSwitchNotice.kind === 'link'
             || antSwitchNotice.level === 'bad' || antSwitchNotice.level === 'good');
         const stale = antSwitchNotice && !keep ? live : null;
         const show = stale || antSwitchNotice || live;
@@ -2264,13 +2299,7 @@ export function createOpPage(ctx) {
         if ((confirmedNow || (linkFollow && !antSwitchUnconfirmed && !antSwitchNotice)) && routed.size) {
             const first = routed.has(linkFollow ? linkFollow.antenna_id : '')
                 ? linkFollow.antenna_id : routed.values().next().value;
-            const antenna = antennas.get(String(first)) || {};
-            antSwitchNotice = {
-                text: antSwitchSuccessText(deviceLabel(antenna.name || first)),
-                level: 'good',
-                at: Date.now()
-            };
-            bandLinkFollow = null;
+            announceSwitchSuccess(first, routeSwitchAcked(info));
         }
         paintAntSwitchNote();
     }
@@ -2849,11 +2878,17 @@ export function createOpPage(ctx) {
     }
 
     /* 联动下发之后没有 HTTP 响应可等：服务端在广播里带 switch_follow_up 与目标天线，
-     * 页面据此进入与手动点天线同一套「补刷 + 跳变识别」流程，成功提示才不会丢。 */
+     * 页面据此进入与手动点天线同一套「补刷 + 跳变识别」流程，成功提示才不会丢。
+     * 回读确认本身还有一条更早的推送：服务端在 markSwitchVerified 那一刻发
+     * switch-verified，绿字就绑在这一刻，不必等快照或补刷（现场曾晚 1.7–4 秒）。 */
     function handleDevices(message) {
         if (!state.active) return;
         const info = message && typeof message === 'object' ? message : null;
-        if (info && info.switch_follow_up && info.antenna_id) {
+        if (info && info.action === 'switch-verified' && info.antenna_id) {
+            announceSwitchSuccess(info.antenna_id, info.acked === true);
+            scheduleSwitchFollowUp();
+        }
+        if (info && info.action === 'band-link-tick' && info.switch_follow_up && info.antenna_id) {
             bandLinkFollow = {antenna_id: String(info.antenna_id), at: Date.now()};
             scheduleSwitchFollowUp();
         }
@@ -3396,7 +3431,7 @@ export function createOpPage(ctx) {
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : antSwitchSuccessText(antennaName)),
+                            : antSwitchSuccessText(antennaName, result && result.ack === true)),
                     level: warn ? 'warn' : 'good',
                     at: Date.now()
                 };
