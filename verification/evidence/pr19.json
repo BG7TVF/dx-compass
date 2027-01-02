@@ -1,0 +1,97 @@
+{
+ "perf": [
+  "http://127.0.0.1:57585/js/main.mjs?v=2.4.60",
+  "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.60",
+  "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.1"
+ ],
+ "first": {
+  "t": 1798888079883,
+  "text": "已切换到 ANT 20/15/10（回读已确认）",
+  "cls": "op-bottom-note good"
+ },
+ "moved": {
+  "t": 1798888082363,
+  "text": "已从 ANT 20/15/10 切换到 ANT 6m（回读已确认）",
+  "cls": "op-bottom-note good"
+ },
+ "afterReload": {
+  "t": 1798888088950,
+  "text": "已从 ANT 6m 切换到 ANT 40m（回读已确认）",
+  "cls": "op-bottom-note good"
+ },
+ "timeline": [
+  {
+   "t": 383,
+   "text": "已从 ANT 40m 切换到 ANT 20/15/10（设备已回执）",
+   "cls": "op-bottom-note good"
+  }
+ ],
+ "verdicts": [
+  {
+   "name": "2a 首次切换降级为「已切换到 ANT 20/15/10（回读已确认）」",
+   "ok": true,
+   "detail": {
+    "text": "已切换到 ANT 20/15/10（回读已确认）"
+   }
+  },
+  {
+   "name": "2b 不出现空的来源（无「已从 切换到」）",
+   "ok": true,
+   "detail": {
+    "text": "已切换到 ANT 20/15/10（回读已确认）"
+   }
+  },
+  {
+   "name": "1a 文案为「已从 ANT 20/15/10 切换到 ANT 6m（回读已确认）」",
+   "ok": true,
+   "detail": {
+    "text": "已从 ANT 20/15/10 切换到 ANT 6m（回读已确认）"
+   }
+  },
+  {
+   "name": "1b 不出现「已从 ANT 6m 切换到 ANT 6m」",
+   "ok": true,
+   "detail": {
+    "text": "已从 ANT 20/15/10 切换到 ANT 6m（回读已确认）"
+   }
+  },
+  {
+   "name": "1c 不出现空来源",
+   "ok": true,
+   "detail": {
+    "text": "已从 ANT 20/15/10 切换到 ANT 6m（回读已确认）"
+   }
+  },
+  {
+   "name": "1d 刷新后仍写出正确来源（任何形态都不含「切到 B」自指）",
+   "ok": true,
+   "detail": {
+    "text": "已从 ANT 6m 切换到 ANT 40m（回读已确认）"
+   }
+  },
+  {
+   "name": "3a 手动点击写「设备已回执」档且 2 秒内未被改写",
+   "ok": true,
+   "detail": {
+    "timeline": [
+     {
+      "t": 383,
+      "text": "已从 ANT 40m 切换到 ANT 20/15/10（设备已回执）",
+      "cls": "op-bottom-note good"
+     }
+    ]
+   }
+  },
+  {
+   "name": "4 实际加载 main/op-page 均为 2.4.60",
+   "ok": true,
+   "detail": {
+    "perf": [
+     "http://127.0.0.1:57585/js/main.mjs?v=2.4.60",
+     "http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.60",
+     "http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.2.1"
+    ]
+   }
+  }
+ ]
+}
