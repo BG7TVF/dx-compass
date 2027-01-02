@@ -1450,3 +1450,84 @@ test('结论行的原天线由服务端给出：从 routed_by 反查，切完立
     assert.match(op, /function linkNoteTitle\(entry\)/);
     assert.match(op, /title="' \+ esc\(linkNoteTitle\(entry\)\)/);
 });
+
+/* ---------------- last 的原天线必须能落盘/回读（现场 3 秒快照一覆盖就丢） ---------------- */
+
+test('原天线经 sanitizeLast 写盘再读回仍在，/api/devices 的 last 带 from_antenna_name', async () => {
+    const bandLink = require('../lib/devices/band-link.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext({});
+    const antennas = [
+        {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+        {id: 'ant-80', name: '80M V', bands: ['80m'], routed_by: []}
+    ];
+    bandLink.setEnabled(globalCtx, {seat: 'S1', enabled: true, operator: 'BG7TVF', now});
+    /* tick 就地改这一份 state；写完盘再从 global 读回来，走的是同一套白名单。 */
+    const state = bandLink.readState(globalCtx);
+    await bandLink.tick({
+        now, state,
+        seats: [{seat: 'S1', band: '80m', online: true, reachable: ['ant-40', 'ant-80']}],
+        antennas,
+        route: async () => ({status: 200, payload: {ok: true}})
+    });
+    bandLink.writeState(globalCtx, state);
+    const reread = bandLink.readState(globalCtx);
+    const last = reread.seats.S1.last;
+    assert.equal(last.from_antenna_name, '40M 2EL', '白名单漏字段：读回来就没了');
+    assert.equal(last.from_antenna_id, 'ant-40');
+    assert.equal(last.antenna_name, '80M V');
+
+    /* REST 出口同一份数据（页面每 3 秒拉的就是它）。 */
+    const service = require('../lib/devices/service.js');
+    const snap = service.snapshot(globalCtx, [], now);
+    assert.equal(snap.band_link.seats.S1.last.from_antenna_name, '40M 2EL',
+        '/api/devices 的 last 必须带原天线，否则快照一刷新就退回「切换到 X」');
+    assert.equal(snap.band_link.seats.S1.last.from_antenna_id, 'ant-40');
+});
+
+test('already / route-failed / tx-active / unacked 四个分支的原天线同样能落盘', async () => {
+    const bandLink = require('../lib/devices/band-link.js');
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const cases = [
+        /* already：来源=目标，白名单允许空（不写 A → A）。 */
+        {name: 'already', band: '80m', routed: ['ant-80'], antennas: [
+            {id: 'ant-80', name: '80M V', bands: ['80m'], routed_by: ['S1']}],
+            route: async () => ({status: 200, payload: {ok: true}}),
+            expectFrom: null},
+        {name: 'route-failed', band: '15m', routed: ['ant-40'], antennas: [
+            {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+            {id: 'ant-15', name: '15M 4EL', bands: ['15m'], routed_by: []}],
+            route: async () => ({status: 500, payload: {ok: false, error: 'boom'}}),
+            expectFrom: '40M 2EL'},
+        {name: 'unacked', band: '10m', routed: ['ant-40'], antennas: [
+            {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+            {id: 'ant-10', name: '10M 5EL', bands: ['10m'], routed_by: []}],
+            route: async () => ({status: 200, payload: {ok: true, ack: false}}),
+            expectFrom: '40M 2EL'},
+        {name: 'tx-active', band: '20m', routed: ['ant-40'], antennas: [
+            {id: 'ant-40', name: '40M 2EL', bands: ['40m'], routed_by: ['S1']},
+            {id: 'ant-20', name: '20M 3EL', bands: ['20m'], routed_by: []}],
+            route: async () => ({status: 423, payload: {ok: false, error: 'tx-active'}}),
+            expectFrom: '40M 2EL'}
+    ];
+    for (const item of cases) {
+        const globalCtx = makeContext({});
+        bandLink.setEnabled(globalCtx, {seat: 'S1', enabled: true, now});
+        const state = bandLink.readState(globalCtx);
+        await bandLink.tick({
+            now, state,
+            seats: [{seat: 'S1', band: item.band, online: true}],
+            antennas: item.antennas, route: item.route
+        });
+        bandLink.writeState(globalCtx, state);
+        const last = bandLink.readState(globalCtx).seats.S1.last;
+        assert.equal(last.reason, item.name, '分支不符合预期：' + JSON.stringify(last));
+        if (item.expectFrom) {
+            assert.equal(last.from_antenna_name, item.expectFrom,
+                item.name + ' 分支的原天线没落盘');
+        } else {
+            assert.equal(last.from_antenna_name, undefined,
+                item.name + ' 分支不许把目标当来源');
+        }
+    }
+});
