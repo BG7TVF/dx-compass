@@ -3335,6 +3335,20 @@ export function createOpPage(ctx) {
         if (!ok) opToast(message);
     }
 
+    /**
+     * 波段拦截的两种语义靠这条判定分流：点了具体某副天线，还是整波段无候选。
+     * 天线 chip 的点击处理器只给 `{id}`（设备对象不是快照里的完整设备，没有 type），
+     * 所以「没有 type 但命令/响应里的目标就是那副天线 id」同样算点了具体天线。
+     */
+    function isAntennaTarget(device, body) {
+        if (device && device.type === 'antenna') return true;
+        const id = device && device.id ? String(device.id) : '';
+        if (!id) return false;
+        const source = body && typeof body === 'object' ? body : {};
+        const target = String(source.antenna_id || source.target_antenna_id || source.device_id || '');
+        return !!target && target === id;
+    }
+
     function errorNote(result, error) {
         /* 服务端拒绝时把结构化字段填进文案：只印「设备被 {owner} 占用」等于没说，
          * 操作员要知道是哪一席占着；波段不匹配也要说清这副天线能打哪些波段，
@@ -3423,7 +3437,7 @@ export function createOpPage(ctx) {
                 const blocked = !!result && result.error === 'band-mismatch';
                 /* 点的是一副具体天线时只说这副天线；整波段无候选才说全波段。 */
                 const blockedText = bandBlockedMessage(t, {
-                    antenna: !!device && device.type === 'antenna',
+                    antenna: isAntennaTarget(device, body),
                     note: errorNote(result)
                 });
                 deviceFeedback(feedbackHost(card, device), blocked,
@@ -3514,7 +3528,7 @@ export function createOpPage(ctx) {
                 }
                 deviceFeedback(feedbackHost(card, device), true,
                     bandBlockedMessage(t, {
-                        antenna: !!device && device.type === 'antenna',
+                        antenna: isAntennaTarget(device, error && error.body),
                         note: errorNote(null, error)
                     }), 'warn', 'band');
                 return false;
@@ -4396,7 +4410,9 @@ export function createOpPage(ctx) {
             // 命令下发给天线设备本身：服务端沿 RF 连线自己反推链路上要拨哪几台
             // 切换器/矩阵，前端不需要知道端口名；成功后 loadDevices() 刷新，
             // 所有席位的按钮颜色都跟着快照走。
-            void runDeviceCommand(chip, {id: antennaId},
+            /* `type: 'antenna'` 必须带上：波段拦截的文案分流靠它区分
+             * 「点了某一副天线」与「整波段无候选」，只给 id 会恒走进后者。 */
+            void runDeviceCommand(chip, {id: antennaId, type: 'antenna'},
                 {command: 'route', device_id: antennaId});
         });
         /* 频率联动开关：勾选状态存服务端，按席位生效，换浏览器/关页面都继续联动。 */

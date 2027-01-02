@@ -1239,3 +1239,45 @@ test('文案分流的两个键中英都齐，页面两处拦截都走 bandBlocke
         '两处波段拦截都必须走分流函数，不能再自己拼 bandBlocked');
     assert.ok(!op.includes("t('op.device.bandBlocked')"), '页面不许再直接拼「该波段没有可用天线」');
 });
+
+test('芯片路径只传 {id} 也必须走「该天线」分支（现场 46cf94b 的分流失效）', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.device.bandBlocked': '该波段没有可用天线，未下发',
+        'op.device.antennaBandBlocked': '该天线不支持当前波段，未下发',
+        'dev.error.band-mismatch': '该天线不支持 {band}，可用 {bands}'
+    };
+    const t = (key, params) => (dict[key] || key)
+        .replace('{band}', (params && params.band) || '')
+        .replace('{bands}', (params && params.bands) || '');
+    const note = ' · ' + t('dev.error.band-mismatch', {band: '6m', bands: '20m / 15m / 10m'});
+
+    /* 从 op-page 里取真实的 isAntennaTarget 判定，避免用例自己另写一套口径。 */
+    const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    const start = source.indexOf('function isAntennaTarget(device, body) {');
+    assert.ok(start > 0, 'op-page 必须有 isAntennaTarget');
+    const end = source.indexOf('\n    function errorNote', start);
+    const bodyText = source.slice(start, end);
+    const isAntennaTarget = new Function('return (' + bodyText.replace('function isAntennaTarget', 'function') + ')')();
+
+    /* 现场那两种入参：chip 的 {id}，以及放宽后补的 type。 */
+    const chipDevice = {id: 'ant-6m'};
+    const chipBody = {command: 'route', device_id: 'ant-6m'};
+    assert.equal(isAntennaTarget(chipDevice, chipBody), true, '只给 {id} 也必须认成「点了具体天线」');
+    assert.equal(isAntennaTarget({id: 'ant-6m', type: 'antenna'}, chipBody), true);
+    /* 整波段/无具体天线：device 是别的类型，body 也没有指向该 id。 */
+    assert.equal(isAntennaTarget({id: 'sw-1', type: 'switch'}, {command: 'select'}), false);
+
+    /* 关键断言：芯片路径的文案只出该天线，不带「该波段没有可用天线」。 */
+    const chipText = notice.bandBlockedMessage(t, {
+        antenna: isAntennaTarget(chipDevice, chipBody), note
+    });
+    assert.equal(chipText, '该天线不支持 6m，可用 20m / 15m / 10m');
+    assert.ok(!chipText.includes('该波段没有可用天线'));
+
+    /* 页面实现必须真的传 type，且两处都走放宽后的判定。 */
+    assert.match(source, /runDeviceCommand\(chip, \{id: antennaId, type: 'antenna'\}/);
+    assert.equal((source.match(/antenna: isAntennaTarget\(/g) || []).length, 2);
+});
