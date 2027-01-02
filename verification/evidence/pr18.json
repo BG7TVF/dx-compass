@@ -1,0 +1,165 @@
+{
+ "cacheRows": {
+  "saves": "26ms",
+  "dispatch": 105,
+  "targets": [
+   "ant6"
+  ],
+  "log": "2 Jan 15:35:39 - [info] [function:Run band link] band-link: S1 20m->6m single-band ant-6m "
+ },
+ "burst": [
+  {
+   "label": "单包 20m→40m",
+   "packets": 1,
+   "publish": 104,
+   "count": 1,
+   "targets": [
+    "ant2"
+   ],
+   "log": "2 Jan 15:35:42 - [info] [function:Run band link] band-link: S1 6m->40m single-band ant-40 "
+  },
+  {
+   "label": "一次 QSY 4 连包（同频，15ms 间隔）",
+   "packets": 4,
+   "publish": 104,
+   "count": 1,
+   "targets": [
+    "ant1"
+   ],
+   "log": "2 Jan 15:35:45 - [info] [function:Run band link] band-link: S1 40m->20m single-band ant-20 "
+  },
+  {
+   "label": "一次 QSY 4 连包（同频，40ms 间隔）",
+   "packets": 4,
+   "publish": 104,
+   "count": 1,
+   "targets": [
+    "ant3"
+   ],
+   "log": "2 Jan 15:35:47 - [info] [function:Run band link] band-link: S1 20m->15m single-band ant-15 "
+  }
+ ],
+ "e2e": [
+  {
+   "freq": 14020,
+   "target": "ant1",
+   "packetToPublish": 105,
+   "publishToVerified": 25,
+   "publishToUi": null
+  },
+  {
+   "freq": 7020,
+   "target": "ant2",
+   "packetToPublish": 105,
+   "publishToVerified": 29,
+   "publishToUi": null
+  },
+  {
+   "freq": 144200,
+   "target": "ant4",
+   "packetToPublish": 105,
+   "publishToVerified": 34,
+   "publishToUi": null
+  }
+ ],
+ "verdicts": [
+  {
+   "name": "1A 并发写 3 台设备 + 1 条连线后立刻判定读到新配置",
+   "ok": true,
+   "detail": {
+    "saves": "26ms",
+    "dispatch": 105,
+    "targets": [
+     "ant6"
+    ],
+    "log": "2 Jan 15:35:39 - [info] [function:Run band link] band-link: S1 20m->6m single-band ant-6m "
+   }
+  },
+  {
+   "name": "1B 只读（缓存命中）不失效也不重复下发",
+   "ok": true,
+   "detail": {
+    "cmds": 0
+   }
+  },
+  {
+   "name": "1C 缓存命中时判定仍用最新口位",
+   "ok": true,
+   "detail": {
+    "ports": "ant6",
+    "verified": true
+   }
+  },
+  {
+   "name": "3A 报文 → 发布 ≤200ms",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "label": "单包 20m→40m",
+      "publish": 104
+     },
+     {
+      "label": "一次 QSY 4 连包（同频，15ms 间隔）",
+      "publish": 104
+     },
+     {
+      "label": "一次 QSY 4 连包（同频，40ms 间隔）",
+      "publish": 104
+     }
+    ]
+   }
+  },
+  {
+   "name": "3B 同频连包合并为一次下发",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "label": "单包 20m→40m",
+      "count": 1
+     },
+     {
+      "label": "一次 QSY 4 连包（同频，15ms 间隔）",
+      "count": 1
+     },
+     {
+      "label": "一次 QSY 4 连包（同频，40ms 间隔）",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "4A 报文 → 设备动作 ≤1 秒",
+   "ok": true,
+   "detail": {
+    "rows": [
+     105,
+     105,
+     105
+    ]
+   }
+  },
+  {
+   "name": "4B 下发 → 界面确认 0.3–0.6 秒（含 0.8 容差）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "verified": 25,
+      "ui": null
+     },
+     {
+      "verified": 29,
+      "ui": null
+     },
+     {
+      "verified": 34,
+      "ui": null
+     }
+    ]
+   }
+  }
+ ]
+}

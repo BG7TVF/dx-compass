@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: 频率联动：单轮判定到下发在毫秒级，不引入额外等待
+ok 1 - 频率联动：单轮判定到下发在毫秒级，不引入额外等待
+  ---
+  duration_ms: 4.16033
+  type: 'test'
+  ...
+# Subtest: 频率联动：同一波段只切一次，防抖重复触发不重复下发
+ok 2 - 频率联动：同一波段只切一次，防抖重复触发不重复下发
+  ---
+  duration_ms: 0.626807
+  type: 'test'
+  ...
+# Subtest: 频率联动：事件触发的 100ms 防抖小于 1 秒预算
+ok 3 - 频率联动：事件触发的 100ms 防抖小于 1 秒预算
+  ---
+  duration_ms: 3.033735
+  type: 'test'
+  ...
+# Subtest: Band link kick：窗口内连发只排一次判定，窗口 = 100ms
+ok 4 - Band link kick：窗口内连发只排一次判定，窗口 = 100ms
+  ---
+  duration_ms: 143.364972
+  type: 'test'
+  ...
+# Subtest: Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给读节点
+ok 5 - Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给读节点
+  ---
+  duration_ms: 6.75272
+  type: 'test'
+  ...
+# Subtest: Run band link：未命中时回填缓存，慢了才打分段诊断
+ok 6 - Run band link：未命中时回填缓存，慢了才打分段诊断
+  ---
+  duration_ms: 6.528767
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：命中复用到配置写入，写后立刻失效
+ok 7 - 设备快照缓存：命中复用到配置写入，写后立刻失效
+  ---
+  duration_ms: 2.014031
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：读在途时配置被改过，这批行不入缓存
+ok 8 - 设备快照缓存：读在途时配置被改过，这批行不入缓存
+  ---
+  duration_ms: 0.17959
+  type: 'test'
+  ...
+# Subtest: 设备快照缓存：TTL 只是外部改库的兜底
+ok 9 - 设备快照缓存：TTL 只是外部改库的兜底
+  ---
+  duration_ms: 0.318114
+  type: 'test'
+  ...
+# Subtest: 频率联动：事件触发与轮询同时到达时只下发一次 route
+ok 10 - 频率联动：事件触发与轮询同时到达时只下发一次 route
+  ---
+  duration_ms: 21.876667
+  type: 'test'
+  ...
+# Subtest: 频率联动：切换器慢（400ms 才回 202）时连续换波段，每次只下发一副天线
+ok 11 - 频率联动：切换器慢（400ms 才回 202）时连续换波段，每次只下发一副天线
+  ---
+  duration_ms: 6.073976
+  type: 'test'
+  ...
+# Subtest: 联动下发不等 ACK：设备静默时命令立即返回，commanded 留着等回读
+ok 12 - 联动下发不等 ACK：设备静默时命令立即返回，commanded 留着等回读
+  ---
+  duration_ms: 1432.24259
+  type: 'test'
+  ...
+# Subtest: 联动走型号链路（非 custom）同样不等 ACK：慢下发只在后台跑
+ok 13 - 联动走型号链路（非 custom）同样不等 ACK：慢下发只在后台跑
+  ---
+  duration_ms: 10.365918
+  type: 'test'
+  ...
+# Subtest: 联动下发成功:广播带 switch_follow_up 与目标天线，页面才认得出「未回读→已确认」
+ok 14 - 联动下发成功:广播带 switch_follow_up 与目标天线，页面才认得出「未回读→已确认」
+  ---
+  duration_ms: 1.434541
+  type: 'test'
+  ...
+# Subtest: 联动判出无天线：状态里写明 no-antenna，广播照样触发一次快照刷新
+ok 15 - 联动判出无天线：状态里写明 no-antenna，广播照样触发一次快照刷新
+  ---
+  duration_ms: 0.807654
+  type: 'test'
+  ...
+# Subtest: 联动成功必出绿字：广播→补刷→同一句成功文案，三处缺一不可
+ok 16 - 联动成功必出绿字：广播→补刷→同一句成功文案，三处缺一不可
+  ---
+  duration_ms: 6.957576
+  type: 'test'
+  ...
+# Subtest: 回读确认即广播 switch-verified：绿字不必等下一次快照或补刷
+ok 17 - 回读确认即广播 switch-verified：绿字不必等下一次快照或补刷
+  ---
+  duration_ms: 0.900407
+  type: 'test'
+  ...
+# Subtest: 多跳 route 只有每一跳都回读确认才广播，ACK 齐了才写「设备已回执」
+ok 18 - 多跳 route 只有每一跳都回读确认才广播，ACK 齐了才写「设备已回执」
+  ---
+  duration_ms: 0.367265
+  type: 'test'
+  ...
+# Subtest: 设备静默恢复后第一帧对上目标口位：轮询直接补确认并广播，不用再换一次波段
+ok 19 - 设备静默恢复后第一帧对上目标口位：轮询直接补确认并广播，不用再换一次波段
+  ---
+  duration_ms: 1.309164
+  type: 'test'
+  ...
+# Subtest: 联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有
+ok 20 - 联动无天线的提示必须可见：电台卡渲染时就走提示，文案两种语言都有
+  ---
+  duration_ms: 6.249056
+  type: 'test'
+  ...
+# Subtest: 晚到的回读不冒充新结果：与当前目标口位对不上就不标 verified
+ok 21 - 晚到的回读不冒充新结果：与当前目标口位对不上就不标 verified
+  ---
+  duration_ms: 1.698511
+  type: 'test'
+  ...
+# Subtest: bandLinkTick 走 route 也不等下发：慢链路 1.5s，本轮判定仍需毫秒级返回
+ok 22 - bandLinkTick 走 route 也不等下发：慢链路 1.5s，本轮判定仍需毫秒级返回
+  ---
+  duration_ms: 10.863114
+  type: 'test'
+  ...
+# Subtest: 拒绝轮没有 action 也广播：页面靠这次刷新去读 band_link.last 并弹提示
+ok 23 - 拒绝轮没有 action 也广播：页面靠这次刷新去读 band_link.last 并弹提示
+  ---
+  duration_ms: 0.275109
+  type: 'test'
+  ...
+# Subtest: 拒绝轮在真 tick 上也带广播（actions 为空也不许静默）
+ok 24 - 拒绝轮在真 tick 上也带广播（actions 为空也不许静默）
+  ---
+  duration_ms: 0.635735
+  type: 'test'
+  ...
+# Subtest: 联动相关用例跑完不留定时器与套接字
+ok 25 - 联动相关用例跑完不留定时器与套接字
+  ---
+  duration_ms: 250.148933
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2070.339208
