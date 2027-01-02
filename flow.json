@@ -6511,7 +6511,7 @@
         "type": "function",
         "z": "dxdev0000000000",
         "name": "Band link kick",
-        "func": "// 频率联动的事件触发：N1MM 一报电台状态就立刻排一次联动判定，不再干等轮询；\n// 150ms 防抖把一次 QSY 的连发报文合并成一次，避免重复下发。\nconst key = 'band-link-kick';\nconst state = context.get(key) || {timer: false};\nif (!state.timer) {\n    state.timer = true;\n    context.set(key, state);\n    setTimeout(() => {\n        const cur = context.get(key) || {};\n        cur.timer = false;\n        context.set(key, cur);\n        node.send({payload: 'kick'});\n    }, 150);\n}\nreturn null;",
+        "func": "// 频率联动的事件触发：N1MM 一报电台状态就立刻排一次联动判定，不再干等轮询；\n// 100ms 窗口把一次 QSY 的连发报文合并成一次（判定读的是最新的电台状态），\n// 避免重复下发。窗口只决定「第一条报文到达后等多久开始判定」。\nconst key = 'band-link-kick';\nconst state = context.get(key) || {timer: false, packets: 0};\nif (state.timer) {\n    state.packets = (state.packets || 0) + 1;\n    context.set(key, state);\n    return null;\n}\nconst started = Date.now();\nstate.timer = true;\nstate.packets = 1;\ncontext.set(key, state);\nsetTimeout(() => {\n    const cur = context.get(key) || {};\n    cur.timer = false;\n    const fired = Date.now();\n    // 诊断：wait_ms = 报文到达到判定开始，packets = 窗口内合并了几条报文。\n    const probe = {kick_at: started, fired_at: fired, wait_ms: fired - started,\n        packets: cur.packets || 1};\n    cur.packets = 0;\n    context.set(key, cur);\n    node.send({payload: 'kick', dx_probe: probe});\n}, 100);\nreturn null;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",
@@ -6530,8 +6530,8 @@
         "type": "function",
         "z": "dxdev0000000000",
         "name": "Prepare band link",
-        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nmsg.topic = dx.storage.devices.snapshotQuery();\nreturn msg;",
-        "outputs": 1,
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst cache = dx.devices.snapshotCache();\nif (msg.dx_probe) msg.dx_probe.prepared_ms = Date.now();\nif (cache.rows) {\n    // 命中：这一段不读 sqlite。89 个 sqlite 节点共用一条连接，读会排在\n    // spots 批量写、审计写后面，现场一次就能等出几百毫秒。\n    msg.payload = cache.rows;\n    msg.dx_cache = 'hit';\n    node.send([null, msg]);\n    return null;\n}\nmsg.dx_cache = 'miss';\nmsg.dx_snapshot_gen = cache.generation;\nmsg.topic = dx.storage.devices.snapshotQuery();\nreturn msg;",
+        "outputs": 2,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
@@ -6541,6 +6541,9 @@
         "wires": [
             [
                 "dxdev00000000b2"
+            ],
+            [
+                "dxdev00000000b3"
             ]
         ]
     },
@@ -6565,7 +6568,7 @@
         "type": "function",
         "z": "dxdev0000000000",
         "name": "Run band link",
-        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst result = await dx.devices.bandLinkTick(global, msg.payload, new Date());\nif (result.actions.length) {\n    node.log('band-link: ' + result.actions.map(item => [\n        item.seat,\n        (item.from || '?') + '->' + item.band,\n        item.reason,\n        item.antenna_id || '-',\n        item.error ? '(' + item.error + ')' : ''\n    ].join(' ')).join(' | '));\n}\nconst write = result.sql && result.sql.length ? {topic: result.sql.join('\\n')} : null;\nconst broadcast = result.broadcast\n    ? {payload: Object.assign({ok: true, server_ts: new Date().toISOString()}, result.broadcast)}\n    : null;\nreturn [write, broadcast];",
+        "func": "await global.get('dx').ready.whenReady();\nconst dx = global.get('dx');\nconst arrived = Date.now();\nif (msg.dx_cache === 'miss') {\n    dx.devices.rememberSnapshotRows(msg.payload, msg.dx_snapshot_gen);\n}\nconst result = await dx.devices.bandLinkTick(global, msg.payload, new Date());\nif (result.actions.length) {\n    node.log('band-link: ' + result.actions.map(item => [\n        item.seat,\n        (item.from || '?') + '->' + item.band,\n        item.reason,\n        item.antenna_id || '-',\n        item.error ? '(' + item.error + ')' : ''\n    ].join(' ')).join(' | '));\n}\n// 分段诊断：只在慢的时候打一行，现场据此判断时间花在等防抖、读设备还是判定上。\nconst probe = msg.dx_probe || null;\nconst readMs = probe && probe.prepared_ms ? arrived - probe.prepared_ms : null;\nconst totalMs = probe && probe.fired_at ? Date.now() - probe.fired_at : null;\nif ((readMs !== null && readMs > 50) || (totalMs !== null && totalMs > 150)) {\n    node.log('band-link slow: wait=' + (probe.wait_ms || 0) + 'ms packets=' + (probe.packets || 1) +\n        ' read=' + (readMs === null ? '-' : readMs + 'ms(' + msg.dx_cache + ')') +\n        ' tick=' + (totalMs === null ? '-' : totalMs + 'ms'));\n}\nconst write = result.sql && result.sql.length ? {topic: result.sql.join('\\\\n')} : null;\nconst broadcast = result.broadcast\n    ? {payload: Object.assign({ok: true, server_ts: new Date().toISOString()}, result.broadcast)}\n    : null;\nreturn [write, broadcast];",
         "outputs": 2,
         "noerr": 0,
         "initialize": "",

@@ -75,12 +75,14 @@ test('频率联动：同一波段只切一次，防抖重复触发不重复下�
     assert.equal(fx.calls.length, 2);
 });
 
-test('频率联动：事件触发的 150ms 防抖小于 1 秒预算', () => {
+test('频率联动：事件触发的 100ms 防抖小于 1 秒预算', () => {
     const flow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'flow.json'), 'utf8'));
     const byId = new Map(flow.map(node => [node.id, node]));
     const kick = flow.find(node => node.name === 'Band link kick');
     assert.ok(kick, 'flow.json 需要有 Band link kick 节点');
-    assert.match(kick.func, /\}, 150\);/);
+    /* 窗口从 150ms 收到 100ms：判定读的是「触发这一刻」的电台状态，窗口内后到的
+     * 报文只是把 packets 计数加一，不会延后判定。现场分段里这 50ms 直接来自预算。 */
+    assert.match(kick.func, /\}, 100\);/);
     // 事件源：N1MM 解析节点必须连到 kick，kick 再接到 Prepare band link。
     const parse = byId.get('dxc0000000000095');
     assert.ok(parse.wires[0].includes(kick.id), 'N1MM 报文要能触发联动判定');
@@ -90,6 +92,184 @@ test('频率联动：事件触发的 150ms 防抖小于 1 秒预算', () => {
     // 审计写入不能被 kick 抢走 id：Run band link 仍要落到 Apply band link audit。
     assert.equal(byId.get('dxdev00000000b4').type, 'sqlite');
     assert.deepEqual(byId.get('dxdev00000000b3').wires[0], ['dxdev00000000b4']);
+    /* 取数走设备快照缓存：命中时 Prepare 直接送到 Run（第二个输出），不再经过
+     * sqlite 节点；未命中才读一次库，回来后由 Run 回填缓存。 */
+    const prepare = byId.get('dxdev00000000b1');
+    assert.equal(prepare.outputs, 2);
+    assert.deepEqual(prepare.wires[0], ['dxdev00000000b2'], '未命中仍走 sqlite 读');
+    assert.deepEqual(prepare.wires[1], ['dxdev00000000b3'], '命中要绕过 sqlite 直达 Run');
+    assert.match(prepare.func, /snapshotCache\(\)/);
+    assert.match(byId.get('dxdev00000000b3').func, /rememberSnapshotRows\(/);
+});
+
+/* ---------------- flow 节点的真实行为（把 func 原文跑起来） ---------------- */
+
+const vm = require('node:vm');
+
+function nodeRunner(funcSource, options) {
+    const opts = options || {};
+    const sent = [];
+    const logs = [];
+    const store = {};
+    const sandbox = {
+        context: {
+            get(key) { return store[key]; },
+            set(key, value) { store[key] = value; }
+        },
+        node: {
+            send(payload) { sent.push(payload); },
+            log(line) { logs.push(String(line)); }
+        },
+        setTimeout,
+        clearTimeout,
+        Date,
+        Promise,
+        JSON,
+        Object,
+        Number,
+        String,
+        Array,
+        Math,
+        console: {log() {}, warn() {}}
+    };
+    sandbox.global = {get: key => (key === 'dx' ? opts.dx || null : undefined)};
+    vm.createContext(sandbox);
+    const wrapper = vm.runInContext('(async (msg) => {\n' + funcSource + '\n})', sandbox);
+    return {sent, logs, run: msg => wrapper(msg), store};
+}
+
+function flowFunc(name) {
+    const flow = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'flow.json'), 'utf8'));
+    const node = flow.find(item => item.name === name);
+    assert.ok(node, 'flow.json 缺少节点 ' + name);
+    return node.func;
+}
+
+test('Band link kick：窗口内连发只排一次判定，窗口 = 100ms', async () => {
+    const runner = nodeRunner(flowFunc('Band link kick'));
+    const started = Date.now();
+    await runner.run({payload: 'radio-info'});
+    await runner.run({payload: 'radio-info'});
+    await runner.run({payload: 'radio-info'});
+    assert.equal(runner.sent.length, 0, '窗口内不得立刻下发判定');
+    await new Promise(resolve => setTimeout(resolve, 140));
+    assert.equal(runner.sent.length, 1, '连发三条报文只排一次判定');
+    const payload = runner.sent[0];
+    assert.equal(payload.payload, 'kick');
+    assert.equal(payload.dx_probe.packets, 3, '诊断要记下窗口里合并了几条报文');
+    assert.ok(payload.dx_probe.wait_ms >= 90, '实际等待 ' + payload.dx_probe.wait_ms + 'ms');
+    assert.ok(Date.now() - started >= 90);
+});
+
+test('Prepare band link：缓存命中绕过 sqlite，未命中才把 SQL 交给读节点', async () => {
+    const rows = [{kind: 'device', id: 'dev-1'}];
+    const hits = nodeRunner(flowFunc('Prepare band link'), {
+        dx: {
+            ready: {whenReady: async () => {}},
+            devices: {snapshotCache: () => ({rows, generation: 7, cached: true})},
+            storage: {devices: {snapshotQuery: () => 'SELECT 1;'}}
+        }
+    });
+    const hitMsg = {dx_probe: {fired_at: Date.now()}};
+    assert.equal(await hits.run(hitMsg), null);
+    assert.equal(hits.sent.length, 1);
+    assert.equal(hits.sent[0][0], null, '命中时不往 sqlite 送消息');
+    assert.equal(hits.sent[0][1].payload, rows);
+    assert.equal(hits.sent[0][1].dx_cache, 'hit');
+    assert.equal(hits.sent[0][1].topic, undefined, '命中时不该再拼查询');
+    assert.ok(Number.isFinite(hitMsg.dx_probe.prepared_ms));
+
+    const misses = nodeRunner(flowFunc('Prepare band link'), {
+        dx: {
+            ready: {whenReady: async () => {}},
+            devices: {snapshotCache: () => ({rows: null, generation: 9, cached: false})},
+            storage: {devices: {snapshotQuery: () => 'SELECT 1;'}}
+        }
+    });
+    const missMsg = {};
+    const returned = await misses.run(missMsg);
+    assert.equal(misses.sent.length, 0);
+    assert.equal(returned.topic, 'SELECT 1;');
+    assert.equal(returned.dx_cache, 'miss');
+    assert.equal(returned.dx_snapshot_gen, 9);
+});
+
+test('Run band link：未命中时回填缓存，慢了才打分段诊断', async () => {
+    const calls = [];
+    const runner = nodeRunner(flowFunc('Run band link'), {
+        dx: {
+            ready: {whenReady: async () => {}},
+            devices: {
+                rememberSnapshotRows: (rows, generation) => calls.push({rows, generation}),
+                bandLinkTick: async () => ({actions: [], sql: [], broadcast: null})
+            }
+        }
+    });
+    const rows = [{kind: 'device', id: 'dev-1'}];
+    const out = await runner.run({payload: rows, dx_cache: 'miss', dx_snapshot_gen: 3});
+    assert.deepEqual(calls, [{rows, generation: 3}], '未命中才回填');
+    assert.equal(out.length, 2);
+    assert.equal(out[0], null, '没有审计 SQL 就不写');
+    assert.equal(out[1], null, '没有动作就不广播');
+    assert.deepEqual(runner.logs, [], '不慢就不打日志');
+
+    // 慢的一轮：读设备 260ms，tick 150ms —— 现场看到的就是这一行。
+    const slow = nodeRunner(flowFunc('Run band link'), {
+        dx: {
+            ready: {whenReady: async () => {}},
+            devices: {
+                rememberSnapshotRows: () => {},
+                bandLinkTick: async () => ({actions: [], sql: [], broadcast: null})
+            }
+        }
+    });
+    const prepared = Date.now() - 260;
+    await slow.run({
+        payload: rows, dx_cache: 'miss', dx_snapshot_gen: 3,
+        dx_probe: {kick_at: prepared - 100, fired_at: Date.now() - 150, wait_ms: 100, packets: 2,
+            prepared_ms: prepared}
+    });
+    assert.equal(slow.logs.length, 1);
+    assert.match(slow.logs[0], /band-link slow: wait=100ms packets=2 read=\d+ms\(miss\)/);
+});
+
+/* ---------------- 设备快照缓存 ---------------- */
+
+test('设备快照缓存：命中复用到配置写入，写后立刻失效', () => {
+    service.invalidateSnapshot();
+    assert.equal(service.snapshotCache().rows, null, '冷启动没有缓存');
+    const rows = [deviceRow()];
+    const generation = service.snapshotCache().generation;
+    assert.ok(service.rememberSnapshotRows(rows, generation));
+    assert.equal(service.snapshotCache().rows, rows, '同一代直接复用，不再读库');
+
+    /* 只读动作（开关联动）不带配置 SQL，不许把缓存打掉。 */
+    service.handle(makeContext({}), rows,
+        {action: 'band-link', seat: 'S1', enabled: true}, new Date('2026-03-01T12:00:00.000Z'));
+    assert.equal(service.snapshotCache().rows, rows, '只读动作不该失效');
+
+    /* 配置写入（删除设备）带 devices 表的 SQL：缓存必须作废。 */
+    service.handle(makeContext({}), rows, {action: 'delete', id: 'dev-1'},
+        new Date('2026-03-01T12:00:00.000Z'));
+    assert.equal(service.snapshotCache().rows, null, '配置写入后必须重新读库');
+    service.invalidateSnapshot();
+});
+
+test('设备快照缓存：读在途时配置被改过，这批行不入缓存', () => {
+    service.invalidateSnapshot();
+    const generation = service.snapshotCache().generation;
+    service.invalidateSnapshot();
+    assert.equal(service.rememberSnapshotRows([deviceRow()], generation), null);
+    assert.equal(service.snapshotCache().rows, null);
+});
+
+test('设备快照缓存：TTL 只是外部改库的兜底', () => {
+    service.invalidateSnapshot();
+    const generation = service.snapshotCache().generation;
+    service.rememberSnapshotRows([deviceRow()], generation, 0);
+    assert.notEqual(service.snapshotCache(60 * 1000).rows, null, 'TTL 内仍复用');
+    assert.equal(service.snapshotCache(6 * 60 * 1000).rows, null, '过了 TTL 强制重读');
+    service.invalidateSnapshot();
 });
 
 /* ---------------- 服务端并发：事件触发 + 轮询同时到达 ---------------- */

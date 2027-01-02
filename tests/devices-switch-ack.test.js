@@ -14,6 +14,7 @@ const storage = require('../lib/storage');
 const runtime = require('../lib/devices/runtime.js');
 const service = require('../lib/devices/service.js');
 const commands = require('../lib/devices/commands.js');
+const customPresets = require('../lib/devices/custom/presets/index.js');
 
 function makeContext(initial) {
     const store = Object.assign({}, initial || {});
@@ -277,4 +278,80 @@ test('等待窗口内没有匹配口位：返回 null，保持未确认', async 
     }, new Date());
     const ports = await commands.waitSwitchReadback(globalCtx, 'sw-1', {in: 'ant4'}, 400);
     assert.equal(ports, null);
+});
+
+/* ---------------- 现场 switch-1 补 ports 读字段的评估 ----------------
+ *
+ * 现场现象：switch-1 的自定义字段里没有 `ports`，平台拿不到口位，永远是
+ * verified=false / ports=null，界面只能显示「已回执·未回读」。
+ * 下面三条把「补字段能不能转绿」拆成可复现的事实：预设自带这个字段、
+ * 重套预设不会补进已有字段表、字段到位后回读一致即 verified。
+ */
+
+test('评估：dx-json-switch 预设自带 ports 读字段（json / data.ports）', () => {
+    const preset = customPresets.get('dx-json-switch');
+    const field = preset.fields.find(item => item.id === 'ports');
+    assert.ok(field, '预设里必须有 ports 字段');
+    assert.equal(field.data_type, 'json', '必须是 json，字符串不会被解析成口位对象');
+    assert.equal(field.writable, false);
+    assert.equal(field.read.state_topic, 'heartbeat');
+    assert.equal(field.read.json_path, 'data.ports');
+});
+
+test('评估：已有字段表的设备重套预设不会补上 ports（预设只补空缺）', () => {
+    const applied = customPresets.apply({preset: 'dx-json-switch', fields: [{id: 'state'}]},
+        {deviceId: 'switch-1'});
+    assert.equal(applied.ok, true);
+    assert.deepEqual(applied.value.fields.map(item => item.id), ['state'],
+        '非空字段表原样保留，重套预设补不出 ports');
+    const fresh = customPresets.apply({preset: 'dx-json-switch'}, {deviceId: 'switch-1'});
+    assert.ok(fresh.value.fields.some(item => item.id === 'ports'), '空字段表会整份灌进去');
+});
+
+test('评估：补上 ports 读字段后，回读位置与下发一致即 verified（界面转绿）', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    // 现状：字段表里没有 ports，心跳里只有 state —— 口位无从比对。
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {
+            state: 'unverified', commanded: {in: 'ant3'}, ports: null,
+            online: true, acked: true, acked_ms: now.getTime()
+        },
+        last_command_ms: now.getTime(),
+        custom: {online: true, values: {state: 'ok'}, last_action: 'select', last_report_ms: now.getTime()}
+    }, now);
+    const before = service.snapshot(globalCtx, rows, now);
+    assert.equal(before.switches['sw-1'].verified, false);
+    assert.equal(before.switches['sw-1'].state, 'acked', '现场就是「已回执·未回读」');
+    assert.equal(before.switches['sw-1'].ports, null);
+
+    // 补上 ports（json，data.ports）后，心跳带 {in:'ant3'}，与 commanded 一致。
+    const later = new Date(now.getTime() + 50);
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        custom: {online: true, values: {state: 'ok', ports: {in: 'ant3'}}, last_report_ms: later.getTime()}
+    }, later);
+    const after = service.snapshot(globalCtx, rows, later);
+    assert.equal(after.switches['sw-1'].verified, true, '口位一致就该转 verified');
+    assert.equal(after.switches['sw-1'].state, 'verified');
+    assert.deepEqual(after.switches['sw-1'].ports, {in: 'ant3'});
+    assert.equal(after.status['sw-1'].switch_state, 'verified');
+    assert.equal(after.status['sw-1'].state, 'online');
+});
+
+test('评估：ports 的键必须与下发口位同键（in 对 in，in1 只配矩阵）', () => {
+    const now = new Date('2026-03-01T12:00:00.000Z');
+    const globalCtx = makeContext();
+    const rows = [switchRow()];
+    runtime.updateEntry(globalCtx, 'sw-1', {
+        switch: {
+            state: 'unverified', commanded: {in: 'ant3'}, ports: null,
+            online: true, acked: true, acked_ms: now.getTime()
+        },
+        last_command_ms: now.getTime(),
+        // 键写成 in1：切换器的下发口位是 in，键对不上就不算回读一致。
+        custom: {online: true, values: {ports: {in1: 'ant3'}}, last_report_ms: now.getTime() + 50}
+    }, now);
+    const snap = service.snapshot(globalCtx, rows, new Date(now.getTime() + 50));
+    assert.equal(snap.switches['sw-1'].verified, false, '键不一致不能转绿');
 });
