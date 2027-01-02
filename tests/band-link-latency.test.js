@@ -865,7 +865,9 @@ test('OP 页的提示由广播体直接驱动，不再只靠 3 秒快照', () =>
     assert.match(op, /import \{[^}]*linkNoticeForMessage[^}]*\} from '\.\.\/\.\.\/shared\/op\/link-notice\.mjs/);
     /* handleDevices 里必须当场画：绿字走 announceSwitchSuccess，黄字走 paint + toast。 */
     assert.match(op, /const decided = linkNoticeForMessage\(t, info\);/);
-    assert.match(op, /if \(decided\.notice\) \{[\s\S]{0,600}?paintAntSwitchNote\(\);\s*opToast\(decided\.notice\.text\);/);
+    /* 拒绝只走 noteLinkRejection 一条路：key 比对与新鲜度都在里面，
+     * 两条通道各发一帧时才不会弹两次 toast。 */
+    assert.match(op, /noteLinkRejection\(info && info\.last\)/);
     /* 换波段那一刻也要主动补刷：广播万一没到，也不能等 3 秒轮询。 */
     assert.match(op, /if \(band && band !== lastStationBand\) \{[\s\S]{0,120}?scheduleSwitchFollowUp\(\);/);
 });
@@ -1079,4 +1081,43 @@ test('拒绝轮同时走 lib 广播出口（现场已验证能到浏览器的那
         commands.resetForTests();
         events.resetForTests();
     }
+});
+
+
+test('两条通道各来一帧，同一结论只弹一次 toast', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {'op.station.reason.no-antenna': '该频段没有本席位可达的天线',
+        'op.station.reason.occupied': '目标天线已被占用'};
+    const t = key => dict[key] || key;
+    /* 与 op-page.noteLinkRejection 同一口径：key 比对 + 120s 新鲜度，先比对再弹。 */
+    let lastLinkRejectKey = '';
+    let toasts = 0;
+    let text = '';
+    function noteLinkRejection(last) {
+        const decided = notice.rejectNotice(t, last);
+        if (!decided) return false;
+        if (decided.key === lastLinkRejectKey) return false;
+        const at = Date.parse(String((last && last.ts) || ''));
+        if (!Number.isFinite(at) || Date.now() - at > 120000) return false;
+        lastLinkRejectKey = decided.key;
+        text = decided.text;
+        toasts += 1;
+        return true;
+    }
+    const ts = new Date().toISOString();
+    const frame = {band: '6m', reason: 'no-antenna', ts};
+    /* b3 的 node.send 与 lib 的 events.emit 各一帧（现场间隔 ~2ms）。 */
+    assert.equal(noteLinkRejection(frame), true);
+    assert.equal(noteLinkRejection(frame), false, '第二帧不许再弹');
+    assert.equal(toasts, 1);
+    assert.equal(text, '6M 该频段没有本席位可达的天线');
+    /* 新结论（另一条、带新时间戳）照常提示一次。 */
+    const other = {band: '6m', reason: 'occupied', ts: new Date(Date.now() + 1000).toISOString()};
+    assert.equal(noteLinkRejection(other), true);
+    assert.equal(noteLinkRejection(other), false);
+    assert.equal(toasts, 2, '不同结论各一次');
+    /* 陈年结论（>120s）不弹：页面刷新不该重播旧提示。 */
+    assert.equal(noteLinkRejection({band: '6m', reason: 'no-antenna',
+        ts: new Date(Date.now() - 300000).toISOString()}), false);
+    assert.equal(toasts, 2);
 });

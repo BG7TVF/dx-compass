@@ -2915,11 +2915,10 @@ export function createOpPage(ctx) {
                 announceSwitchSuccess(antennaId, info && info.acked === true,
                     info && info.antenna_name);
             } else {
-                antSwitchNotice = {text: decided.notice.text, level: decided.notice.level,
-                    kind: decided.notice.kind, at: Date.now()};
-                lastLinkRejectKey = decided.notice.key || lastLinkRejectKey;
-                paintAntSwitchNote();
-                opToast(decided.notice.text);
+                /* 拒绝只走这一处：key 比对与 120s 新鲜度都在 noteLinkRejection 里。
+                 * 两条通道（b3 的 node.send 与 lib 的 events.emit）会各发一帧、
+                 * 间隔毫秒级，直接在这里写 notice + opToast 会弹两次 toast。 */
+                noteLinkRejection(info && info.last);
             }
         }
         if (decided.followAntenna) {
