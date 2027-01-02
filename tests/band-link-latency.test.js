@@ -1121,3 +1121,78 @@ test('两条通道各来一帧，同一结论只弹一次 toast', async () => {
         ts: new Date(Date.now() - 300000).toISOString()}), false);
     assert.equal(toasts, 2);
 });
+
+/* ---------------- 手动点击：ACK 档不能被 0.1 秒后的回读确认顶掉 ---------------- */
+
+test('手动点击后 2 秒内 note 文本至多变化一次，最终停在「设备已回执」档', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）'
+    };
+    const t = (key, params) => (dict[key] || key).replace('{ant}', (params && params.ant) || '');
+    /* 现场时间轴：0.36s 手动 ACK 落 notice，0.47s switch-verified（acked=false）到达。 */
+    const started = Date.now();
+    let current = notice.nextSuccessNotice(null, {
+        text: notice.successNotice(t, {antenna_name: 'ANT-6m', acked: true}).text,
+        level: 'good', kind: 'switch', acked: true, at: started + 360
+    });
+    const texts = [current.text];
+    /* 0.47s：服务端 switch-verified 带 acked=false（联动/回读档）。 */
+    current = notice.nextSuccessNotice(current, {
+        text: notice.successNotice(t, {antenna_name: 'ANT-6m', acked: false}).text,
+        level: 'good', kind: 'switch', acked: false, at: started + 470
+    });
+    texts.push(current.text);
+    /* 1.2s 再来一条同档回读确认（快照跳变路径）。 */
+    current = notice.nextSuccessNotice(current, {
+        text: notice.successNotice(t, {antenna_name: 'ANT-6m', acked: false}).text,
+        level: 'good', kind: 'switch', acked: false, at: started + 1200
+    });
+    texts.push(current.text);
+
+    assert.equal(new Set(texts).size, 1, '2 秒窗口内文案只该有一个值，实际：' + texts.join(' → '));
+    assert.equal(current.text, '已切换到 ANT-6m（设备已回执）');
+
+    /* 保鲜期过后（>1.5s）自然切到回读档：语义没丢，只是不闪。 */
+    current = notice.nextSuccessNotice(current, {
+        text: notice.successNotice(t, {antenna_name: 'ANT-6m', acked: false}).text,
+        level: 'good', kind: 'switch', acked: false, at: started + 2200
+    });
+    assert.equal(current.text, '已切换到 ANT-6m（回读已确认）');
+});
+
+test('联动路径文案不变：没有 ACK 就只写「回读已确认」，且不会被保鲜逻辑吞掉', async () => {
+    const notice = await import('../public/shared/op/link-notice.mjs');
+    const dict = {
+        'op.device.commandConfirmedSwitch': '已切换到 {ant}（设备已回执）',
+        'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）'
+    };
+    const t = (key, params) => (dict[key] || key).replace('{ant}', (params && params.ant) || '');
+    const now = Date.now();
+    const first = notice.nextSuccessNotice(null, {
+        text: '已切换到 ANT 40m（回读已确认）', level: 'good', kind: 'switch', acked: false, at: now
+    });
+    assert.equal(first.text, '已切换到 ANT 40m（回读已确认）');
+    /* 再来一条同样带 acked=false 的确认：文案保持一致（不出现 ACK 档）。 */
+    const second = notice.nextSuccessNotice(first, {
+        text: '已切换到 ANT 40m（回读已确认）', level: 'good', kind: 'switch', acked: false, at: now + 300
+    });
+    assert.equal(second.text, '已切换到 ANT 40m（回读已确认）');
+    /* 后来真拿到 ACK：能升级到「设备已回执」，保鲜只挡降级不挡升级。 */
+    const upgraded = notice.nextSuccessNotice(second, {
+        text: notice.successNotice(t, {antenna_name: 'ANT 40m', acked: true}).text,
+        level: 'good', kind: 'switch', acked: true, at: now + 900
+    });
+    assert.equal(upgraded.text, '已切换到 ANT 40m（设备已回执）');
+});
+
+test('OP 页手动成功文案也过保鲜：两处都走 nextSuccessNotice', () => {
+    const op = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'public', 'js', 'pages', 'op-page.mjs'), 'utf8');
+    assert.match(op, /nextSuccessNotice\(antSwitchNotice, \{/);
+    assert.match(op, /antSwitchNotice = warn \? candidate : nextSuccessNotice\(antSwitchNotice, candidate\);/);
+    const notice = require('fs').readFileSync(require('path').join(__dirname, '..',
+        'public', 'shared', 'op', 'link-notice.mjs'), 'utf8');
+    assert.match(notice, /export const ACK_TIER_HOLD_MS = 1500;/);
+});

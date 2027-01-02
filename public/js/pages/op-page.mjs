@@ -31,7 +31,7 @@ import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
     saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, linkNoticeForMessage,
-    rejectNotice} from '../../shared/op/link-notice.mjs?v=1.0.0';
+    nextSuccessNotice, rejectNotice} from '../../shared/op/link-notice.mjs?v=1.1.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -2176,12 +2176,15 @@ export function createOpPage(ctx) {
         /* 名字优先用广播/响应里带的：广播到达时页面可能还没有那一份快照，
          * 等快照会把绿字拖到下一次 3 秒轮询。 */
         const name = deviceLabel(given || antenna.name || id);
-        antSwitchNotice = {
+        /* 手动点击的 ACK 档先到、回读确认 0.1 秒后到：保鲜期内保持 ACK 档，
+         * 否则同一句话会「（设备已回执）」→「（回读已确认）」闪一下。 */
+        antSwitchNotice = nextSuccessNotice(antSwitchNotice, {
             text: antSwitchSuccessText(name, acked === true),
             level: 'good',
             kind: 'switch',
+            acked: acked === true,
             at: Date.now()
-        };
+        });
         bandLinkFollow = null;
         paintAntSwitchNote();
     }
@@ -3459,16 +3462,22 @@ export function createOpPage(ctx) {
                     const found = list.find(item => String(item.id) === String(antennaId));
                     return found && found.name ? found.name : '';
                 })();
-                antSwitchNotice = {
+                const ackedNow = !!(result && result.ack === true);
+                const candidate = {
                     text: mismatch
                         ? (antSwitchAcked
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : antSwitchSuccessText(antennaName, result && result.ack === true)),
+                            : antSwitchSuccessText(antennaName, ackedNow)),
                     level: warn ? 'warn' : 'good',
+                    kind: warn ? 'process' : 'switch',
+                    acked: ackedNow,
                     at: Date.now()
                 };
+                /* 成功档也要过保鲜：随后的 switch-verified 推送带着 acked=false 时，
+                 * 不能把刚写下的「设备已回执」在 0.1 秒内改写成「回读已确认」。 */
+                antSwitchNotice = warn ? candidate : nextSuccessNotice(antSwitchNotice, candidate);
                 paintAntSwitchNote();
             } else {
                 /* 成功回执必须在 loadDevices 之前写：快照回来会重建整张设备卡，

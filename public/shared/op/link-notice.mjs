@@ -62,3 +62,23 @@ export function linkNoticeForMessage(t, message) {
     }
     return out;
 }
+
+/** 「设备已回执」档的保鲜期：这段时间内不许被「（回读已确认）」改写。
+ *
+ * 手动点击时 ACK 与回读确认几乎同时到（实测 0.36s 先出「（设备已回执）」、
+ * 0.47s 被改写成「（回读已确认）」），同一句话在 0.1 秒内换两套说法，
+ * 操作员看到的是闪烁而不是结论。联动不追踪 ACK（`opts.auto`），只会走回读档，
+ * 所以这条只影响手动路径。
+ */
+export const ACK_TIER_HOLD_MS = 1500;
+
+/** 同一副天线的成功提示：ACK 档在保鲜期内不接受回读档的降级改写。 */
+export function nextSuccessNotice(prev, candidate) {
+    if (!candidate) return prev || null;
+    const prevAcked = !!(prev && prev.kind === 'switch' && prev.level === 'good' && prev.acked === true);
+    const nextAcked = candidate.acked === true;
+    const prevAt = Number(prev && prev.at) || 0;
+    const at = Number(candidate.at) || 0;
+    if (prevAcked && !nextAcked && at >= prevAt && at - prevAt < ACK_TIER_HOLD_MS) return prev;
+    return candidate;
+}
