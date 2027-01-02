@@ -63,6 +63,46 @@ export function linkNoticeForMessage(t, message) {
     return out;
 }
 
+/**
+ * 切换成功的唯一文案入口（手动点击与频率联动共用）。
+ *
+ * 能拿到「原天线」时写成「已从 {from} 切换到 {to}」，操作员一眼看出从哪副切到哪副；
+ * 拿不到（页面刚打开、首次切换、原天线不在本波段可达集里）退回「已切换到 {to}」，
+ * 不编造来源。分档口径不变：`acked === true` 才写「设备已回执」。
+ */
+export function successText(t, info) {
+    const source = info || {};
+    const to = String(source.to || '');
+    const from = String(source.from || '');
+    const acked = source.acked === true;
+    if (!to) return t('op.device.commandConfirmed');
+    if (from && from !== to) {
+        return t(acked ? 'op.device.switchFromAcked' : 'op.device.switchFromReadback',
+            {from, to});
+    }
+    return t(acked ? 'op.device.commandConfirmedSwitch' : 'op.device.switchConfirmedReadback',
+        {ant: to});
+}
+
+/** 结论行里「真的切了天线」的三类原因。 */
+export const LINK_SWITCH_REASONS = ['single-band', 'only', 'preferred'];
+
+/**
+ * 切换结论行：`{原天线} → {目标天线}`。
+ *
+ * 目标天线名本身已含波段（现场就是「80M V」），过去还在前面拼一次 `band`，
+ * 于是出现「切到单频段天线 80M → 80M V」：波段重复、而且完全没有原天线。
+ * 原天线未知（首次、刚开页面、上一条没留来源）时降级成「切换到 {目标}」，
+ * 不编造来源；来源与目标同一副也不写「A → A」。
+ */
+export function linkSwitchLine(t, last) {
+    const source = last || {};
+    const to = String(source.antenna_name || source.antenna_id || '');
+    const from = String(source.from_antenna_name || source.from_antenna_id || '');
+    if (from && to && from !== to) return from + ' → ' + to;
+    return to ? t('op.station.linkSwitchTo', {ant: to}) : '';
+}
+
 /** 「设备已回执」档的保鲜期：这段时间内不许被「（回读已确认）」改写。
  *
  * 手动点击时 ACK 与回读确认几乎同时到（实测 0.36s 先出「（设备已回执）」、

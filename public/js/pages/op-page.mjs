@@ -31,7 +31,8 @@ import {getDevicesSnapshot, sendDeviceCommand, setBandLink,
     saveRotatorPreset} from '../../shared/data/devices.mjs?v=2.4.1';
 import {changeFrequencyClaim} from '../../shared/data/station.mjs';
 import {LINK_REJECT_REASONS as LINK_REJECT_REASONS_SHARED, bandBlockedMessage,
-    linkNoticeForMessage, nextSuccessNotice, rejectNotice} from '../../shared/op/link-notice.mjs?v=1.2.0';
+    linkNoticeForMessage, nextSuccessNotice, rejectNotice,
+    linkSwitchLine, LINK_SWITCH_REASONS as LINK_SWITCH_REASONS_SHARED, successText} from '../../shared/op/link-notice.mjs?v=1.3.0';
 
 const REVIEW_KEY = 'dxcompass-op-call-review';
 const SEAT_KEY = 'dxcompass-op-seat';
@@ -2076,6 +2077,10 @@ export function createOpPage(ctx) {
     let bandLinkFollow = null;
     let antSwitchUnconfirmed = false;
     let antSwitchAcked = false;
+    /* 上一次**已回读确认**接通的天线（id + 名称）。换口成功的提示要写成
+     * 「已从 A 切换到 B」：只堆目标天线名里的波段/极化后缀，操作员看不出
+     * 这次替掉了哪一路。页面刚开、首次切换时这里是 null，文案自动降级。 */
+    let lastRoutedAntenna = null;
     /* 一次操作的结果只对「这一次操作」有意义：30 秒后自动撤掉，
      * 免得 broker 恢复、联动又切了几轮，OP 上还挂着上一轮的红字。
      * 回读确认后的绿色成功提示只留几秒（CSS 同步淡出），不占着标题行。 */
@@ -2148,10 +2153,20 @@ export function createOpPage(ctx) {
      * 口径按实际情况分档：设备按 msg_id 回执过才写「设备已回执」；
      * 只有回读位置对上的（联动不停等 ACK 的常态）写「回读已确认」，
      * 不能让界面写「已回执」而字段里 acked=false。 */
-    function antSwitchSuccessText(antennaName, acked) {
-        if (!antennaName) return t('op.device.commandConfirmed');
-        return t(acked === true ? 'op.device.commandConfirmedSwitch' : 'op.device.switchConfirmedReadback',
-            {ant: antennaName});
+    function antSwitchSuccessText(antennaName, acked, fromName) {
+        return successText(t, {
+            to: String(antennaName || ''),
+            /* 与目标同名的不算「来源」：同一副天线重复确认不该写成「已从 A 切到 A」。 */
+            from: String(fromName || '') === String(antennaName || '') ? '' : String(fromName || ''),
+            acked: acked === true
+        });
+    }
+
+    /** 上一次已确认接通的天线名（原天线）；与目标同一副或未知时返回空串。 */
+    function previousAntennaName(targetName) {
+        const prev = lastRoutedAntenna;
+        if (!prev || !prev.name) return '';
+        return prev.name === targetName ? '' : prev.name;
     }
 
     /** 本席位这条走线上，切换器是否都按 msg_id 回执过本次命令。 */
@@ -2179,7 +2194,7 @@ export function createOpPage(ctx) {
         /* 手动点击的 ACK 档先到、回读确认 0.1 秒后到：保鲜期内保持 ACK 档，
          * 否则同一句话会「（设备已回执）」→「（回读已确认）」闪一下。 */
         antSwitchNotice = nextSuccessNotice(antSwitchNotice, {
-            text: antSwitchSuccessText(name, acked === true),
+            text: antSwitchSuccessText(name, acked === true, previousAntennaName(name)),
             level: 'good',
             kind: 'switch',
             acked: acked === true,
@@ -2321,6 +2336,14 @@ export function createOpPage(ctx) {
             const first = routed.has(linkFollow ? linkFollow.antenna_id : '')
                 ? linkFollow.antenna_id : routed.values().next().value;
             announceSwitchSuccess(first, routeSwitchAcked(info));
+        }
+        /* 回读确认之后才更新「原天线」：未回读期间 routed 已经是目标，
+         * 拿它当来源会写出「已从 B 切换到 B」。 */
+        if (!antSwitchUnconfirmed && routed.size) {
+            const currentId = routed.has(bandLinkFollow ? bandLinkFollow.antenna_id : '')
+                ? bandLinkFollow.antenna_id : routed.values().next().value;
+            const current = antennas.get(String(currentId)) || {};
+            lastRoutedAntenna = {id: String(currentId), name: deviceLabel(current.name || currentId)};
         }
         paintAntSwitchNote();
     }
@@ -2505,6 +2528,18 @@ export function createOpPage(ctx) {
         noteLinkRejection(entry.last);
     }
 
+    /* 需要「原 → 目标」写法的结论：都是「真的切了天线」。 */
+    const LINK_SWITCH_REASONS = LINK_SWITCH_REASONS_SHARED;
+
+    /** 切换依据（single-band/only/preferred）只进 tooltip，不占主句。 */
+    function linkNoteTitle(entry) {
+        const last = entry && entry.last;
+        if (!last || !last.reason || !LINK_SWITCH_REASONS.includes(last.reason)) return '';
+        const key = 'op.station.reason.' + last.reason;
+        const label = t(key);
+        return label === key ? String(last.reason) : label;
+    }
+
     function linkNoteText(entry) {
         /* 天线切换还没被回读证实时，电台卡与天线切换区说同一句话：
          * 同一事实不能一处写「已发送未回执」、另一处只写「频率联动已关闭」。 */
@@ -2540,10 +2575,17 @@ export function createOpPage(ctx) {
         const reason = label === key ? last.reason : label;
         const band = last.band ? ' ' + String(last.band).toUpperCase() : '';
         const antenna = deviceLabel(last.antenna_name || last.antenna_id || '');
-        if (['single-band', 'only', 'preferred'].includes(last.reason)) {
-            return reason + band + ' → ' + antenna;
+        /* 切换结论只写「{原天线} → {目标天线}」：天线名本身已带波段（现场就是
+         * 「80M V」），再拼一次 band 就成了「80M → 80M V」这种重复；reason
+         * （切到单频段天线/优先天线…）也不进主句，改挂 tooltip 说明依据。 */
+        if (LINK_SWITCH_REASONS.includes(last.reason)) {
+            const line = linkSwitchLine(t, {
+                antenna_name: antenna,
+                from_antenna_name: deviceLabel(last.from_antenna_name || last.from_antenna_id || '')
+            });
+            return line || reason;
         }
-        if (last.reason === 'already') return reason + band + ' · ' + antenna;
+        if (last.reason === 'already') return reason + (antenna ? ' · ' + antenna : '');
         return reason + band + (antenna ? ' · ' + antenna : '');
     }
 
@@ -2676,7 +2718,8 @@ export function createOpPage(ctx) {
             '<div class="op-station-note ' + (seatSwitchUnconfirmed()
                 ? 'warn'
                 : (entry && entry.enabled ? linkNoteClass((entry.last || {}).reason) : '')) +
-            '" id="opStationNote">' + esc(seatKnown
+            '" id="opStationNote"' + (linkNoteTitle(entry)
+                ? ' title="' + esc(linkNoteTitle(entry)) + '"' : '') + '>' + esc(seatKnown
                 ? linkNoteText(entry)
                 : t('op.station.linkUnbound')) + '</div>';
         const card = host.closest('.op-station-card');
@@ -3487,7 +3530,8 @@ export function createOpPage(ctx) {
                             ? t('op.antswitch.ackedMismatch', {pos: mismatch.value})
                             : t('op.antswitch.unackedMismatch', {pos: mismatch.value}))
                         : (antSwitchUnconfirmed ? t('op.antswitch.unconfirmed')
-                            : antSwitchSuccessText(antennaName, ackedNow)),
+                            : antSwitchSuccessText(antennaName, ackedNow,
+                                previousAntennaName(deviceLabel(antennaName)))),
                     level: warn ? 'warn' : 'good',
                     kind: warn ? 'process' : 'switch',
                     acked: ackedNow,

@@ -325,9 +325,12 @@ function buildLinkNote({freqKhz}) {
         const band = require('../lib/radio/bands.js').bandOf(freq);
         return band ? String(band).toUpperCase() : '';
     };
+    /* 切换结论行的格式在 link-notice 里（唯一入口），这里注入真实实现：
+     * 结论行写「原 → 目标」，不再自己拼 reason/band。 */
+    const notice = require('../public/shared/op/link-notice.mjs');
     return new Function(
         't', 'radioOf', 'stationSeatKey', 'currentSeat', 'bandOfKhz', 'deviceLabel',
-        'seatOwnership', 'antSwitchMismatch',
+        'seatOwnership', 'antSwitchMismatch', 'linkSwitchLine', 'LINK_SWITCH_REASONS',
         `${source}\nreturn linkNoteText;`
     )(
         key => key,
@@ -338,7 +341,9 @@ function buildLinkNote({freqKhz}) {
         label => label,
         // 这条用例只验波段结论；天线切换未回执的覆盖在 OP 提示用例里。
         () => null,
-        () => null
+        () => null,
+        notice.linkSwitchLine,
+        notice.LINK_SWITCH_REASONS
     );
 }
 
@@ -349,9 +354,16 @@ const STALE_20M = {
 };
 
 test('结论栏：QSY 20m → 21.470（表外）后不再沿用旧波段结论', () => {
-    // 表内：旧结论照常显示（single-band 20M → 20m Yagi），确认不是把结论栏整体关掉。
-    assert.equal(buildLinkNote({freqKhz: 14020})(STALE_20M),
-        'single-band 20M → 20m Yagi');
+    // 表内：旧结论照常显示，确认不是把结论栏整体关掉。
+    // 原天线未知（这条 last 没有来源）时降级成「切换到 {目标}」；
+    // `t` 是恒等桩，所以这里看到的是键名 + 参数拼接的结果。
+    assert.equal(buildLinkNote({freqKhz: 14020})(STALE_20M), 'op.station.linkSwitchTo');
+    // 有原天线时写「A → B」，不看 reason、也不重复波段。
+    assert.equal(buildLinkNote({freqKhz: 14020})({
+        seat: 'S1', enabled: true,
+        last: {reason: 'single-band', band: '20m', antenna_name: '20m Yagi',
+            from_antenna_name: '40m Dipole'}
+    }), '40m Dipole → 20m Yagi');
 
     // 表外：last 里还是 20m 的结论，但当前频率已经出了已知波段，必须改口。
     assert.equal(buildLinkNote({freqKhz: 21470})(STALE_20M), 'op.station.outOfBand',

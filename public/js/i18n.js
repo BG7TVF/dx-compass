@@ -7219,6 +7219,8 @@ const OP_I18N = {
         'op.station.reason.already': '已接在本频段天线上',
         'op.station.reason.occupied': '该频段天线正被其它席位占用',
         'op.station.reason.single-band': '切到单频段天线',
+        /* 结论行的主句只写「原天线 → 目标天线」，这句只用于「原天线未知」的降级。 */
+        'op.station.linkSwitchTo': '切换到 {ant}',
         'op.station.reason.only': '该频段只有这一副天线',
         'op.station.reason.preferred': '按优先天线切换',
         'op.station.reason.ambiguous': '候选天线多副且未设优先天线',
@@ -7288,6 +7290,10 @@ const OP_I18N = {
         /* 联动不等 ACK，设备只报回新口位：口径写「回读已确认」，
          * 不能与字段 acked=false 打架。 */
         'op.device.switchConfirmedReadback': '已切换到 {ant}（回读已确认）',
+        /* 知道原天线时写明「从哪副切到哪副」：只重复天线名里的波段/极化后缀，
+         * 操作员看不出这次换掉了什么。 */
+        'op.device.switchFromAcked': '已从 {from} 切换到 {to}（设备已回执）',
+        'op.device.switchFromReadback': '已从 {from} 切换到 {to}（回读已确认）',
         'op.device.commandUnacked': '已发送，设备未回执',
         'op.device.manualDone': '已记录，手动设备会照此执行',
         'op.device.commandFailed': '指令发送失败',
@@ -8075,6 +8081,7 @@ const OP_I18N = {
         'op.station.reason.already': 'Already on an antenna for this band',
         'op.station.reason.occupied': "Another seat holds that band's antennas",
         'op.station.reason.single-band': 'Switched to the single-band antenna',
+        'op.station.linkSwitchTo': 'Switched to {ant}',
         'op.station.reason.only': 'Only one antenna for that band',
         'op.station.reason.preferred': 'Switched by preferred antenna',
         'op.station.reason.ambiguous': 'Several candidates, none marked preferred',
@@ -8141,6 +8148,8 @@ const OP_I18N = {
         'op.device.commandConfirmed': 'Device acknowledged — switch confirmed',
         'op.device.commandConfirmedSwitch': 'Switched to {ant} (device acknowledged)',
         'op.device.switchConfirmedReadback': 'Switched to {ant} (readback confirmed)',
+        'op.device.switchFromAcked': 'Switched to {to} from {from} (device acknowledged)',
+        'op.device.switchFromReadback': 'Switched to {to} from {from} (readback confirmed)',
         'op.device.commandUnacked': 'Sent, no acknowledgement from the device',
         'op.device.manualDone': 'Recorded — the manual device will follow this',
         'op.device.commandFailed': 'Command failed',
