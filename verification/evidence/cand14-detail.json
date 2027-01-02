@@ -1,0 +1,438 @@
+{
+ "customRoute": {
+  "ok": true,
+  "command_id": "cmd-mydi85mm-3",
+  "target_antenna_id": "ant-g2",
+  "steps": [
+   {
+    "device_id": "sw-g",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 0,
+     "since": 0,
+     "last_at": null,
+     "last_at_iso": null,
+     "last_error": null,
+     "cached": false,
+     "last_values": {},
+     "last_ms": 0,
+     "source": "custom",
+     "hit": true,
+     "window_ms": 8000
+    }
+   }
+  ],
+  "preempted": [],
+  "readback_probe": {
+   "probes": 0,
+   "since": 0,
+   "last_at": null,
+   "last_at_iso": null,
+   "last_error": null,
+   "cached": false,
+   "last_values": {},
+   "last_ms": 0,
+   "source": "custom",
+   "hit": true,
+   "window_ms": 8000
+  }
+ },
+ "modelRoute": {
+  "ok": true,
+  "command_id": "cmd-mydi86kk-5",
+  "target_antenna_id": "ant-m2",
+  "steps": [
+   {
+    "device_id": "sw-m",
+    "port": "in",
+    "outlet": "ant2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 1,
+     "since": 1798838884678,
+     "last_at": 1798838884679,
+     "last_at_iso": "2027-01-01T21:28:04.679Z",
+     "last_error": null,
+     "cached": false,
+     "last_values": {
+      "in": "ant2"
+     },
+     "last_ms": 0,
+     "source": "model",
+     "hit": true,
+     "window_ms": 8000
+    }
+   }
+  ],
+  "preempted": [],
+  "readback_probe": {
+   "probes": 1,
+   "since": 1798838884678,
+   "last_at": 1798838884679,
+   "last_at_iso": "2027-01-01T21:28:04.679Z",
+   "last_error": null,
+   "cached": false,
+   "last_values": {
+    "in": "ant2"
+   },
+   "last_ms": 0,
+   "source": "model",
+   "hit": true,
+   "window_ms": 8000
+  }
+ },
+ "relayRoute": {
+  "ok": true,
+  "command_id": "cmd-mydi86pa-7",
+  "target_antenna_id": "ant-r2",
+  "steps": [
+   {
+    "device_id": "matrix-r",
+    "port": "in1",
+    "outlet": "out2",
+    "status": 202,
+    "verified": false,
+    "readback_probe": {
+     "probes": 0,
+     "since": 0,
+     "last_at": null,
+     "last_at_iso": null,
+     "last_error": null,
+     "cached": false,
+     "last_values": {},
+     "last_ms": 0,
+     "source": "model",
+     "skipped": "no-readback",
+     "window_ms": 8000
+    }
+   }
+  ],
+  "preempted": [],
+  "readback_probe": {
+   "probes": 0,
+   "since": 0,
+   "last_at": null,
+   "last_at_iso": null,
+   "last_error": null,
+   "cached": false,
+   "last_values": {},
+   "last_ms": 0,
+   "source": "model",
+   "skipped": "no-readback",
+   "window_ms": 8000
+  }
+ },
+ "snapProbe": {
+  "probes": 0,
+  "since": 0,
+  "last_at": null,
+  "last_at_iso": null,
+  "last_error": null,
+  "cached": false,
+  "last_values": {},
+  "last_ms": 0,
+  "source": "custom",
+  "hit": true,
+  "at": 1798838883456
+ },
+ "modelView": {
+  "model": "1x4",
+  "brand": "wa4mcm",
+  "protocol": "wa4mcm-tcp",
+  "readback": true,
+  "protocol_verified": true,
+  "control": true,
+  "supported": true,
+  "configured": true,
+  "state": "verified",
+  "verified": true,
+  "acked": true,
+  "stale": false,
+  "online": true,
+  "ports": {
+   "in": "ant2"
+  },
+  "commanded": {
+   "in": "ant2"
+  },
+  "antenna_bands": {
+   "source": "topology",
+   "bands": [
+    "20m"
+   ],
+   "antennas": [
+    {
+     "id": "ant-m1",
+     "name": "M 20m A",
+     "bands": [
+      "20m"
+     ]
+    },
+    {
+     "id": "ant-m2",
+     "name": "M 20m B",
+     "bands": [
+      "20m"
+     ]
+    }
+   ],
+   "ports": {
+    "ant1": {
+     "source": "topology",
+     "bands": [
+      "20m"
+     ],
+     "antennas": [
+      {
+       "id": "ant-m1",
+       "name": "M 20m A",
+       "bands": [
+        "20m"
+       ]
+      }
+     ]
+    },
+    "ant2": {
+     "source": "topology",
+     "bands": [
+      "20m"
+     ],
+     "antennas": [
+      {
+       "id": "ant-m2",
+       "name": "M 20m B",
+       "bands": [
+        "20m"
+       ]
+      }
+     ]
+    },
+    "ant3": {
+     "source": "none",
+     "bands": [],
+     "antennas": []
+    },
+    "ant4": {
+     "source": "none",
+     "bands": [],
+     "antennas": []
+    }
+   },
+   "conflicts": []
+  },
+  "port_mapping": {
+   "ant1": {
+    "source": "topology",
+    "bands": [
+     "20m"
+    ],
+    "antennas": [
+     {
+      "id": "ant-m1",
+      "name": "M 20m A",
+      "bands": [
+       "20m"
+      ]
+     }
+    ]
+   },
+   "ant2": {
+    "source": "topology",
+    "bands": [
+     "20m"
+    ],
+    "antennas": [
+     {
+      "id": "ant-m2",
+      "name": "M 20m B",
+      "bands": [
+       "20m"
+      ]
+     }
+    ]
+   },
+   "ant3": {
+    "source": "none",
+    "bands": [],
+    "antennas": []
+   },
+   "ant4": {
+    "source": "none",
+    "bands": [],
+    "antennas": []
+   }
+  },
+  "conflicts": [],
+  "antennas": [
+   {
+    "id": "ant-m1",
+    "name": "M 20m A",
+    "bands": [
+     "20m"
+    ]
+   },
+   {
+    "id": "ant-m2",
+    "name": "M 20m B",
+    "bands": [
+     "20m"
+    ]
+   }
+  ],
+  "bands": [
+   "20m"
+  ],
+  "error": null,
+  "last_readback": "2027-01-01T21:28:04.676Z",
+  "age_ms": 160,
+  "readback_probe": {
+   "probes": 1,
+   "since": 1798838884678,
+   "last_at": 1798838884679,
+   "last_at_iso": "2027-01-01T21:28:04.679Z",
+   "last_error": null,
+   "cached": false,
+   "last_values": {
+    "in": "ant2"
+   },
+   "last_ms": 0,
+   "source": "model",
+   "hit": true,
+   "at": 1798838884829
+  }
+ },
+ "relayView": {
+  "model": "",
+  "brand": "",
+  "protocol": "relay",
+  "readback": false,
+  "protocol_verified": true,
+  "control": true,
+  "supported": true,
+  "configured": true,
+  "state": "unverified",
+  "verified": false,
+  "acked": false,
+  "stale": false,
+  "online": false,
+  "ports": null,
+  "commanded": {
+   "in1": "out2"
+  },
+  "antenna_bands": {
+   "source": "topology",
+   "bands": [
+    "20m"
+   ],
+   "antennas": [
+    {
+     "id": "ant-r1",
+     "name": "R 20m",
+     "bands": [
+      "20m"
+     ]
+    },
+    {
+     "id": "ant-r2",
+     "name": "R 20m 备用",
+     "bands": [
+      "20m"
+     ]
+    }
+   ],
+   "ports": {
+    "out1": {
+     "source": "topology",
+     "bands": [
+      "20m"
+     ],
+     "antennas": [
+      {
+       "id": "ant-r1",
+       "name": "R 20m",
+       "bands": [
+        "20m"
+       ]
+      }
+     ]
+    },
+    "out2": {
+     "source": "topology",
+     "bands": [
+      "20m"
+     ],
+     "antennas": [
+      {
+       "id": "ant-r2",
+       "name": "R 20m 备用",
+       "bands": [
+        "20m"
+       ]
+      }
+     ]
+    }
+   },
+   "conflicts": []
+  },
+  "port_mapping": {
+   "out1": {
+    "source": "topology",
+    "bands": [
+     "20m"
+    ],
+    "antennas": [
+     {
+      "id": "ant-r1",
+      "name": "R 20m",
+      "bands": [
+       "20m"
+      ]
+     }
+    ]
+   },
+   "out2": {
+    "source": "topology",
+    "bands": [
+     "20m"
+    ],
+    "antennas": [
+     {
+      "id": "ant-r2",
+      "name": "R 20m 备用",
+      "bands": [
+       "20m"
+      ]
+     }
+    ]
+   }
+  },
+  "conflicts": [],
+  "antennas": [
+   {
+    "id": "ant-r1",
+    "name": "R 20m",
+    "bands": [
+     "20m"
+    ]
+   },
+   {
+    "id": "ant-r2",
+    "name": "R 20m 备用",
+    "bands": [
+     "20m"
+    ]
+   }
+  ],
+  "bands": [
+   "20m"
+  ],
+  "error": null,
+  "last_readback": null,
+  "age_ms": null,
+  "readback_probe": null
+ }
+}

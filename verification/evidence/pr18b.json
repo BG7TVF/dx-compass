@@ -1,0 +1,168 @@
+{
+ "greens": [
+  {
+   "freq": 7020,
+   "target": "ant2",
+   "packetToPublish": 105,
+   "publishToGreen": 3495,
+   "text": "已切换到 ANT 40m（设备已回执）",
+   "expect": "ANT 40m",
+   "sawYellow": true
+  },
+  {
+   "freq": 144200,
+   "target": "ant4",
+   "packetToPublish": 104,
+   "publishToGreen": 3535,
+   "text": "已切换到 ANT 2m（设备已回执）",
+   "expect": "ANT 2m",
+   "sawYellow": false
+  },
+  {
+   "freq": 21020,
+   "target": "ant3",
+   "packetToPublish": 43,
+   "publishToGreen": 3597,
+   "text": "已切换到 ANT 15m（设备已回执）",
+   "expect": "ANT 15m",
+   "sawYellow": false
+  }
+ ],
+ "manual": {
+  "t": 1798877611172,
+  "text": "已切换到 ANT 15m（设备已回执）",
+  "cls": "op-bottom-note good",
+  "green": true,
+  "bad": false,
+  "toast": "",
+  "toasts": 0
+ },
+ "quiet": {
+  "first": [
+   "CMD sw-g target=ant2",
+   "CMD sw-g target=ant3"
+  ],
+  "second": [
+   "CMD sw-g target=ant3"
+  ],
+  "firstMs": 107,
+  "secondMs": 105,
+  "verified": false,
+  "ports": "ant3",
+  "yellow": "已发送，设备未回执（回读位置仍为 ant3）"
+ },
+ "reject": {
+  "texts": [],
+  "toastSamples": 0,
+  "cmds": 0
+ },
+ "verdicts": [
+  {
+   "name": "1A 联动换口后必出绿字「已切换到 {天线}（设备已回执）」",
+   "ok": true,
+   "detail": {
+    "texts": [
+     "已切换到 ANT 40m（设备已回执）",
+     "已切换到 ANT 2m（设备已回执）",
+     "已切换到 ANT 15m（设备已回执）"
+    ]
+   }
+  },
+  {
+   "name": "1B 多次换波段不丢提示（3/3）",
+   "ok": true,
+   "detail": {
+    "texts": [
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  {
+   "name": "1C 手动点击仍出同一句绿字",
+   "ok": true,
+   "detail": {
+    "text": "已切换到 ANT 15m（设备已回执）"
+   }
+  },
+  {
+   "name": "2A 静默时联动下发仍毫秒级返回、不被 ACK 拖住",
+   "ok": true,
+   "detail": {
+    "first": [
+     "CMD sw-g target=ant2",
+     "CMD sw-g target=ant3"
+    ],
+    "second": [
+     "CMD sw-g target=ant3"
+    ],
+    "firstMs": 107,
+    "secondMs": 105,
+    "verified": false,
+    "ports": "ant3",
+    "yellow": "已发送，设备未回执（回读位置仍为 ant3）"
+   }
+  },
+  {
+   "name": "2B 静默期间不出绿、不出 verified，黄字可见",
+   "ok": true,
+   "detail": {
+    "verified": false,
+    "yellow": "已发送，设备未回执（回读位置仍为 ant3）"
+   }
+  },
+  {
+   "name": "2C 恢复后第一帧回读即 verified，旧口位不会误标",
+   "ok": false,
+   "detail": {
+    "before": {
+     "verified": true,
+     "ports": "ant3"
+    },
+    "restoreMs": 7,
+    "after": {
+     "verified": true,
+     "ports": "ant3"
+    }
+   }
+  },
+  {
+   "name": "3A no-antenna 有可见提示且不下发",
+   "ok": false,
+   "detail": {
+    "text": "",
+    "cmds": 0
+   }
+  },
+  {
+   "name": "3B 不重复刷屏（同一结论只提示一次）",
+   "ok": true,
+   "detail": {
+    "distinct": []
+   }
+  },
+  {
+   "name": "4A 报文 → 发布 ≈150ms（≤300ms 容差）",
+   "ok": true,
+   "detail": {
+    "lats": [
+     105,
+     104,
+     43
+    ]
+   }
+  },
+  {
+   "name": "4B 报文 → 设备动作 ≤1 秒",
+   "ok": true,
+   "detail": {
+    "lats": [
+     105,
+     104,
+     43
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+[
+ {
+  "name": "2A 同主题有 ack-only 帧压后：read(带 path) 仍拿到状态帧",
+  "ok": true,
+  "detail": {
+   "first": {
+    "ok": true,
+    "raw": "{\"cmd\":\"heartbeat\",\"msg_id\":\"r1\",\"result\":\"ok\",\"data\":{\"state\":\"idle\",\"out_count\":4,\"ports\":{\"in\":\"ant3\"}}}",
+    "topic": "e2e/pv/unit/heartbeat",
+    "cached": true,
+    "at": 1798843279253
+   }
+  }
+ },
+ {
+  "name": "2B since 语义：已消费的状态帧不再当成新回读",
+  "ok": true,
+  "detail": {
+   "second": {
+    "ok": true,
+    "raw": "{\"cmd\":\"heartbeat\",\"msg_id\":\"a1\",\"data\":{\"ack_msg_id\":\"cmd-1\"}}",
+    "topic": "e2e/pv/unit/heartbeat",
+    "cached": true,
+    "at": 1798843279296
+   }
+  }
+ },
+ {
+  "name": "2C path 不同时能取到 ack-only 帧（缓存保留多帧）",
+  "ok": true,
+  "detail": {
+   "third": {
+    "ok": true,
+    "raw": "{\"cmd\":\"heartbeat\",\"msg_id\":\"a1\",\"data\":{\"ack_msg_id\":\"cmd-1\"}}",
+    "topic": "e2e/pv/unit/heartbeat",
+    "cached": true,
+    "at": 1798843279296
+   }
+  }
+ },
+ {
+  "name": "2D 只有 ack-only 帧时按 absent 返回（ok 且无 ports），不报 transport-timeout",
+  "ok": true,
+  "detail": {
+   "fourth": {
+    "ok": true,
+    "raw": "{\"cmd\":\"heartbeat\",\"msg_id\":\"a2\",\"data\":{\"ack_msg_id\":\"cmd-2\"}}",
+    "topic": "e2e/pv/unit/heartbeat",
+    "cached": true,
+    "at": 1798843279574
+   }
+  }
+ },
+ {
+  "name": "2E 多帧后仍取到最新带口位帧",
+  "ok": true,
+  "detail": {
+   "fifth": {
+    "ok": true,
+    "raw": "{\"cmd\":\"heartbeat\",\"msg_id\":\"f11\",\"data\":{\"state\":\"idle\",\"ports\":{\"in\":\"ant4\"}}}",
+    "topic": "e2e/pv/unit/heartbeat",
+    "cached": true,
+    "at": 1798843279957
+   }
+  }
+ }
+]

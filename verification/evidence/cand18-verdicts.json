@@ -1,0 +1,88 @@
+[
+ {
+  "name": "V1 入口版本位 main 2.4.51、i18n 2.4.50、op.css 1.6.13",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "V2 main 引到 op-page 2.4.51，实际内容为新版",
+  "ok": true,
+  "detail": {
+   "opPageBytes": 193489
+  }
+ },
+ {
+  "name": "V3 旧 URL op-page?v=2.4.50 返回当前字节（无旧缓存内容）",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "V4 i18n 仍是 2.4.50 且含成功/未回执文案",
+  "ok": true,
+  "detail": {}
+ },
+ {
+  "name": "P1 前置：已回执+不一致显示「已回执·未回读（回读位置仍为 ant1）」",
+  "ok": true,
+  "detail": {
+   "acked": "已回执·未回读（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "P2a 新命令返回前天线区已是现算档「已发送，设备未回执…」",
+  "ok": true,
+  "detail": {
+   "at": 481
+  }
+ },
+ {
+  "name": "P2b 同一时刻电台卡同档",
+  "ok": true,
+  "detail": {
+   "station": "已发送，设备未回执（回读位置仍为 ant1）"
+  }
+ },
+ {
+  "name": "P2c 结束时两处仍一致且无绿色",
+  "ok": true,
+  "detail": {
+   "last": {
+    "t": 5927,
+    "text": "已发送，设备未回执（回读位置仍为 ant1）",
+    "cls": "op-bottom-note op-antswitch-pending",
+    "green": false,
+    "station": "已发送，设备未回执（回读位置仍为 ant1）"
+   }
+  }
+ },
+ {
+  "name": "P2d 不再出现旧档文案（已回执·未回读）",
+  "ok": false,
+  "detail": {
+   "staleSamples": 6,
+   "total": 75
+  }
+ },
+ {
+  "name": "R1 正常换口绿色「已切换到 G 20m B（设备已回执）」≤1.5 秒",
+  "ok": true,
+  "detail": {
+   "greenAt": 81,
+   "text": "已切换到 G 20m B（设备已回执）"
+  }
+ },
+ {
+  "name": "R2 绿色约 6 秒后撤除",
+  "ok": true,
+  "detail": {
+   "last": ""
+  }
+ },
+ {
+  "name": "R3 band-mismatch 黄色 6 秒不被顶掉",
+  "ok": true,
+  "detail": {
+   "first": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ }
+]

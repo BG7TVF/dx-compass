@@ -1,0 +1,285 @@
+{
+  "results": [
+    {
+      "name": "6a 画布上不再有「等待上报 + 最近上报」并存",
+      "ok": true,
+      "detail": {
+        "conflict": []
+      }
+    },
+    {
+      "name": "6b 从未下发但心跳刚到：在线·未回读 + 最近上报",
+      "ok": true,
+      "detail": {
+        "text": "在线·未回读 最近上报 03:18:07"
+      }
+    },
+    {
+      "name": "6c 有上报但过期：通信中断 + 最近上报，不再说等待",
+      "ok": true,
+      "detail": {
+        "text": "通信中断（设备通信失败） 最近上报 03:17:23"
+      }
+    },
+    {
+      "name": "6d 属性面板同口径（通信中断）",
+      "ok": true,
+      "detail": {
+        "panel": "通信中断（设备通信失败） · 离线 · 数据已过期 · 最近错误：transport-error · state=ok ports={\"in\":\"ant1\"} · 切换状态 尚未回读 · 最后回读 2027-01-01T19:17:23.3"
+      }
+    }
+  ],
+  "foots": [
+    {
+      "key": "sw-ack",
+      "text": "在线 最近上报 03:18:05",
+      "dot": "dev-dot dev-dot-online"
+    },
+    {
+      "key": "ant-10",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-5",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-noack",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-70",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-4",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-a1",
+      "text": "在线·未回读 最近上报 03:18:05",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "sw-a2",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-40",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-2",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-data",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-15",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "ant-16",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-3",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-root",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-30",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-6",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-down",
+      "text": "等待首次上报 从未上报",
+      "dot": "dev-dot dev-dot-awaiting"
+    },
+    {
+      "key": "ant-80",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-7",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-save",
+      "text": "在线·未回读 最近上报 03:18:05",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-90",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-8",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-off",
+      "text": "在线·未回读 最近上报 03:18:05",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-91",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-9",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-hb",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-95",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-10",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-hb2",
+      "text": "在线·未回读 最近上报 03:12:11",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-96",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-11",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-dec",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-97",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-1",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "matrix-1",
+      "text": "等待首次上报 从未上报",
+      "dot": "dev-dot dev-dot-awaiting"
+    },
+    {
+      "key": "ant-20",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "ant-6",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "ant-40x",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "radio-ack",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "sw-ackonly",
+      "text": "在线·未回读 从未上报",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "ant-acksum",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "sw-preset2",
+      "text": "在线 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-online"
+    },
+    {
+      "key": "ant-preset",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "sw-c4-never",
+      "text": "在线·未回读 最近上报 03:18:07",
+      "dot": "dev-dot dev-dot-unverified"
+    },
+    {
+      "key": "sw-c4-stale",
+      "text": "通信中断（设备通信失败） 最近上报 03:17:23",
+      "dot": "dev-dot dev-dot-offline"
+    },
+    {
+      "key": "sw-c4-await",
+      "text": "等待首次上报（设备无响应（超时）） 从未上报",
+      "dot": "dev-dot dev-dot-awaiting"
+    },
+    {
+      "key": "radio-c4",
+      "text": "操作员未绑定 从未上报",
+      "dot": "dev-dot dev-dot-unbound"
+    },
+    {
+      "key": "ant-c4",
+      "text": "无状态源 从未上报 空闲",
+      "dot": "dev-dot dev-dot-no-source"
+    },
+    {
+      "key": "sw-c4-route",
+      "text": "在线 最近上报 03:18:01",
+      "dot": "dev-dot dev-dot-online"
+    }
+  ],
+  "errors": []
+}
