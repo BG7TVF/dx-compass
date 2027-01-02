@@ -1,0 +1,229 @@
+{
+  "results": [
+    {
+      "name": "7a 入口引用新版本位（main 2.4.43 / i18n 2.4.34 / op.css 1.6.11）",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "7b main 内 import 提升到 op-page 2.4.43 / devices-page 2.4.17",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "7c 新版本位后面是新内容",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "7d 旧版本位 URL 取不到旧内容",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "1a 画布卡片写离线/通信中断，不写在线",
+      "ok": true,
+      "detail": {
+        "cardView": {
+          "foot": "\n                \n                通信中断（设备无响应（超时））\n                最近上报 04:02:24\n                \n            ",
+          "text": "CX D6 停报切换器 通信中断（设备无响应（超时）） 最近上报 04:02:24"
+        }
+      }
+    },
+    {
+      "name": "1b 属性面板同口径显示离线/通信中断",
+      "ok": false,
+      "detail": {
+        "snippet": "编辑设备 CX切换器 名称 接入方式不接入（仅登记）原厂协议自定义设备 输出端口数 协议定义 协议Modbus TCPModbus RTU（串口/串口服务器）串口服务器透传MQTTHTTP / REST私有 TCP私有 UDP 官方协议预设 （不使用预设） dx-json-switch ACK 地址MQTT 端口主题前缀用户名密码 / 令牌轮询间隔（毫秒） "
+      }
+    },
+    {
+      "name": "5a 不再出现「在线 · 在线」/「在线 · 离线」",
+      "ok": true,
+      "detail": {
+        "head": "编辑设备 CX切换器 名称 "
+      }
+    },
+    {
+      "name": "7e 新建预设默认勾选 ACK",
+      "ok": true,
+      "detail": {
+        "checked": true
+      }
+    },
+    {
+      "name": "7f 端口拖拽命中并建线",
+      "ok": true,
+      "detail": {
+        "link": {
+          "link_id": "rf:ant-drag:in~matrix-drag:out1",
+          "a_device": "ant-drag",
+          "a_port": "in",
+          "b_device": "matrix-drag",
+          "b_port": "out1",
+          "created_ts": "2027-01-01T20:08:44.551Z"
+        }
+      }
+    },
+    {
+      "name": "7g 有选择→确认框→toast→设备消失",
+      "ok": true,
+      "detail": {
+        "delToast": "设备已删除"
+      }
+    },
+    {
+      "name": "OP-0 席位 1 列出可达天线",
+      "ok": true,
+      "detail": {
+        "ids": [
+          "ant-20",
+          "ant-40x",
+          "ant-6",
+          "ant-d6"
+        ]
+      }
+    },
+    {
+      "name": "3a 选中底色是强调色而非 rgb(231,76,60)",
+      "ok": true,
+      "detail": {
+        "current": [
+          {
+            "id": "ant-20",
+            "current": true,
+            "pressed": "true",
+            "background": "rgb(0, 229, 255)"
+          },
+          {
+            "id": "ant-d6",
+            "current": true,
+            "pressed": "true",
+            "background": "rgb(0, 229, 255)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "6a 服务端回执带 ack:true",
+      "ok": false,
+      "detail": {}
+    },
+    {
+      "name": "6b 界面写「设备已回执，切换成功」",
+      "ok": false,
+      "detail": {
+        "note": "指令已发送",
+        "inline": ""
+      }
+    },
+    {
+      "name": "6c 成功态是绿色（good）",
+      "ok": false,
+      "detail": {
+        "noteClass": "op-bottom-note",
+        "inlineClass": "op-device-result"
+      }
+    },
+    {
+      "name": "2a OP 不再显示「已回执·未回读」/「未回执」",
+      "ok": true,
+      "detail": {
+        "samples": [
+          {
+            "note": "",
+            "cls": "op-bottom-note"
+          },
+          {
+            "note": "",
+            "cls": "op-bottom-note"
+          },
+          {
+            "note": "",
+            "cls": "op-bottom-note"
+          }
+        ]
+      }
+    },
+    {
+      "name": "2b 与设备页同口径（verified=true、unconfirmed=false）",
+      "ok": false,
+      "detail": {
+        "verified": false,
+        "unconfirmed": true
+      }
+    },
+    {
+      "name": "2c 设备页写「回读已确认」",
+      "ok": false,
+      "detail": {
+        "ctrl": "在线·未回读 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 已回执·未回读 · 已下发 in→ant1 · 最后回读 2027-01-01T20:08:45.419Z ·"
+      }
+    },
+    {
+      "name": "4a 服务端按 band-mismatch 拒绝（4xx）",
+      "ok": true,
+      "detail": {
+        "status": 409
+      }
+    },
+    {
+      "name": "4b 界面写黄色「该波段没有可用天线，未下发」",
+      "ok": true,
+      "detail": {
+        "note": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+        "cls": "op-bottom-note op-antswitch-pending"
+      }
+    },
+    {
+      "name": "4c 不再出现「指令发送失败」",
+      "ok": true,
+      "detail": {
+        "note": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+      }
+    },
+    {
+      "name": "7h 表外频率「天线」为 -- 且给原因",
+      "ok": true,
+      "detail": {
+        "antCell": {
+          "label": "天线",
+          "value": "--",
+          "title": "当前频率不在已知波段内"
+        }
+      }
+    },
+    {
+      "name": "7i 未绑席位时天线卡仍显示并说明缺哪一步",
+      "ok": true,
+      "detail": {
+        "unbound": {
+          "exists": true,
+          "text": "电台还没有绑定席位号：在设备属性里选「所属席位」，并填好计算机名/电台型号，OP 才会计算射频走线",
+          "hidden": false
+        }
+      }
+    },
+    {
+      "name": "X 无模块/脚本错误",
+      "ok": true,
+      "detail": {
+        "errors": [
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ]
+}

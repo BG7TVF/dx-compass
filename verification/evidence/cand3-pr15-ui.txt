@@ -1,0 +1,44 @@
+
+--- 21470 波段与提示（联动未开启） ---
+{"band":"--","bandTitle":"当前频率不在已知波段内","hz":"21.470","note":"频率联动已关闭","noteClass":"op-station-note ","checked":false,"disabled":false,"radioCards":["Radio 1-- CW频率未占用占用频率"],"occupied":[]}
+
+--- 点开关后：请求体 / 勾选 / 服务端 bandLink ---
+{"posts":["{\"action\":\"band-link\",\"seat\":\"S1\",\"enabled\":true,\"operator\":\"BG7TV\"}"],"ui":{"checked":true,"note":"当前频率不在已知波段内","band":"--"},"bandLinkSeats":{"S1":{"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-01T19:06:06.448Z","last":null}}}
+
+--- 开关开启 + 表外频率 3 秒后（tick 空转） ---
+{"ui":{"band":"--","note":"当前频率不在已知波段内","checked":true},"bandLinkSeats":{"S1":{"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-01T19:06:06.448Z","last":null}},"relay":0}
+
+--- 5300 波段与提示 ---
+{"band":"--","bandTitle":"当前频率不在已知波段内","note":"当前频率不在已知波段内","hz":"5.300"}
+
+--- 0 kHz（未调谐） ---
+{"band":"--","bandTitle":"波段","note":"联动已开启，等待频段判定结果","hz":"--"}
+
+--- 14020 → 20M，联动下发 ant-20 ---
+{"band":"20M","bandTitle":"波段","note":"已接在本频段天线上 20M · 20m Yagi","hz":"14.020","occupied":["20MBG7TV"],"radioCards":["Radio 120M CW频率未占用占用频率"],"relay":[],"last":{"ts":"2027-01-01T19:06:16.952Z","band":"20m","antenna_id":"ant-20","antenna_name":"20m Yagi","reason":"already","status":0}}
+
+--- 50150 → 6M，联动下发 ant-6 ---
+{"band":"6M","bandTitle":"波段","note":"切到单频段天线 6M → 6m Yagi","hz":"50.150","occupied":[],"radioCards":["Radio 16M CW频率未占用占用频率"],"relay":[{"at":"2027-01-01T19:06:20.968Z","method":"POST","url":"/out","body":"{\"channel\":2,\"action\":\"pulse\",\"pulse_ms\":100}"}],"last":{"ts":"2027-01-01T19:06:20.951Z","band":"6m","from":"20m","antenna_id":"ant-6","antenna_name":"6m Yagi","reason":"single-band","status":202}}
+
+--- 6m 点 20m 天线：toast 与卡片波段 ---
+{"toast":{"text":"指令发送失败 · 该天线不支持 6m，可用 20m","cls":"op-toast op-toast-show"},"cardBand":"6M","cardTitle":"波段","note":"切到单频段天线 6M → 6m Yagi","posts":["{\"command\":\"route\",\"device_id\":\"ant-20\"}"]}
+
+--- 6m 点 6m 天线（同波段） ---
+{"feedback":{"toast":"指令发送失败 · 该天线不支持 6m，可用 20m","inline":"","chipPresent":true},"posts":["{\"command\":\"route\",\"device_id\":\"ant-6\"}"]}
+
+--- 144300 → 2M ---
+{"band":"2M","bandTitle":"波段","note":"该频段没有本席位可达的天线 2M","last":{"ts":"2027-01-01T19:06:26.952Z","band":"2m","from":"6m","reason":"no-antenna","status":0}}
+
+--- 430000 → 70CM ---
+{"band":"70CM","bandTitle":"波段","note":"该频段没有本席位可达的天线 70CM","last":{"ts":"2027-01-01T19:06:28.952Z","band":"70cm","from":"2m","reason":"no-antenna","status":0}}
+
+--- 已有 70CM 判定后再到 21470 ---
+{"band":"--","bandTitle":"当前频率不在已知波段内","note":"当前频率不在已知波段内","last":{"ts":"2027-01-01T19:06:28.952Z","band":"70cm","from":"2m","reason":"no-antenna","status":0}}
+
+--- 关掉开关 ---
+{"posts":["{\"action\":\"band-link\",\"seat\":\"S1\",\"enabled\":false,\"operator\":\"BG7TV\"}"],"checked":false,"note":"频率联动已关闭","bandLinkSeats":{"S1":{"enabled":false,"operator":"BG7TV","updated_ts":"2027-01-01T19:06:33.650Z","last":{"ts":"2027-01-01T19:06:28.952Z","band":"70cm","from":"2m","reason":"no-antenna","status":0}}}}
+
+--- 浏览器 console error ---
+["Failed to load resource: the server responded with a status of 400 (Bad Request)","Failed to load resource: the server responded with a status of 400 (Bad Request)","Failed to load resource: the server responded with a status of 400 (Bad Request)","Failed to load resource: the server responded with a status of 409 (Conflict)","Failed to load resource: the server responded with a status of 400 (Bad Request)"]
+
+DONE
