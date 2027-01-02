@@ -1,0 +1,241 @@
+{
+ "label": "after",
+ "base": "http://127.0.0.1:57585",
+ "single": [
+  {
+   "label": "20m→40m",
+   "freq": 7020,
+   "target": "ant2",
+   "dispatch": 154,
+   "cmdCount": 1,
+   "targets": [
+    "ant2"
+   ]
+  },
+  {
+   "label": "40m→15m",
+   "freq": 21020,
+   "target": "ant3",
+   "dispatch": 22,
+   "cmdCount": 1,
+   "targets": [
+    "ant3"
+   ]
+  },
+  {
+   "label": "15m→20m",
+   "freq": 14020,
+   "target": "ant1",
+   "dispatch": 154,
+   "cmdCount": 1,
+   "targets": [
+    "ant1"
+   ]
+  },
+  {
+   "label": "20m→40m",
+   "freq": 7020,
+   "target": "ant2",
+   "dispatch": 154,
+   "cmdCount": 1,
+   "targets": [
+    "ant2"
+   ]
+  }
+ ],
+ "rapid": [
+  {
+   "gap": 120,
+   "dispatchFromLastSend": -87,
+   "dispatchFromFirst": 154,
+   "cmdCount": 2,
+   "targets": [
+    "ant3",
+    "ant1"
+   ]
+  },
+  {
+   "gap": 250,
+   "dispatchFromLastSend": -347,
+   "dispatchFromFirst": 155,
+   "cmdCount": 3,
+   "targets": [
+    "ant2",
+    "ant3",
+    "ant1"
+   ]
+  }
+ ],
+ "sameBandCmds": 0,
+ "ui": [
+  {
+   "freq": 14020,
+   "target": "ant1",
+   "dispatch": 154,
+   "cmdToGreen": null,
+   "cmdToUiCurrent": null,
+   "cmdToAntCell": 45,
+   "cmdToVerified": 15,
+   "antCell": "ANT 20m",
+   "cmdCount": 1
+  },
+  {
+   "freq": 21020,
+   "target": "ant3",
+   "dispatch": 152,
+   "cmdToGreen": null,
+   "cmdToUiCurrent": null,
+   "cmdToAntCell": 47,
+   "cmdToVerified": 18,
+   "antCell": "ANT 15m",
+   "cmdCount": 1
+  },
+  {
+   "freq": 7020,
+   "target": "ant2",
+   "dispatch": 154,
+   "cmdToGreen": null,
+   "cmdToUiCurrent": null,
+   "cmdToAntCell": 46,
+   "cmdToVerified": 18,
+   "antCell": "ANT 40m",
+   "cmdCount": 1
+  }
+ ],
+ "verdicts": [
+  {
+   "name": "A 单次换波段下发 ≤1 秒（4 次）",
+   "ok": true,
+   "detail": {
+    "latencies": [
+     154,
+     22,
+     154,
+     154
+    ],
+    "counts": [
+     1,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "name": "A2 下发目标正确且每次只一条 route",
+   "ok": true,
+   "detail": {
+    "targets": [
+     [
+      "ant2"
+     ],
+     [
+      "ant3"
+     ],
+     [
+      "ant1"
+     ],
+     [
+      "ant2"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "B 快速连续换波段：最后一次报文到下发 ≤1 秒",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "gap": 120,
+      "dispatchFromLastSend": -87,
+      "dispatchFromFirst": 154,
+      "cmdCount": 2,
+      "targets": [
+       "ant3",
+       "ant1"
+      ]
+     },
+     {
+      "gap": 250,
+      "dispatchFromLastSend": -347,
+      "dispatchFromFirst": 155,
+      "cmdCount": 3,
+      "targets": [
+       "ant2",
+       "ant3",
+       "ant1"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "B2 连换不重复下发（相邻两条 route 不重复同一个口）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     [
+      "ant3",
+      "ant1"
+     ],
+     [
+      "ant2",
+      "ant3",
+      "ant1"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "C 同波段重复 5 条报文不再下发",
+   "ok": true,
+   "detail": {
+    "cmds": 0
+   }
+  },
+  {
+   "name": "D 下发 → verified 0.3–0.6 秒（不退化）",
+   "ok": false,
+   "detail": {
+    "rows": [
+     {
+      "cmdToVerified": 15,
+      "cmdToUi": null,
+      "green": null
+     },
+     {
+      "cmdToVerified": 18,
+      "cmdToUi": null,
+      "green": null
+     },
+     {
+      "cmdToVerified": 18,
+      "cmdToUi": null,
+      "green": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "D2 天线区最终与目标口一致（is-current / 天线字段）",
+   "ok": true,
+   "detail": {
+    "rows": [
+     {
+      "antCell": "ANT 20m",
+      "cmdCount": 1
+     },
+     {
+      "antCell": "ANT 15m",
+      "cmdCount": 1
+     },
+     {
+      "antCell": "ANT 40m",
+      "cmdCount": 1
+     }
+    ]
+   }
+  }
+ ]
+}

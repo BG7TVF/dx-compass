@@ -1,0 +1,71 @@
+{
+  "results": [
+    {
+      "name": "2d 回读到达时归属投影 unconfirmed=false、acked=false",
+      "ok": true,
+      "detail": {
+        "ant": {
+          "reachable": [
+            "ant-20",
+            "ant-40x",
+            "ant-6",
+            "ant-d6"
+          ],
+          "routed": [
+            "ant-20",
+            "ant-d6"
+          ],
+          "confirmed": [],
+          "unconfirmed": false,
+          "acked": false
+        }
+      }
+    },
+    {
+      "name": "2e OP 天线面板不再显示「已回执·未回读」",
+      "ok": true,
+      "detail": {
+        "note": {
+          "text": "指令已发送",
+          "cls": "op-bottom-note",
+          "hidden": false
+        }
+      }
+    },
+    {
+      "name": "2f 设备页写「回读已确认」且不再「已回执·未回读」",
+      "ok": true,
+      "detail": {
+        "ctrl": "在线 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 回读已确认 · 已下发 in→ant1 · 最后回读 2027-01-01T20:10:49.461Z · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · a"
+      }
+    },
+    {
+      "name": "1b-1 属性面板写明离线/通信中断",
+      "ok": true,
+      "detail": {
+        "ctrl": "通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已"
+      }
+    },
+    {
+      "name": "5a-1 面板不出现「在线 · 离线」这类自相矛盾的并列",
+      "ok": true,
+      "detail": {
+        "ctrl": "通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已"
+      }
+    },
+    {
+      "name": "5a-2 卡片与面板同口径（都写通信中断）",
+      "ok": true,
+      "detail": {
+        "foot": "通信中断（设备无响应（超时）） 最近上报 04:02:24"
+      }
+    }
+  ],
+  "ctrlVal": "在线 · state=idle out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=1 · 切换状态 回读已确认 · 已下发 in→ant1 · 最后回读 2027-01-01T20:10:49.461Z · 映射来源 拓扑派生 · 端口映射 · ant1: 拓扑派生 20m · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 租约 S1",
+  "ctrlLong": "通信中断（设备无响应（超时）） · 数据已过期 · 最近错误：transport-timeout · state=ok out_count=4 position=2 ports={\"in\":\"ant2\"} selected_out=2 · 切换状态 未回读 · 已下发 in→ant2 · 最后回读 2027-01-01T20:02:24.950Z · 回读已过期 · 映射来源 未配置 · 端口映射 · ant1: 未配置 — · ant2: 未配置 — · ant3: 未配置 — · ant4: 未配置 — · 设备或 MQTT 代理响应超时",
+  "note": {
+    "text": "指令已发送",
+    "cls": "op-bottom-note",
+    "hidden": false
+  }
+}

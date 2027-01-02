@@ -1,0 +1,37 @@
+
+==== 夹具清理 ====
+
+==== 1 从未下发但心跳刚到 ====
+create 201
+sw-c4-never {"status":{"state":"unverified","online":true,"last_report":"2027-01-01T19:17:21.363Z","age_ms":1675},"switch":{"state":"waiting","online":true,"verified":false}}
+VERDICT 1a 从未下发但心跳刚到：状态是未回读而不是等待首次上报 PASS {"state":"unverified","online":true}
+VERDICT 1b 未下发过命令：切换状态仍是尚未回读、acked=false PASS {"state":"waiting","acked":false}
+
+==== 2 有上报但已过期 ====
+create stale 201 ""
+first report {"state":"unverified","online":true,"last_report":"2027-01-01T19:17:23.363Z","age_ms":517,"error":null}
+kill http source error
+sw-c4-stale {"status":{"state":"offline","online":false,"last_report":"2027-01-01T19:17:23.363Z","age_ms":6666,"error":"transport-error"}}
+VERDICT 2a 有上报但过期：通信中断且 online=false PASS {"state":"offline","online":false}
+VERDICT 2b 仍带 last_report 与 age_ms（上报时间不丢） PASS {"last_report":"2027-01-01T19:17:23.363Z","age_ms":6666}
+
+==== 3 一次没报过 ====
+create awaiting 201 ""
+sw-c4-await {"status":{"state":"awaiting","online":false,"last_report":null},"custom":{"online":false,"last_report":null}}
+VERDICT 3a 一次没报过且已配地址：等待首次上报且无上报时间 PASS {"state":"awaiting","last_report":null}
+
+==== 4 回归：switches / customs / status 同源，verified 推进 ====
+radio-c4 201
+ant-c4 201
+create route 201
+link radio-c4 -> sw-c4-route 201
+link sw-c4-route:ant1 -> ant-c4 201
+route 202 {"ok":true,"command_id":"cmd-myddkeet-s","target_antenna_id":"ant-c4","steps":[{"device_id":"sw-c4-route","port":"in","outlet":"ant1","status":202,"warning":"unverified"}],"preempted":[],"ack":false,"warning":"unverified","unacked":["sw-c4-route"]}
+promoted {"switch":{"state":"verified","online":true,"verified":true},"status":{"state":"online","online":true,"last_report":"2027-01-01T19:17:37.364Z"},"custom":{"online":true,"last_report":"2027-01-01T19:17:37.364Z"}}
+VERDICT 4a 下发后心跳推进 verified 不受影响 PASS {"state":"verified","status":"online"}
+VERDICT 4b 三处 online 同源 PASS {"switch":true,"status":true,"custom":true}
+VERDICT 4c last_report 与 error 同源 PASS {"last_readback":"2027-01-01T19:17:37.364Z","last_report":"2027-01-01T19:17:37.364Z","errors":[null,null]}
+VERDICT 4d ACK-only 口径不回归 PASS {"state":"acked","verified":false}
+
+SUMMARY [{"name":"1a 从未下发但心跳刚到：状态是未回读而不是等待首次上报","ok":true},{"name":"1b 未下发过命令：切换状态仍是尚未回读、acked=false","ok":true},{"name":"2a 有上报但过期：通信中断且 online=false","ok":true},{"name":"2b 仍带 last_report 与 age_ms（上报时间不丢）","ok":true},{"name":"3a 一次没报过且已配地址：等待首次上报且无上报时间","ok":true},{"name":"4a 下发后心跳推进 verified 不受影响","ok":true},{"name":"4b 三处 online 同源","ok":true},{"name":"4c last_report 与 error 同源","ok":true},{"name":"4d ACK-only 口径不回归","ok":true}]
+FAILED none

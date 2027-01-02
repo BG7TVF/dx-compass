@@ -1,0 +1,190 @@
+[
+ {
+  "name": "1A1 立即回帧：publish→verified ≈300ms（≤600ms）",
+  "ok": true,
+  "detail": [
+   80,
+   77,
+   72
+  ]
+ },
+ {
+  "name": "1A2 立即回帧：绿色 ≤1s",
+  "ok": true,
+  "detail": [
+   80,
+   17,
+   15
+  ]
+ },
+ {
+  "name": "1A3 绿色 ≈ 回读帧到达 + 0.5s",
+  "ok": true,
+  "detail": [
+   66,
+   -18,
+   7
+  ]
+ },
+ {
+  "name": "1B1 5 秒心跳：verified 落在心跳那一拍（≤5.2s）",
+  "ok": true,
+  "detail": [
+   19,
+   5025
+  ]
+ },
+ {
+  "name": "1B2 5 秒心跳：绿色 ≤5.6s",
+  "ok": true,
+  "detail": [
+   75,
+   5257
+  ]
+ },
+ {
+  "name": "1B3 绿色 ≈ 回读帧到达 + 0.5s",
+  "ok": true,
+  "detail": [
+   -820,
+   279
+  ]
+ },
+ {
+  "name": "5A band-mismatch 黄色拦截文案",
+  "ok": true,
+  "detail": {
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "cls": "op-bottom-note op-antswitch-pending"
+  }
+ },
+ {
+  "name": "5B 13 秒内不被顶掉",
+  "ok": true,
+  "detail": {
+   "text": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m",
+   "t": 13002
+  }
+ },
+ {
+  "name": "4A 未回执期间不显示「指令已发送」",
+  "ok": true,
+  "detail": {
+   "sentOnly": 0,
+   "before": "该波段没有可用天线，未下发 · 该天线不支持 20m，可用 6m"
+  }
+ },
+ {
+  "name": "4B acked+口位不一致显示「回读位置仍为 antX」",
+  "ok": false,
+  "detail": {
+   "note": "已回执·未回读：设备确认收到命令，口位还没有回读"
+  }
+ },
+ {
+  "name": "4C 不出绿色成功",
+  "ok": true,
+  "detail": {
+   "green": 0
+  }
+ },
+ {
+  "name": "4D 电台卡与天线区同一句",
+  "ok": true,
+  "detail": {
+   "ant": "已回执·未回读：设备确认收到命令，口位还没有回读",
+   "station": "已回执·未回读：设备确认收到命令，口位还没有回读"
+  }
+ },
+ {
+  "name": "4E 无 ACK+口位不一致也是「回读位置仍为 ant2」",
+  "ok": false,
+  "detail": {
+   "note": "",
+   "green": 106
+  }
+ },
+ {
+  "name": "2A 9 台死设备确实持续超时（online=false、error=transport-timeout）",
+  "ok": true,
+  "detail": [
+   {
+    "id": "dead-g1",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g2",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g3",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g4",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g5",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g6",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g7",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g8",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   },
+   {
+    "id": "dead-g9",
+    "state": "waiting",
+    "online": false,
+    "error": "transport-timeout"
+   }
+  ]
+ },
+ {
+  "name": "2B 有/无死设备的 verified 时间差 ≤100ms",
+  "ok": true,
+  "detail": {
+   "noDead": [
+    69,
+    66
+   ],
+   "withDead": [
+    67,
+    66
+   ],
+   "delta": -1
+  }
+ },
+ {
+  "name": "2C 无死设备时 verified ≤600ms（轮询未被拖慢）",
+  "ok": true,
+  "detail": [
+   69,
+   66
+  ]
+ }
+]
