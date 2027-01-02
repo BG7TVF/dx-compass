@@ -1,0 +1,28 @@
+
+==== 夹具：现场五副天线 ====
+PERF ["http://127.0.0.1:57585/js/main.mjs?v=2.4.62","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.62","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"]
+
+==== 项 2a：首次切换（无既有路由） ====
+首次 {"station":{"text":"切换到 20M 3EL","cls":"op-station-note ok","title":"切到单频段天线"},"ant":"已切换到 20M 3EL（回读已确认）"}
+VERDICT 2a 首次仍降级为「切换到 20M 3EL」 PASS {"text":"切换到 20M 3EL"}
+
+==== 项 1：40m → 80m，跨 3 秒快照刷新 ====
+20m→40m {"text":"20M 3EL → 40M 2EL","cls":"op-station-note ok","title":"切到单频段天线"}
+STATION 时间轴(10s) [{"t":13,"text":"20M 3EL → 40M 2EL"},{"t":133,"text":"已发送，设备未回执（回读位置仍为 ant2）"},{"t":253,"text":"40M 2EL → 80M V"}]
+最终 {"station":{"text":"40M 2EL → 80M V","cls":"op-station-note ok","title":"切到单频段天线"},"ant":""}
+VERDICT 1a 最终结论行 = 「40M 2EL → 80M V」 PASS {"text":"40M 2EL → 80M V","timeline":[{"t":13,"text":"20M 3EL → 40M 2EL"},{"t":133,"text":"已发送，设备未回执（回读位置仍为 ant2）"},{"t":253,"text":"40M 2EL → 80M V"}]}
+VERDICT 1b 箭头形态出现过且之后未退回降级 PASS {"arrowAt":253,"after":[]}
+VERDICT 1c 跨过至少两次快照刷新（≥6s）仍是箭头形态 PASS {"箭头出现后已保持":10000}
+VERDICT 2b 波段只出现一次（无「80M → 80M V」） PASS {"count":1,"text":"40M 2EL → 80M V"}
+VERDICT 2c 主句不含 reason 字样 PASS {"text":"40M 2EL → 80M V"}
+VERDICT 2d tooltip 里是切换依据 PASS {"title":"切到单频段天线"}
+SNAPSHOT {"enabled":true,"operator":"BG7TV","updated_ts":"2027-01-02T11:20:35.448Z","last":{"ts":"2027-01-02T11:20:40.716Z","band":"80m","from":"40m","antenna_id":"ant-80","antenna_name":"80M V","from_antenna_id":"ant-40","from_antenna_name":"40M 2EL","reason":"single-band","status":202}}
+VERDICT 2e 快照 last 已带 from_antenna_* PASS {"ts":"2027-01-02T11:20:40.716Z","band":"80m","from":"40m","antenna_id":"ant-80","antenna_name":"80M V","from_antenna_id":"ant-40","from_antenna_name":"40M 2EL","reason":"single-band","status":202}
+
+==== 项 3：刷新后首切带来源 ====
+刷新后 {"station":{"text":"80M V → 15M 4EL","cls":"op-station-note ok","title":"切到单频段天线"},"ant":"已从 80M V 切换到 15M 4EL（回读已确认）"}
+VERDICT 3a 刷新后首切 = 「80M V → 15M 4EL」 PASS {"text":"80M V → 15M 4EL"}
+linkSwitchLine {"same":"切换到 80M V","empty":"切换到 80M V","normal":"40M 2EL → 80M V"}
+VERDICT 3b from===to / 缺来源都降级，只有不同才写箭头 PASS {"same":"切换到 80M V","empty":"切换到 80M V","normal":"40M 2EL → 80M V"}
+VERDICT 4 实载 main/op-page 为 2.4.62 PASS {"perf":["http://127.0.0.1:57585/js/main.mjs?v=2.4.62","http://127.0.0.1:57585/js/pages/op-page.mjs?v=2.4.62","http://127.0.0.1:57585/shared/op/link-notice.mjs?v=1.3.0"]}
+DONE 11/11
